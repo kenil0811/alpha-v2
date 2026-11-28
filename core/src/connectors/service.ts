@@ -414,7 +414,9 @@ export class ConnectorService {
         result,
         this.judgements(),
       )
-      if (conn.state !== 'connected')
+      // paused while it read (its computer removed): it stays paused
+      const now = this.world.connections.get(id)?.state
+      if (now !== 'connected' && now !== 'paused')
         this.world.connections.setState(
           id,
           'connected',

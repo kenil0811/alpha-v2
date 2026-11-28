@@ -22,6 +22,9 @@ export async function lend(
   const c = service.find(name)
   if (!c || (c.manifest.runs ?? 'server') === 'server')
     throw new Refused(`${c?.manifest.title ?? name} does not run on a person's computer.`)
+  // a lend still on its way when the computer was removed lends nothing
+  if (world.computers.get(pc.id)?.removedAt)
+    throw new Refused(`${pc.name} was removed, so it lends nothing here.`)
   const known = world.connections.find(name, account)
   if (known && known.computer !== pc.id) {
     // the same person's computer that no longer lends it (paired again, or the old pairing of
