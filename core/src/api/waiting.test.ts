@@ -33,8 +33,10 @@ afterEach(() => {
 })
 
 const rule = (module: string | null, to: string): RuleSpec => ({
-  side: 'deny',
+  side: 'never',
   module,
+  agent: null,
+  user: null,
   schedule: null,
   covers: { does: ['send'], to: { outside: [to] } },
   said: `never email anyone outside ${to}`,
@@ -66,7 +68,7 @@ describe('rules waiting on their Save card', () => {
     const inBakery = await waiting(`?module=${bakery.id}`)
     expect(inBakery.map((r) => [r.card, r.where, r.yes, r.no])).toEqual([
       [here.id, 'Bakery', 'Save', 'Not now'],
-      [all.id, 'All of Alpha', 'Save', 'Not now'],
+      [all.id, 'Everyone', 'Save', 'Not now'],
     ])
     expect(inBakery[1]?.words).toBe(world.rules.describe(rule(null, 'example.com')))
     expect(await waiting()).toHaveLength(3)

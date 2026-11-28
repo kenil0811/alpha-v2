@@ -1,10 +1,11 @@
-// Rules: as Settings › Rules lists them, and the person's own
-// acts on them: Revoke, and Approve or Dismiss on what Alpha noticed. A rule is made only on its
-// Save card (cards.ts, the engine's answer).
+// Boundaries: as Settings › Rules lists them, and the person's own acts on them: Switch off and
+// Switch on, and Approve or Dismiss on what Alpha noticed. A boundary is made only on its Save card
+// (cards.ts, the engine's answer).
 import { z } from 'zod'
 import { asksBeforeSites, setAskBeforeSites } from '../../modules/runs/reach.ts'
+import { agentName, schedules } from '../../modules/schedules.ts'
 import { Refused } from '../../world/kinds.ts'
-import { type Rule, type RuleSpec, SAVE_ANSWERS, SAVE_RULE } from '../../world/rules.ts'
+import { type Rule, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, type Side } from '../../world/rules.ts'
 import type { Ctx } from '../ctx.ts'
 import { keptField, keptTable } from '../kept.ts'
 import type { KeptTable, RowLine, RuleView, WaitingRuleView } from '../types.ts'
@@ -13,10 +14,20 @@ export function registerRules(ctx: Ctx): void {
   const { app, world, user, live, asPerson } = ctx
   const { byWords } = ctx.views
 
-  const whereOf = (s: Pick<RuleSpec, 'module' | 'schedule'>) =>
-    s.module
-      ? (world.shape.module(s.module)?.name ?? 'A module removed since')
-      : (s.schedule ?? 'All of Alpha')
+  // where a line holds: each place it names, or everyone
+  const whereOf = (s: Pick<RuleSpec, 'module' | 'agent' | 'user' | 'schedule'>) => {
+    const places = [
+      ...(s.module ? [world.shape.module(s.module)?.name ?? 'A module removed since'] : []),
+      ...(s.agent ? [agentName(world, s.agent)] : []),
+      ...(s.schedule
+        ? [schedules(world).find((x) => x.id === s.schedule)?.name ?? 'A schedule removed since']
+        : []),
+      ...(s.user ? [`${world.user(s.user)?.name ?? 'Someone'}'s own`] : []),
+    ]
+    return places.length ? places.join(' · ') : 'Everyone'
+  }
+  const SIDE: Record<Side, string> = { never: 'Never', ask: 'Ask first', may: 'May' }
+  const kindOf = (v: RuleView) => (v.kind === 'inferred' ? 'Noticed' : SIDE[v.side])
 
   const ruleOut = (r: Rule): RuleView => ({
     id: r.id,
@@ -30,7 +41,7 @@ export function registerRules(ctx: Ctx): void {
     madeAt: r.madeAt,
     uses: r.uses,
     lastUsedAt: r.lastUsedAt,
-    revokedAt: r.revokedAt,
+    offAt: r.offAt,
     always: !!r.covers.always,
     noticedFrom: (r.source.lines ?? []).flatMap((id) => {
       const l = world.lineById(id)
@@ -69,11 +80,10 @@ export function registerRules(ctx: Ctx): void {
   // it does, when and by whom it was made, how often it was used, and where it holds.
   const lineOf = (r: Rule, v: RuleView): RowLine => {
     const by = v.madeBy === 'You' ? 'you' : v.madeBy
-    const kind = v.kind === 'inferred' ? 'Noticed' : v.side === 'deny' ? 'Denied' : 'Allowed'
     return {
       parts: world.rules.parts(r),
       light: [
-        `${v.revokedAt ? 'Revoked' : kind} · made `,
+        `${v.offAt ? (v.kind === 'inferred' ? 'Dismissed' : 'Off') : kindOf(v)} · made `,
         { at: v.madeAt },
         ` by ${by} · `,
         ...(v.uses === 0
@@ -84,11 +94,11 @@ export function registerRules(ctx: Ctx): void {
             ]),
       ],
       chip: v.where,
-      dim: !!v.revokedAt,
+      dim: !!v.offAt,
     }
   }
 
-  // as a list of sentences under Settings › Rules, or a table: read here; a rule's page
+  // as a list of sentences under Settings › Rules, or a table: read here; a boundary's page
   // acts on it
   app.get('/api/kept/rules', async (): Promise<KeptTable> => {
     const rules = world.rules.list().map((r) => ({ r, v: ruleOut(r) }))
@@ -96,29 +106,34 @@ export function registerRules(ctx: Ctx): void {
       'rules',
       'Rules',
       [
-        keptField('Rule', 'text'),
-        keptField('Kind', 'choice', { Allowed: 'good', Denied: 'bad', Noticed: 'warn' }),
+        keptField('Boundary', 'text'),
+        keptField('Kind', 'choice', {
+          May: 'good',
+          Never: 'bad',
+          'Ask first': 'warn',
+          Noticed: 'warn',
+        }),
         keptField('Where', 'text'),
         keptField('Made', 'date'),
         keptField('Uses', 'number'),
         keptField('Last used', 'date'),
-        keptField('State', 'choice', { Live: 'good', Revoked: 'bad' }),
+        keptField('State', 'choice', { On: 'good', Off: 'bad' }),
       ],
       rules.map(({ v }) => ({
         id: v.id,
         values: {
-          rule: v.words,
-          kind: v.kind === 'inferred' ? 'Noticed' : v.side === 'deny' ? 'Denied' : 'Allowed',
+          boundary: v.words,
+          kind: kindOf(v),
           where: v.where,
           made: v.madeAt,
           uses: v.uses,
           'last used': v.lastUsedAt,
-          state: v.revokedAt ? 'Revoked' : 'Live',
+          state: v.offAt ? 'Off' : 'On',
         },
       })),
       {
         editable: [],
-        why: 'Open a rule to revoke it; its page asks first.',
+        why: 'Open a boundary to switch it off, or on again.',
         layout: 'list',
         lines: Object.fromEntries(rules.map(({ r, v }) => [r.id, lineOf(r, v)])),
       },
@@ -136,11 +151,14 @@ export function registerRules(ctx: Ctx): void {
     return { on }
   })
 
-  for (const act of ['revoke', 'approve'] as const)
+  // Approve what Alpha noticed; switch a line off (for what Alpha noticed, Dismiss) or on again
+  for (const act of ['approve', 'off', 'on'] as const)
     app.post(`/api/rules/:id/${act}`, async (req): Promise<RuleView> => {
       const { id } = z.object({ id: z.string() }).parse(req.params)
       const r =
-        act === 'approve' ? world.rules.approve(id, asPerson) : world.rules.revoke(id, asPerson)
+        act === 'approve'
+          ? world.rules.approve(id, asPerson)
+          : world.rules.switch(id, act === 'on', asPerson)
       live()
       return ruleOut(r)
     })

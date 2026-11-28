@@ -21,6 +21,7 @@ import { show, sourceTip } from './table/values.ts'
 import { Refusal } from './ui/act.tsx'
 import { cn } from './ui/cn.ts'
 import { PageTitle } from './ui/rename.tsx'
+import { SIDE_TONE, SIDE_WORDS } from './ui/sides.ts'
 import { Waiting } from './ui/waiting.tsx'
 
 export interface RowPlace {
@@ -71,7 +72,7 @@ export function RowPage({
         files: files.length,
         tasks: tasks?.lines.length ?? 0,
         around,
-        rules: rules.filter((r) => !r.revokedAt),
+        rules: rules.filter((r) => !r.offAt),
         module,
       }),
     )
@@ -159,10 +160,7 @@ export function RowPage({
         ))}
         {near?.rules.map((r) => (
           <p key={r.id} className="border-hair border-b px-4 py-2.5 text-md text-ink-2">
-            <span className={r.side === 'deny' ? 'text-bad' : 'text-good'}>
-              {r.side === 'deny' ? 'Never' : 'May'}:
-            </span>{' '}
-            {r.words}{' '}
+            <span className={SIDE_TONE[r.side]}>{SIDE_WORDS[r.side]}:</span> {r.words}{' '}
             <span className="text-ink-3">
               ({r.kind === 'inferred' ? 'Alpha noticed' : 'you said'}, {r.where})
             </span>

@@ -11,9 +11,13 @@ import { decide, gateOf } from '../gates/gates.ts'
 import { allowHost, asksBeforeSites, moduleNetwork, onList } from '../modules/runs/reach.ts'
 import type { RunPlace } from '../modules/runs/types.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
+import { one } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
+import { callFacts } from '../world/rules.ts'
+import type { Table } from '../world/shape/index.ts'
 import type { User, World } from '../world/world.ts'
 import { judgeStep } from './acting.ts'
+import { changeWords, fieldsOf, rowsTo, sameCall, scheduleOf } from './call-facts.ts'
 import { hostOf, ShownLinks } from './links.ts'
 import type { Decision } from './provider.ts'
 import { EFFECTS, type Hands, type Here, SERVER } from './tools/index.ts'
@@ -46,6 +50,7 @@ export class Gatekeeper {
   private outside = new Map<string, string | undefined>()
   private browsing = new Set<string>() // browse steps under way, whose line keeps the step's picture
   private onYes = new Map<string, string>()
+  private worldYes = new Map<string, string>() // a world tool's call let through on a yes
   // each connector call under way, for the line that says it was done (what it is, once done)
   private calls = new Map<string, { tool: string; input: Record<string, unknown>; words: string }>()
 
@@ -127,7 +132,6 @@ export class Gatekeeper {
         input,
         words,
         call.subagent ? null : cur.message,
-        call.subagent,
         says,
         call.callId,
       )
@@ -147,6 +151,7 @@ export class Gatekeeper {
         this.user,
         this.actor(),
         input,
+        this.standing(),
       )
       if (!d.allow) {
         this.emit({ type: 'lines' })
@@ -164,6 +169,7 @@ export class Gatekeeper {
 
   // A turn starts: the person's own message names its links and sites; another agent's does not.
   turnStarts(): void {
+    this.here.worked = new Set() // the modules this turn works in, from its first read or write
     const cur = this.here.current
     if (cur.said && cur.message) this.links.said(cur.message)
   }
@@ -175,18 +181,54 @@ export class Gatekeeper {
     return { id: null, name, dir: this.world.agents.dirOf(id) }
   }
 
-  // A deny rule on the site: it closes the site whatever else would open it.
+  // Where a call stands, for the boundaries: who acts, whether on its own (a schedule's run, or
+  // the task it woke, and not the person's own message in it: rules K2), the schedule whose run it
+  // is, and the modules it is in (rules K4): its table's or its rows' (a send's to a row's
+  // address), else its schedule's, else those the turn worked in, else the page asked from.
+  private standing(
+    table?: Table,
+    rows: string[] = [],
+  ): {
+    agent: string
+    onItsOwn: boolean
+    schedule: string | null
+    modules: string[]
+  } {
+    const cur = this.here.current
+    const schedule = scheduleOf(this.world, cur.turn) ?? scheduleOf(this.world, cur.root)
+    const of = schedule
+      ? (one<{ module_id: string | null }>(
+          this.world.db,
+          'SELECT module_id FROM schedules WHERE id = ?',
+          schedule,
+        )?.module_id ?? null)
+      : null
+    const worked = [...(this.here.worked ?? [])]
+    const modules = table
+      ? [table.module.id]
+      : rows.length
+        ? rows
+        : of
+          ? [of]
+          : worked.length
+            ? worked
+            : cur.from
+              ? [cur.from.id]
+              : []
+    return { agent: cur.agent ?? CHIEF, onItsOwn: !!schedule && !cur.said, schedule, modules }
+  }
+
+  // A Never on the site: it closes the site whatever else would open it.
   private denied(host: string): boolean {
-    return !!this.world.rules.judge({
-      effect: 'outward',
-      tool: 'network',
-      to: [],
-      site: host,
-      table: null,
-      module: null,
-      schedule: null,
-      own: false,
-    }).deny
+    return !!this.world.rules.judge(
+      callFacts({
+        effect: 'outward',
+        tool: 'network',
+        site: host,
+        user: this.user.id,
+        ...this.standing(),
+      }),
+    ).never
   }
 
   // A site on the agent's list, or one the person named in this session, unless a rule denies it.
@@ -207,7 +249,7 @@ export class Gatekeeper {
     })
   }
 
-  // A web address the agent opens (WebFetch, look) goes with no card, unless a deny rule closes
+  // A web address the agent opens (WebFetch, look) goes with no card, unless a Never closes
   // its site. Where the firm asks before new sites, only one shown in its conversation, or on a
   // site listed or named, goes with no card; any other is a link it wrote itself, which goes to
   // the gates as the shell's reach does (docs/rules.md L1).
@@ -234,6 +276,7 @@ export class Gatekeeper {
       actor: this.actor(),
       user: this.user.id,
       turn: cur.turn,
+      ...this.standing(),
     })
     if (verdict.pass) {
       this.web.set(callId, { url, how: verdict.card ? 'on your yes' : 'by your rule' })
@@ -272,10 +315,12 @@ export class Gatekeeper {
           : removingTasks.length
             ? this.world.tasks.personsOwn(removingTasks)
             : false
+    const where = this.standing(table)
     const verdict = decide(this.world, {
-      call: { tool: name, input },
+      // a yes covers the same change, however the model says where its values came from
+      call: { tool: name, input: sameCall(name, input) },
       effect: effectOf ? effectOf(input) : undefined,
-      preview: `${words}?`,
+      preview: `${(table && changeWords(table, input)) || words}?`,
       restsOn: !call.subagent && cur.message ? [`your message: “${cur.message}”`] : [],
       cannotUndo:
         remove.length || removingTable
@@ -289,10 +334,13 @@ export class Gatekeeper {
       actor: this.actor(),
       user: this.user.id,
       turn: cur.turn,
-      module: table?.module.id ?? cur.from?.id ?? null,
+      ...where,
+      module: where.modules[0] ?? null,
       table: table?.id ?? null,
-      schedule: call.subagent,
+      fields: table ? fieldsOf(table, input) : [],
     })
+    // went on the person's yes: if the tool then refuses it, nothing was done and the yes stands
+    if (verdict.pass && verdict.card) this.worldYes.set(call.callId, verdict.card.id)
     return this.decision(verdict)
   }
 
@@ -302,12 +350,12 @@ export class Gatekeeper {
     input: Record<string, unknown>,
     words: string,
     message: string | null,
-    schedule: string | null,
     says: CallSays | undefined,
     callId: string,
   ): Decision {
     const preview = says?.preview ?? undefined
     const cur = this.here.current
+    const where = this.standing(undefined, rowsTo(this.world, input))
     const tool = this.connectors?.keyOf(toolName) ?? toolName
     const effect = says?.effect
     // a send to an address nothing has gone to from here is said on the card, as a schedule's
@@ -337,8 +385,8 @@ export class Gatekeeper {
       actor: this.actor(),
       user: this.user.id,
       turn: cur.turn,
-      module: cur.from?.id ?? null,
-      schedule,
+      ...where,
+      module: where.modules[0] ?? null,
       named: this.connectors?.ruleName(toolName) ?? null,
     })
     // went on the person's yes: said with how it went, so Activity puts it under that card's turn
@@ -346,7 +394,7 @@ export class Gatekeeper {
     return this.decision(verdict)
   }
 
-  // The shell's reach to a host outside, asked by the sandbox: any site unless a deny rule closes
+  // The shell's reach to a host outside, asked by the sandbox: any site unless a Never closes
   // it. Where the firm asks before new sites, a site on the agent's list or named goes; any other
   // is outward, so a card, and a yes puts it on the list.
   network(host: string): Decision {
@@ -365,6 +413,7 @@ export class Gatekeeper {
       actor: this.actor(),
       user: this.user.id,
       turn: cur.turn,
+      ...this.standing(),
     })
     this.emit({ type: 'lines' })
     if (!verdict.pass) this.networkWaits.push(host)
@@ -425,6 +474,9 @@ export class Gatekeeper {
       turn: this.here.current.turn,
     })
     this.onYes.delete(call.callId)
+    const yes = this.worldYes.get(call.callId)
+    this.worldYes.delete(call.callId)
+    if (yes && !call.ok) this.world.cards.keepYes(yes)
     this.emit({ type: 'lines' })
     return this.networkWaits.splice(0)
   }

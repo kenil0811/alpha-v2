@@ -1,0 +1,15 @@
+# A made-up kit for the boundary journey ask-me-first (rules build step 1): a firm's months, each
+# open or closed. Never a client's.
+name: Books
+version: 0.1.0
+api: 3
+business_case:
+  for: A small firm's owner.
+  keeps: The months of the firm's books, and whether each is closed.
+  decides: When a month's figures are final.
+tables:
+  - name: Months
+    about: One month of the firm's books.
+    fields:
+      - { name: Month, kind: text, about: The month, as "March 2026". }
+      - { name: State, kind: choice, choices: [Open, Closed], default: Open, about: Whether the month is closed; a closed month's figures are final. }

@@ -1,6 +1,6 @@
-// Rules: an approved deny refuses on every path, quoting itself; an approved allow lets through
+// Boundaries: an approved Never refuses on every path, quoting itself; an approved May lets through
 // only what it covers; only the person approves; what Alpha noticed is followed where little is at
-// stake and only said where much is; standing permissions move in.
+// stake and only said where much is; a line switched off is kept, and holds again switched on.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -39,21 +39,22 @@ const send = (to: string): GateInput => ({
   user: person.user,
 })
 
-const outside = (side: 'allow' | 'deny' = 'deny'): RuleSpec => ({
+const places = { module: null, agent: null, user: null, schedule: null }
+
+const outside = (side: 'may' | 'never' = 'never'): RuleSpec => ({
   side,
-  module: null,
-  schedule: null,
+  ...places,
   covers:
-    side === 'deny'
+    side === 'never'
       ? { does: ['send'], to: { outside: ['avilo.com'] } }
       : { does: ['send'], to: { inside: ['avilo.com'] } },
   said: 'never email anyone outside the firm',
 })
 
-describe('a rule', () => {
-  it('is said in code’s own words, and plain words are not a rule', () => {
+describe('a boundary', () => {
+  it('is said in code’s own words, and plain words are not a boundary', () => {
     expect(world.rules.describe(outside())).toBe(
-      'Alpha must never send to an address outside avilo.com, anywhere in Alpha.',
+      'Alpha never sends to an address outside avilo.com, anywhere in Alpha.',
     )
     const m = world.shape.makeModule('DealPilot', { actor: alpha })
     const deals = world.shape.makeTable(m.id, 'Deals', [{ name: 'Name', kind: 'text' }], {
@@ -61,25 +62,25 @@ describe('a rule', () => {
     })
     expect(
       world.rules.describe({
-        side: 'deny',
+        ...places,
+        side: 'never',
         module: m.id,
-        schedule: null,
         covers: { does: ['remove'], tables: [deals.id] },
       }),
-    ).toBe('Alpha must never delete rows in Deals in DealPilot.')
+    ).toBe('Alpha never deletes rows in Deals in DealPilot.')
     // in parts for Permissions' list: what differs from rule to rule in bold, today's names
     world.shape.rename({ table: deals.id }, 'Listings', { actor: alpha })
     expect(
       world.rules.parts({
-        side: 'deny',
+        ...places,
+        side: 'never',
         module: m.id,
-        schedule: null,
         covers: { does: ['remove', 'send'], tables: [deals.id], to: { outside: ['avilo.com'] } },
       }),
     ).toEqual([
-      { text: 'Alpha must never delete rows in ', bold: false },
+      { text: 'Alpha never deletes rows in ', bold: false },
       { text: 'Listings', bold: true },
-      { text: ' or send to an address outside ', bold: false },
+      { text: ' or sends to an address outside ', bold: false },
       { text: 'avilo.com', bold: true },
       { text: ' in ', bold: false },
       { text: 'DealPilot', bold: true },
@@ -87,15 +88,31 @@ describe('a rule', () => {
     ])
     expect(
       world.rules.describe({
-        side: 'allow',
-        module: null,
-        schedule: 'Watson',
+        ...places,
+        side: 'may',
+        agent: 'chief',
         covers: { does: ['send'], through: ['gmail'] },
       }),
-    ).toBe('Watson may send anything through gmail without asking.')
+    ).toBe('Chief of staff may send anything through gmail without asking.')
+    expect(
+      world.rules.describe({
+        ...places,
+        side: 'ask',
+        user: person.user,
+        covers: { does: ['remove'], onItsOwn: true },
+      }),
+    ).toBe('Alpha asks you before deleting on its own when it works for Kenil.')
     expect(() => world.rules.check({ ...outside(), covers: { does: [] } })).toThrow(
-      /not a rule; keep them in the module’s notes/,
+      /not a boundary; keep them in the module’s notes/,
     )
+    // Ask first never holds up a plain read
+    expect(() =>
+      world.rules.check({ ...outside(), side: 'ask', covers: { does: ['read'] } }),
+    ).toThrow(/never a plain read/)
+    expect(
+      world.rules.check({ ...outside(), side: 'ask', covers: { does: ['read', 'send'] } }).covers
+        .does,
+    ).toEqual(['send'])
     expect(() =>
       world.rules.check({
         ...outside(),
@@ -119,7 +136,7 @@ describe('a rule', () => {
     })
     const tool = tools.find((t) => t.name === 'rule')
     const out = await tool?.handler({
-      side: 'deny',
+      side: 'never',
       does: ['send'],
       to_outside: ['avilo.com'],
       words: 'never email anyone outside the firm',
@@ -128,7 +145,7 @@ describe('a rule', () => {
     expect(world.rules.list()).toEqual([])
     // a newer wording in the same turn replaces the waiting card
     await tool?.handler({
-      side: 'deny',
+      side: 'never',
       does: ['send'],
       to_outside: ['avilo.com'],
       words: 'never email anyone outside the firm',
@@ -136,32 +153,32 @@ describe('a rule', () => {
     expect(world.cards.waiting()).toHaveLength(1)
     const [card] = world.cards.waiting()
     expect(card?.words).toBe(
-      'Save this rule? Alpha must never send to an address outside avilo.com, anywhere in Alpha.',
+      'Save this boundary? Alpha never sends to an address outside avilo.com, anywhere in Alpha.',
     )
     expect(card?.call?.tool).toBe(SAVE_RULE)
     expect(() => world.rules.save(card?.call?.input as RuleSpec, { actor: alpha })).toThrow(Refused)
     const r = world.rules.save(card?.call?.input as RuleSpec, { ...person, card: card?.id ?? null })
     expect(r).toMatchObject({
       kind: 'approved',
-      side: 'deny',
+      side: 'never',
       said: 'never email anyone outside the firm',
     })
-    expect(world.rules.inForce()).toEqual([r.words])
+    expect(world.rules.inForce().everyone).toEqual([r.words])
   })
 })
 
-describe('an approved deny', () => {
+describe('an approved Never', () => {
   it('refuses a send outside, quoting itself, with no card; a send inside still asks', () => {
     world.rules.save(outside(), person)
     const no = decide(world, send('bob@gmail.com'))
     expect(no).toMatchObject({ pass: false, card: null })
     if (no.pass) return
     expect(no.reason).toMatch(
-      /^Refused by the person's rule: “Alpha must never send to an address outside avilo.com, anywhere in Alpha.”/,
+      /^Refused by the person's boundary: “Alpha never sends to an address outside avilo.com, anywhere in Alpha.”/,
     )
     expect(world.cards.waiting()).toEqual([])
     expect(world.lines({ kinds: ['refused'] }).at(-1)?.words).toBe(
-      'Refused: Send the CIM to bob@gmail.com. Your rule: Alpha must never send to an address outside avilo.com, anywhere in Alpha.',
+      'Refused: Send the CIM to bob@gmail.com. Your boundary: Alpha never sends to an address outside avilo.com, anywhere in Alpha.',
     )
     const inside = decide(world, send('amy@avilo.com'))
     expect(inside.pass).toBe(false)
@@ -170,38 +187,37 @@ describe('an approved deny', () => {
     expect(decide(world, send('amy@avilo.com, bob@gmail.com'))).toMatchObject({ card: null })
   })
 
-  it('on addresses at a domain covers a send with any one of them; an allow needs every one', () => {
+  it('on addresses at a domain covers a send with any one of them; a May needs every one', () => {
     world.rules.save(
       {
-        side: 'deny',
-        module: null,
-        schedule: null,
+        ...places,
+        side: 'never',
         covers: { does: ['send'], to: { inside: ['example.com'] } },
         said: null,
       },
       person,
     )
     expect(world.rules.list()[0]?.words).toBe(
-      'Alpha must never send to addresses at example.com, anywhere in Alpha.',
+      'Alpha never sends to addresses at example.com, anywhere in Alpha.',
     )
     expect(decide(world, send('ann@example.com, bob@gmail.com'))).toMatchObject({ card: null })
     expect(decide(world, send('bob@gmail.com')).pass).toBe(false)
-    world.rules.save(outside('allow'), person)
+    world.rules.save(outside('may'), person)
     expect(decide(world, send('amy@avilo.com, bob@gmail.com'))).toMatchObject({
       card: expect.objectContaining({ state: 'waiting' }),
     })
   })
 
-  it('refuses a removal even when the person asked for it, and ends when revoked', () => {
+  it('refuses a removal even when the person asked for it, and holds nothing while switched off', () => {
     const m = world.shape.makeModule('DealPilot', { actor: alpha })
     const deals = world.shape.makeTable(m.id, 'Deals', [{ name: 'Name', kind: 'text' }], {
       actor: alpha,
     })
     const r = world.rules.save(
       {
-        side: 'deny',
+        ...places,
+        side: 'never',
         module: m.id,
-        schedule: null,
         covers: { does: ['remove'], tables: [deals.id] },
         said: null,
       },
@@ -221,9 +237,17 @@ describe('an approved deny', () => {
     expect(decide(world, removal)).toMatchObject({ pass: false, card: null })
     // elsewhere it does not reach
     expect(decide(world, { ...removal, table: null, module: null }).pass).toBe(true)
-    world.rules.revoke(r.id, person)
+    expect(() => world.rules.switch(r.id, false, { actor: alpha })).toThrow(Refused)
+    world.rules.switch(r.id, false, person)
     expect(decide(world, removal).pass).toBe(true)
-    expect(world.rules.get(r.id)?.revokedAt).not.toBeNull()
+    expect(world.rules.get(r.id)?.offAt).not.toBeNull()
+    expect(world.rules.list().map((x) => x.id)).toEqual([r.id]) // kept
+    world.rules.switch(r.id, true, person)
+    expect(decide(world, removal)).toMatchObject({ pass: false, card: null })
+    expect(world.lines({ kinds: ['rule_switched'] }).map((l) => l.words)).toEqual([
+      `Switched off a boundary: ${r.words}`,
+      `Switched on a boundary: ${r.words}`,
+    ])
   })
 
   it('refuses a schedule’s draft, and the person’s own Send of it', async () => {
@@ -244,7 +268,7 @@ describe('an approved deny', () => {
     const waiting = await drafts.propose(draft('amy@avilo.com'), null)
     world.rules.save(outside(), person)
     await expect(drafts.propose(draft('bob@gmail.com'), null)).rejects.toThrow(
-      /^Refused by the person's rule/,
+      /^Refused by the person's boundary/,
     )
     await expect(
       drafts.send(
@@ -252,7 +276,7 @@ describe('an approved deny', () => {
         { to: 'bob@gmail.com', subject: 'Quote', body: 'Could you quote it?' },
         owner,
       ),
-    ).rejects.toThrow(/^Refused by the person's rule/)
+    ).rejects.toThrow(/^Refused by the person's boundary/)
     expect(sent).toEqual([])
   })
 
@@ -261,9 +285,8 @@ describe('an approved deny', () => {
     mkdirSync(m.dir, { recursive: true })
     world.rules.save(
       {
-        side: 'deny',
-        module: null,
-        schedule: null,
+        ...places,
+        side: 'never',
         covers: { does: ['reach'], sites: ['crexi.com'] },
         said: null,
       },
@@ -272,17 +295,17 @@ describe('an approved deny', () => {
     const runner = { world } as unknown as ScheduleRunner
     expect(() =>
       reach(runner, m, 'https://www.crexi.com/listings', 'run_1', { user: null, turn: null }),
-    ).toThrow(/^Refused by the person's rule: “Alpha must never open crexi.com/)
+    ).toThrow(/^Refused by the person's boundary: “Alpha never opens crexi.com/)
   })
 })
 
-describe('an approved allow', () => {
+describe('an approved May', () => {
   it('lets through only what it covers, counted', () => {
-    const r = world.rules.save(outside('allow'), person)
+    const r = world.rules.save(outside('may'), person)
     expect(decide(world, send('amy@avilo.com')).pass).toBe(true)
     expect(world.rules.get(r.id)?.uses).toBe(1)
     expect(world.lines({ kinds: ['allowed'] }).at(-1)?.words).toBe(
-      'Allowed by your rule: Send the CIM to amy@avilo.com',
+      'Allowed by your boundary: Send the CIM to amy@avilo.com',
     )
     const bob = decide(world, send('bob@gmail.com'))
     expect(bob.pass).toBe(false)
@@ -299,9 +322,8 @@ describe('what Alpha noticed', () => {
     const line = world.line({ actor: person.actor, kind: 'said', words: 'leave orders alone' })
     const r = world.rules.infer(
       {
-        side: 'deny',
-        module: null,
-        schedule: null,
+        ...places,
+        side: 'never',
         covers: { does: ['read', 'change', 'send'] },
         said: null,
       },
@@ -309,7 +331,7 @@ describe('what Alpha noticed', () => {
       { actor: alpha },
     )
     expect(r.kind).toBe('inferred')
-    expect(world.rules.inForce()).toEqual([])
+    expect(world.rules.inForce().everyone).toEqual([])
     const read = decide(world, {
       call: { tool: 'query', input: {} },
       effect: 'read',
@@ -334,7 +356,7 @@ describe('what Alpha noticed', () => {
     expect(out.pass).toBe(false)
     if (!out.pass)
       expect(out.card?.restsOn).toContain(
-        'Alpha noticed you may not want this: “Alpha must never read, change or send anything, anywhere in Alpha.”',
+        'Alpha noticed you may not want this: “Alpha never reads, changes or sends anything, anywhere in Alpha.”',
       )
     // approved, it is a wall like any other
     world.rules.approve(r.id, person)

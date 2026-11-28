@@ -176,7 +176,8 @@ export class Records {
         const was = this.snapshot(table, row)
         checkTurnedDown(this.db, table, row.id, vals, prov)
         checkStated(this.db, table, vals, prov, ctx)
-        mustBeTheirs(table, this.describeStored(table, was.vals), was.prov, vals, prov, ctx)
+        const named = { id: row.id, name: this.describeStored(table, was.vals) }
+        mustBeTheirs(this.db, table, named, was.prov, vals, prov, ctx)
         typedOver(was, prov, ctx)
         this.keepVersion(row, was, at, actorName(ctx.actor))
         versions.push([row.id, row.version, { vals, prov }])

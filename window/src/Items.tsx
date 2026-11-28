@@ -12,10 +12,10 @@ import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
-import { Confirm } from './ui/dialog.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Pill } from './ui/pill.tsx'
+import { SIDE_WORDS } from './ui/sides.ts'
 import { Switch } from './ui/switch.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { Waiting } from './ui/waiting.tsx'
@@ -223,17 +223,21 @@ function RunPage({ run, schedule }: { run: RunView; schedule: ScheduleView | nul
   )
 }
 
-// A rule: its words as code holds them, where it holds, where it came from and how often it was
-// used. Revoke ends a rule of yours, after a yes; what Alpha noticed is approved or dismissed.
+// A boundary: its words as code holds them, where it holds, where it came from and how often it
+// was used. Switch off stops one of yours holding, kept to switch on again; what Alpha noticed is
+// approved or dismissed.
+const OFF: Record<RuleView['side'], string> = {
+  never: 'Alpha may do this again.',
+  ask: 'Alpha does this without asking you first, unless something else asks.',
+  may: 'Alpha asks you again each time.',
+}
+
 function RulePage({ rule: r }: { rule: RuleView }) {
-  const [asking, setAsking] = useState(false)
   const { busy, problem, act } = useAct()
   const noticed = r.kind === 'inferred'
+  const turn = (to: 'on' | 'off' | 'approve') => act(() => api.post(`/api/rules/${r.id}/${to}`))
   return (
-    <Page
-      kind={noticed ? 'What Alpha noticed' : r.side === 'deny' ? 'Denied' : 'Allowed'}
-      title={r.words}
-    >
+    <Page kind={noticed ? 'What Alpha noticed' : SIDE_WORDS[r.side]} title={r.words}>
       <Facts
         lines={[
           ['Applies', r.where],
@@ -258,67 +262,62 @@ function RulePage({ rule: r }: { rule: RuleView }) {
             : []),
           ['Used', r.uses === 1 ? 'once' : r.uses ? `${r.uses} times` : 'not yet'],
           ['Last used', r.lastUsedAt ? dayWords(r.lastUsedAt) : 'not yet'],
-          ...(r.revokedAt
-            ? ([[noticed ? 'Dismissed' : 'Revoked', dayWords(r.revokedAt)]] as [
+          ...(r.offAt
+            ? ([[noticed ? 'Dismissed' : 'Switched off', dayWords(r.offAt)]] as [
                 string,
                 ReactNode,
               ][])
             : []),
         ]}
       />
-      {!r.revokedAt && noticed && (
+      {!r.offAt && noticed && (
         <List>
           <Row
-            title="Make it your rule"
+            title="Make it your boundary"
             about="Alpha keeps to it from now on, as if you had said it."
             actions={
-              <Button size="sm" onClick={() => act(() => api.post(`/api/rules/${r.id}/approve`))}>
+              <Button size="sm" disabled={busy} onClick={() => turn('approve')}>
                 Approve
               </Button>
             }
           />
           <Row
             title="Dismiss it"
-            about="Alpha stops following it; it stays listed as history."
+            about="Alpha stops following it; it stays listed."
             actions={
-              <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => turn('off')}>
                 Dismiss
               </Button>
             }
           />
         </List>
       )}
-      {!r.revokedAt && !noticed && (
+      {!r.offAt && !noticed && (
         <List>
           <Row
-            title="Revoke it"
-            about={
-              r.side === 'deny' ? 'Alpha may do this again.' : 'Alpha asks you again each time.'
-            }
+            title="Switch it off"
+            about={`${OFF[r.side]} It stays listed, to switch on again.`}
             actions={
-              <Button size="sm" variant="danger" onClick={() => setAsking(true)}>
-                Revoke
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => turn('off')}>
+                Switch off
               </Button>
             }
           />
         </List>
       )}
-      <Confirm
-        open={asking}
-        title={noticed ? 'Dismiss this?' : 'Revoke this rule?'}
-        yes={noticed ? 'Dismiss it' : 'Revoke it'}
-        busy={busy}
-        onClose={() => setAsking(false)}
-        done={{ words: noticed ? 'Dismissed.' : 'The rule is revoked.' }}
-        onYes={() =>
-          act(() => api.post(`/api/rules/${r.id}/revoke`)).then((ok) => {
-            setAsking(false)
-            return ok
-          })
-        }
-      >
-        “{r.words}” {noticed ? 'Alpha stops following it.' : 'stops holding.'}
-      </Confirm>
+      {r.offAt && (
+        <List>
+          <Row
+            title="Switch it on"
+            about="It holds again from now on."
+            actions={
+              <Button size="sm" disabled={busy} onClick={() => turn('on')}>
+                Switch on
+              </Button>
+            }
+          />
+        </List>
+      )}
       <Refusal words={problem} />
     </Page>
   )

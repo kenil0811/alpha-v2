@@ -1,6 +1,11 @@
 // Waiting for the person's turn to end: true once the engine says this person's turn is idle,
-// false when a journey's step has waited its full time.
+// false when a journey's step has waited its full time; and for a schedule's Run now.
+import { config } from '../config.ts'
 import type { Engine } from '../engine/engine.ts'
+import type { ScheduleRunner } from '../modules/runs/index.ts'
+import { agentSchedules, schedules } from '../modules/schedules.ts'
+import { CHIEF } from '../world/agents/index.ts'
+import type { User, World } from '../world/world.ts'
 
 export function idleOf(engine: Engine, user: string, limit: number): () => Promise<boolean> {
   return () =>
@@ -18,4 +23,46 @@ export function idleOf(engine: Engine, user: string, limit: number): () => Promi
       }
       engine.events.on('event', on)
     })
+}
+
+// A task an agent was given ends: done, waiting on the person, or dropped, with what the agent
+// said last; not ended when it waited the step's full minutes.
+export async function taskEnds(
+  world: World,
+  id: string,
+  minutes: number,
+): Promise<{ ended: boolean; said: string }> {
+  const until = Date.now() + minutes * 60_000
+  while (Date.now() < until) {
+    const t = world.tasks.get(id)
+    if (!t || (t.state !== 'todo' && t.state !== 'doing')) {
+      const line = world.lines({ turnPrefix: `task:${id}:`, kinds: ['replied'], limit: 400 }).at(-1)
+      return { ended: true, said: line?.words ?? 'nothing' }
+    }
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  return { ended: false, said: '' }
+}
+
+// Run now on an agent's schedule: its own routines, then the modules' schedules that wake it. A
+// schedule that woke the agent ends the step when the task it gave has ended. What it did, in words.
+export async function runNow(
+  world: World,
+  runner: ScheduleRunner,
+  user: User,
+  n: { agent: string; name?: string | undefined },
+  i: number,
+): Promise<string> {
+  const agent = world.agents.byName(n.agent)?.id ?? CHIEF
+  const s = [
+    ...agentSchedules(world, agent),
+    ...schedules(world).filter((x) => x.module && x.agent === agent),
+  ].find((x) => !n.name || x.name === n.name)
+  if (!s) throw new Error(`Step ${i + 1}: ${n.agent} has no schedule ${n.name ?? ''}.`)
+  const out = await runner.runSchedule(s, { user: user.id, turn: null }, {}, { asked: true })
+  const what = `Pressed Run now on ${s.name}: ${out.words}`
+  const task = (out.result as { task?: string } | null)?.task
+  if (!task) return what
+  const end = await taskEnds(world, task, config.limits().journey_step_minutes)
+  return end.ended ? `${what} ${n.agent} said: “${end.said}”` : `${what}: **its task did not end.**`
 }

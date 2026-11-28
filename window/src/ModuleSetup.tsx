@@ -21,6 +21,7 @@ import { originWords, when } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
 import { TableTab } from './TableTab.tsx'
 import { KINDS } from './table/KindPicker.tsx'
+import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
@@ -29,6 +30,7 @@ import { Select } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Part } from './ui/part.tsx'
 import { Pill } from './ui/pill.tsx'
+import { SIDE_WORDS } from './ui/sides.ts'
 import { Switch } from './ui/switch.tsx'
 import { updatedWords } from './ui/update-now.tsx'
 import { Words } from './ui/words.tsx'
@@ -419,16 +421,19 @@ function Files({ m }: { m: ModuleView }) {
   )
 }
 
-// The rules that hold in this module, each opening its page; New rule starts the sentence with
-// Alpha, for this module, as Settings › Rules does.
+// Every boundary of this module, switched on or off, each opening its page and with its switch on
+// its row; New rule starts the sentence with Alpha, for this module, as Settings › Rules does.
 function Rules({ m }: { m: ModuleView }) {
   const [rules, setRules] = useState<RuleView[]>([])
+  const [version, setVersion] = useState(0)
+  const { busy, problem, act } = useAct(() => setVersion((v) => v + 1))
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version reloads the list after a switch
   useEffect(() => {
     api.get<RuleView[]>(`/api/rules?module=${encodeURIComponent(m.id)}`).then(
-      (all) => setRules(all.filter((r) => r.module === m.id && !r.revokedAt)),
+      (all) => setRules(all.filter((r) => r.module === m.id)),
       () => setRules([]),
     )
-  }, [m])
+  }, [m, version])
   return (
     <Part
       title="Rules"
@@ -440,18 +445,32 @@ function Rules({ m }: { m: ModuleView }) {
         </Button>
       }
     >
+      <Refusal words={problem} />
       {rules.length > 0 && (
         <List>
           {rules.map((r) => (
             <Row
               key={r.id}
-              className="relative hover:bg-canvas"
+              wrap
+              className={cn(r.offAt && 'opacity-60')}
               title={
-                <a href={`#/rule/${r.id}`} className="after:absolute after:inset-0">
+                <a href={`#/rule/${r.id}`} className="font-normal hover:underline">
                   {r.words}
                 </a>
               }
-              sub={`${r.side === 'deny' ? 'Never' : 'May'} · used ${r.uses} time${r.uses === 1 ? '' : 's'}`}
+              sub={`${r.kind === 'inferred' ? 'Alpha noticed' : SIDE_WORDS[r.side]} · ${
+                r.offAt
+                  ? `${r.kind === 'inferred' ? 'dismissed' : 'switched off'} ${dayWords(r.offAt)}`
+                  : `used ${r.uses} time${r.uses === 1 ? '' : 's'}`
+              }`}
+              actions={
+                <Switch
+                  checked={!r.offAt}
+                  disabled={busy}
+                  label={r.offAt ? 'Switch on' : 'Switch off'}
+                  onChange={(on) => act(() => api.post(`/api/rules/${r.id}/${on ? 'on' : 'off'}`))}
+                />
+              }
             />
           ))}
         </List>

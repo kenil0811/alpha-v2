@@ -320,6 +320,23 @@ export class Cards {
     })
   }
 
+  // A yes used on a call the tool then refused: nothing was done, so the yes stands for the next try.
+  keepYes(id: string): void {
+    const r = one<CardRow>(this.db, "SELECT * FROM cards WHERE id = ? AND state = 'yes'", id)
+    if (!r?.used_at) return
+    run(this.db, 'UPDATE cards SET used_at = NULL WHERE id = ?', id)
+    append(this.db, {
+      actor: { kind: 'system' },
+      kind: 'card_kept',
+      words: `That step did not work, so your yes on “${r.words}” still stands.`,
+      data: { card: r.id },
+      user: r.user_id,
+      turn: r.turn_id,
+      module: r.module_id,
+      card: r.id,
+    })
+  }
+
   // A card found by parts of its call, not the whole of it: the browser's acting cards are for an
   // agent, a site and a piece of work, whatever the step that first asked.
   private byParts(tool: string, parts: Record<string, string>, where: string): CardRow[] {

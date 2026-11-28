@@ -1,5 +1,6 @@
 import { type ExtractSpec, FIRM } from '@alpha/connector-sdk'
 import { type Ask, inReadingOrder, type ReadSpec, readInto } from '../../files/reading.ts'
+import { decide, factsOf, type GateInput } from '../../gates/gates.ts'
 import { dayOf, dayOfWhen } from '../../world/day.ts'
 import { all } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -93,6 +94,51 @@ export function api(
       refuse(`${label} may not read through ${connector}: its kit does not name it in uses.`)
     return name
   }
+  // the firm's boundaries hold on a script's writes as on any call (rules K1, K2): its run is on
+  // its own, in its table's module, with its schedule. A Never refuses the write; an Ask first puts
+  // it on a card, and the run goes again on the person's yes.
+  const bounded = (t: Table, keys: string[]): void => {
+    const fields = [
+      ...new Set(
+        keys.flatMap((k) => {
+          try {
+            return [findField(t, k, true)]
+          } catch {
+            return []
+          }
+        }),
+      ),
+    ]
+    const preview = `Let ${label} change ${fields.length ? fields.map((f) => f.name).join(', ') : 'rows'} in ${t.name}?`
+    const input: GateInput = {
+      call: {
+        tool: 'script_write',
+        input: { script: label, table: t.id, fields: fields.map((f) => f.id).sort() },
+      },
+      effect: 'write',
+      preview,
+      restsOn: [`a run of ${label}`],
+      actor,
+      user: who.user,
+      turn: who.turn,
+      module: t.module.id,
+      table: t.id,
+      fields: fields.map((f) => f.id),
+      schedule: scheduleId,
+      onItsOwn: true,
+      run: runId,
+    }
+    // only the person's own Never and Ask first: what Alpha noticed never holds up a run
+    const lines = runner.world.rules.judge(factsOf(input))
+    if (!lines.never && !lines.ask) return
+    const verdict = decide(runner.world, input)
+    if (!verdict.pass)
+      refuse(
+        verdict.card
+          ? `${preview.replace(/\?$/, '')}: your boundary asks first, so it waits for your yes on a card.`
+          : verdict.reason,
+      )
+  }
   const affecting = (call: string): void => {
     if (walls?.effects && !walls.effects.has(call))
       refuse(
@@ -144,6 +190,10 @@ export function api(
           throw new Refused(
             `A row's url is the page it was read from, a web link; ${String(i.url)} is not one.`,
           )
+      bounded(
+        t,
+        items.flatMap((i) => Object.keys(i.values ?? {})),
+      )
       return runner.world.records.land(
         t.id,
         items,
@@ -320,6 +370,7 @@ export function api(
       if (Object.keys(beside).length)
         runner.world.records.keepBeside(t.id, String(p.id), beside, true)
       if (!Object.keys(values).length) return null
+      bounded(t, Object.keys(values))
       const perField = Object.fromEntries(
         Object.keys(values).map((k) => [
           k,

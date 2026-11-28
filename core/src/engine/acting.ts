@@ -19,7 +19,7 @@ import { refusedBy, WAITS } from '../gates/gates.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Card } from '../world/cards.ts'
 import type { Actor } from '../world/journal.ts'
-import type { Covered } from '../world/rules.ts'
+import { type CallFacts, type Covered, callFacts } from '../world/rules.ts'
 import { taskOfTurn } from '../world/tasks/types.ts'
 import type { User, World } from '../world/world.ts'
 import type { TurnContext } from './tools/common.ts'
@@ -148,7 +148,7 @@ export const coveredBy = (agent: string, site: string, user: string): Covered =>
 export const sentence = (world: World, agent: string, site: string) =>
   `${agentName(world, agent)} may act on ${site} as you without asking`
 
-// A browse step put to the person: free steps pass; a deny rule on the site refuses; an Always or
+// A browse step put to the person: free steps pass; a Never on the site refuses; an Always or
 // a yes that holds for this agent, site and work lets acting through; otherwise a card, with the
 // page's picture and the step.
 export async function judgeStep(
@@ -158,6 +158,8 @@ export async function judgeStep(
   user: User,
   actor: Actor,
   input: Record<string, unknown>,
+  // where the step stands for the boundaries: its modules, its schedule, whether on its own
+  standing: Partial<Pick<CallFacts, 'modules' | 'schedule' | 'onItsOwn'>> = {},
 ): Promise<{ allow: true; card?: Card } | { allow: false; reason: string }> {
   const tab = tabOf(cur)
   // the person has taken the page over: nothing of the agent's reaches it until they hand it back
@@ -169,20 +171,21 @@ export async function judgeStep(
   const name = agentName(world, agent)
   const work = workOf(cur)
   const ctx = { actor, user: user.id, turn: cur.turn }
-  const deny = world.rules.judge({
-    effect: 'outward',
-    tool: 'browse',
-    to: [],
-    site: step.host,
-    table: null,
-    module: null,
-    schedule: null,
-    own: false,
-  }).deny
+  const deny = world.rules.judge(
+    callFacts({
+      effect: 'outward',
+      tool: 'browse',
+      site: step.host,
+      agent,
+      user: user.id,
+      modules: cur.from ? [cur.from.id] : [],
+      ...standing,
+    }),
+  ).never
   if (deny) {
     world.rules.used(
       deny,
-      `Refused: ${step.words} on ${step.host}. Your rule: ${deny.words}`,
+      `Refused: ${step.words} on ${step.host}. Your boundary: ${deny.words}`,
       ctx,
       true,
     )

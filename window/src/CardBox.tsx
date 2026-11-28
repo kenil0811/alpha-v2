@@ -68,6 +68,8 @@ export const GATE: Record<string, string> = {
   leaves_world: 'Goes outside Alpha',
   deletes_own: 'Deletes your entries',
   sign_in: 'Sign-in',
+  asks_first: 'Ask first',
+  noticed: 'Alpha noticed',
   filing: 'A file from your mail',
   match: 'Maybe the same',
   rows: 'For you to decide',

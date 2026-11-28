@@ -167,11 +167,13 @@ describe('acting asks once for an agent, a site and a piece of work', () => {
     expect(waiting()).toHaveLength(0)
   })
 
-  it('a deny rule on the site refuses, with no card', async () => {
+  it('a Never on the site refuses, with no card', async () => {
     world.rules.save(
       {
-        side: 'deny',
+        side: 'never',
         module: null,
+        agent: null,
+        user: null,
         schedule: null,
         covers: { does: ['reach'], sites: ['drive.example.com'] },
         said: null,
@@ -180,7 +182,7 @@ describe('acting asks once for an agent, a site and a piece of work', () => {
     )
     const d = await type(turn('t1'))
     expect(d.allow).toBe(false)
-    expect(d.allow === false && d.reason).toMatch(/Refused by the person's rule/)
+    expect(d.allow === false && d.reason).toMatch(/Refused by the person's boundary/)
     expect(waiting()).toHaveLength(0)
   })
 })

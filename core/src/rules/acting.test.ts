@@ -135,11 +135,13 @@ rule(
           return w.world.rules.list().length === 0
         }
       },
-      'a deny rule on the site refuses with no card': async (w) => {
+      'a Never on the site refuses with no card': async (w) => {
         w.world.rules.save(
           {
-            side: 'deny',
+            side: 'never',
             module: null,
+            agent: null,
+            user: null,
             schedule: null,
             covers: { does: ['reach'], sites: ['drive.example'] },
             said: null,

@@ -7,6 +7,7 @@ import { parse, stringify } from 'yaml'
 import { decide, refusedBy } from '../../gates/gates.ts'
 import { one, run } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
+import { callFacts } from '../../world/rules.ts'
 import type { WriteCtx } from '../../world/shape/types.ts'
 import type { World } from '../../world/world.ts'
 import type { ScheduleRunner } from './runner.ts'
@@ -14,7 +15,7 @@ import type { RunFor, RunPlace } from './types.ts'
 
 // Whether the firm asks before an agent or a script opens a site it was not shown and has not
 // listed: off unless the owner turns it on in Settings › Rules, since a card for every new
-// site is too much asking. Off, every site opens, and a deny rule still closes one.
+// site is too much asking. Off, every site opens, and a Never still closes one.
 const ASK = 'ask_before_sites'
 export const asksBeforeSites = (world: World) =>
   one<{ value: string }>(world.db, 'SELECT value FROM meta WHERE key = ?', ASK)?.value === '1'
@@ -81,28 +82,27 @@ export function reach(
   } catch {
     throw new Refused(`That is not a link: ${url}`)
   }
-  // the schedule whose run it is, by name: a rule may be its own
+  // the schedule whose run it is: a boundary may be its own; a script's run is on its own
   const schedule =
-    one<{ name: string }>(
+    one<{ schedule_id: string | null }>(
       runner.world.db,
-      'SELECT a.name FROM runs r JOIN schedules a ON a.id = r.schedule_id WHERE r.id = ?',
+      'SELECT schedule_id FROM runs WHERE id = ?',
       runId,
-    )?.name ?? null
-  // a deny rule closes a site even on the module's list
-  const denied = runner.world.rules.judge({
-    effect: 'outward',
-    tool: 'network',
-    to: [],
-    site: host,
-    table: null,
-    module: module.id,
+    )?.schedule_id ?? null
+  const standing = {
+    modules: module.id ? [module.id] : [],
     schedule,
-    own: false,
-  }).deny
+    user: who.user,
+    onItsOwn: true,
+  }
+  // a Never closes a site even on the module's list
+  const denied = runner.world.rules.judge(
+    callFacts({ effect: 'outward', tool: 'network', site: host, ...standing }),
+  ).never
   if (denied) {
     runner.world.rules.used(
       denied,
-      `Refused: ${module.name} reading ${host}. Your rule: ${denied.words}`,
+      `Refused: ${module.name} reading ${host}. Your boundary: ${denied.words}`,
       {
         actor: { kind: 'schedule', id: schedule ?? runId },
         user: who.user,
@@ -123,10 +123,9 @@ export function reach(
     detail: `${module.name}'s readers would open pages on ${host} at a person's pace, keeping to its robots rules.`,
     cannotUndo: 'What a reader asks a site for leaves your world.',
     actor: { kind: 'schedule', id: runId },
-    user: who.user,
     turn: who.turn,
     module: module.id,
-    schedule,
+    ...standing,
     run: runId,
   })
   if (!verdict.pass)

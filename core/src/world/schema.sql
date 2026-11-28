@@ -316,25 +316,29 @@ CREATE TABLE cards (
 CREATE INDEX cards_state ON cards (state, created_at);
 CREATE INDEX cards_call ON cards (call_key, state);
 
--- What Alpha may and may not do: approved by the person, or noticed and awaiting them.
+-- The firm's boundaries: what Alpha never does, asks before, or may do without asking; approved by
+-- the person, or noticed and awaiting them. Each holds for everyone, or only where it names: a
+-- module, an agent, one person's asks, one schedule (by its id); switched off, it is kept.
 CREATE TABLE rules (
   id TEXT PRIMARY KEY,
   words TEXT NOT NULL,
   said TEXT,
-  side TEXT NOT NULL CHECK (side IN ('allow', 'deny')),
+  side TEXT NOT NULL CHECK (side IN ('never', 'ask', 'may')),
   kind TEXT NOT NULL CHECK (kind IN ('approved', 'inferred')),
   module_id TEXT,
-  schedule TEXT,
+  agent TEXT,
+  user_id TEXT,
+  schedule_id TEXT,
   covers TEXT NOT NULL,
   source TEXT NOT NULL DEFAULT '{}',
   made_by TEXT NOT NULL,
   made_at TEXT NOT NULL,
   uses INTEGER NOT NULL DEFAULT 0,
   last_used_at TEXT,
-  revoked_at TEXT,
-  revoked_by TEXT
+  off_at TEXT,
+  off_by TEXT
 );
-CREATE INDEX rules_live ON rules (revoked_at, side);
+CREATE INDEX rules_on ON rules (off_at, side);
 
 -- ---- The model ----
 

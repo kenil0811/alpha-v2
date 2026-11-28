@@ -30,9 +30,8 @@ import { stillReading } from '../files/documents.ts'
 import { DRAFT, Drafts } from '../modules/drafts.ts'
 import { REVIEW } from '../modules/reviews.ts'
 import { ScheduleRunner } from '../modules/runs/index.ts'
-import { agentSchedules, schedules } from '../modules/schedules.ts'
+import { schedules } from '../modules/schedules.ts'
 import { switchOn } from '../plugins/plugins.ts'
-import { CHIEF } from '../world/agents/index.ts'
 import { verify } from '../world/audit.ts'
 import { Refused } from '../world/kinds.ts'
 import { MAINTAINED_SHAPE } from '../world/maintained.ts'
@@ -43,7 +42,7 @@ import { bridgeStep } from './bridge-step.ts'
 import { judge } from './checks.ts'
 import { fillSite, fixturesFor } from './fixtures.ts'
 import { AS_WINDOW, pagesFor } from './headers.ts'
-import { idleOf } from './idle.ts'
+import { idleOf, runNow } from './idle.ts'
 import { interviewCheck } from './interview-checks.ts'
 import { Journey } from './journey.ts'
 import { kitStep } from './kit-step.ts'
@@ -387,12 +386,7 @@ export async function runOne(
       passed &&= took.ok
       what = took.what
     } else if (step.run_now) {
-      const n = step.run_now
-      const agent = world.agents.byName(n.agent)?.id ?? CHIEF
-      const s = agentSchedules(world, agent).find((x) => !n.name || x.name === n.name)
-      if (!s) throw new Error(`Step ${i + 1}: ${n.agent} has no schedule ${n.name ?? ''}.`)
-      const out = await runner.runSchedule(s, { user: user.id, turn: null }, {}, { asked: true })
-      what = `Pressed Run now on ${s.name}: ${out.words}`
+      what = await runNow(world, runner, user, step.run_now, i)
     } else if (step.bridge) {
       const out = await bridgeStep(
         step.bridge,

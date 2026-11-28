@@ -11,7 +11,7 @@ export const cardWords = (card: Card): string =>
     : card.kind !== 'permission'
       ? `The person answered your question “${card.words}”: ${card.answer}`
       : card.state === 'yes'
-        ? `The person said yes on the card: “${card.words}”. Go ahead with it now.`
+        ? `The person said yes on the card (${card.id}): “${card.words}”. Go ahead with it now, the same call; a value they asked for rests on this card (stated, source.card ${card.id}).`
         : `The person said no on the card: “${card.words}”. Leave it.`
 
 export const carryingOn = (card: Card): string =>

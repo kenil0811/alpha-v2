@@ -295,7 +295,7 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
       run(world.db, 'UPDATE runs SET schedule_id = NULL WHERE schedule_id = ?', a.id)
       run(world.db, 'DELETE FROM schedules WHERE id = ?', a.id)
       // its rules go with it; the journal keeps them
-      world.rules.removeScoped({ schedule: a.name }, { actor: { kind: 'system' } })
+      world.rules.removeScoped({ schedule: a }, { actor: { kind: 'system' } })
     }
   return kept.size
 }

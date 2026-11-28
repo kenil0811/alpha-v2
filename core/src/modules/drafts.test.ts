@@ -122,7 +122,7 @@ describe('a schedule’s drafts', () => {
     expect(world.lines({ kinds: ['told'] }).at(-1)?.words).toBe(
       'Outreach: Sent the quote request for Garage to sam@builders.example (your standing permission).',
     )
-    world.rules.revoke(p?.id as string, { actor: { kind: 'person', id: s.owner.id } })
+    world.rules.switch(p?.id as string, false, { actor: { kind: 'person', id: s.owner.id } })
     const after = await s.drafts.propose(s.draft(0), null)
     expect(after.sent).toBe(false)
     expect(s.drafts.view(world.cards.get(after.card as string) as never)?.always).toBeNull()

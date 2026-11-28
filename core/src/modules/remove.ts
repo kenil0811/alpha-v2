@@ -42,6 +42,7 @@ export async function deleteModule(
       for (const a of schedules(world, m.id)) {
         run(world.db, 'UPDATE runs SET schedule_id = NULL WHERE schedule_id = ?', a.id)
         run(world.db, 'DELETE FROM schedules WHERE id = ?', a.id)
+        world.rules.removeScoped({ schedule: a }, ctx)
       }
       for (const c of all<{ id: string }>(
         world.db,

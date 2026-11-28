@@ -248,8 +248,10 @@ export function removeAgent(world: World, id: string, ctx: WriteCtx): void {
   for (const s of agentSchedules(world, id)) {
     run(world.db, 'UPDATE runs SET schedule_id = NULL WHERE schedule_id = ?', s.id)
     run(world.db, 'DELETE FROM schedules WHERE id = ?', s.id)
-    world.rules.removeScoped({ schedule: s.name }, { actor: ctx.actor })
+    world.rules.removeScoped({ schedule: { id: s.id, name: s.name } }, { actor: ctx.actor })
   }
+  // its own boundaries go with it; the journal keeps them
+  world.rules.removeScoped({ agent: id }, { actor: ctx.actor })
   // one that shipped stays deleted: its source does not bring it back
   markGone(world, agent)
   forgetMarks(world, id)

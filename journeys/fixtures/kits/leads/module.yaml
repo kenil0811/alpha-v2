@@ -1,0 +1,17 @@
+# A made-up kit for the boundary journeys (rules build step 1): a module whose schedule wakes its
+# agent to look at new leads. Never a client's.
+name: Leads
+version: 0.1.0
+api: 3
+business_case:
+  for: A buyer of small businesses.
+  keeps: The firms that may be for sale, and how interested the buyer is in each.
+  decides: Which firms to follow up.
+tables:
+  - name: Leads
+    about: One firm that may be for sale.
+    fields:
+      - { name: Name, kind: text, about: The firm's name. }
+      - { name: Contact, kind: email, about: Who to write to about the firm. }
+      - { name: Interest, kind: choice, choices: [New, Interested, Passed], default: New, about: How interested the buyer is. }
+      - { name: Note, kind: text, about: What is known about the firm. }

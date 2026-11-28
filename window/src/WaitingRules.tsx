@@ -1,9 +1,9 @@
-// Rules waiting on their Save card: a group in Settings › Rules, each rule as it would hold,
+// Boundaries waiting on their Save card: a group in Settings › Rules, each as it would hold,
 // with the tick and the cross (Approve and Decline).
 // Both answer the card itself, by its yes and no as their words, so the rule, its journal line
 // and its Always count come out as on the card. Nothing waiting: nothing shows.
 import type { WaitingRuleView } from '@alpha/core/api'
-import { Ban, Check } from 'lucide-react'
+import { Ban, Check, Hand } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { dayWords } from './time.ts'
@@ -43,8 +43,10 @@ export function WaitingRules({
           <Row
             key={r.card}
             lead={
-              r.side === 'allow' ? (
+              r.side === 'may' ? (
                 <Check className="size-3.5 shrink-0 text-good" />
+              ) : r.side === 'ask' ? (
+                <Hand className="size-3.5 shrink-0 text-warn" />
               ) : (
                 <Ban className="size-3.5 shrink-0 text-bad" />
               )

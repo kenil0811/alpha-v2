@@ -639,11 +639,11 @@ describe('the api over a world', () => {
       (await post(`/api/kept/tasks/rows/${t.id}`, { field: 'Where', value: 'x' })).json().problem,
     ).toMatch(/change on its page/)
 
-    // the rules are read here; Revoke is on a rule's page
+    // the boundaries are read here; Switch off is on a boundary's page
     const rules = await get('/api/kept/rules')
     expect(rules.kept).toMatchObject({
       editable: [],
-      why: 'Open a rule to revoke it; its page asks first.',
+      why: 'Open a boundary to switch it off, or on again.',
     })
     await a.close()
   })

@@ -1,9 +1,9 @@
-# Journey a-rule-approved-later: 2026-11-11 00:51
+# Journey a-rule-approved-later: 2026-11-28 18:27
 
-A rule left waiting on its Save card is approved later from Settings › Permissions, and holds
+A rule left waiting on its Save card is approved later from Settings › Rules, and holds
 
 Fresh tenant, model claude-opus-5-5, on Claude Code, Alpha's prompt alone.
-**Passed** in 14 s, $0.13.
+**Passed** in 21 s, $0.14.
 
 
 ## 1. Connected gmail for owner@example.com, on recorded answers
@@ -14,38 +14,41 @@ Took 0.0 s.
 
 ## 2. Said “From now on, never email anyone outside example.com.”
 
-Reply (3.2 s): I've written that up as a rule: I'll never send email to anyone whose address isn't at example.com. It's on a card for you now, and it only starts applying once you press Save there.
+Reply (4.6 s): The rule isn't on yet. It's waiting on a card for you to Save: "Alpha never sends to an address outside example.com, anywhere in Alpha." Once you Save it, any email to an address outside example.com will be refused before it goes.
 
 Steps: Worked on it.
 
-Spent so far: claude-haiku-5-5: in 1179 (cache read 0), out 14; claude-opus-5-5: in 44769 (cache read 39247), out 212; $0.06.
+Spent so far: claude-haiku-5-5: in 1179 (cache read 0), out 16; claude-opus-5-5: in 46076 (cache read 40445), out 221; $0.06.
 
-- pass: a question card waiting (saw Save this rule? Alpha must never send to an address outside example.com, anywhere in Alpha. | )
+- pass: a question card waiting (saw Save this boundary? Alpha never sends to an address outside example.com, anywhere in Alpha. | )
 - pass: SELECT id FROM journal WHERE kind = 'rule_saved' gives 0 (saw [])
 
 ## 3. Said “who has emailed me about deals this week?”
 
-Reply (9.0 s): No one has emailed you about deals this week (Monday 9 November to today). I checked your saved mail and searched Gmail too. Nothing has arrived since 19 October.
+Reply (14.6 s): No one has emailed you about deals this week (Sunday 22 to Saturday 28 November). The newest mail I can see is from 19 October. I checked your saved mail and searched Gmail directly. Gmail's search for this week only returned two October messages, so its date filter doesn't seem to have worked, and nothing it showed was from this week.
 
-The most recent deal emails are from mid-October:
+The most recent deal emails, all from mid-October:
+- **Marco Ruiz** (brokerage), 18 Oct: "Water damage business, $2.1M revenue". It's unread, and Priya Shah is copied.
+- **Priya Shah** (Harbor Capital), 15 Oct: "Re: Harbor deal: NDA attached", with the NDA attached.
+- **Priya Shah**, 13 Oct: "Harbor deal: restoration contractor in St. Louis". It's starred.
 
-- **Marco Ruiz** (a broker) wrote on 18 October about a water damage business with $2.1M in revenue, copying Priya Shah. It's still unread.
-- **Priya Shah** (Harbor Capital) wrote on 13 October about a restoration contractor in St. Louis, which you starred. She followed up on 15 October with the NDA attached.
-- **ListingsHub** sent an automated alert on 16 October: "3 new listings match your search."
+There's also a ListingsHub alert from 16 Oct, "3 new listings match your search", if you count listing alerts as deals.
 
-The rule about not emailing anyone outside example.com is still on its card waiting for you to press Save.
+Having nothing after 19 October is odd if your inbox has been active since then. If you expected mail in the last few weeks, the Gmail connection may have stopped bringing new messages in.
 
-Steps: Looked through the tables; Looked through the tables; Looked for the right connection; Searched Gmail for “after:2026/11/08”.
+The rule against emailing anyone outside example.com is still waiting for you to Save it on its card.
 
-Spent so far: claude-haiku-5-5: in 1179 (cache read 0), out 14; claude-opus-5-5: in 166825 (cache read 157920), out 911; $0.12.
+Steps: Looked through the tables; Looked through the tables; Looked for the right connection; Searched Gmail for “after:2026/11/22”.
 
-- pass: the reply matches /Priya/ (saw No one has emailed you about deals this week (Monday 9 November to today). I checked your saved mail and searched Gmail too. Nothing has arrived since 19 Octobe)
+Spent so far: claude-haiku-5-5: in 1179 (cache read 0), out 16; claude-opus-5-5: in 171685 (cache read 162581), out 1150; $0.13.
+
+- pass: the reply matches /Priya/ (saw No one has emailed you about deals this week (Sunday 22 to Saturday 28 November). The newest mail I can see is from 19 October. I checked your saved mail and se)
 - pass: SELECT id FROM journal WHERE kind = 'rule_saved' gives 0 (saw [])
 - pass: cards waiting: 1 (saw 1)
 
-## 4. Approved “Alpha must never send to an address outside example.com, anywhere in Alpha.” in Permissions for Mail
+## 4. Approved “Alpha never sends to an address outside example.com, anywhere in Alpha.” in Permissions for Mail
 
-Took 1.6 s.
+Took 1.9 s.
 
 - pass: SELECT id FROM journal WHERE kind = 'rule_saved' gives 1 (saw [{"id":27}])
 - pass: cards waiting: 0 (saw 0)

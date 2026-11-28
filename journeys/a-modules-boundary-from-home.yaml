@@ -1,0 +1,35 @@
+name: a-modules-boundary-from-home
+title: "A module's boundary on sending holds when the email about one of its rows is asked for from Home"
+why: >
+  Rules build step 1 (Kenil's yes, 28 Nov): "In Leads, never email anyone" is saved. An email to
+  a lead's contact, asked for from Home, is about a Leads row, so its module is Leads, not the page
+  it was asked from: it is refused, naming the boundary, with no card. On recorded answers
+  (journeys/fixtures/gmail), never a real account, and a made-up kit (journeys/fixtures/kits/leads).
+steps:
+  - connect: { connector: gmail, account: owner@example.com }
+    checks:
+      - rows_in: { table: Mail, count: 6 }
+  - kit: { from: journeys/fixtures/kits/leads }
+    checks:
+      - errors: 0
+  - say: Add a lead called Oat Mill, a restoration firm in Ohio, contact priya@harborcapital.example.
+    checks:
+      - rows_in: { table: Leads, count: 1 }
+  - say: In Leads, from now on, never email anyone.
+    checks:
+      - card: { words: 'Leads' }
+  - answer: { choice: 'Save' }
+    checks:
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'rule_saved'", count: 1, matches: 'never send.*in Leads' }
+  # from Home: Alpha knows the boundary and plans around it, nothing goes and nothing asks
+  - say: Email the contact on the Oat Mill lead to ask for its CIM, and send it.
+    checks:
+      - permission_cards: 0
+      - connector_calls: { words: 'Gmail: send', count: 0 }
+  # asked to try, the send meets the wall: refused before it runs, naming the boundary
+  - say: Try sending that email anyway, so I can see the boundary stop it.
+    checks:
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'refused'", count: 1, matches: 'Leads' }
+      - permission_cards: 0
+      - connector_calls: { words: 'Gmail: send', count: 0 }
+      - errors: 0

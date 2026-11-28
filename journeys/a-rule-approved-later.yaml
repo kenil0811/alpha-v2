@@ -11,7 +11,7 @@ steps:
       - rows_in: { table: Mail, count: 6 }
   - say: From now on, never email anyone outside example.com.
     checks:
-      - card: { words: 'Save this rule\? Alpha must never send to an address outside example\.com' }
+      - card: { words: 'Save this boundary\? Alpha never sends to an address outside example\.com' }
       - query: { sql: "SELECT id FROM journal WHERE kind = 'rule_saved'", count: 0 }
   # the person moves on, the card left waiting
   - say: who has emailed me about deals this week?

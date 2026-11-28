@@ -8,7 +8,7 @@ import { refusedBy } from '../gates/gates.ts'
 import type { Card } from '../world/cards.ts'
 import { all, one, parse } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
-import type { Covered, Rule } from '../world/rules.ts'
+import { type Covered, callFacts, type Rule } from '../world/rules.ts'
 import type { User, World } from '../world/world.ts'
 
 export const DRAFT = 'schedule_draft'
@@ -109,7 +109,6 @@ export class Drafts {
       throw new Refused('A draft needs a subject and a body.')
     if (d.about && !this.world.records.get(d.about.row))
       throw new Refused('The row the draft is about is not there.')
-    this.denied(d, d.message, { kind: 'schedule', id: d.schedule }, run)
     // under a standing permission, an address the person has sent this kind to before goes at
     // once; a new recipient is a card of its own, saying so
     const p = this.world.rules.covering(this.covered(d))
@@ -117,7 +116,10 @@ export class Drafts {
     // the same thing to the same address, sent already (a run retried after its send):
     // never again on its own; it waits on a card saying when it went
     const went = this.wentOn(d, d.message.to)
-    if (p && !fresh && !went) {
+    const now = !!p && !fresh && !went
+    // a boundary that asks first keeps it on its card, standing permission or not
+    const { asks } = this.denied(d, d.message, { kind: 'schedule', id: d.schedule }, run, now)
+    if (p && now && !asks) {
       await this.sendNow(d, d.message, false, p, run)
       return { sent: true, card: null }
     }
@@ -217,27 +219,38 @@ export class Drafts {
     return card
   }
 
-  // A send a deny rule covers is refused, quoting the rule, and the refusal is journaled.
+  // A send a Never covers is refused, quoting it, and the refusal is journaled. A draft is in its
+  // schedule's module (rules K4), and sent on its own only under a standing permission; whether a
+  // boundary asks first, for the caller to keep it on its card.
   private denied(
     d: Draft,
     m: Message,
     actor: { kind: 'schedule' | 'person'; id: string },
     run: string | null,
-  ): void {
-    const deny = this.world.rules.judge({
-      effect: 'outward',
-      tool: d.connector ? `${d.connector}.send` : 'send',
-      to: [m.to, ...(m.cc ? [m.cc] : [])],
-      site: null,
-      table: null,
-      module: d.module,
-      schedule: d.schedule,
-      own: false,
-    }).deny
-    if (!deny) return
+    onItsOwn = false,
+  ): { asks: boolean } {
+    const lines = this.world.rules.judge(
+      callFacts({
+        effect: 'outward',
+        tool: d.connector ? `${d.connector}.send` : 'send',
+        to: [m.to, ...(m.cc ? [m.cc] : [])],
+        modules: d.module ? [d.module] : [],
+        schedule:
+          one<{ id: string }>(
+            this.world.db,
+            'SELECT id FROM schedules WHERE name = ? AND module_id IS ?',
+            d.schedule,
+            d.module,
+          )?.id ?? null,
+        user: this.owner.id,
+        onItsOwn,
+      }),
+    )
+    const deny = lines.never
+    if (!deny) return { asks: !!lines.ask }
     this.world.rules.used(
       deny,
-      `Refused: the ${d.kind}${this.aboutWords(d)} to ${m.to}. Your rule: ${deny.words}`,
+      `Refused: the ${d.kind}${this.aboutWords(d)} to ${m.to}. Your boundary: ${deny.words}`,
       { actor, user: this.owner.id, run },
       true,
     )

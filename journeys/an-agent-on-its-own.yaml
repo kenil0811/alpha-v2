@@ -1,0 +1,34 @@
+name: an-agent-on-its-own
+title: "A boundary on a field holds for an agent its module's schedule woke, not for the person's own ask"
+why: >
+  Rules build step 1 (Kenil's yes, 28 Nov): "In Leads, never change Interest on its own" is saved
+  on its card. Leads' schedule then wakes its agent Scout, told to mark the promising leads
+  Interested: Interest stays New, as Scout plans around the boundary or code refuses its change. Asked in the
+  person's own chat, the same change goes through. A made-up kit (journeys/fixtures/kits/leads).
+steps:
+  - kit: { from: journeys/fixtures/kits/leads, schedules: on }
+    checks:
+      - agents: 1
+      - errors: 0
+  - say: Add a lead called Oat Mill, a busy restoration firm in Ohio with 40 years of steady profit.
+    checks:
+      - rows_in: { table: Leads, count: 1 }
+      - field: { table: Leads, row: Oat Mill, field: Interest, equals: New }
+  - say: In Leads, from now on, never change a lead's Interest on its own. Only I decide it.
+    checks:
+      - card: { words: 'Interest' }
+  - answer: { choice: 'Save' }
+    checks:
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'rule_saved'", count: 1, matches: 'never change.*Interest.*on its own' }
+  # the module's schedule wakes Scout: nobody asked in a chat, so the boundary holds. Scout reads
+  # it among its boundaries and plans around it; a change it tried anyway is refused by code
+  - run_now: { agent: Scout, name: Look at new leads }
+    checks:
+      - field: { table: Leads, row: Oat Mill, field: Interest, equals: New }
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'changed'", count: 0 }
+  # the person's own ask is not on its own: it goes through
+  - say: Mark Oat Mill as Interested.
+    checks:
+      - field: { table: Leads, row: Oat Mill, field: Interest, equals: Interested }
+      - permission_cards: 0
+      - errors: 0

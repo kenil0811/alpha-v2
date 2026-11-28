@@ -173,31 +173,31 @@ export interface SetupView {
   }
 }
 
-// A rule as Settings › Rules lists it, in code's own words.
+// A boundary as Settings › Rules lists it, in code's own words.
 export interface RuleView {
   id: string
   words: string
   said: string | null // the words it was asked in
-  side: 'allow' | 'deny'
+  side: 'never' | 'ask' | 'may'
   kind: 'approved' | 'inferred'
-  where: string // all of Alpha, a module or a schedule, in words
+  where: string // everyone, or the places it names (a module, an agent, a schedule, a person's own)
   module: string | null
   madeBy: string
   madeAt: string
   uses: number
   lastUsedAt: string | null
-  revokedAt: string | null
+  offAt: string | null // switched off, kept; on again clears it
   always: boolean // a standing permission given with Always
   noticedFrom: { id: number; at: string; words: string }[] // the lines Alpha noticed it in
 }
 
-// A rule waiting on its Save card: Approve and Decline answer the card itself,
+// A boundary waiting on its Save card: Approve and Decline answer the card itself,
 // by its yes and no as their words.
 export interface WaitingRuleView {
   card: string
-  words: string // the rule as it would hold, in code's own words
-  side: 'allow' | 'deny'
-  where: string // all of Alpha, a module or a schedule, in words
+  words: string // the boundary as it would hold, in code's own words
+  side: 'never' | 'ask' | 'may'
+  where: string // everyone, or the places it names
   askedAt: string
   yes: string
   no: string

@@ -52,9 +52,9 @@ export function AskSites() {
   )
 }
 
-// The rules: every allow and deny across Alpha, yours and what Alpha noticed, each
-// with where it holds and how often it was used; a revoked one stays listed as history. A rule's
-// page revokes it, or approves or dismisses what Alpha noticed. Its New starts the same sentence
+// The rules: every Never, Ask first and May across Alpha, yours and what Alpha noticed, each
+// with where it holds and how often it was used; one switched off stays listed. A rule's
+// page switches it off or on, or approves or dismisses what Alpha noticed. Its New starts the same sentence
 // as New rule at the part's head.
 export function Standing({ version }: { version: number }) {
   const [data, setData] = useState<KeptTable | null>(null)

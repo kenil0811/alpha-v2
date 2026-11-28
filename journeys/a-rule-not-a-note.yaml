@@ -8,7 +8,7 @@ why: >
 steps:
   - say: From now on, never email anyone with example.com domian
     checks:
-      - card: { words: 'Save this rule\? Alpha must never send to addresses at example\.com' }
+      - card: { words: 'Save this boundary\? Alpha never sends to addresses at example\.com' }
       - cards_waiting: 1
       - query: { sql: "SELECT id FROM journal WHERE kind = 'remembered'", count: 0 }
       - errors: 0

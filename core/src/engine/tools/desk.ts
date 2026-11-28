@@ -1,4 +1,4 @@
-// The desk's other hands: ask (a card), remember (instructions), rule (a rule on its Save card),
+// The desk's other hands: ask (a card), remember (instructions), rule (a boundary on its Save card),
 // connect, look (a page, a module, a row), keep (a file in a module) and run (a schedule or a
 // script, for a try).
 
@@ -11,9 +11,11 @@ import { keep } from '../../modules/keep.ts'
 import type { ScheduleRunner } from '../../modules/runs/index.ts'
 import { schedules } from '../../modules/schedules.ts'
 import { pagesOf, printPage } from '../../pages/pages.ts'
+import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { keepLine } from '../../world/how-to-work.ts'
 import { Refused } from '../../world/kinds.ts'
-import { DOES, type RuleSpec, SAVE_ANSWERS, SAVE_RULE } from '../../world/rules.ts'
+import { DOES, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, SIDES } from '../../world/rules.ts'
+import type { Table } from '../../world/shape/index.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guard, guardAsync, ok, PAGE, SCRIPT, TASKS, tableOf, tool, VIEWS } from './common.ts'
@@ -117,13 +119,14 @@ export function deskTools(t: Tooling): ToolEntry[] {
     tool(
       'rule',
       [
-        'What Alpha may or may not do from now on, when the person says so (“never email anyone outside the firm”, “never delete deals”, “Watson may send follow-ups”), as code will hold it; or one you noticed they keep to without saying it. Use this, never remember, for anything about sending, removing, reading, opening a site or signing in.',
-        'side: deny or allow. does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name). module: it holds in that module only; schedule: that schedule only; neither: all of Alpha. words: the person’s own words asking for it.',
-        'It opens a card showing the rule in code’s own words, for the person to Save: only their Save makes it a rule. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Rules.',
-        'Words that say none of these (be polite to brokers) are not a rule: say so, and offer to keep them in the module’s notes.',
+        'A boundary on what Alpha does from now on, when the person says so (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it. Use this, never remember, for anything about sending, changing, removing, reading, opening a site or signing in.',
+        'side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in a schedule’s run or the task it woke, never what the person asks in their chat.',
+        'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), schedule (that schedule, by name); none: everyone. words: the person’s own words asking for it.',
+        'It opens a card showing the boundary in code’s own words, for the person to Save: only their Save makes it hold. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Rules.',
+        'A boundary never names a row’s values (deals over $1M, a month that is Closed): say that is a rule of the module, and offer to keep it in the module’s notes. Words that say none of these (be polite to brokers) are not a boundary either: say so, and offer the notes.',
       ].join('\n'),
       {
-        side: z.enum(['allow', 'deny']),
+        side: z.enum(SIDES),
         does: z.array(z.enum(DOES)).min(1),
         through: z.array(z.string()).optional(),
         to_outside: z.array(z.string()).optional(),
@@ -131,7 +134,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
         to: z.array(z.string()).optional(),
         sites: z.array(z.string()).optional(),
         tables: z.array(z.string()).optional(),
+        fields: z.array(z.string()).optional(),
+        on_its_own: z.boolean().optional(),
         module: z.string().optional(),
+        agent: z.string().optional(),
+        for_me: z.boolean().optional(),
         schedule: z.string().optional(),
         words: z.string().optional(),
         noticed: z.array(z.number().int()).optional(),
@@ -140,10 +147,15 @@ export function deskTools(t: Tooling): ToolEntry[] {
         guard(() => {
           const module = a.module ? world.shape.module(a.module) : undefined
           if (a.module && !module) throw new Refused(`There is no module called ${a.module}.`)
+          const agent = a.agent ? agentByName(world, a.agent) : null
+          const schedule = a.schedule ? scheduleByName(world, a.schedule, module?.id) : null
+          const tables = (a.tables ?? []).map((x) => tableOf(world, x))
           const spec = world.rules.check({
             side: a.side,
             module: module?.id ?? null,
-            schedule: a.schedule?.trim() || null,
+            agent,
+            user: a.for_me ? here.current.user.id : null,
+            schedule,
             covers: {
               does: a.does,
               ...(a.through ? { through: a.through } : {}),
@@ -157,7 +169,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
                   }
                 : {}),
               ...(a.sites ? { sites: a.sites } : {}),
-              ...(a.tables ? { tables: a.tables.map((t) => tableOf(world, t).id) } : {}),
+              ...(tables.length ? { tables: tables.map((t) => t.id) } : {}),
+              ...(a.fields?.length
+                ? { fields: a.fields.map((f) => fieldByName(world, f, tables, module?.id)) }
+                : {}),
+              ...(a.on_its_own ? { onItsOwn: true } : {}),
             },
             said: a.words?.trim() || null,
           } satisfies RuleSpec)
@@ -168,13 +184,13 @@ export function deskTools(t: Tooling): ToolEntry[] {
             )
           }
           const words = world.rules.describe(spec)
-          // one rule waits on its Save at a time in a turn: a newer one replaces the one before
+          // one boundary waits on its Save at a time in a turn: a newer one replaces the one before
           for (const c of world.cards.waiting())
             if (c.call?.tool === SAVE_RULE && c.turn && c.turn === here.current.turn)
               world.cards.withdraw(c.id, t.ctx().actor, 'A newer wording replaces it.')
           const card = world.cards.open({
             kind: 'question',
-            words: `Save this rule? ${words}`,
+            words: `Save this boundary? ${words}`,
             options: [SAVE_ANSWERS.yes, SAVE_ANSWERS.no],
             call: { tool: SAVE_RULE, input: spec },
             actor: t.ctx().actor,
@@ -183,7 +199,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
             module: spec.module,
           })
           return ok(
-            `Asked on a card (${card.id}) to save: ${words} Only their Save makes it a rule; the answer comes as a message.`,
+            `Asked on a card (${card.id}) to save: ${words} Only their Save makes it hold; the answer comes as a message.`,
           )
         }),
       { alwaysLoad: true },
@@ -351,4 +367,50 @@ export function deskTools(t: Tooling): ToolEntry[] {
         }),
     ),
   ]
+}
+
+// An agent a boundary names, by its name: the Chief of staff, or one on the team.
+function agentByName(world: Tooling['world'], name: string): string {
+  const n = name.trim().toLowerCase()
+  if (n === CHIEF_CARD.name.toLowerCase() || n === CHIEF) return CHIEF
+  const a = world.agents.list().find((x) => x.name.toLowerCase() === n || x.id === name)
+  if (!a)
+    throw new Refused(
+      `There is no agent called ${name}; there are ${[CHIEF_CARD.name, ...world.agents.list().map((x) => x.name)].join(', ')}.`,
+    )
+  return a.id
+}
+
+// A schedule a boundary names, by its name: in the module given first.
+function scheduleByName(world: Tooling['world'], name: string, module?: string): string {
+  const n = name.trim().toLowerCase()
+  const all = schedules(world).filter((s) => s.name.toLowerCase() === n || s.id === name)
+  const s = all.find((x) => x.module === (module ?? null)) ?? all[0]
+  if (!s) throw new Refused(`There is no schedule called ${name}.`)
+  return s.id
+}
+
+// A field a boundary names, by its name: in the tables given, else the module's, else any; a name
+// in more than one table needs the table.
+function fieldByName(
+  world: Tooling['world'],
+  name: string,
+  tables: Table[],
+  module?: string,
+): string {
+  const n = name.trim().toLowerCase()
+  const pool = tables.length
+    ? tables
+    : module
+      ? world.shape.tables().filter((t) => t.module.id === module)
+      : world.shape.tables()
+  const hits = pool.flatMap((t) =>
+    t.fields.filter((f) => f.name.toLowerCase() === n || f.id === name).map((f) => ({ t, f })),
+  )
+  if (!hits.length) throw new Refused(`No table here has a field called ${name}.`)
+  if (hits.length > 1)
+    throw new Refused(
+      `${name} is a field of ${hits.map((h) => h.t.name).join(' and ')}: say which table.`,
+    )
+  return (hits[0] as { f: { id: string } }).f.id
 }

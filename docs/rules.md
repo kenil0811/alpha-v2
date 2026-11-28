@@ -50,7 +50,7 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 | # | Rule | Date | Held by |
 |---|---|---|---|
 | D1 | Every table is Alpha's own or a mirror. A mirror names the system that keeps its record; a field its connector does not fill is Alpha's own | 4 Nov | test |
-| D2 | The person's value beats every machine. No reader, connector, script, schedule, revert of a machine's run, or the model on its own writes over it or clears it; the model changes it only in a turn on the person's own words | 4 Nov | test |
+| D2 | The person's value beats every machine. No reader, connector, script, schedule, revert of a machine's run, or the model on its own writes over it or clears it; the model changes it only in a turn on the person's own words, or stated on their yes to a card for that row's change (an Ask first, K3) | 4 Nov, 28 Nov | test |
 | D3 | A machine's newer value for a field the person set is kept beside theirs, with its source and time. The cell is marked ("the page now says …") and Reset puts the source's value back | 4 Nov | test |
 | D4 | A row the person removed stays removed: its item key is remembered, so a reader that meets it again leaves it out. Bring back returns it | 4 Nov | test |
 | D5 | A number, an amount or a date the model calls "stated" must be in the person's message or a card's answer; otherwise it lands as assumed | 4 Nov | test |
@@ -75,12 +75,29 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 | G1 | An agent that shipped, Alpha's own or a kit's, changes only with its source, but for a kit agent's instructions. No one changes a shipped agent's title, description, skills or schedules, or Alpha's own agent's instructions, in place: not the model, another agent, itself or a person; each refuses in words that name the source. A kit agent's instructions the person changes, or the Chief of staff on their word (a proposal from the window, or asked in the chat; Undo too), never an agent; from that change they are the firm's, the kit's as they stood kept beside them | 11 Nov, 25 Nov | test |
 | G2 | An update never touches an agent's memories, conversations, the files it kept itself, instructions the firm changed (the kit's new ones go beside them, and its line says so) or the model the person picked, and a shipped agent the firm deleted stays deleted | 11 Nov, 25 Nov | test |
 
+## Boundaries the firm keeps
+
+A boundary is a line the person saves on its card: Never (refused before it runs), Ask first (a
+card first) or May (no card where a gate would ask), for everyone or only where it names a place: a
+module, an agent, one person's asks, one schedule. It covers what Alpha does, through what, to whom,
+which sites, tables and fields, and whether on its own; it never names a row's values. Switched off,
+it is kept, and switched on again it holds. The doors are Alpha's: its tools, a connector's call, a
+web address or a browse step, a schedule's script and a schedule's draft; the person's own edits in
+the window are theirs.
+
+| # | Rule | Date | Held by |
+|---|---|---|---|
+| K1 | Every switched-on line that covers a call holds, wherever it is set, and the most careful wins: Never beats Ask first beats May, so a May anywhere never loosens a Never or an Ask first anywhere | 28 Nov | test |
+| K2 | "On its own" holds for what a schedule's run does: its script, the task it woke and any task that one handed on. It never holds for the person's own asks: their chat, or their own words in that task's thread | 28 Nov | test |
+| K3 | Ask first puts a card in the boundary's words before the call, even where no gate would ask, and the person's yes lets that one call through; it never holds up a plain read. A schedule's script that meets it waits on the card, and its run goes again on the yes | 28 Nov | test |
+| K4 | A call's module, for the boundaries, is its row's or table's (for a send, the rows holding its recipients' addresses), then its schedule's, then its draft's, then the modules the turn read or wrote in, and only then the page it was asked from, so a module's Never holds on what is about its rows wherever it is asked | 28 Nov | test |
+
 ## What leaves
 
 | # | Rule | Date | Held by |
 |---|---|---|---|
-| L1 | Agents and their scripts open any website with no card, through every way out (WebFetch, look, the shell, a script), and a deny rule closes a site. Where the owner turns on asking before new sites, an address opens with no card only when it was shown in the conversation (the person's message, or a page, a search or a connector's read, never something the agent wrote itself) or its site is on the agent's list or named by the person; any other goes to the leaves-your-world gate, and a yes puts the site on the agent's list for good | 11 Nov | test |
-| L2 | A browse step that puts something into a site asks first: typing, choosing, a key that types, Enter where text goes or in a form, and a button that sends to other people (Share, Publish, Post). It asks once for the agent, the site and the piece of work (the task, or the person's one request), and the yes holds for that work within its hours; three such yeses in a row offer Always, which is one agent's on one site and the person's own. A step whose button or dialog cannot be taken back (pay, buy, order, transfer, send, sign, delete for good) asks every time, under a yes and under Always. Reading, moving around and every other click ask nothing; a deny rule on the site refuses with no card. Code decides which a step is before it runs, from the action and the element; the words are `core/config/words.yaml` | 13 Nov | test |
+| L1 | Agents and their scripts open any website with no card, through every way out (WebFetch, look, the shell, a script), and a Never boundary closes a site. Where the owner turns on asking before new sites, an address opens with no card only when it was shown in the conversation (the person's message, or a page, a search or a connector's read, never something the agent wrote itself) or its site is on the agent's list or named by the person; any other goes to the leaves-your-world gate, and a yes puts the site on the agent's list for good | 11 Nov | test |
+| L2 | A browse step that puts something into a site asks first: typing, choosing, a key that types, Enter where text goes or in a form, and a button that sends to other people (Share, Publish, Post). It asks once for the agent, the site and the piece of work (the task, or the person's one request), and the yes holds for that work within its hours; three such yeses in a row offer Always, which is one agent's on one site and the person's own. A step whose button or dialog cannot be taken back (pay, buy, order, transfer, send, sign, delete for good) asks every time, under a yes and under Always. Reading, moving around and every other click ask nothing; a Never boundary on the site refuses with no card. Code decides which a step is before it runs, from the action and the element; the words are `core/config/words.yaml` | 13 Nov | test |
 | L3 | A browse step opens only the profiles of the person its work is for, or the firm's: one person's sign-in to a site is never another's. Only that person may watch the page their work is on or take it over; while they have it, no step of the agent's reaches it, and the record keeps that they had it and for how long, never what they did | 13 Nov | test |
 
 ## A person's computer

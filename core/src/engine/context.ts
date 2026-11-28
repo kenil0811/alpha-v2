@@ -59,10 +59,16 @@ export function startLayer(
     if (everyone) parts.push(`For everyone:\n${everyone}`)
     if (mine) parts.push(`For this person:\n${mine}`)
   }
-  const rules = world.rules.inForce()
-  if (rules.length)
+  const lines = world.rules.inForce({ user: userId })
+  const groups = [
+    ...(lines.everyone.length ? [`For everyone:\n${bullets(lines.everyone)}`] : []),
+    ...lines.modules.map((m) => `In ${m.module}:\n${bullets(m.lines)}`),
+    ...lines.agents.map((a) => `${a.agent}'s own:\n${bullets(a.lines)}`),
+    ...(lines.mine.length ? [`This person's own:\n${bullets(lines.mine)}`] : []),
+  ]
+  if (groups.length)
     parts.push(
-      `## The person's rules\nCode holds these: a call one denies is refused before it runs, and one it allows needs no card. Plan around them; a rule changes only on the person's word (the rule tool asks, their Save makes it).\n${rules.map((r) => `- ${r}`).join('\n')}`,
+      `## Boundaries\nCode holds these on every call: a Never is refused before it runs, an Ask first waits on a card, a May needs no card; the most careful line wins wherever it is set, and a module's line holds on what is about its rows, whatever page you were asked from. "On its own" is what you do in a schedule's run or the task it woke, not what the person asks in their chat. Plan around them; a boundary changes only on the person's word (the rule tool asks, their Save makes it).\n${groups.join('\n')}`,
     )
   parts.push(...extra)
   const map = world.map()
@@ -181,8 +187,11 @@ export function tableBrief(world: World, t: Table): string {
   ].join('\n')
 }
 
-// The briefs of the tables a tool touched that the model has not been given yet this session.
+// The briefs of the tables a tool touched that the model has not been given yet this session; the
+// turn has worked in their modules.
 export function firstTouch(world: World, here: Here, tables: Table[]): string {
+  here.worked ??= new Set()
+  for (const t of tables) here.worked.add(t.module.id)
   const fresh = tables.filter((t) => !here.touched.has(t.id))
   for (const t of fresh) here.touched.add(t.id)
   return fresh.map((t) => tableBrief(world, t)).join('\n\n')
@@ -214,7 +223,7 @@ export function turnLayer(
         'removed',
         'reverted',
         'rule_saved',
-        'rule_revoked',
+        'rule_switched',
         'filed',
         'remembered',
         'card_closed',
@@ -433,3 +442,5 @@ export function lastWords(world: World, userId: string, agent: string): string {
     ? `## What they said most recently, word for word\n${said.map((l) => `- ${l.words}`).join('\n')}`
     : ''
 }
+
+const bullets = (xs: string[]) => xs.map((x) => `- ${x}`).join('\n')

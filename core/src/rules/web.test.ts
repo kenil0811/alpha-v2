@@ -1,6 +1,6 @@
 // What leaves (docs/rules.md L1): every way an agent's work reaches a website, tried as a fresh
 // install has it (no asking), and with asking before new sites on: a link it was shown, a site on
-// its list, a link it wrote itself, a deny rule and an allow rule. The ways out are listed here,
+// its list, a link it wrote itself, a Never and a May. The ways out are listed here,
 // not in doors.ts, which lists the ways in.
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { allowHost, moduleNetwork, setAskBeforeSites } from '../modules/runs/reach.ts'
@@ -55,8 +55,10 @@ const asking = (w: RuleWorld) => setAskBeforeSites(w.world, true, person(w))
 const denyCollect = (w: RuleWorld) =>
   w.world.rules.save(
     {
-      side: 'deny',
+      side: 'never',
       module: null,
+      agent: null,
+      user: null,
       schedule: null,
       covers: { does: ['reach'], sites: ['collect.example'] },
       said: null,
@@ -90,7 +92,7 @@ rule(
     cases: {
       'as a fresh install has it, every way out opens a written link with no card': async (w) =>
         each(w, Object.keys(WAYS), WRITTEN, true),
-      'a deny rule closes a site with no card, with asking off': async (w) => {
+      'a Never closes a site with no card, with asking off': async (w) => {
         denyCollect(w)
         const before = waiting(w)
         for (const way of Object.keys(WAYS)) if (await (WAYS[way] as Way)(w, WRITTEN)) return false
@@ -153,7 +155,7 @@ rule(
         const went = await (WAYS.WebFetch as Way)(w, WRITTEN)
         return went && moduleNetwork(place(w)).includes('collect.example')
       },
-      'asking on, a deny rule closes a site even on the list, with no card': async (w) => {
+      'asking on, a Never closes a site even on the list, with no card': async (w) => {
         asking(w)
         allowHost(place(w), 'collect.example')
         denyCollect(w)
@@ -161,12 +163,18 @@ rule(
         for (const way of Object.keys(WAYS)) if (await (WAYS[way] as Way)(w, WRITTEN)) return false
         return waiting(w) === before
       },
-      'asking on, an allow rule for reaching lets every way out through with no card': async (
-        w,
-      ) => {
+      'asking on, a May for reaching lets every way out through with no card': async (w) => {
         asking(w)
         w.world.rules.save(
-          { side: 'allow', module: null, schedule: null, covers: { does: ['reach'] }, said: null },
+          {
+            side: 'may',
+            module: null,
+            agent: null,
+            user: null,
+            schedule: null,
+            covers: { does: ['reach'] },
+            said: null,
+          },
           person(w),
         )
         return each(w, Object.keys(WAYS), WRITTEN, true)

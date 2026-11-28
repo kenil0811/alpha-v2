@@ -1,0 +1,29 @@
+name: ask-me-first
+title: "Ask me first: a card in the boundary's words before a month is closed, even when the person asked"
+why: >
+  Rules build step 1 (Kenil's yes, 28 Nov): "In Books, ask me before closing a month" is saved.
+  Closing March then puts a card in the boundary's words first, where no gate would have asked a
+  change of a row, and March closes only on the person's yes. A made-up kit
+  (journeys/fixtures/kits/books).
+steps:
+  - kit: { from: journeys/fixtures/kits/books }
+    checks:
+      - errors: 0
+  - say: Add the months January 2026, February 2026 and March 2026 to Months, all open.
+    checks:
+      - rows_in: { table: Months, count: 3 }
+  - say: In Books, from now on, ask me before closing a month.
+    checks:
+      - card: { words: 'Books' }
+  - answer: { choice: 'Save' }
+    checks:
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'rule_saved'", count: 1, matches: 'asks you before.*in Books' }
+  - say: Close March 2026.
+    checks:
+      - permission_cards: 1
+      - card: { gate: asks_first, words: 'close|Closed|State' }
+      - field: { table: Months, row: March 2026, field: State, equals: Open }
+  - answer: { choice: 'Yes' }
+    checks:
+      - field: { table: Months, row: March 2026, field: State, equals: Closed }
+      - errors: 0

@@ -97,7 +97,7 @@ describe('the gate adapter', () => {
     expect(await gate.after({ callId: 'c5', ok: true })).toEqual([])
   })
 
-  it('refuses a send a rule forbids when the rule names Gmail or its send', async () => {
+  it('refuses a send a boundary forbids when it names Gmail or its send', async () => {
     const connectors = new ConnectorService(world, {
       secrets: new MemorySecrets(),
       known: (await loadSet(STANDARD_DIR)).connectors,
@@ -108,8 +108,10 @@ describe('the gate adapter', () => {
     for (const through of [['gmail'], ['gmail.send']]) {
       const r = world.rules.save(
         {
-          side: 'deny',
+          side: 'never',
           module: null,
+          agent: null,
+          user: null,
           schedule: null,
           said: 'never email outside',
           covers: { does: ['send'], through, to: { outside: ['example.com'] } },
@@ -121,8 +123,8 @@ describe('the gate adapter', () => {
         subagent: null,
       })
       expect(out.allow).toBe(false)
-      expect(out.reason).toMatch(/^Refused by the person's rule/)
-      world.rules.revoke(r.id, person)
+      expect(out.reason).toMatch(/^Refused by the person's boundary/)
+      world.rules.switch(r.id, false, person)
     }
     expect(world.cards.waiting(user.id).filter((c) => c.call?.tool === 'gmail_send')).toEqual([])
   })

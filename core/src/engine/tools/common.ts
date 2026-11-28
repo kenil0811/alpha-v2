@@ -31,6 +31,9 @@ export interface Here {
   // the tables whose fields and meanings the model has been given this session: a table is
   // described on its first touch, again after compaction
   touched: Set<string>
+  // the modules this turn worked in, by the tables its tools read or wrote: where a call that
+  // touches no table is, for the boundaries (rules K4)
+  worked?: Set<string>
   // what a turn keeps only if it finishes: a turn that fails saves nothing
   afterTurn: (() => void)[]
   bus?: AgentBus | undefined // reaches the other agents' desks

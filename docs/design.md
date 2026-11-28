@@ -203,13 +203,24 @@ own entries when they did not ask, and a sign-in. A gate opens a card with a pre
 rests on and what cannot be undone. The call does not run. The person's yes lets the same call
 through once when the model makes it again, so a yes outlives a turn and a restart.
 
-**Rules** come before the gates. A rule is an allow or a deny, approved by the person or inferred
-by Alpha, covering a call in parts code can match. An approved deny refuses with no card. An
-approved allow lets a gated call through. Only the person approves a rule. Always on a card is an
-approved allow for exactly one kind of thing, offered after three unchanged yeses.
+**Boundaries** come before the gates (`docs/rules.md` K1–K4, 28 Nov). A boundary is a line on
+one of three sides: Never (refused before it runs, naming the line), Ask first (a card in its words,
+even where no gate would ask; never for a plain read) or May (no card where a gate would ask). It
+holds for everyone, or only where it names a place: a module, an agent, one person's asks, one
+schedule. It covers a call in parts code can match: what it does, through what, to whom, which
+sites, tables and fields, and whether Alpha does it on its own (a schedule's run, its script, the
+task it woke and any task that one handed on; never the person's own asks). It never names a row's
+values: that is a rule of the module. Every switched-on line covering a call is read wherever it is
+set, and the most careful wins. A call is in the module of its row or table (a send, of the rows
+holding its recipients), else its schedule's, else its draft's, else the modules its turn read or
+wrote, else the page it was asked from. A boundary is approved by the person on its Save card or
+noticed by Alpha; only the person approves one, and a line switched off is kept, to switch on
+again. Always on a card is an approved May for exactly one kind of thing, offered after three
+unchanged yeses. The model reads the lines that hold for it, grouped: everyone's, each module's,
+its own as an agent, the person's own.
 
-**The web** (`docs/rules.md` L1): agents and their scripts open any site with no card, and a deny
-rule closes one. "Ask before agents and scripts open a new website" in Permissions, off on a fresh
+**The web** (`docs/rules.md` L1): agents and their scripts open any site with no card, and a Never
+closes one. "Ask before agents and scripts open a new website" in Permissions, off on a fresh
 install, turns on the web check: an agent opens a link it was shown, or a site on its list
 (`sites.yaml` in its folder, shared with its scripts and shell) or named by the person, with no
 card, and a link it wrote itself to any other site is a card, since what is in an address reaches
