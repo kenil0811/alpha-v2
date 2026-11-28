@@ -14,6 +14,7 @@ import { Computers } from './computers.ts'
 import { Connections } from './connections.ts'
 import { all, type Db, newId, now, one, openDb, run, tx } from './db.ts'
 import { type FileOut, Files } from './files.ts'
+import { HowLines } from './how.ts'
 import {
   type Actor,
   append,
@@ -83,6 +84,7 @@ export class World {
   readonly connections: Connections
   readonly computers: Computers
   readonly rules: Rules
+  readonly how: HowLines
   readonly spend: Spend
   readonly agents: Agents
   readonly memories: Memories
@@ -113,6 +115,7 @@ export class World {
     this.connections = new Connections(db)
     this.computers = new Computers(db)
     this.rules = new Rules(db, this.shape)
+    this.how = new HowLines(db)
     this.spend = new Spend(db)
     this.agents = new Agents(db, paths.agents, () => this.offModules())
     this.memories = new Memories(db, () => config.limits().memory_characters)
@@ -164,6 +167,8 @@ export class World {
       )
     // people read again when this Alpha reads them by newer rules
     world.people.keepRules({ actor: { kind: 'system' } })
+    // How to work's two files of before, read into the lines once (step 2's plan, call 1)
+    world.how.readIn(paths.instructions, { actor: { kind: 'system' } })
     return world
   }
 

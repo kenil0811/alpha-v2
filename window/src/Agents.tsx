@@ -6,6 +6,7 @@ import { Bot, Check, MessageSquare, Plus, Trash2, X } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { AgentSchedules } from './AgentSchedules.tsx'
 import { api, wordsOf } from './api.ts'
+import { Boundaries } from './Boundaries.tsx'
 import { useLayout } from './layout.ts'
 import { shownScreens } from './plugin/screens.ts'
 import { Record } from './Record.tsx'
@@ -309,6 +310,13 @@ export function AgentPage({
           </ul>
         </section>
       )}
+      <Boundaries
+        version={version}
+        shows={(r) => r.agent === a.id}
+        newWith={`From now on, ${a.name} `}
+        about={`What ${a.name} never does, asks you before, or may do without asking, held in code on every call.`}
+        forEveryone
+      />
       {asking && (
         <Confirm
           open

@@ -124,7 +124,7 @@ under way.
 | `query`, `search` | Read the world in SQL, and search across it |
 | `write`, `change`, `shape`, `file` | Add, change or remove rows; make or change tables and views; read and place files |
 | `task`, `schedule`, `nothing_to_report` | Keep tasks and standing work; a scheduled run saying it found nothing |
-| `ask`, `remember`, `memory`, `rule` | A question card; standing instructions; an agent's short facts; a rule for the person's yes |
+| `ask`, `memory`, `rule` | A question card; an agent's short facts; a sentence filed by its kind: a boundary for the person's Save, or a How to work line kept at once |
 | `list_agents`, `ask_agent`, `answer`, `stop_agent` | Agents working with each other |
 | `connect`, `look`, `keep`, `run`, `guide` | Open a sign-in, see a page, keep a file in a module, run a script, fetch a grammar |
 | `browse` | Work through a website as the person, in a browser that keeps their sign-ins: open, read, find, click, type, keys, choose, scroll, back, wait, picture. A page comes back as numbered elements; each step keeps a picture. A page drawn on a canvas is read from the site's own text export or its picture, and clicked at a place in the picture. Reading and clicking ask nothing; putting something into a site asks once for the agent, the site and the work, and what cannot be taken back asks each time (rules L2, L3) |
@@ -217,7 +217,14 @@ wrote, else the page it was asked from. A boundary is approved by the person on 
 noticed by Alpha; only the person approves one, and a line switched off is kept, to switch on
 again. Always on a card is an approved May for exactly one kind of thing, offered after three
 unchanged yeses. The model reads the lines that hold for it, grouped: everyone's, each module's,
-its own as an agent, the person's own.
+each agent's own, the person's own.
+
+**How to work** lines sit beside the boundaries in the same table (step 2, 28 Nov): how the person
+wants things done, in their words, for everyone, one person or a module, under a heading when they
+have one ("About you"). Nothing in code holds them; Alpha follows them, the narrower line where two
+disagree. The two files they were kept in before are read in once and left as they were. Both kinds
+are drawn and edited where they show: Settings › Boundaries, a module's Setup, an agent's page
+(`window/src/Boundaries.tsx`, `HowToWork.tsx`; `docs/ui-rules.md` L41).
 
 **The web** (`docs/rules.md` L1): agents and their scripts open any site with no card, and a Never
 closes one. "Ask before agents and scripts open a new website" in Permissions, off on a fresh

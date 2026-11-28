@@ -35,7 +35,9 @@ import {
 import { all, type Db, json, newId, now, one, parse, run, tx } from './db.ts'
 import { append } from './journal.ts'
 import { Refused } from './kinds.ts'
+import { replaced } from './rule-edits.ts'
 import type { Shape, WriteCtx } from './shape/index.ts'
+import { Wording } from './wording.ts'
 
 export * from './boundary.ts'
 
@@ -92,117 +94,22 @@ const coveredOf = (r: Rule): Covered | null =>
 export class Rules {
   private db: Db
   private shape: Shape
+  readonly words: Wording
 
   constructor(db: Db, shape: Shape) {
     this.db = db
     this.shape = shape
+    this.words = new Wording(db, shape)
   }
 
   // A boundary in code's own words: what it holds, never what the model said it holds.
   describe(s: Place): string {
-    return this.parts(s)
-      .map((p) => p.text)
-      .join('')
-  }
-
-  private agentName(id: string): string {
-    if (id === CHIEF) return CHIEF_CARD.name
-    return one<{ name: string }>(this.db, 'SELECT name FROM agents WHERE id = ?', id)?.name ?? id
-  }
-
-  private scheduleName(id: string): string {
-    return (
-      one<{ name: string }>(this.db, 'SELECT name FROM schedules WHERE id = ?', id)?.name ??
-      'a schedule removed since'
-    )
-  }
-
-  private personName(id: string): string {
-    return one<{ name: string }>(this.db, 'SELECT name FROM users WHERE id = ?', id)?.name ?? id
-  }
-
-  // A field by its id, with its table.
-  private field(id: string) {
-    for (const t of this.shape.tables()) {
-      const f = t.fields.find((x) => x.id === id)
-      if (f) return { table: t, field: f }
-    }
-    return undefined
+    return this.words.describe(s)
   }
 
   // The sentence in parts, with today's names: a renamed table or field says its new name.
   parts(s: Place): Part[] {
-    const c = s.covers
-    const module = s.module ? this.shape.module(s.module)?.name : null
-    // a table named like its module is said once, as the module
-    const tables = (c.tables ?? [])
-      .map((t) => this.shape.table(t)?.name ?? 'a table removed since')
-      .filter((t) => t !== module)
-    const fields = (c.fields ?? []).map((f) => this.field(f)?.field.name ?? 'a field removed since')
-    const form = FORM[s.side]
-    const what = c.does.map((d): Part[] => {
-      const verb = VERB[d][form]
-      const inTables = tables.length ? [plain(' in '), ...orBold(tables)] : []
-      if (d === 'change' && fields.length)
-        return [plain(`${verb} `), ...orBold(fields), ...inTables]
-      if ((d === 'read' || d === 'change' || d === 'remove') && tables.length)
-        return [plain(`${verb} rows`), ...inTables]
-      if (d === 'reach')
-        return c.sites?.length ? [plain(`${verb} `), ...orBold(c.sites)] : [plain(`${verb} sites`)]
-      if (d === 'send') {
-        const to = c.to?.addresses?.length
-          ? [plain(' to '), ...orBold(c.to.addresses)]
-          : c.to?.outside?.length
-            ? [plain(' to an address outside '), ...orBold(c.to.outside)]
-            : c.to?.inside?.length
-              ? [plain(' to addresses at '), ...orBold(c.to.inside)]
-              : [plain(' anything')]
-        return [plain(verb), ...to]
-      }
-      return [plain(verb)]
-    })
-    const through = c.through?.length ? [plain(' through '), ...orBold(c.through)] : []
-    const placed = !!(s.agent || s.schedule || s.user)
-    const where = module
-      ? [plain(' in '), bold(module)]
-      : placed
-        ? []
-        : [plain(', anywhere in Alpha')]
-    const who: Part[] = s.agent
-      ? [
-          bold(this.agentName(s.agent)),
-          ...(s.schedule ? [plain(', in '), bold(this.scheduleName(s.schedule)), plain(',')] : []),
-        ]
-      : s.schedule
-        ? [bold(this.scheduleName(s.schedule))]
-        : [plain('Alpha')]
-    const alone = c.onItsOwn ? [plain(' on its own')] : []
-    const forWhom = s.user ? [plain(' when it works for '), bold(this.personName(s.user))] : []
-    const lead =
-      s.side === 'never'
-        ? [plain(' never ')]
-        : s.side === 'ask'
-          ? [plain(' asks you before ')]
-          : [plain(' may ')]
-    const tail = s.side === 'may' ? [plain(' without asking.')] : [plain('.')]
-    const joined = (xs: Part[]) =>
-      xs.reduce<Part[]>((out, p) => {
-        const last = out.at(-1)
-        if (last && last.bold === p.bold)
-          out[out.length - 1] = { ...last, text: last.text + p.text }
-        else out.push(p)
-        return out
-      }, [])
-    return joined([
-      ...who,
-      ...lead,
-      ...or(what),
-      ...through,
-      ...where,
-      ...alone,
-      ...forWhom,
-      ...tail,
-    ])
+    return this.words.parts(s)
   }
 
   // A boundary as proposed, checked: something code can match, in places that are there.
@@ -239,7 +146,7 @@ export class Rules {
       if (!does.includes('change'))
         throw new Refused('Fields narrow a change: a boundary on fields says change.')
       for (const f of s.covers.fields) {
-        const at = this.field(f)
+        const at = this.words.field(f)
         if (!at) throw new Refused('That field is not there.')
         tables.add(at.table.id) // a field's table goes with it
       }
@@ -276,21 +183,22 @@ export class Rules {
   list(module?: string): Rule[] {
     return all<RuleRow>(
       this.db,
-      `SELECT * FROM rules ${module ? 'WHERE module_id = ? OR module_id IS NULL' : ''}
+      `SELECT * FROM rules WHERE type = 'boundary' ${module ? 'AND (module_id = ? OR module_id IS NULL)' : ''}
        ORDER BY off_at IS NOT NULL, made_at DESC`,
       ...(module ? [module] : []),
     ).map(toRule)
   }
 
   get(id: string): Rule | undefined {
-    const r = one<RuleRow>(this.db, 'SELECT * FROM rules WHERE id = ?', id)
+    const r = one<RuleRow>(this.db, "SELECT * FROM rules WHERE id = ? AND type = 'boundary'", id)
     return r ? toRule(r) : undefined
   }
 
   private on(): Rule[] {
-    return all<RuleRow>(this.db, 'SELECT * FROM rules WHERE off_at IS NULL ORDER BY made_at').map(
-      toRule,
-    )
+    return all<RuleRow>(
+      this.db,
+      "SELECT * FROM rules WHERE type = 'boundary' AND off_at IS NULL ORDER BY made_at",
+    ).map(toRule)
   }
 
   // The switched-on lines covering a call, wherever each is set: the person's Never, Ask first and
@@ -329,8 +237,8 @@ export class Rules {
     for (const r of lines) {
       const words = this.describe(r)
       if (r.user) out.mine.push(words)
-      else if (r.agent) add(agents, this.agentName(r.agent), words)
-      else if (r.schedule) add(agents, this.scheduleName(r.schedule), words)
+      else if (r.agent) add(agents, this.words.agentName(r.agent), words)
+      else if (r.schedule) add(agents, this.words.scheduleName(r.schedule), words)
       else if (r.module) {
         const name = this.shape.module(r.module)?.name
         if (name) add(modules, name, words)
@@ -373,10 +281,14 @@ export class Rules {
   }
 
   // A boundary the person saved on its card: approved. Only the person (a wall).
+  // One rewritten on its line (replaces) takes the old one's place: its id, switch and uses stay.
   save(spec: RuleSpec, ctx: WriteCtx & { card?: string | null }): Rule {
     if (ctx.actor.kind !== 'person') throw new Refused('Only the person makes a boundary.')
     return tx(this.db, () => {
       const s = this.check(spec)
+      const was = spec.replaces ? this.get(spec.replaces) : undefined
+      if (spec.replaces && !was) throw new Refused('The boundary it rewrites is not there.')
+      if (was) return replaced(this.db, was, s, this.describe(s), ctx)
       const r = this.insert(s, 'approved', this.describe(s), { card: ctx.card ?? null }, ctx)
       append(this.db, {
         actor: ctx.actor,

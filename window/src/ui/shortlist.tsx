@@ -59,6 +59,7 @@ export function ShortList<T>({
     title: string
     yes: string
     done: string // the notice once it is gone
+    undo?: (item: T) => void // Undo in that notice, bringing it back
     what: (item: T) => ReactNode
     run: (item: T) => Promise<unknown>
   }
@@ -142,7 +143,10 @@ export function ShortList<T>({
         open={!!asked}
         title={remove.title}
         yes={remove.yes}
-        done={{ words: remove.done }}
+        done={{
+          words: remove.done,
+          ...(asked && remove.undo ? { undo: () => remove.undo?.(asked) } : {}),
+        }}
         busy={busy}
         onClose={() => setAsking(null)}
         onYes={() => {

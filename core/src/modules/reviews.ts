@@ -173,13 +173,8 @@ export class Reviews {
     const slug = t.fields.find((f) => f.name === h.line)?.slug ?? ''
     const words = String(this.world.records.get(id)?.record.values[slug] ?? '').trim()
     if (!words) return
-    keepLine(this.world, h.for === 'me' ? person.id : null, words, h.heading)
-    this.world.line({
-      actor: ctx.actor,
-      kind: 'remembered',
-      words: `Will remember: ${words}`,
-      data: { for: h.for, card: card.id },
-      user: person.id,
+    keepLine(this.world, h.for === 'me' ? person.id : null, words, h.heading, ctx, {
+      card: card.id,
     })
   }
 }

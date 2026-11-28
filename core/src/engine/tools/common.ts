@@ -172,7 +172,6 @@ export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect>
   change: (i) => (Array.isArray(i.remove) && i.remove.length ? 'remove' : 'write'),
   file: (i) => (i.action === 'read' ? 'read' : 'write'),
   ask: () => 'write',
-  remember: () => 'write',
   schedule: (i) => (i.action === 'list' ? 'read' : 'write'),
   nothing_to_report: () => 'read',
   memory: (i) => (i.action === 'search' ? 'read' : 'write'),

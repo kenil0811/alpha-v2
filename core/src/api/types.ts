@@ -156,7 +156,7 @@ export interface DraftView {
   always: string | null // the standing permission's sentence, when offered
 }
 
-// What this Mac still needs, for the first open and Settings › Rules, On this computer.
+// What this Mac still needs, for the first open and Settings › Boundaries, On this computer.
 export interface SetupView {
   claude: { signedIn: boolean; email: string | null; how: string | null; problem: string | null }
   route: 'subscription' | 'key'
@@ -171,36 +171,6 @@ export interface SetupView {
     documents: 'ready' | 'preparing' | 'not yet' | 'failed' // the document reader
     problem: string | null
   }
-}
-
-// A boundary as Settings › Rules lists it, in code's own words.
-export interface RuleView {
-  id: string
-  words: string
-  said: string | null // the words it was asked in
-  side: 'never' | 'ask' | 'may'
-  kind: 'approved' | 'inferred'
-  where: string // everyone, or the places it names (a module, an agent, a schedule, a person's own)
-  module: string | null
-  madeBy: string
-  madeAt: string
-  uses: number
-  lastUsedAt: string | null
-  offAt: string | null // switched off, kept; on again clears it
-  always: boolean // a standing permission given with Always
-  noticedFrom: { id: number; at: string; words: string }[] // the lines Alpha noticed it in
-}
-
-// A boundary waiting on its Save card: Approve and Decline answer the card itself,
-// by its yes and no as their words.
-export interface WaitingRuleView {
-  card: string
-  words: string // the boundary as it would hold, in code's own words
-  side: 'never' | 'ask' | 'may'
-  where: string // everyone, or the places it names
-  askedAt: string
-  yes: string
-  no: string
 }
 
 // A file that came by mail, waiting to be filed: the email, what the file is, the place the model proposed and how sure, and the rows named, to pick another.
@@ -533,11 +503,6 @@ export interface ModuleView {
 }
 
 // What Alpha remembers: the standing instructions the person gave, for them or for everyone.
-export interface InstructionView {
-  for: 'me' | 'everyone'
-  words: string
-}
-
 // The model as the person chooses it: a provider per route, each saying what it can do.
 export interface ProviderView {
   route: 'subscription' | 'key'
@@ -638,6 +603,7 @@ export interface TaskView extends TaskLineView {
 }
 
 export type * from './agent-types.ts'
+export * from './line-types.ts'
 export type * from './live-types.ts'
 export type * from './module-types.ts'
 export type * from './read-types.ts'

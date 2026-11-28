@@ -42,7 +42,7 @@ import { bridgeStep } from './bridge-step.ts'
 import { judge } from './checks.ts'
 import { fillSite, fixturesFor } from './fixtures.ts'
 import { AS_WINDOW, pagesFor } from './headers.ts'
-import { idleOf, runNow } from './idle.ts'
+import { idleOf, rewrite, runNow } from './idle.ts'
 import { interviewCheck } from './interview-checks.ts'
 import { Journey } from './journey.ts'
 import { kitStep } from './kit-step.ts'
@@ -350,6 +350,10 @@ export async function runOne(
         if (!(err instanceof Refused)) throw err
         what += `: refused: ${err.message}`
       }
+    } else if (step.rewrite) {
+      const out = await rewrite(world, page(), asWindow, step.rewrite, idle)
+      passed &&= out.ok
+      what = out.what
     } else if (step.approve_rule) {
       const m = world.shape.module(step.approve_rule)
       if (!m) throw new Error(`Step ${i + 1}: no module ${step.approve_rule}.`)

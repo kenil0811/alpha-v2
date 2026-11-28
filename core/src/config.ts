@@ -178,6 +178,13 @@ export const config = {
       .replaceAll('{name}', a.name)
       .replaceAll('{was}', a.was || '(none yet)')
       .replaceAll('{proposed}', a.proposed),
+  // what the Chief of staff reads when a person rewrites a boundary on its line: the boundary
+  // their words mean, on a Save card that takes the old one's place
+  rewording: (a: { id: string; was: string; words: string }, dir?: string) =>
+    load('rewording.md', (t) => t.trim(), dir)
+      .replaceAll('{id}', a.id)
+      .replaceAll('{was}', a.was)
+      .replaceAll('{words}', a.words),
   // what Claude is told when Set up Alpha checks that a token given reaches it
   checking: (dir?: string) => load('checking.md', (t) => t.trim(), dir),
 }

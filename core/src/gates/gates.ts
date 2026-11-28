@@ -124,7 +124,7 @@ function agentOf(actor: Actor, agent: string | null | undefined): string | null 
 
 // The words the model reads when a boundary refused its call.
 export const refusedBy = (r: Rule) =>
-  `Refused by the person's boundary: “${r.words}” Do not try it another way. Tell them which boundary stopped it, and that they can switch it off in Settings › Rules.`
+  `Refused by the person's boundary: “${r.words}” Do not try it another way. Tell them which boundary stopped it, and that they can switch it off in Settings › Boundaries.`
 
 export function decide(world: World, input: GateInput): Verdict {
   const facts = factsOf(input)
@@ -163,7 +163,7 @@ export function decide(world: World, input: GateInput): Verdict {
       return {
         pass: false,
         card: null,
-        reason: `Not done: Alpha noticed the person keeps to “${noticed.words}” Say so in a line; they can approve or dismiss it in Settings › Rules.`,
+        reason: `Not done: Alpha noticed the person keeps to “${noticed.words}” Say so in a line; they can approve or dismiss it in Settings › Boundaries.`,
         rule: noticed,
       }
     }

@@ -106,8 +106,8 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
           <div className="flex flex-col gap-2 rounded-md border border-accent-line bg-accent-soft/40 p-3">
             <div className="text-ink text-md">{draft.always}?</div>
             <div className="text-ink-3 text-sm">
-              This one goes now, and the next ones without asking you, each shown on Home. Revoke it
-              any time in Settings › Rules.
+              This one goes now, and the next ones without asking you, each shown on Home. Switch it
+              off any time in Settings › Boundaries.
             </div>
             <Actions>
               <Button

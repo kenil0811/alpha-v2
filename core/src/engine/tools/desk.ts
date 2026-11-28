@@ -1,4 +1,4 @@
-// The desk's other hands: ask (a card), remember (instructions), rule (a boundary on its Save card),
+// The desk's other hands: ask (a card), rule (a boundary on its Save card, or a How to work line),
 // connect, look (a page, a module, a row), keep (a file in a module) and run (a schedule or a
 // script, for a try).
 
@@ -98,36 +98,19 @@ export function deskTools(t: Tooling): ToolEntry[] {
       { alwaysLoad: true },
     ),
     tool(
-      'remember',
-      'Keep a standing instruction: how the person wants things done from now on (a tone, a format, a habit). for: me (this person) or everyone (the whole firm). Not what Alpha may or may not do (send, email, remove, delete, read, open a site, sign in): that is a rule, which code holds, made with the rule tool; never keep it here as well.',
-      { instruction: z.string(), for: z.enum(['me', 'everyone']) },
-      async (a) =>
-        guard(() => {
-          keepLine(world, a.for === 'me' ? here.current.user.id : null, a.instruction)
-          world.line({
-            actor: t.ctx().actor,
-            kind: 'remembered',
-            words: `Will remember: ${a.instruction.trim()}`,
-            data: { for: a.for },
-            user: here.current.user.id,
-            turn: here.current.turn,
-          })
-          return ok('Kept.')
-        }),
-      { alwaysLoad: true },
-    ),
-    tool(
       'rule',
       [
-        'A boundary on what Alpha does from now on, when the person says so (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it. Use this, never remember, for anything about sending, changing, removing, reading, opening a site or signing in.',
-        'side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in a schedule’s run or the task it woke, never what the person asks in their chat.',
+        'What the person says from now on, filed by its kind. kind boundary (the default): what Alpha may or may not do (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it; anything about sending, changing, removing, reading, opening a site or signing in is a boundary. kind how_to_work: how they want things done (a tone, a format, a habit: “write dates as 3 Dec”, “key insights are three bullets”), kept at once in their words, which you then follow; for_me for this person’s own, module for one module’s, neither for everyone.',
+        'After it, say in one line what it became and where it is kept (Settings › Boundaries, or the module’s Setup).',
+        'For a boundary, side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in a schedule’s run or the task it woke, never what the person asks in their chat.',
         'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), schedule (that schedule, by name); none: everyone. words: the person’s own words asking for it.',
-        'It opens a card showing the boundary in code’s own words, for the person to Save: only their Save makes it hold. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Rules.',
+        'It opens a card showing the boundary in code’s own words, for the person to Save: only their Save makes it hold. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Boundaries.',
         'A boundary never names a row’s values (deals over $1M, a month that is Closed): say that is a rule of the module, and offer to keep it in the module’s notes. Words that say none of these (be polite to brokers) are not a boundary either: say so, and offer the notes.',
       ].join('\n'),
       {
-        side: z.enum(SIDES),
-        does: z.array(z.enum(DOES)).min(1),
+        kind: z.enum(['boundary', 'how_to_work']).optional(),
+        side: z.enum(SIDES).optional(),
+        does: z.array(z.enum(DOES)).optional(),
         through: z.array(z.string()).optional(),
         to_outside: z.array(z.string()).optional(),
         to_inside: z.array(z.string()).optional(),
@@ -142,11 +125,30 @@ export function deskTools(t: Tooling): ToolEntry[] {
         schedule: z.string().optional(),
         words: z.string().optional(),
         noticed: z.array(z.number().int()).optional(),
+        replaces: z.string().optional(),
       },
       async (a) =>
         guard(() => {
           const module = a.module ? world.shape.module(a.module) : undefined
           if (a.module && !module) throw new Refused(`There is no module called ${a.module}.`)
+          if (a.kind === 'how_to_work') {
+            const words = a.words?.trim()
+            if (!words) throw new Refused('A How to work line needs its words.')
+            const place = module
+              ? { module: module.id }
+              : { user: a.for_me ? here.current.user.id : null }
+            world.how.keep(words, place, ctx())
+            const where = module
+              ? `in ${module.name}, on its Setup`
+              : a.for_me
+                ? 'for this person, in Settings › Boundaries'
+                : 'for everyone, in Settings › Boundaries'
+            return ok(`Kept as How to work ${where}: “${words}”. Follow it from now on.`)
+          }
+          if (!a.side || !a.does?.length)
+            throw new Refused('A boundary needs its side (never, ask or may) and what it does.')
+          const replaces = a.replaces ? world.rules.get(a.replaces) : undefined
+          if (a.replaces && !replaces) throw new Refused('The boundary it rewrites is not there.')
           const agent = a.agent ? agentByName(world, a.agent) : null
           const schedule = a.schedule ? scheduleByName(world, a.schedule, module?.id) : null
           const tables = (a.tables ?? []).map((x) => tableOf(world, x))
@@ -177,10 +179,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
             },
             said: a.words?.trim() || null,
           } satisfies RuleSpec)
+          const saving: RuleSpec = replaces ? { ...spec, replaces: replaces.id } : spec
           if (a.noticed?.length) {
             const r = world.rules.infer(spec, a.noticed, ctx())
             return ok(
-              `Kept as noticed: ${r.words} It shows in Settings › Rules for the person to approve or dismiss; it never acts alone on a send, a removal of theirs or a sign-in.`,
+              `Kept as noticed: ${r.words} It shows in Settings › Boundaries for the person to approve or dismiss; it never acts alone on a send, a removal of theirs or a sign-in.`,
             )
           }
           const words = world.rules.describe(spec)
@@ -190,9 +193,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
               world.cards.withdraw(c.id, t.ctx().actor, 'A newer wording replaces it.')
           const card = world.cards.open({
             kind: 'question',
-            words: `Save this boundary? ${words}`,
+            words: replaces
+              ? `Save this boundary in place of “${replaces.words}”? ${words}`
+              : `Save this boundary? ${words}`,
             options: [SAVE_ANSWERS.yes, SAVE_ANSWERS.no],
-            call: { tool: SAVE_RULE, input: spec },
+            call: { tool: SAVE_RULE, input: saving },
             actor: t.ctx().actor,
             user: here.current.user.id,
             turn: here.current.turn,

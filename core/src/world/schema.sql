@@ -316,15 +316,22 @@ CREATE TABLE cards (
 CREATE INDEX cards_state ON cards (state, created_at);
 CREATE INDEX cards_call ON cards (call_key, state);
 
--- The firm's boundaries: what Alpha never does, asks before, or may do without asking; approved by
--- the person, or noticed and awaiting them. Each holds for everyone, or only where it names: a
--- module, an agent, one person's asks, one schedule (by its id); switched off, it is kept.
+-- The firm's lines. A boundary: what Alpha never does, asks before, or may do without asking;
+-- approved by the person, or noticed and awaiting them; for everyone, or only where it names: a
+-- module, an agent, one person's asks, one schedule (by its id); switched off, it is kept. A How to
+-- work line: how the person wants things done, in their words, for everyone, one person or a
+-- module, under a heading when it has one ("About you").
 CREATE TABLE rules (
   id TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'boundary' CHECK (type IN ('boundary', 'how')),
   words TEXT NOT NULL,
   said TEXT,
-  side TEXT NOT NULL CHECK (side IN ('never', 'ask', 'may')),
+  side TEXT CHECK (
+    (type = 'how' AND side IS NULL)
+    OR (type = 'boundary' AND side IS NOT NULL AND side IN ('never', 'ask', 'may'))
+  ),
   kind TEXT NOT NULL CHECK (kind IN ('approved', 'inferred')),
+  heading TEXT,
   module_id TEXT,
   agent TEXT,
   user_id TEXT,
@@ -338,7 +345,7 @@ CREATE TABLE rules (
   off_at TEXT,
   off_by TEXT
 );
-CREATE INDEX rules_on ON rules (off_at, side);
+CREATE INDEX rules_on ON rules (type, off_at, side);
 
 -- ---- The model ----
 

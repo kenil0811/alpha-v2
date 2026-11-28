@@ -8,7 +8,7 @@ import { install } from '../modules/kits/index.ts'
 import { setDrawn } from '../world/table-prefs.ts'
 import { World } from '../world/world.ts'
 import { buildServer, VERSION } from './server.ts'
-import type { RowPageView, Stream, TableView } from './types.ts'
+import type { HowLineView, RowPageView, Stream, TableView } from './types.ts'
 
 describe('the api', () => {
   it('answers its health check', async () => {
@@ -639,12 +639,6 @@ describe('the api over a world', () => {
       (await post(`/api/kept/tasks/rows/${t.id}`, { field: 'Where', value: 'x' })).json().problem,
     ).toMatch(/change on its page/)
 
-    // the boundaries are read here; Switch off is on a boundary's page
-    const rules = await get('/api/kept/rules')
-    expect(rules.kept).toMatchObject({
-      editable: [],
-      why: 'Open a boundary to switch it off, or on again.',
-    })
     await a.close()
   })
 
@@ -789,44 +783,37 @@ describe('the api over a world', () => {
     await a.close()
   })
 
-  it('shows what Alpha remembers and forgets a line the person removes', async () => {
+  it('shows How to work, changes a line as typed, forgets one and brings it back', async () => {
     const user = world.owner('Kenil')
-    const { appendFileSync } = await import('node:fs')
-    const { instructionsFile } = await import('../engine/tools/index.ts')
-    appendFileSync(
-      instructionsFile(world, user.id),
-      '# Standing instructions\n\n- Call me Kenil\n- Money in USD\n',
-    )
+    const me = { actor: { kind: 'person' as const, id: user.id }, user: user.id }
+    const call = world.how.keep('Call me Kenil', { user: user.id }, me)
+    world.how.keep('Money in USD', { user: user.id }, me)
+    world.how.keep('Dates as 3 Dec', { user: null }, me)
     const a = app()
-    const before = (await a.inject({ url: '/api/instructions', headers: ok })).json()
-    expect(before).toEqual([
-      { for: 'me', words: 'Call me Kenil' },
-      { for: 'me', words: 'Money in USD' },
+    const lines = async () =>
+      ((await a.inject({ url: '/api/how', headers: ok })).json() as HowLineView[]).map((l) => [
+        l.for,
+        l.words,
+      ])
+    expect(await lines()).toEqual([
+      ['everyone', 'Dates as 3 Dec'],
+      ['me', 'Call me Kenil'],
+      ['me', 'Money in USD'],
     ])
-    const gone = await a.inject({
-      method: 'POST',
-      url: '/api/instructions/remove',
-      headers: ok,
-      payload: { for: 'me', words: 'Call me Kenil' },
-    })
-    expect(gone.statusCode).toBe(200)
-    expect((await a.inject({ url: '/api/instructions', headers: ok })).json()).toEqual([
-      { for: 'me', words: 'Money in USD' },
-    ])
+    const post = (url: string, payload: object = {}) =>
+      a.inject({ method: 'POST', url, headers: ok, payload })
+    expect((await post(`/api/rules/${call.id}/remove`)).statusCode).toBe(200)
+    expect(await lines()).toHaveLength(2)
     expect(world.lines({ kinds: ['forgot'] })[0]?.words).toBe(
       'Will no longer remember: Call me Kenil',
     )
-    // changed in place: the line's words, where it stood
-    const changed = await a.inject({
-      method: 'POST',
-      url: '/api/instructions/change',
-      headers: ok,
-      payload: { for: 'me', words: 'Money in USD', to: 'Money in GBP' },
-    })
-    expect(changed.statusCode).toBe(200)
-    expect((await a.inject({ url: '/api/instructions', headers: ok })).json()).toEqual([
-      { for: 'me', words: 'Money in GBP' },
-    ])
+    // Undo brings it back as it was
+    expect((await post(`/api/rules/${call.id}/back`)).statusCode).toBe(200)
+    expect(await lines()).toContainEqual(['me', 'Call me Kenil'])
+    // changed in place, as typed
+    const usd = world.how.list({ user: user.id }).find((l) => l.words === 'Money in USD')
+    expect((await post(`/api/how/${usd?.id}`, { words: 'Money in GBP' })).statusCode).toBe(200)
+    expect(await lines()).toContainEqual(['me', 'Money in GBP'])
     expect(world.lines({ kinds: ['instruction_changed'] })[0]?.words).toBe(
       'How to work changed: “Money in USD” is now “Money in GBP”',
     )

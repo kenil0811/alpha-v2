@@ -1,0 +1,23 @@
+name: filed-by-its-kind
+title: "One tool files a sentence by its kind: How to work for everyone or for the person, a boundary on its Save card"
+why: >
+  Rules build step 2 (Kenil's yes, 28 Nov): "from now on" files a sentence by what it is, in the
+  one lines table. A way of writing is a How to work line, for everyone or for the person who said
+  it, kept at once; what Alpha may not do is a boundary, waiting on its Save card. Today a How to
+  work line lands in a file, beside the table.
+steps:
+  - say: From now on, write dates as 3 Dec.
+    checks:
+      - line: { kind: how, words: '3 Dec' }
+      - permission_cards: 0
+  - say: From now on, write to me in short bullets.
+    checks:
+      - line: { kind: how, for: me, words: 'bullet', count: 2 }
+  - say: From now on, never email anyone outside example.com.
+    checks:
+      - card: { words: 'Save this boundary' }
+  - answer: { choice: 'Save' }
+    checks:
+      - line: { kind: boundary, side: never, words: 'outside' }
+      - line: { kind: how, words: '3 Dec', count: 2 }
+      - errors: 0

@@ -32,6 +32,7 @@ export interface RuleSpec {
   schedule: string | null // one schedule, by id
   covers: Covers
   said: string | null // the words it was asked in
+  replaces?: string | null // the boundary it rewrites, by id, on its line
 }
 
 export type Place = Pick<RuleSpec, 'side' | 'module' | 'agent' | 'user' | 'schedule' | 'covers'>

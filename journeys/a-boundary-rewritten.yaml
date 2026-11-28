@@ -1,0 +1,21 @@
+name: a-boundary-rewritten
+title: "A boundary's words rewritten on its line: the Chief of staff writes the new one, and Save replaces the old"
+why: >
+  Rules build step 2 (Kenil's yes, 28 Nov): a double-click on a boundary's words sends the new words
+  to the Chief of staff, which writes the boundary they mean on a Save card for that line. Save
+  replaces the old line in place, so one boundary stands, now asking first. Today nothing changes a
+  boundary's words.
+steps:
+  - say: From now on, never email anyone outside example.com.
+    checks:
+      - card: { words: 'Save this boundary' }
+  - answer: { choice: 'Save' }
+    checks:
+      - line: { kind: boundary, side: never, words: 'outside', count: 1 }
+  - rewrite: { line: 'outside', to: 'Ask me before emailing anyone outside example.com.' }
+    checks:
+      - card: { words: 'Save this boundary' }
+  - answer: { choice: 'Save' }
+    checks:
+      - line: { kind: boundary, side: ask, words: 'asks you before sending.*outside', count: 1 }
+      - errors: 0

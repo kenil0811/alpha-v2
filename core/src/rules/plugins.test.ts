@@ -4,7 +4,6 @@
 // who asked, and How to work is written only on the person's Keep. Tried on the rule world with the
 // made-up plugin (core/src/plugins/test-plugin), never the model: a conversation's session is
 // scripted here.
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { buildServer } from '../api/server.ts'
@@ -15,7 +14,6 @@ import { Reviews } from '../modules/reviews.ts'
 import { shownSchedules } from '../modules/schedules.ts'
 import { loadPlugins, named, Plugins } from '../plugins/plugins.ts'
 import { CHIEF } from '../world/agents/index.ts'
-import { instructionsFile } from '../world/how-to-work.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
 
@@ -229,19 +227,18 @@ rule('P2', 'a plugin works through its own agent, and How to work only on the pe
         const card = w.world.cards
           .waiting(w.user.id)
           .find((c) => c.words === 'Keep these in How to work?')
-        const file = instructionsFile(w.world, w.user.id)
-        const before = existsSync(file) ? readFileSync(file, 'utf8') : ''
-        if (!card || out?.isError || before.includes('Works alone')) return false
+        const mine = () => w.world.how.list({ user: w.user.id })
+        if (!card || out?.isError || mine().some((l) => l.words === 'Works alone')) return false
         const reviews = new Reviews(w.world, null)
         const rows = reviews.view(card)?.rows ?? []
         const person = { actor: { kind: 'person' as const, id: w.user.id }, user: w.user.id }
         reviews.choose(card.id, [rows[0]?.id ?? ''], 'Kept', person)
         reviews.choose(card.id, [rows[1]?.id ?? ''], 'Dropped', person)
-        const after = readFileSync(file, 'utf8')
+        const after = mine()
         const kept = w.world.lines({ kinds: ['remembered'] })
         return (
-          /## About you\n\n- Works alone\n/.test(after) &&
-          !after.includes('Hates long mails') &&
+          after.some((l) => l.words === 'Works alone' && l.heading === 'About you') &&
+          !after.some((l) => l.words === 'Hates long mails') &&
           kept.length === 1 &&
           kept[0]?.actor.kind === 'person'
         )

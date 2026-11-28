@@ -154,7 +154,6 @@ describe('a table on its first touch', () => {
         'memory',
         'nothing_to_report',
         'query',
-        'remember',
         'rule',
         'search',
         'shape',

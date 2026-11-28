@@ -13,6 +13,7 @@ import { AccountChecks } from './account-steps.ts'
 import { AgentChecks, agentCheck } from './agent-checks.ts'
 import { CellChecks, cellCheck } from './cell-checks.ts'
 import { InterviewChecks } from './interview-checks.ts'
+import { LineChecks, lineCheck } from './line-checks.ts'
 import { ScheduleChecks, scheduleCheck } from './schedule-checks.ts'
 import { StoryChecks } from './story-steps.ts'
 import { SiteRequests, StepPictures, WebCalls } from './web-checks.ts'
@@ -38,6 +39,7 @@ export const Check = z.union([
     }),
   }),
   ...AgentChecks, // the firm's agents (agent-checks.ts)
+  ...LineChecks, // the firm's boundaries and How to work lines (line-checks.ts)
   ...InterviewChecks, // an interview, and plugins switched on or not (interview-checks.ts)
   ...AccountChecks, // the account lines (account-steps.ts)
   ...StoryChecks, // where a person's Set up Alpha stands, and what its screens say (story-steps.ts)
@@ -402,6 +404,8 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
   }
   const agent = agentCheck(check, world, user.id)
   if (agent) return agent
+  const line = lineCheck(check, world, user.id)
+  if (line) return line
   if ('schedule' in check || 'last_run_words' in check || 'task' in check)
     return scheduleCheck(check, world)
   if ('rows_in' in check) {

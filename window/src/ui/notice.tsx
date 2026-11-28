@@ -1,13 +1,18 @@
 // A short notice at the window's foot after something is deleted, hidden, turned off or
-// disconnected: what happened, and where to find it again as a link. It goes by
-// itself after a few seconds, or by ✕. Mounted once (Notices); anything calls notify().
+// disconnected: what happened, and where to find it again as a link, or Undo where it can be
+// taken back at once. It goes by itself after a few seconds, or by ✕. Mounted once (Notices);
+// anything calls notify().
 import { X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { FRAME } from './frame.tsx'
 
 // where: a place to go, and the part of it to scroll to (a Part's id, ModuleSetup.tsx)
-export type Notice = { words: string; where?: { label: string; href: string; part?: string } }
+export type Notice = {
+  words: string
+  where?: { label: string; href: string; part?: string }
+  undo?: () => void // takes it back at once
+}
 type Shown = Notice & { id: number }
 
 const SHOWN_MS = 7000
@@ -70,6 +75,18 @@ export function Notices() {
               </>
             )}
           </span>
+          {n.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                drop(n.id)
+                n.undo?.()
+              }}
+              className="rounded-sm px-1.5 font-medium text-accent hover:bg-hover"
+            >
+              Undo
+            </button>
+          )}
           <button
             type="button"
             aria-label="Close"

@@ -16,6 +16,8 @@ import { useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem } from './api.ts'
 import { startAsk } from './ask.ts'
+import { Boundaries } from './Boundaries.tsx'
+import { HowToWork } from './HowToWork.tsx'
 import { ModuleCase } from './ModuleCase.tsx'
 import { originWords, when } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
@@ -36,13 +38,28 @@ import { updatedWords } from './ui/update-now.tsx'
 import { Words } from './ui/words.tsx'
 
 export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => void }) {
+  // the lines read again whenever the module is
+  const [version, setVersion] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh module view reloads its lines
+  useEffect(() => setVersion((v) => v + 1), [m])
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-7 px-7 py-6">
         <Schedules m={m} onChange={onChange} />
         <Tables m={m} />
         <Files m={m} />
-        <Rules m={m} />
+        <Boundaries
+          version={version}
+          shows={(r) => r.module === m.id}
+          newWith={`In ${m.name}, from now on, `}
+          about={`What Alpha never does, asks you before, or may do without asking in ${m.name}, held in code on every call; one about its rows holds wherever it is asked from.`}
+          forEveryone
+        />
+        <HowToWork
+          version={version}
+          module={{ id: m.id, name: m.name }}
+          addWith={`In ${m.name}, from now on, `}
+        />
         <a
           href={`#/module/${m.id}/details`}
           className="flex items-center gap-1 self-start text-accent text-md hover:underline"
@@ -416,64 +433,6 @@ function Files({ m }: { m: ModuleView }) {
           See all in Files
           <ChevronRight className="size-3.5" />
         </a>
-      )}
-    </Part>
-  )
-}
-
-// Every boundary of this module, switched on or off, each opening its page and with its switch on
-// its row; New rule starts the sentence with Alpha, for this module, as Settings › Rules does.
-function Rules({ m }: { m: ModuleView }) {
-  const [rules, setRules] = useState<RuleView[]>([])
-  const [version, setVersion] = useState(0)
-  const { busy, problem, act } = useAct(() => setVersion((v) => v + 1))
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version reloads the list after a switch
-  useEffect(() => {
-    api.get<RuleView[]>(`/api/rules?module=${encodeURIComponent(m.id)}`).then(
-      (all) => setRules(all.filter((r) => r.module === m.id)),
-      () => setRules([]),
-    )
-  }, [m, version])
-  return (
-    <Part
-      title="Rules"
-      about={`What Alpha may and may not do in ${m.name}.`}
-      action={
-        <Button size="sm" onClick={() => startAsk(`In ${m.name}, from now on, `)}>
-          <Plus className="size-3.5" />
-          New rule
-        </Button>
-      }
-    >
-      <Refusal words={problem} />
-      {rules.length > 0 && (
-        <List>
-          {rules.map((r) => (
-            <Row
-              key={r.id}
-              wrap
-              className={cn(r.offAt && 'opacity-60')}
-              title={
-                <a href={`#/rule/${r.id}`} className="font-normal hover:underline">
-                  {r.words}
-                </a>
-              }
-              sub={`${r.kind === 'inferred' ? 'Alpha noticed' : SIDE_WORDS[r.side]} · ${
-                r.offAt
-                  ? `${r.kind === 'inferred' ? 'dismissed' : 'switched off'} ${dayWords(r.offAt)}`
-                  : `used ${r.uses} time${r.uses === 1 ? '' : 's'}`
-              }`}
-              actions={
-                <Switch
-                  checked={!r.offAt}
-                  disabled={busy}
-                  label={r.offAt ? 'Switch on' : 'Switch off'}
-                  onChange={(on) => act(() => api.post(`/api/rules/${r.id}/${on ? 'on' : 'off'}`))}
-                />
-              }
-            />
-          ))}
-        </List>
       )}
     </Part>
   )

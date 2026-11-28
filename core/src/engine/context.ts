@@ -52,12 +52,22 @@ export function startLayer(
   extra: string[] = [], // what plugins add: the person's facts one keeps
 ): string {
   const parts: string[] = ['# Alpha: where things stand']
-  const everyone = readWhole(instructionsFile(world, null))
-  const mine = readWhole(instructionsFile(world, userId))
-  if (everyone || mine) {
-    parts.push('## Standing instructions')
-    if (everyone) parts.push(`For everyone:\n${everyone}`)
-    if (mine) parts.push(`For this person:\n${mine}`)
+  const how = world.how.list()
+  const words = (ls: typeof how) =>
+    ls.map((l) => `- ${l.words}${l.heading ? ` (${l.heading})` : ''}`).join('\n')
+  const everyone = how.filter((l) => !l.user && !l.module)
+  const mine = how.filter((l) => l.user === userId)
+  const inModules = [...new Set(how.flatMap((l) => (l.module ? [l.module] : [])))]
+  if (everyone.length || mine.length || inModules.length) {
+    parts.push(
+      "## How to work\nHow the person wants things done; nothing holds these but you, so follow them, the narrower one where two disagree (a module's over everyone's, the person's own over all), and say which you followed.",
+    )
+    if (everyone.length) parts.push(`For everyone:\n${words(everyone)}`)
+    for (const m of inModules)
+      parts.push(
+        `In ${world.shape.module(m)?.name ?? 'a module'}:\n${words(how.filter((l) => l.module === m))}`,
+      )
+    if (mine.length) parts.push(`For this person:\n${words(mine)}`)
   }
   const lines = world.rules.inForce({ user: userId })
   const groups = [

@@ -68,6 +68,9 @@ export const Journey = z.object({
       // the rule waiting on its Save card approved in Permissions, by its name, through the
       // window's routes
       approve_rule: z.string().optional(),
+      // a boundary's words rewritten on its line, as the person double-clicks and types them: the
+      // line by a pattern of its words, and the new words
+      rewrite: z.object({ line: z.string(), to: z.string() }).optional(),
       // a kit installed from a folder, its schedules on when the journey says so (all, or those named)
       kit: z
         .object({

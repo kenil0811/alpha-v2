@@ -1,17 +1,23 @@
-// Boundaries: as Settings › Rules lists them, and the person's own acts on them: Switch off and
-// Switch on, and Approve or Dismiss on what Alpha noticed. A boundary is made only on its Save card
-// (cards.ts, the engine's answer).
+// The firm's lines: boundaries as Settings › Boundaries, a module's Setup and an agent's page list
+// them, and How to work lines; and the person's own acts on them (step 2's plan, 28 Nov): Switch
+// off and on, the side picked, the words rewritten through the Chief of staff, Delete and Bring
+// back, Approve or Dismiss on what Alpha noticed. A boundary is made only on its Save card (cards.ts,
+// the engine's answer); everyone signed in may change every line for now (the rules doc, call 14).
 import { z } from 'zod'
+import { config } from '../../config.ts'
 import { asksBeforeSites, setAskBeforeSites } from '../../modules/runs/reach.ts'
 import { agentName, schedules } from '../../modules/schedules.ts'
+import { CHIEF } from '../../world/agents/index.ts'
+import type { HowLine } from '../../world/how.ts'
 import { Refused } from '../../world/kinds.ts'
+import { bringBack, removeLine, setSide } from '../../world/rule-edits.ts'
 import { type Rule, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, type Side } from '../../world/rules.ts'
 import type { Ctx } from '../ctx.ts'
 import { keptField, keptTable } from '../kept.ts'
-import type { KeptTable, RowLine, RuleView, WaitingRuleView } from '../types.ts'
+import type { HowLineView, KeptTable, RowLine, RuleView, WaitingRuleView } from '../types.ts'
 
 export function registerRules(ctx: Ctx): void {
-  const { app, world, user, live, asPerson } = ctx
+  const { app, world, user, live, asPerson, engine } = ctx
   const { byWords } = ctx.views
 
   // where a line holds: each place it names, or everyone
@@ -32,11 +38,15 @@ export function registerRules(ctx: Ctx): void {
   const ruleOut = (r: Rule): RuleView => ({
     id: r.id,
     words: world.rules.describe(r), // with today's names: a renamed table says its new name
+    parts: world.rules.parts(r),
     said: r.said,
     side: r.side,
     kind: r.kind,
     where: whereOf(r),
     module: r.module,
+    agent: r.agent,
+    user: r.user,
+    schedule: r.schedule,
     madeBy: byWords(r.madeBy),
     madeAt: r.madeAt,
     uses: r.uses,
@@ -69,75 +79,16 @@ export function registerRules(ctx: Ctx): void {
           words: world.rules.describe(s),
           side: s.side,
           where: whereOf(s),
+          module: s.module,
+          agent: s.agent,
+          user: s.user,
+          schedule: s.schedule,
+          replaces: s.replaces ?? null,
           askedAt: c.createdAt,
           ...SAVE_ANSWERS,
         },
       ]
     })
-  })
-
-  // A rule as one line of the list Permissions opens on: its sentence with today's names, what
-  // it does, when and by whom it was made, how often it was used, and where it holds.
-  const lineOf = (r: Rule, v: RuleView): RowLine => {
-    const by = v.madeBy === 'You' ? 'you' : v.madeBy
-    return {
-      parts: world.rules.parts(r),
-      light: [
-        `${v.offAt ? (v.kind === 'inferred' ? 'Dismissed' : 'Off') : kindOf(v)} · made `,
-        { at: v.madeAt },
-        ` by ${by} · `,
-        ...(v.uses === 0
-          ? ['not used yet']
-          : [
-              `used ${v.uses === 1 ? 'once' : `${v.uses} times`}`,
-              ...(v.lastUsedAt ? [', last ', { at: v.lastUsedAt }] : []),
-            ]),
-      ],
-      chip: v.where,
-      dim: !!v.offAt,
-    }
-  }
-
-  // as a list of sentences under Settings › Rules, or a table: read here; a boundary's page
-  // acts on it
-  app.get('/api/kept/rules', async (): Promise<KeptTable> => {
-    const rules = world.rules.list().map((r) => ({ r, v: ruleOut(r) }))
-    return keptTable(
-      'rules',
-      'Rules',
-      [
-        keptField('Boundary', 'text'),
-        keptField('Kind', 'choice', {
-          May: 'good',
-          Never: 'bad',
-          'Ask first': 'warn',
-          Noticed: 'warn',
-        }),
-        keptField('Where', 'text'),
-        keptField('Made', 'date'),
-        keptField('Uses', 'number'),
-        keptField('Last used', 'date'),
-        keptField('State', 'choice', { On: 'good', Off: 'bad' }),
-      ],
-      rules.map(({ v }) => ({
-        id: v.id,
-        values: {
-          boundary: v.words,
-          kind: kindOf(v),
-          where: v.where,
-          made: v.madeAt,
-          uses: v.uses,
-          'last used': v.lastUsedAt,
-          state: v.offAt ? 'Off' : 'On',
-        },
-      })),
-      {
-        editable: [],
-        why: 'Open a boundary to switch it off, or on again.',
-        layout: 'list',
-        lines: Object.fromEntries(rules.map(({ r, v }) => [r.id, lineOf(r, v)])),
-      },
-    )
   })
 
   // The one standing choice at the top of Permissions: whether agents and their scripts ask before
@@ -162,4 +113,70 @@ export function registerRules(ctx: Ctx): void {
       live()
       return ruleOut(r)
     })
+
+  const line = (id: string) => {
+    const r = world.rules.get(id)
+    if (!r) throw new Refused('That boundary is not there.')
+    return r
+  }
+
+  // Its side picked on its line, at once; Undo picks the old one again.
+  app.post('/api/rules/:id/side', async (req): Promise<RuleView> => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const { side } = z.object({ side: z.enum(['never', 'ask', 'may']) }).parse(req.body)
+    setSide(world.db, line(id), side, (s) => world.rules.describe(s), asPerson)
+    live()
+    return ruleOut(line(id))
+  })
+
+  // Its words rewritten on its line: a proposal to the Chief of staff, which writes the boundary
+  // they mean on a Save card for this line (config/rewording.md); Save puts it in the old one's place.
+  app.post('/api/rules/:id/words', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const { words } = z.object({ words: z.string().trim().min(1).max(2_000) }).parse(req.body)
+    const r = line(id)
+    const read = config.rewording({ id: r.id, was: world.rules.describe(r), words })
+    return { turn: engine.say(user, words, null, CHIEF, [], read) }
+  })
+
+  // Deleted from its line, a boundary or a How to work line; Bring back returns it as it was.
+  app.post('/api/rules/:id/remove', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    removeLine(world.db, id, asPerson)
+    live()
+    return { ok: true }
+  })
+  app.post('/api/rules/:id/back', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    bringBack(world.db, id, asPerson)
+    live()
+    return { ok: true }
+  })
+
+  // How to work: everyone's and this person's, or a module's.
+  const howOut = (l: HowLine): HowLineView => ({
+    id: l.id,
+    words: l.words,
+    for: l.module ? 'module' : l.user ? 'me' : 'everyone',
+    module: l.module,
+    heading: l.heading,
+    madeBy: byWords(l.madeBy),
+    madeAt: l.madeAt,
+  })
+  app.get('/api/how', async (req): Promise<HowLineView[]> => {
+    const { module } = z.object({ module: z.string().optional() }).parse(req.query)
+    return (
+      module
+        ? world.how.list({ module })
+        : [...world.how.list({ user: null }), ...world.how.list({ user: user.id })]
+    ).map(howOut)
+  })
+  // A How to work line's words changed in place, as typed.
+  app.post('/api/how/:id', async (req): Promise<HowLineView> => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const { words } = z.object({ words: z.string().trim().min(1).max(2_000) }).parse(req.body)
+    const l = world.how.change(id, words, asPerson)
+    live()
+    return howOut(l)
+  })
 }

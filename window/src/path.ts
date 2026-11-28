@@ -39,7 +39,7 @@ function parentOf(h: Here): Crumb | null {
         ? { label: 'Automations', href: '#/settings/schedules' }
         : place.kind === 'run'
           ? { label: 'Logs', href: '#/settings/logs' }
-          : { label: 'Rules', href: '#/settings/rules' }
+          : { label: 'Boundaries', href: '#/settings/boundaries' }
     // an agent's page is one of Agents'
     case 'agent':
       return { label: 'Agents', href: '#/conversation' }

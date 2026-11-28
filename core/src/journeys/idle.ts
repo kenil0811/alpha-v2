@@ -66,3 +66,29 @@ export async function runNow(
   const end = await taskEnds(world, task, config.limits().journey_step_minutes)
   return end.ended ? `${what} ${n.agent} said: “${end.said}”` : `${what}: **its task did not end.**`
 }
+
+// A boundary's words rewritten on its line, through the window's route, as the person types them:
+// the Chief of staff is told, and the step waits for its turn to end.
+export async function rewrite(
+  world: World,
+  app: { inject: (o: object) => Promise<{ statusCode: number; body: string }> },
+  headers: Record<string, string>,
+  r: { line: string; to: string },
+  idle: () => Promise<boolean>,
+): Promise<{ ok: boolean; what: string }> {
+  const line = world.rules.list().find((x) => !x.offAt && new RegExp(r.line, 'i').test(x.words))
+  if (!line) return { ok: false, what: `**No boundary reads /${r.line}/ to rewrite.**` }
+  const turn = idle() // listening before the turn starts
+  const out = await app.inject({
+    method: 'POST',
+    url: `/api/rules/${line.id}/words`,
+    headers,
+    payload: { words: r.to },
+  })
+  const what = `Rewrote “${line.words}” on its line as “${r.to}”`
+  if (out.statusCode !== 200)
+    return { ok: false, what: `${what}: **the window's route answered ${out.statusCode}.**` }
+  return (await turn)
+    ? { ok: true, what }
+    : { ok: false, what: `${what}: **the turn did not end.**` }
+}

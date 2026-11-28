@@ -450,14 +450,14 @@ export class Plugins {
         for (const l of lines) {
           const words = l.words.trim()
           if (!words) continue
-          keepLine(world, l.for === 'me' ? who.id : null, words, l.heading)
-          world.line({
-            actor: { kind: 'person', id: who.id },
-            kind: 'remembered',
-            words: `Will remember: ${words}`,
-            data: { for: l.for, plugin: name },
-            user: who.id,
-          })
+          keepLine(
+            world,
+            l.for === 'me' ? who.id : null,
+            words,
+            l.heading,
+            { actor: { kind: 'person', id: who.id }, user: who.id },
+            { plugin: name },
+          )
         }
       },
       reopen: (person, chapter) => {

@@ -63,15 +63,9 @@ export interface CheckHere {
   plugins: Plugins
 }
 
-// How to work's own lines, in the file the window and the desk read.
-const linesOf = (world: World, user: string | null): string[] => {
-  const file = instructionsFile(world, user)
-  if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter((l) => l.startsWith('- '))
-    .map((l) => l.slice(2).trim())
-}
+// How to work's own lines, as the window and the desk read them.
+const linesOf = (world: World, user: string | null): string[] =>
+  world.how.list({ user }).map((l) => l.words)
 
 // A row's citations, one to a line: a row read ("row <id>"), the person's answer ("answer <card
 // id>"), a page of a site ("page <address>"), a file ("file <hash>"), or a journal line

@@ -6,6 +6,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'reac
 import { AccountsSection } from './Accounts.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { startAsk } from './ask.ts'
+import { Boundaries } from './Boundaries.tsx'
 import { ClaudeCode, useSignIn } from './ClaudeSignIn.tsx'
 import { Connections } from './Connections.tsx'
 import { HowToWork } from './HowToWork.tsx'
@@ -14,7 +15,7 @@ import { Logs } from './Logs.tsx'
 import { when } from './Modules.tsx'
 import { modelHelp } from './model-help.ts'
 import { ReadReport } from './ReadReport.tsx'
-import { AskSites, Standing } from './Rules.tsx'
+import { AskSites } from './Rules.tsx'
 import { Schedules } from './Schedules.tsx'
 import { useSetup } from './SetupPanel.tsx'
 import { InBar } from './Shell.tsx'
@@ -40,7 +41,6 @@ import { SideHead, SideItem, SideList } from './ui/side-list.tsx'
 import { STATE_CARDS, StateCard } from './ui/state-card.tsx'
 import { Switch } from './ui/switch.tsx'
 import { Waiting } from './ui/waiting.tsx'
-import { WaitingRules } from './WaitingRules.tsx'
 
 // Settings' parts under four headings; a part's id is its address (#/settings/connections). A
 // group of one part is its line alone. Agents have their own screen and modules the rail.
@@ -63,7 +63,7 @@ const GROUPS: { name: string; parts: [string, string][] }[] = [
       ['connections', 'Connections'],
     ],
   },
-  { name: 'Rules', parts: [['rules', 'Rules']] },
+  { name: 'Boundaries', parts: [['boundaries', 'Boundaries']] },
   {
     name: 'Data',
     parts: [
@@ -78,8 +78,9 @@ const GROUPS: { name: string; parts: [string, string][] }[] = [
 // Old addresses (bookmarks, links in cards) and the part they mean now.
 const MOVED: Record<string, string> = {
   llm: 'model',
-  permissions: 'rules',
-  work: 'rules',
+  permissions: 'boundaries',
+  work: 'boundaries',
+  rules: 'boundaries',
   data: 'backup',
   activity: 'logs',
 }
@@ -129,7 +130,7 @@ export function Settings({
     connections: (
       <Connections view={view} open={open} version={version} owner={!member} onChange={load} />
     ),
-    rules: <RulesPart version={version} owner={!member} />,
+    boundaries: <BoundariesPart version={version} owner={!member} />,
     logs: <Logs version={version} />,
     read: <ReadReport version={version} />,
     backup: <DataSection />,
@@ -212,25 +213,20 @@ function AlphaPart({ me }: { me: Me | null }) {
   )
 }
 
-// Rules: New rule at the head, starting the sentence with Alpha; the website switch above the
-// list (the owner's), what waits for a Save, every rule; then how the person asked things done.
-function RulesPart({ version, owner }: { version: number; owner: boolean }) {
+// Boundaries: the website switch (the owner's), then every boundary in Alpha, with Where to show
+// one place at a time and those waiting on their Save card at the head; then How to work, for
+// everyone and for the person. New starts the sentence with Alpha.
+function BoundariesPart({ version, owner }: { version: number; owner: boolean }) {
   return (
     <>
-      <Section
-        title="Rules"
-        about="What Alpha may and may not do, yours and what it noticed. New rule starts the conversation; a rule applies once you save it on its card."
-        action={
-          <Button size="sm" onClick={() => startAsk('From now on, ')}>
-            <Plus className="size-3.5" />
-            New rule
-          </Button>
-        }
-      >
-        {owner && <AskSites />}
-        <WaitingRules version={version} />
-        <Standing version={version} />
-      </Section>
+      {owner && <AskSites />}
+      <Boundaries
+        version={version}
+        shows={() => true}
+        newWith="From now on, "
+        about="What Alpha never does, asks you before, or may do without asking, held in code on every call: yours, and what Alpha noticed. The most careful line wins wherever each is set."
+        pills
+      />
       <HowToWork version={version} />
     </>
   )

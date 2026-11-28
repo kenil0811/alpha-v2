@@ -45,14 +45,13 @@ export function worldTools(
   }
   // in the order the model has always read them
   const [query, search, ...rows] = rowTools(t)
-  const [ask, remember, ...rest] = deskTools(t)
+  const [ask, ...rest] = deskTools(t)
   return [
     query,
     search,
     ...shapeTools(t),
     ...rows,
     ask,
-    remember,
     ...agentTools(t),
     ...taskTools(t),
     ...scheduleTools(t),
