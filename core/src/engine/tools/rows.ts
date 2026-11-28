@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { importRows, readDocument } from '../../files/documents.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Table } from '../../world/shape/index.ts'
+import { textSpecOf } from '../../world/text.ts'
 import { firstTouch } from '../context.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
@@ -53,6 +54,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       async ({ table, rows }) =>
         guard(() => {
           const t = tableOf(world, table)
+          asText(t)
           cardsCited(world, rows)
           addedOnAnswer(world, t, ctx().user ?? null)
           const ids = world.records.add(
@@ -94,6 +96,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       async ({ table, rows, remove }) =>
         guard(() => {
           const t = tableOf(world, table)
+          asText(t, rows)
           const said: string[] = []
           if (rows?.length) {
             cardsCited(world, rows)
@@ -149,4 +152,23 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       { alwaysLoad: true },
     ),
   ]
+}
+
+// A table written as text is changed by its lines only (step 3's plan, call 9): its rows are
+// Alpha's reading of them, written when a line is kept. What a module's script writes beside the
+// reading (what it last found) stays its own.
+function asText(t: Table, rows?: { values: Record<string, unknown> }[]): void {
+  const spec = textSpecOf(t)
+  if (!spec) return
+  const reading = new Set(
+    [spec.heading, spec.field, spec.test, spec.value, spec.words]
+      .filter(Boolean)
+      .map((x) => String(x).toLowerCase()),
+  )
+  const touches =
+    !rows || rows.some((r) => Object.keys(r.values).some((k) => reading.has(k.toLowerCase())))
+  if (touches)
+    throw new Refused(
+      `${t.name} is written as text: change its lines with the rule tool (kind module_rule), which shows the person the effect on a card first.`,
+    )
 }

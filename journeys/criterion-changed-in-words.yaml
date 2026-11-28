@@ -1,0 +1,23 @@
+name: criterion-changed-in-words
+title: "A criterion changed in words: read into its check at once, and the right bids stop fitting"
+why: >
+  Rules build step 3 (Kenil's yes, 28 Nov): a module's rules are lines the person writes. Changing
+  "Price is at most $50,000" to "$40,000" on its line reads it into its check at once; the bid at
+  $45,000 no longer fits and the others stand. A made-up kit (journeys/fixtures/kits/bids).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+    checks:
+      - errors: 0
+  - due: true
+    checks:
+      - text_line: { table: Bid criteria, matches: 'at most \$50,000', read: true }
+      - field: { table: Bids, row: Harbor Mill, field: Fit, equals: Fits }
+      - field: { table: Bids, row: Elm Court, field: Fit, equals: Does not fit }
+  - rules_text: { table: Bid criteria, line: '50,000', to: 'Price is at most $40,000' }
+    checks:
+      - text_line: { table: Bid criteria, matches: 'at most \$40,000', read: true }
+  - due: true
+    checks:
+      - field: { table: Bids, row: Harbor Mill, field: Fit, equals: Does not fit }
+      - field: { table: Bids, row: Oak Lane, field: Fit, equals: Fits }
+      - errors: 0

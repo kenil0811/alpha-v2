@@ -1,0 +1,17 @@
+name: a-line-code-cant-hold
+title: "A line code can't hold as a check is saved at once, and Alpha judges it on its own"
+why: >
+  Rules build step 3 (Kenil's word, 28 Nov): "Prefer bids near Chicago" has no field to measure in
+  Bids, so it is saved at once as a line Alpha judges on its own, from each bid's own words, and its
+  note says so; it is never stretched into a check that pretends. A made-up kit
+  (journeys/fixtures/kits/bids).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+    checks:
+      - errors: 0
+  - rules_text: { table: Bid criteria, under: Nice to have, to: 'Prefer bids near Chicago' }
+    checks:
+      - text_line: { table: Bid criteria, matches: 'Chicago', read: true }
+      - rows_in: { table: Bid criteria, count: 2 }
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'text_kept'", matches: 'Chicago' }
+      - errors: 0

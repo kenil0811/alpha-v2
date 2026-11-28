@@ -10,6 +10,7 @@ import type { Card } from '../world/cards.ts'
 import { Refused } from '../world/kinds.ts'
 import { type RuleSpec, SAVE_ANSWERS, SAVE_RULE } from '../world/rules.ts'
 import { taskOfTurn } from '../world/tasks/index.ts'
+import { keepFromCard, TEXT_LINE } from '../world/text.ts'
 import type { User, World } from '../world/world.ts'
 import { answered } from './acting.ts'
 import { recentFor } from './context.ts'
@@ -387,6 +388,9 @@ export class Engine {
       this.events.emit('event', { type: 'lines', user: user.id } satisfies EngineEvent)
       return out
     }
+    // a module's rule on its card: the person's Keep keeps the line, as the card showed it
+    if (waiting?.call?.tool === TEXT_LINE && waiting.state === 'waiting' && answer === 'Keep')
+      keepFromCard(this.world, waiting, { actor: { kind: 'person', id: user.id }, user: user.id })
     // a rule on its Save card: the person's Save makes it, as the card showed it
     if (
       waiting?.call?.tool === SAVE_RULE &&

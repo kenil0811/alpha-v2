@@ -21,6 +21,7 @@ import { HowToWork } from './HowToWork.tsx'
 import { ModuleCase } from './ModuleCase.tsx'
 import { originWords, when } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
+import { RulesAndSettings } from './RulesText.tsx'
 import { TableTab } from './TableTab.tsx'
 import { KINDS } from './table/KindPicker.tsx'
 import { dayWords } from './time.ts'
@@ -45,9 +46,7 @@ export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => vo
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-7 px-7 py-6">
-        <Schedules m={m} onChange={onChange} />
-        <Tables m={m} />
-        <Files m={m} />
+        <RulesAndSettings module={m.id} version={version} />
         <Boundaries
           version={version}
           shows={(r) => r.module === m.id}
@@ -60,6 +59,21 @@ export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => vo
           module={{ id: m.id, name: m.name }}
           addWith={`In ${m.name}, from now on, `}
         />
+        {m.skills.length > 0 && (
+          <Part
+            title="Skills"
+            about={`How a kind of job in ${m.name} is done, which Alpha follows whoever does it.`}
+          >
+            <List>
+              {m.skills.map((s) => (
+                <Row key={s.name} title={s.name} sub={s.description} />
+              ))}
+            </List>
+          </Part>
+        )}
+        <Schedules m={m} onChange={onChange} />
+        <Tables m={m} />
+        <Files m={m} />
         <a
           href={`#/module/${m.id}/details`}
           className="flex items-center gap-1 self-start text-accent text-md hover:underline"
@@ -113,18 +127,6 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
                   title={s.name}
                   sub={s.runBy.length ? `Run by ${s.runBy.join(', ')}` : 'Run when asked'}
                 />
-              ))}
-            </List>
-          </Part>
-        )}
-        {m.skills.length > 0 && (
-          <Part
-            title="Skills"
-            about={`How a kind of job in ${m.name} is done, which Alpha follows whoever does it.`}
-          >
-            <List>
-              {m.skills.map((s) => (
-                <Row key={s.name} title={s.name} sub={s.description} />
               ))}
             </List>
           </Part>

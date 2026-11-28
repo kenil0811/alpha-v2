@@ -51,6 +51,26 @@ const Field = z.object({
   about: z.string().optional(), // one sentence on what the field means (the semantic layer)
 })
 
+// How a setup table is written as text: the choice field its headings set, each heading's words
+// with the value it sets, the table its checks measure, and the fields a reading fills: the
+// measured field's name, the test (a choice field whose choices include the tests code knows:
+// At most, At least, Is one of, Is not one of, Mentions, Does not mention) and the value; judge is
+// the test's choice for a line Alpha judges from a row's own words; words shows the line; found is
+// what the measuring script last found of it; leads is the measured table's field an effect leads
+// with.
+export const TextSpec = z.object({
+  heading: z.string(),
+  headings: z.record(z.string(), z.string()),
+  measures: z.string(),
+  field: z.string(),
+  test: z.string(),
+  value: z.string(),
+  judge: z.string().optional(),
+  words: z.string().optional(),
+  found: z.string().optional(),
+  leads: z.string().optional(),
+})
+
 export const Manifest = z.object({
   name: z.string().min(1),
   version: z.string().min(1),
@@ -126,6 +146,12 @@ export const Manifest = z.object({
         fields: z.array(Field),
         // the kinds of document its rows take (a deal's teaser, CIM, NDA), filed on a row
         documents: z.array(z.string().min(1)).optional(),
+        // a setup table written as text (step 3, 28 Nov): the person writes lines under the kit's
+        // headings, each read into one row; the rows are only Alpha's reading of them
+        text: TextSpec.optional(),
+        // a setup table of settings shown as one sentence naming its rows by key: "We assume a
+        // deposit of {deposit}%"; value is the field each {key} shows and changes
+        sentence: z.object({ words: z.string().min(1), value: z.string() }).optional(),
         // how its rows name people, by its fields' names (world/shape.ts PeopleMap)
         people: z
           .union([
@@ -175,15 +201,23 @@ export const Manifest = z.object({
 
 // A setup row: its values by field name, and the ones the kit only assumes, each with what the
 // assumption rests on (a thesis's financing, say), so they show as assumed until the person says.
+// In a table written as text, a row is a line instead: its words under one of the kit's headings,
+// with the kit's own reading of it in its values (the measured field, the test and the value, by
+// the text's field names), assumed when the kit only suggests it. A line with no reading is judged
+// by Alpha on its own, or waits to be read.
 export const Setup = z.record(
   z.string(),
   z.array(
     z.object({
       key: z.string(),
-      values: z.record(z.string(), z.unknown()),
+      values: z.record(z.string(), z.unknown()).default({}),
       assumed: z.record(z.string(), z.string()).optional(),
+      line: z.string().min(1).optional(),
+      under: z.string().min(1).optional(),
+      suggested: z.boolean().optional(),
     }),
   ),
 )
 
 export type KitManifest = z.infer<typeof Manifest>
+export type TextSpec = z.infer<typeof TextSpec>

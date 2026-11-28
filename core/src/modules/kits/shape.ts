@@ -5,6 +5,7 @@ import { isPersonsOwn, Refused } from '../../world/kinds.ts'
 import { setPer } from '../../world/records/fold.ts'
 import type { FieldInput, Module, PeopleMap, Table, WriteCtx } from '../../world/shape/index.ts'
 import { placeOf } from '../../world/shape/parts.ts'
+import { kitLine, type TextSpec } from '../../world/text.ts'
 import { hashOf, resolveConfig } from '../../world/views.ts'
 import type { World } from '../../world/world.ts'
 import { rowHash } from './read.ts'
@@ -179,6 +180,16 @@ export function shapeTables(
       world.shape.setTab(t.id, true, ctx)
     // the word that lets Alpha add a row, as the kit's version says it now
     world.shape.setAddedOn(t.id, spec.added_on ?? null)
+    // how it is written, as text or as a sentence (step 3)
+    world.shape.setWritten(
+      t.id,
+      spec.text || spec.sentence
+        ? {
+            ...(spec.text ? { text: spec.text } : {}),
+            ...(spec.sentence ? { sentence: spec.sentence } : {}),
+          }
+        : null,
+    )
     // what each means, as the kit says it; a sentence the person wrote stands (describe says so)
     if (spec.about) world.shape.describe({ table: t.id }, spec.about, 'kit', ctx)
     for (const f of spec.fields) {
@@ -266,6 +277,7 @@ export function landSetup(
   kit: string,
   ctx: WriteCtx,
   replaceable: (recordId: string) => boolean,
+  texts: Record<string, TextSpec> = {}, // the tables written as text, by name: their lines go in as text
 ) {
   let landed = 0
   let kept = 0
@@ -278,6 +290,15 @@ export function landSetup(
     if (!t)
       throw new Refused(`The kit's setup rows are for a table it does not make: ${tableName}.`)
     for (const row of rows) {
+      // a table written as text takes the kit's lines, each read into its row (world/text.ts)
+      if (row.line && row.under) {
+        const key = `${t.id}:${row.key}` // a line's key is its table's own
+        const spec = texts[tableName]
+        if (spec && !world.text.get(key))
+          kitLine(world, t, spec, key, row.under, row.line, row.values, !!row.suggested, ctx)
+        landed++
+        continue
+      }
       const key = `setup:${row.key}`
       const existing = world.records.byKey(t.id, key)
       if (existing && !replaceable(existing)) {

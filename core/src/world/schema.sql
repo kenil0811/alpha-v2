@@ -125,7 +125,8 @@ CREATE TABLE tables (
   mirror TEXT,
   start_view TEXT, -- how its kit says the table first opens: {kind, by, until, group, measure}, by field id
   number INTEGER, -- its place among its module's modules and tables (1.3.4)
-  next_row INTEGER NOT NULL DEFAULT 1 -- the number its next row takes; only goes up
+  next_row INTEGER NOT NULL DEFAULT 1, -- the number its next row takes; only goes up
+  written TEXT -- a setup table written as text or as a sentence, as its kit says (step 3): {text, sentence}
 );
 CREATE UNIQUE INDEX tables_key ON tables (module_id, key) WHERE key IS NOT NULL;
 
@@ -346,6 +347,25 @@ CREATE TABLE rules (
   off_by TEXT
 );
 CREATE INDEX rules_on ON rules (type, off_at, side);
+
+-- A setup table written as text (step 3, 28 Nov): the person's lines, each under one of the kit's
+-- headings and kept by its lasting key; a line read into a check is the setup row of that key.
+-- One that could not be read says why, and its row (if it had one) is left as it was.
+CREATE TABLE text_lines (
+  key TEXT PRIMARY KEY,
+  table_id TEXT NOT NULL,
+  under TEXT NOT NULL,
+  words TEXT NOT NULL,
+  whose TEXT NOT NULL CHECK (whose IN ('yours', 'assumed')),
+  state TEXT NOT NULL CHECK (state IN ('read', 'unread')),
+  why TEXT,
+  reading TEXT,
+  place INTEGER NOT NULL,
+  made_by TEXT NOT NULL,
+  made_at TEXT NOT NULL,
+  changed_at TEXT NOT NULL
+);
+CREATE INDEX text_lines_table ON text_lines (table_id, place);
 
 -- ---- The model ----
 

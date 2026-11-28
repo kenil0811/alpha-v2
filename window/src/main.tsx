@@ -8,6 +8,7 @@ import { applyTextSize, applyTheme, savedTextSize, savedTheme } from './theme.ts
 import { LinkStatus } from './ui/link-status.tsx'
 import { Notices } from './ui/notice.tsx'
 import { Tooltips } from './ui/tooltip.tsx'
+import { Working } from './ui/working.tsx'
 
 applyTheme(savedTheme())
 applyTextSize(savedTextSize())
@@ -24,6 +25,7 @@ if (root) {
       <Tooltips />
       <LinkStatus />
       <Notices />
+      <Working />
     </StrictMode>,
   )
 }

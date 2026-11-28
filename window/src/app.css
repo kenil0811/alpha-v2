@@ -546,6 +546,14 @@
     color: transparent;
     animation: var(--animate-shimmer);
   }
+  /* A change on its way to the core: a thin light runs across the window's top (ui/working.tsx) */
+  .working {
+    background:
+      linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%) 0 0 / 40% 100%
+      no-repeat,
+      var(--accent-soft);
+    animation: working 1.1s ease-in-out infinite;
+  }
   /* A tick draws itself in: any icon inside .tick-draw (a lucide Check) */
   .tick-draw :is(path, polyline) {
     stroke-dasharray: 24;
@@ -638,6 +646,18 @@
   from {
     opacity: 0;
     transform: translateY(-4px) scale(0.99);
+  }
+}
+@keyframes working {
+  from {
+    background-position:
+      -40% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      140% 0,
+      0 0;
   }
 }
 @keyframes shimmer {

@@ -5,6 +5,7 @@ import { all, now, one, run, tx } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Module, WriteCtx } from '../../world/shape/index.ts'
 import { setBusinessCase } from '../../world/shape/manifest.ts'
+import type { TextSpec } from '../../world/text.ts'
 import type { World } from '../../world/world.ts'
 import { commitAll } from '../git.ts'
 import { syncSchedules } from '../schedules.ts'
@@ -36,57 +37,64 @@ export async function install(
     )
   const kitName = `${manifest.name} ${manifest.version}`
   const kitCtx: WriteCtx = { ...ctx, actor: { kind: 'system', id: `kit:${manifest.name}` } }
-  const module = tx(world.db, () => {
-    const m = known ?? world.shape.makeModule(titleOf(world, manifest), kitCtx, manifest.name)
-    for (const f of files) {
-      mkdirSync(dirname(join(m.dir, f)), { recursive: true })
-      copyFileSync(join(kitDir, f), join(m.dir, f))
-      run(
-        world.db,
-        'INSERT INTO module_files (module_id, path, installed_hash) VALUES (?, ?, ?)',
-        m.id,
-        f,
-        sha(readFileSync(join(kitDir, f))),
-      )
-    }
-    copyFileSync(join(kitDir, 'module.yaml'), join(m.dir, 'module.yaml'))
-    // what it is for, as the kit says it
-    if (manifest.business_case)
-      setBusinessCase(world.shape, m, manifest.business_case, 'kit', kitCtx)
-    placeModule(world, m, manifest.within, kitCtx)
-    shapeTables(world, m, manifest, kitCtx)
-    // adopted: a table its connector kept out of the sidebar is the kit's to show now
-    if (known)
-      for (const spec of manifest.tables) {
-        const t = world.shape.ownTable(m.id, spec.name)
-        if (t?.hidden) world.shape.setHidden(t.id, false, kitCtx)
-      }
-    shapeViews(world, m, manifest, kitCtx)
-    const rows = landSetup(world, m.id, setup, kitName, kitCtx, () => true)
-    run(
-      world.db,
-      'INSERT INTO kits (module_id, kit, version, source, installed_at, updated_at, api, maintainer, managed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      m.id,
-      manifest.name,
-      manifest.version,
-      kitDir,
-      now(),
-      now(),
-      manifest.api as number,
-      manifest.maintainer ? JSON.stringify(manifest.maintainer) : null,
-      manifest.core ? 'Alpha' : manifest.managed && options.signed ? 'Kenil' : null,
-    )
-    const schedules = syncSchedules(world, m, 'paused')
-    world.line({
-      actor: ctx.actor,
-      kind: 'installed',
-      words: `Installed ${kitName}: ${manifest.tables.length} table${manifest.tables.length === 1 ? '' : 's'}, ${rows.landed} setup row${rows.landed === 1 ? '' : 's'}${schedules ? `, ${schedules} schedule${schedules === 1 ? '' : 's'} (paused)` : ''}.`,
-      data: { module: m.id, kit: manifest.name, version: manifest.version },
-      user: ctx.user ?? null,
-      module: m.id,
-    })
-    return m
-  })
+  // a new module's folder made here goes with it when the install fails (its rows roll back)
+  let made: string | null = null
+  const module = sweptOnFailure(
+    () => made,
+    () =>
+      tx(world.db, () => {
+        const m = known ?? world.shape.makeModule(titleOf(world, manifest), kitCtx, manifest.name)
+        if (!known) made = m.dir
+        for (const f of files) {
+          mkdirSync(dirname(join(m.dir, f)), { recursive: true })
+          copyFileSync(join(kitDir, f), join(m.dir, f))
+          run(
+            world.db,
+            'INSERT INTO module_files (module_id, path, installed_hash) VALUES (?, ?, ?)',
+            m.id,
+            f,
+            sha(readFileSync(join(kitDir, f))),
+          )
+        }
+        copyFileSync(join(kitDir, 'module.yaml'), join(m.dir, 'module.yaml'))
+        // what it is for, as the kit says it
+        if (manifest.business_case)
+          setBusinessCase(world.shape, m, manifest.business_case, 'kit', kitCtx)
+        placeModule(world, m, manifest.within, kitCtx)
+        shapeTables(world, m, manifest, kitCtx)
+        // adopted: a table its connector kept out of the sidebar is the kit's to show now
+        if (known)
+          for (const spec of manifest.tables) {
+            const t = world.shape.ownTable(m.id, spec.name)
+            if (t?.hidden) world.shape.setHidden(t.id, false, kitCtx)
+          }
+        shapeViews(world, m, manifest, kitCtx)
+        const rows = landSetup(world, m.id, setup, kitName, kitCtx, () => true, textsOf(manifest))
+        run(
+          world.db,
+          'INSERT INTO kits (module_id, kit, version, source, installed_at, updated_at, api, maintainer, managed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          m.id,
+          manifest.name,
+          manifest.version,
+          kitDir,
+          now(),
+          now(),
+          manifest.api as number,
+          manifest.maintainer ? JSON.stringify(manifest.maintainer) : null,
+          manifest.core ? 'Alpha' : manifest.managed && options.signed ? 'Kenil' : null,
+        )
+        const schedules = syncSchedules(world, m, 'paused')
+        world.line({
+          actor: ctx.actor,
+          kind: 'installed',
+          words: `Installed ${kitName}: ${manifest.tables.length} table${manifest.tables.length === 1 ? '' : 's'}, ${rows.landed} setup row${rows.landed === 1 ? '' : 's'}${schedules ? `, ${schedules} schedule${schedules === 1 ? '' : 's'} (paused)` : ''}.`,
+          data: { module: m.id, kit: manifest.name, version: manifest.version },
+          user: ctx.user ?? null,
+          module: m.id,
+        })
+        return m
+      }),
+  )
   world.shape.writeManifest(world.shape.module(module.id) as Module)
   await commitAll(module.dir, `Installed ${kitName}`)
   // its agents, by their keys: Alpha's own kit's start on, a client kit's schedules start paused
@@ -215,14 +223,22 @@ export async function update(
     placeModule(world, module, manifest.within, kitCtx)
     shapeTables(world, module, manifest, kitCtx)
     shapeViews(world, module, manifest, kitCtx)
-    const rows = landSetup(world, module.id, setup, kitName, kitCtx, (recordId) => {
-      const installed = one<{ installed_hash: string }>(
-        world.db,
-        'SELECT installed_hash FROM kit_rows WHERE record_id = ?',
-        recordId,
-      )
-      return !!installed && installed.installed_hash === currentRowHash(world, recordId)
-    })
+    const rows = landSetup(
+      world,
+      module.id,
+      setup,
+      kitName,
+      kitCtx,
+      (recordId) => {
+        const installed = one<{ installed_hash: string }>(
+          world.db,
+          'SELECT installed_hash FROM kit_rows WHERE record_id = ?',
+          recordId,
+        )
+        return !!installed && installed.installed_hash === currentRowHash(world, recordId)
+      },
+      textsOf(manifest),
+    )
     out.rowsLanded = rows.landed
     out.rowsKept = rows.kept
     run(
@@ -339,3 +355,18 @@ function updateSites(
 // kit's own name.
 export const titleOf = (world: World, manifest: { name: string; title?: string | undefined }) =>
   manifest.title && !world.shape.module(manifest.title) ? manifest.title : manifest.name
+
+// The kit's tables written as text, by name, with how each is (step 3).
+const textsOf = (m: { tables: { name: string; text?: TextSpec | undefined }[] }) =>
+  Object.fromEntries(m.tables.flatMap((t) => (t.text ? [[t.name, t.text]] : [])))
+
+// A new module's folder, gone again when what made it fails: the world's rows roll back, the files do not.
+function sweptOnFailure<T>(folder: () => string | null, f: () => T): T {
+  try {
+    return f()
+  } catch (err) {
+    const dir = folder()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+    throw err
+  }
+}

@@ -1,0 +1,207 @@
+// A module's rules as text (step 3's plan, 28 Nov): the model fits every line, having read the
+// module's script; code guards each fit, asks once more with what failed, then Alpha judges it on
+// its own; a line read is its table's row. The model is a stub here: tests never call it.
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { install } from '../modules/kits/index.ts'
+import type { Table } from './shape/index.ts'
+import { checkReading, readLine, sentenceParts, textSpecOf } from './text.ts'
+import { World } from './world.ts'
+
+const BIDS = join(import.meta.dirname, '..', '..', '..', 'journeys', 'fixtures', 'kits', 'bids')
+let home: string
+let world: World
+let person: { actor: { kind: 'person'; id: string }; user: string }
+let criteria: Table
+let bids: Table
+
+beforeEach(async () => {
+  home = mkdtempSync(join(tmpdir(), 'alpha-text-'))
+  world = await World.open(join(home, 'tenants', 't_test'))
+  const owner = world.owner('Kenil')
+  person = { actor: { kind: 'person', id: owner.id }, user: owner.id }
+  await install(world, BIDS, person)
+  criteria = world.shape.table('Bid criteria') as Table
+  bids = world.shape.table('Bids') as Table
+})
+afterEach(() => {
+  world.close()
+  rmSync(home, { recursive: true, force: true })
+})
+
+// A stub model: answers in turn, and keeps every prompt it was given.
+function model(...answers: unknown[]) {
+  const prompts: string[] = []
+  return {
+    prompts,
+    ask: async (prompt: string) => {
+      prompts.push(prompt)
+      return { answer: answers[prompts.length - 1] }
+    },
+  }
+}
+const FITS = 'A bid fits when'
+
+describe('a line of rules', () => {
+  it('is fitted by the model, having read the module’s script and the measured fields', async () => {
+    const m = model({ field: 'Price', test: 'At most', value: '50,000 usd' })
+    const out = await readLine(world, criteria, FITS, 'Price is at most 50,000 usd', m.ask)
+    expect(out.reading).toEqual({ field: 'Price', test: 'At most', value: '$50,000' })
+    expect(m.prompts).toHaveLength(1)
+    expect(m.prompts[0]).toContain('“Price is at most 50,000 usd”')
+    expect(m.prompts[0]).toContain('- Price (money)')
+    expect(m.prompts[0]).toContain("alpha.rows.list('Bid criteria')") // the script itself
+    expect(m.prompts[0]).not.toContain('Alpha judges,') // judging is not one of its tests
+  })
+
+  it('is checked against the module, whatever the model said', () => {
+    const spec = textSpecOf(criteria)
+    if (!spec) throw new Error('Bid criteria is text')
+    const tests = criteria.fields.find((f) => f.name === 'Test')?.choices ?? []
+    expect(
+      checkReading(
+        { field: 'Region', test: 'Is one of', value: 'Ohio, Illinois' },
+        bids,
+        spec,
+        tests,
+      ),
+    ).toMatch(/Region has no choice Illinois/)
+    expect(
+      checkReading({ field: 'Region', test: 'At most', value: '3' }, bids, spec, tests),
+    ).toMatch(/not a number or an amount/)
+    expect(
+      checkReading({ field: 'Distance', test: 'At most', value: '3' }, bids, spec, tests),
+    ).toMatch(/Bids has no field Distance/)
+  })
+
+  it('a fit that does not hold is asked once more with why, then judged', async () => {
+    const twice = model(
+      { field: 'Region', test: 'Is one of', value: 'Chicago' },
+      { field: 'Region', test: 'Is one of', value: 'Ohio' },
+    )
+    const fixed = await readLine(world, criteria, FITS, 'Bids in Ohio', twice.ask)
+    expect(twice.prompts[1]).toMatch(/did not hold: Region has no choice Chicago/)
+    expect(fixed.reading).toEqual({ field: 'Region', test: 'Is one of', value: 'Ohio' })
+    // a fit that fails twice is never used as a check: Alpha judges it instead
+    const stretched = model(
+      { field: 'Region', test: 'Is one of', value: 'Chicago' },
+      { field: 'Region', test: 'Is one of', value: 'Chicago' },
+    )
+    const out = await readLine(world, criteria, FITS, 'Bids near Chicago', stretched.ask)
+    expect(stretched.prompts).toHaveLength(2)
+    expect(out.reading?.test).toBe('Alpha judges')
+  })
+
+  it('no check holds is saved at once as one Alpha judges on its own', async () => {
+    const m = model({ judge: true, why: 'No field of Bids holds a distance.' })
+    const out = await readLine(world, criteria, 'Nice to have', 'Prefer bids near Chicago', m.ask)
+    expect(out).toEqual({
+      reading: { field: 'Bids', test: 'Alpha judges', value: 'Prefer bids near Chicago' },
+    })
+    const l = world.text.save(
+      world,
+      criteria,
+      { under: 'Nice to have', words: 'Prefer bids near Chicago' },
+      out,
+      person,
+    )
+    expect(l.state).toBe('read')
+    expect(world.records.list(criteria.id)).toHaveLength(2)
+    // with no model to fit it, a line is judged too
+    expect((await readLine(world, criteria, FITS, 'Price under 40k', null)).reading?.test).toBe(
+      'Alpha judges',
+    )
+  })
+
+  it('the kit ships is landed at install with the kit’s own reading, as its row', () => {
+    const [line] = world.text.list(criteria.id)
+    expect(line).toMatchObject({ words: 'Price is at most $50,000', state: 'read', whose: 'yours' })
+    expect(world.records.list(criteria.id).map((r) => r.values)).toEqual([
+      expect.objectContaining({
+        need: 'Must have',
+        measures: 'Price',
+        test: 'At most',
+        value: '$50,000',
+      }),
+    ])
+  })
+
+  it('changed, takes its row along; deleted, its row goes', async () => {
+    const [line] = world.text.list(criteria.id)
+    const m = model({ field: 'Price', test: 'At most', value: '$40,000' })
+    const out = await readLine(world, criteria, FITS, 'Price is at most $40,000', m.ask)
+    world.text.save(
+      world,
+      criteria,
+      { key: line?.key ?? null, under: 'A bid fits when', words: 'Price is at most $40,000' },
+      out,
+      person,
+    )
+    expect(world.records.list(criteria.id).map((r) => r.values.value)).toEqual(['$40,000'])
+    // what the script found of a line is cleared once the line reads differently
+    const row = world.records.ids(criteria.id)[0] as string
+    world.records.change(
+      criteria.id,
+      [
+        {
+          id: row,
+          values: { 'Last measure': '3 pass, 1 fail' },
+          provenance: { kind: 'computed', source: { formula: 'Measure the bids' } },
+        },
+      ],
+      { actor: { kind: 'system', id: 'run' } },
+    )
+    expect(world.records.list(criteria.id)[0]?.values.last_measure).toBe('3 pass, 1 fail')
+    const same = {
+      key: line?.key ?? null,
+      under: 'A bid fits when',
+      words: 'Price is at most $40,000',
+    }
+    world.text.save(world, criteria, same, out, person)
+    expect(world.records.list(criteria.id)[0]?.values.last_measure).toBe('3 pass, 1 fail')
+    const lower = await readLine(
+      world,
+      criteria,
+      FITS,
+      'Price is at most $30,000',
+      model({ field: 'Price', test: 'At most', value: '$30,000' }).ask,
+    )
+    world.text.save(world, criteria, { ...same, words: 'Price is at most $30,000' }, lower, person)
+    expect(world.records.list(criteria.id)[0]?.values.last_measure ?? null).toBeNull()
+    world.text.remove(world, line?.key as string, person)
+    expect(world.text.list(criteria.id)).toEqual([])
+    expect(world.records.list(criteria.id)).toEqual([])
+  })
+})
+
+describe('a sentence of settings', () => {
+  it('shows its words with each row’s value in place', () => {
+    const terms = world.shape.table('Bid terms') as Table
+    expect(sentenceParts(world, terms)).toEqual([
+      { text: 'We charge a fee of ' },
+      { key: 'fee', value: 2, kind: 'number' },
+      { text: '% and take a deposit of ' },
+      { key: 'deposit', value: 10, kind: 'number' },
+      { text: '%.' },
+    ])
+  })
+})
+
+describe('a kit whose install fails', () => {
+  it('leaves no folder behind for its module', async () => {
+    const other = await World.open(join(home, 'tenants', 't_clash'))
+    try {
+      const me = other.owner('Kenil')
+      const ctx = { actor: { kind: 'person' as const, id: me.id }, user: me.id }
+      const m = other.shape.makeModule('Elsewhere', ctx)
+      other.shape.makeTable(m.id, 'Bid criteria', [{ name: 'Name', kind: 'text' }], ctx)
+      await expect(install(other, BIDS, ctx)).rejects.toThrow(/already a table called Bid criteria/)
+      expect(existsSync(join(other.paths.modules, 'bids'))).toBe(false)
+      expect(other.shape.module('Bids')).toBeUndefined()
+    } finally {
+      other.close()
+    }
+  })
+})

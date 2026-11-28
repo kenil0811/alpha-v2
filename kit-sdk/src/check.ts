@@ -171,6 +171,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
       problems.push(`${t.name} is part of more than one table; a row is part of one row.`)
     if (t.setup && t.fields.some((f) => f.part_of))
       problems.push(`${t.name} is both setup and part of a row; it is one or the other.`)
+    problems.push(...textProblems(m, t))
   }
   if (options.kits)
     for (const u of m.uses) {
@@ -185,9 +186,22 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     const s = Setup.safeParse(parse(readFileSync(setupFile, 'utf8')) ?? {})
     if (!s.success) problems.push(`setup.yaml is not right: ${z.prettifyError(s.error)}`)
     else
-      for (const table of Object.keys(s.data))
+      for (const [table, rows] of Object.entries(s.data)) {
         if (!own.has(table))
           problems.push(`setup.yaml has rows for ${table}, which the kit has no table called.`)
+        const t = m.tables.find((x) => x.name === table)
+        for (const r of rows) {
+          if (r.line && !t?.text)
+            problems.push(`setup.yaml gives ${table} a line, but ${table} is not written as text.`)
+          if (r.line && t?.text && !(r.under && r.under in t.text.headings))
+            problems.push(
+              `setup.yaml's line ${r.key} in ${table} is under ${r.under ?? 'no heading'}; its headings are ${Object.keys(t.text.headings).join(', ')}.`,
+            )
+        }
+        for (const k of keysIn(t?.sentence?.words ?? ''))
+          if (!rows.some((r) => r.key === k))
+            problems.push(`${table}'s sentence names {${k}}, a row setup.yaml does not give it.`)
+      }
   }
   // a page that belongs to a table's records names one of the kit's own tables
   const pagesDir = join(dir, 'pages')
@@ -269,4 +283,53 @@ function codeIn(root: string, at: string): string[] {
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.(m?js|cjs|ts)$/i.test(f))
     .map((f) => `${at}/${f}`)
+}
+
+// The rows a sentence names, as {key}.
+export const keysIn = (words: string): string[] =>
+  [...words.matchAll(/\{([\w-]+)\}/g)].map((x) => x[1] as string)
+
+// A table written as text or as a sentence names what is there: its fields, the choices its
+// headings set, the table its checks measure and the tests code knows.
+export const TESTS = [
+  'At most',
+  'At least',
+  'Is one of',
+  'Is not one of',
+  'Mentions',
+  'Does not mention',
+] as const
+function textProblems(m: KitManifest, t: KitManifest['tables'][number]): string[] {
+  const out: string[] = []
+  const field = (name: string | undefined, of = t) =>
+    name ? of.fields.find((f) => f.name === name) : undefined
+  if ((t.text || t.sentence) && !t.setup)
+    out.push(`${t.name} is written as text or a sentence, so it is a setup table (setup: true).`)
+  const x = t.text
+  if (x) {
+    const heading = field(x.heading)
+    if (heading?.kind !== 'choice')
+      out.push(`${t.name}'s text heading ${x.heading} is not a choice field.`)
+    for (const v of Object.values(x.headings))
+      if (heading && !(heading.choices ?? []).includes(v))
+        out.push(`${t.name}'s heading sets ${x.heading} to ${v}, which is not one of its choices.`)
+    const measured = m.tables.find((y) => y.name === x.measures)
+    if (!measured)
+      out.push(`${t.name}'s checks measure ${x.measures}, which the kit has no table called.`)
+    for (const f of [x.field, x.value, x.words, x.found])
+      if (f && !field(f)) out.push(`${t.name} has no field ${f} for its text.`)
+    const test = field(x.test)
+    if (test?.kind !== 'choice') out.push(`${t.name}'s test field ${x.test} is not a choice field.`)
+    else {
+      if (!(test.choices ?? []).some((c) => (TESTS as readonly string[]).includes(c)))
+        out.push(`${t.name}'s ${x.test} names none of the tests code knows: ${TESTS.join(', ')}.`)
+      if (x.judge && !(test.choices ?? []).includes(x.judge))
+        out.push(`${t.name}'s judge ${x.judge} is not one of ${x.test}'s choices.`)
+    }
+    if (x.leads && measured && !field(x.leads, measured))
+      out.push(`${x.measures} has no field ${x.leads} for an effect to lead with.`)
+  }
+  if (t.sentence && !field(t.sentence.value))
+    out.push(`${t.name} has no field ${t.sentence.value} for its sentence's values.`)
+  return out
 }

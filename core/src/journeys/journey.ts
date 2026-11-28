@@ -71,6 +71,16 @@ export const Journey = z.object({
       // a boundary's words rewritten on its line, as the person double-clicks and types them: the
       // line by a pattern of its words, and the new words
       rewrite: z.object({ line: z.string(), to: z.string() }).optional(),
+      // a line of a table written as text changed on Setup, as the person types it: the line by a
+      // pattern of its words (none: a new line under a heading) and its new words
+      rules_text: z
+        .object({
+          table: z.string(),
+          line: z.string().optional(),
+          under: z.string().optional(),
+          to: z.string(),
+        })
+        .optional(),
       // a kit installed from a folder, its schedules on when the journey says so (all, or those named)
       kit: z
         .object({

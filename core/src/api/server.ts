@@ -46,6 +46,7 @@ import { registerStory } from './routes/story.ts'
 import { registerStream } from './routes/stream.ts'
 import { registerTables } from './routes/tables.ts'
 import { registerTasks } from './routes/tasks.ts'
+import { registerText } from './routes/text.ts'
 import { registerUsage } from './routes/usage.ts'
 import type { Health } from './types.ts'
 import { deny, makeViews } from './views.ts'
@@ -227,6 +228,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerStream(ctx)
   registerCards(ctx)
   registerRules(ctx)
+  registerText(ctx)
   registerSites(ctx)
   registerPeople(ctx)
   registerTasks(ctx)

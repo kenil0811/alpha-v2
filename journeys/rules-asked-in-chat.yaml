@@ -1,0 +1,25 @@
+name: rules-asked-in-chat
+title: "A rule asked for in the chat goes into the module's text on a card showing its effect"
+why: >
+  Rules build step 3 (Kenil's yes, 28 Nov): "In Bids, a bid fits only when its region is Ohio or
+  Texas" becomes a line of Bids' Bid criteria on a card that shows which bids would stop fitting; the
+  person's Keep keeps it, and the bid in Florida no longer fits. A made-up kit
+  (journeys/fixtures/kits/bids).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+    checks:
+      - errors: 0
+  - due: true
+    checks:
+      - field: { table: Bids, row: Pine Row, field: Fit, equals: Fits }
+  - say: In Bids, a bid fits only when its region is Ohio or Texas.
+    checks:
+      - card: { words: 'Ohio' }
+      - text_line: { table: Bid criteria, matches: 'Ohio', count: 0 }
+  - answer: { choice: 'Keep' }
+    checks:
+      - text_line: { table: Bid criteria, matches: 'Ohio', read: true }
+  - due: true
+    checks:
+      - field: { table: Bids, row: Pine Row, field: Fit, equals: Does not fit }
+      - errors: 0

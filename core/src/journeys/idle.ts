@@ -92,3 +92,32 @@ export async function rewrite(
     ? { ok: true, what }
     : { ok: false, what: `${what}: **the turn did not end.**` }
 }
+
+// A line of a table written as text changed through the window's route, as the person does it on
+// Setup: kept as it is read. What it did, with how it was read.
+export async function rulesText(
+  world: World,
+  app: { inject: (o: object) => Promise<{ statusCode: number; body: string }> },
+  headers: Record<string, string>,
+  r: { table: string; line?: string | undefined; under?: string | undefined; to: string },
+): Promise<{ ok: boolean; what: string }> {
+  const t = world.shape.table(r.table)
+  if (!t) return { ok: false, what: `**No table ${r.table}.**` }
+  const line = r.line
+    ? world.text.list(t.id).find((l) => new RegExp(r.line as string, 'i').test(l.words))
+    : undefined
+  if (r.line && !line) return { ok: false, what: `**No line of ${r.table} reads /${r.line}/.**` }
+  const kept = await app.inject({
+    method: 'POST',
+    url: `/api/text/${t.id}/keep`,
+    headers,
+    payload: { key: line?.key ?? null, under: line?.under ?? r.under ?? null, words: r.to },
+  })
+  if (kept.statusCode !== 200)
+    return {
+      ok: false,
+      what: `**Keeping “${r.to}” answered ${kept.statusCode}: ${kept.body.slice(0, 200)}**`,
+    }
+  const l = JSON.parse(kept.body) as { reading?: string | null; why?: string | null }
+  return { ok: true, what: `Wrote “${r.to}” in ${r.table}: ${l.reading ?? l.why ?? 'kept'}` }
+}

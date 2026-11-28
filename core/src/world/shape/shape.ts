@@ -55,6 +55,7 @@ import type {
   Table,
   Tone,
   WriteCtx,
+  Written,
 } from './types.ts'
 import { actorName, freeSlug, slugify, spec } from './types.ts'
 
@@ -232,9 +233,10 @@ export class Shape {
       about: string | null
       about_by: AboutBy | null
       mirror: string | null
+      written: string | null
     }>(
       this.db,
-      'SELECT id, module_id, name, slug, key, hidden, setup, tab, added_on, start_view, documents, people, about, about_by, mirror FROM tables WHERE id = ? OR slug = ? OR lower(name) = lower(?)',
+      'SELECT id, module_id, name, slug, key, hidden, setup, tab, added_on, start_view, documents, people, about, about_by, mirror, written FROM tables WHERE id = ? OR slug = ? OR lower(name) = lower(?)',
       idOrName,
       slugify(idOrName),
       idOrName,
@@ -253,6 +255,7 @@ export class Shape {
       setup: t.setup === 1,
       tab: t.tab === 1,
       addedOn: t.added_on,
+      written: t.written ? parse<Written | null>(t.written, null) : null,
       startView: t.start_view ? parse<StartView | null>(t.start_view, null) : null,
       fields,
       documents: t.documents ? parse<string[]>(t.documents, []) : null,
@@ -480,6 +483,17 @@ export class Shape {
   // The word its kit says lets Alpha add a row (added_on), or none: the kit's, on every install.
   setAddedOn(tableId: string, word: string | null): void {
     run(this.db, 'UPDATE tables SET added_on = ? WHERE id = ?', word, tableId)
+  }
+
+  // How its kit says the table is written, as text or as a sentence, or none: the kit's, on every
+  // install (world/text.ts).
+  setWritten(tableId: string, written: Written | null): void {
+    run(
+      this.db,
+      'UPDATE tables SET written = ? WHERE id = ?',
+      written ? json(written) : null,
+      tableId,
+    )
   }
 
   // How its kit says the table first opens, or none: the kit's, on every install.

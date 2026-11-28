@@ -226,6 +226,20 @@ disagree. The two files they were kept in before are read in once and left as th
 are drawn and edited where they show: Settings › Boundaries, a module's Setup, an agent's page
 (`window/src/Boundaries.tsx`, `HowToWork.tsx`; `docs/ui-rules.md` L41).
 
+**A module's rules as text** (step 3, 28 Nov): a kit marks a setup table as text in its
+`module.yaml` (its headings, the table its checks measure, the fields a reading fills; kept in the
+world as the table's `written`). The person writes lines under the headings; each line is read into
+one row of the table, found by the line's key, so the module's scripts read rows as before. The
+model fits every line, with the measured table's fields and the module's script that runs the
+check in front of it (`config/fitting.md`), since words can be anything (Kenil, 28 Nov); code only
+guards the fit (the field is there, the test is the kit's and fits it, the value reads), asks once
+more with what failed, and a line no check holds is saved at once as one Alpha judges on its own,
+from each row's own words, where the kit lets it (`world/text.ts`). A kit ships its lines with its
+own reading of each in setup.yaml, checked by code at install. No effect is shown before a change is kept (Kenil, 28 Nov: the rules doc's call
+10 dropped). Agents change the text only, on a card saying how it reads (the rule tool, kind
+module_rule); the row tools refuse its reading fields. A table of settings shows as one sentence
+naming its rows by key, its values changed in place.
+
 **The web** (`docs/rules.md` L1): agents and their scripts open any site with no card, and a Never
 closes one. "Ask before agents and scripts open a new website" in Permissions, off on a fresh
 install, turns on the web check: an agent opens a link it was shown, or a site on its list

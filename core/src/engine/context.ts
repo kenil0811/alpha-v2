@@ -12,6 +12,7 @@ import type { Table } from '../world/shape/index.ts'
 import { businessCase } from '../world/shape/manifest.ts'
 import { summaryWords } from '../world/shape/summary.ts'
 import { whenSaid } from '../world/tasks/index.ts'
+import { textSpecOf } from '../world/text.ts'
 import type { World } from '../world/world.ts'
 import type { Here } from './tools/common.ts'
 import { instructionsFile } from './tools/index.ts'
@@ -97,10 +98,16 @@ export function startLayer(
     const notes = readWhole(m.notes)
     if (notes && notes.split('\n').length > 1) parts.push(`Notes:\n${notes}`)
     // tables with their counts and what each is; the fields come with the first touch of a table
-    for (const t of m.tables)
+    for (const t of m.tables) {
+      const own = mod ? world.shape.ownTable(mod.id, t.name) : undefined
+      const text =
+        own && textSpecOf(own)
+          ? ', written as text: its lines change only with the rule tool, kind module_rule'
+          : ''
       parts.push(
-        `- ${t.name} (view ${t.view}${t.place === 'setup' ? ', setup' : t.place === 'part' ? `, part of ${t.of}` : t.place === 'people' ? ", one row per person, People's columns" : ''}), ${t.rows} row${t.rows === 1 ? '' : 's'}${t.about ? `: ${t.about}` : ''}${t.documents?.length ? ` Its rows take documents: ${t.documents.join(', ')}.` : ''}`,
+        `- ${t.name} (view ${t.view}${t.place === 'setup' ? `, setup${text}` : t.place === 'part' ? `, part of ${t.of}` : t.place === 'people' ? ", one row per person, People's columns" : ''}), ${t.rows} row${t.rows === 1 ? '' : 's'}${t.about ? `: ${t.about}` : ''}${t.documents?.length ? ` Its rows take documents: ${t.documents.join(', ')}.` : ''}`,
       )
+    }
     const skills = skillsOf(m.dir)
     if (skills.length)
       parts.push(

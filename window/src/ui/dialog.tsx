@@ -92,7 +92,7 @@ export function Confirm({
           </Button>
           <Button
             variant="danger"
-            disabled={busy}
+            busy={busy}
             onClick={async () => {
               if ((await onYes()) !== true) return
               notify(done)

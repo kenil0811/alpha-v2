@@ -384,6 +384,11 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/tasks/clear-completed': 'a person’s own view of Home, which is no row or module',
   'POST /api/tasks/:id/run': 'runs a task’s agent again, whose writes go through the gates',
   'POST /api/how/:id': 'a How to work line, the person’s words',
+  'POST /api/text/:table/keep':
+    'a line of a table written as text: its row is the reading of the person’s words, on a table no other door writes',
+  'POST /api/text/:table/remove': 'a line of a table written as text deleted, its reading with it',
+  'POST /api/text/:table/yours': 'a line made the person’s own, its row unchanged',
+  'POST /api/text/:table/setting': 'a setting’s value, the person’s word on its own setup row',
   'POST /api/data/backup': 'a copy of the world; nothing in it changes',
   'POST /api/data/export': 'the person’s data taken out; nothing in it changes',
   'POST /api/say': 'a message to Alpha; what Alpha does goes through its tools, each a door',

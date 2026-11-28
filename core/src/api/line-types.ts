@@ -50,3 +50,28 @@ export interface HowLineView {
   madeBy: string
   madeAt: string
 }
+
+// A line of a setup table written as text (step 3): the person's words, how Alpha read them into a
+// check ("Price, at most $40,000"), or why it could not, and what the module's script last found.
+export interface TextLineView {
+  key: string
+  under: string
+  words: string
+  whose: 'yours' | 'assumed'
+  read: boolean
+  why: string | null
+  reading: string | null
+  found: string | null
+}
+
+// A module's setup table as its Setup shows it: rules as lines under the kit's headings, or
+// settings as one sentence with its values in place.
+export interface TextTableView {
+  id: string
+  name: string
+  about: string | null
+  kind: 'rules' | 'settings'
+  judge: boolean // a line code can't hold may be judged from a row's own words instead
+  headings: { under: string; lines: TextLineView[] }[]
+  sentence: { text: string | null; key: string | null; value: string | number | null }[] | null
+}

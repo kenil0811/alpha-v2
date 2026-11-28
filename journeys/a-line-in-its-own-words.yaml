@@ -1,0 +1,20 @@
+name: a-line-in-its-own-words
+title: "A line in its own words is fitted to its check by the model, never judged for its wording"
+why: >
+  Rules build step 3 (Kenil's word, 28 Nov): "Price is at most 50,000 usd" was judged by Alpha
+  because code's shapes missed "usd"; words can be anything, so the model fits every line, with the
+  module's script in front of it, and code only guards the fit. "Bids cost no more than 40k usd"
+  becomes the price check: the bid at $45,000 stops fitting and the one at $30,000 still fits. A
+  made-up kit (journeys/fixtures/kits/bids).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+    checks:
+      - errors: 0
+  - rules_text: { table: Bid criteria, line: '50,000', to: 'Bids cost no more than 40k usd' }
+    checks:
+      - text_line: { table: Bid criteria, matches: '40k usd', read: true }
+  - due: true
+    checks:
+      - field: { table: Bids, row: Harbor Mill, field: Fit, equals: Does not fit }
+      - field: { table: Bids, row: Oak Lane, field: Fit, equals: Fits }
+      - errors: 0

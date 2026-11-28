@@ -63,11 +63,39 @@ export function wordsOf(err: unknown): string {
   return err instanceof Problem ? err.message : NOT_ANSWERING
 }
 
+// Every change on its way to the core, counted, so the window shows it is working (ui/working.tsx).
+let writing = 0
+const watchers = new Set<() => void>()
+export const changesOnTheirWay = () => writing
+export function watchChanges(f: () => void): () => void {
+  watchers.add(f)
+  return () => watchers.delete(f)
+}
+const told = (by: number) => {
+  writing += by
+  for (const f of watchers) f()
+}
+
 async function call<T>(
   method: string,
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
+): Promise<T> {
+  if (method === 'GET') return send<T>(method, path, body, headers)
+  told(1)
+  try {
+    return await send<T>(method, path, body, headers)
+  } finally {
+    told(-1)
+  }
+}
+
+async function send<T>(
+  method: string,
+  path: string,
+  body: unknown,
+  headers: Record<string, string>,
 ): Promise<T> {
   const res = await fetch(path, {
     method,

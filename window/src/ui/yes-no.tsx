@@ -2,7 +2,7 @@
 // pointer and names itself in the window's tooltip, just under the icon (Approve, Decline, or the
 // screen's own words); the one picked fills in green or red. Every place a person says yes or no
 // to one thing (a line Alpha learned, a guess, a proposal) uses this, never two worded buttons.
-import { Check, X } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import { cn } from './cn.ts'
 
 export type Answer = 'yes' | 'no' | null
@@ -71,12 +71,23 @@ export const isYesNo = (options: readonly string[]) =>
 // An edit in place ends on the same pair: the tick keeps it, the cross puts it back, each naming
 // itself in the tooltip. Pressing one never takes the focus from the box first, so the box's own
 // leaving (a save) does not run before the cross.
-export function SaveCancel({ onSave, onCancel }: { onSave: () => void; onCancel: () => void }) {
+// busy: the save is on its way; the tick turns while it is, and neither can be pressed again.
+export function SaveCancel({
+  onSave,
+  onCancel,
+  busy,
+}: {
+  onSave: () => void
+  onCancel: () => void
+  busy?: boolean
+}) {
   const one = (save: boolean) => (
     <button
       type="button"
-      aria-label={save ? 'Save' : 'Cancel'}
-      data-tip={save ? 'Save' : 'Cancel'}
+      aria-label={save ? (busy ? 'Saving' : 'Save') : 'Cancel'}
+      aria-busy={save && busy ? true : undefined}
+      data-tip={save ? (busy ? 'Saving' : 'Save') : 'Cancel'}
+      disabled={busy}
       onMouseDown={(e) => e.preventDefault()}
       onClick={save ? onSave : onCancel}
       className={cn(
@@ -86,7 +97,13 @@ export function SaveCancel({ onSave, onCancel }: { onSave: () => void; onCancel:
           : 'hover:border-bad hover:bg-bad-soft hover:text-bad',
       )}
     >
-      {save ? <Check className="size-3.5" /> : <X className="size-3.5" />}
+      {save && busy ? (
+        <Loader2 className="size-3.5 animate-spin" />
+      ) : save ? (
+        <Check className="size-3.5" />
+      ) : (
+        <X className="size-3.5" />
+      )}
     </button>
   )
   return (

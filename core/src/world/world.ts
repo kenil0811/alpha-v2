@@ -40,6 +40,7 @@ import { peopleTables } from './shape/per.ts'
 import { Spend } from './spend.ts'
 import { Tasks } from './tasks/index.ts'
 import { type TenantPaths, tenantPaths } from './tenant.ts'
+import { TextLines } from './text.ts'
 import { Views } from './views.ts'
 
 export { type TenantPaths, tenantDir, tenantPaths } from './tenant.ts'
@@ -85,6 +86,7 @@ export class World {
   readonly computers: Computers
   readonly rules: Rules
   readonly how: HowLines
+  readonly text: TextLines
   readonly spend: Spend
   readonly agents: Agents
   readonly memories: Memories
@@ -116,6 +118,7 @@ export class World {
     this.computers = new Computers(db)
     this.rules = new Rules(db, this.shape)
     this.how = new HowLines(db)
+    this.text = new TextLines(db)
     this.spend = new Spend(db)
     this.agents = new Agents(db, paths.agents, () => this.offModules())
     this.memories = new Memories(db, () => config.limits().memory_characters)

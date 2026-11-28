@@ -16,9 +16,11 @@ import { keepLine } from '../../world/how-to-work.ts'
 import { Refused } from '../../world/kinds.ts'
 import { DOES, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, SIDES } from '../../world/rules.ts'
 import type { Table } from '../../world/shape/index.ts'
+import { keepFromCard, TEXT_LINE } from '../../world/text.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guard, guardAsync, ok, PAGE, SCRIPT, TASKS, tableOf, tool, VIEWS } from './common.ts'
+import { proposeLine } from './rules-text.ts'
 import { within } from './waiting.ts'
 
 export function deskTools(t: Tooling): ToolEntry[] {
@@ -68,6 +70,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
                 : hands.intake.file(card.id, { row: f.row, kind: f.kind }, here_.user)
               return ok(`The card is answered: ${done.state}.`)
             }
+            if (card.call?.tool === TEXT_LINE && choice === 'Keep')
+              keepFromCard(world, card, {
+                actor: { kind: 'person', id: here_.user.id },
+                user: here_.user.id,
+              })
             if (card.call?.tool === SAVE_RULE && choice === SAVE_ANSWERS.yes)
               world.rules.save(card.call.input as RuleSpec, {
                 actor: { kind: 'person', id: here_.user.id },
@@ -105,10 +112,12 @@ export function deskTools(t: Tooling): ToolEntry[] {
         'For a boundary, side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in a schedule’s run or the task it woke, never what the person asks in their chat.',
         'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), schedule (that schedule, by name); none: everyone. words: the person’s own words asking for it.',
         'It opens a card showing the boundary in code’s own words, for the person to Save: only their Save makes it hold. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Boundaries.',
-        'A boundary never names a row’s values (deals over $1M, a month that is Closed): say that is a rule of the module, and offer to keep it in the module’s notes. Words that say none of these (be polite to brokers) are not a boundary either: say so, and offer the notes.',
+        'kind module_rule: a rule of a module about its rows (“a bid fits only when its region is Ohio or Texas”, “deals over $1M don’t fit”), a line of one of its rules written as text: module, table (when it has more than one), under (one of its headings), words (the line, short and in the person’s terms) and replaces (a line’s key, to change it). It opens a card showing how the line reads and its effect on the rows; only the person’s Keep keeps it. A boundary never names a row’s values: that is a module_rule. Words that say none of these (be polite to brokers) are not a rule: say so, and offer the module’s notes.',
       ].join('\n'),
       {
-        kind: z.enum(['boundary', 'how_to_work']).optional(),
+        kind: z.enum(['boundary', 'how_to_work', 'module_rule']).optional(),
+        table: z.string().optional(),
+        under: z.string().optional(),
         side: z.enum(SIDES).optional(),
         does: z.array(z.enum(DOES)).optional(),
         through: z.array(z.string()).optional(),
@@ -128,9 +137,10 @@ export function deskTools(t: Tooling): ToolEntry[] {
         replaces: z.string().optional(),
       },
       async (a) =>
-        guard(() => {
+        guardAsync(async () => {
           const module = a.module ? world.shape.module(a.module) : undefined
           if (a.module && !module) throw new Refused(`There is no module called ${a.module}.`)
+          if (a.kind === 'module_rule') return ok(await proposeLine(t, module, a))
           if (a.kind === 'how_to_work') {
             const words = a.words?.trim()
             if (!words) throw new Refused('A How to work line needs its words.')

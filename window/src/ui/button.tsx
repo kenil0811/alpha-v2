@@ -1,6 +1,7 @@
 // The window's buttons: a plain one, the primary in the accent, a soft one, a ghost, and an
 // icon button. Weight and spacing live here, never in a screen.
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { cn } from './cn.ts'
 
@@ -29,14 +30,29 @@ const button = cva(
   },
 )
 
+// busy: what it does is on its way; it turns a small wheel and can't be pressed again until done.
 export function Button({
   className,
   variant,
   size,
   type = 'button',
+  busy,
+  disabled,
+  children,
   ...props
-}: ComponentProps<'button'> & VariantProps<typeof button>) {
-  return <button type={type} className={cn(button({ variant, size }), className)} {...props} />
+}: ComponentProps<'button'> & VariantProps<typeof button> & { busy?: boolean | undefined }) {
+  return (
+    <button
+      type={type}
+      className={cn(button({ variant, size }), className)}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      {...props}
+    >
+      {busy && <Loader2 className="size-3.5 animate-spin" />}
+      {children}
+    </button>
+  )
 }
 
 // A square button holding one icon; its label is for screen readers and the tooltip.

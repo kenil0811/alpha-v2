@@ -359,6 +359,71 @@
               "minLength": 1
             }
           },
+          "text": {
+            "type": "object",
+            "properties": {
+              "heading": {
+                "type": "string"
+              },
+              "headings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "measures": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "test": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "judge": {
+                "type": "string"
+              },
+              "words": {
+                "type": "string"
+              },
+              "found": {
+                "type": "string"
+              },
+              "leads": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "heading",
+              "headings",
+              "measures",
+              "field",
+              "test",
+              "value"
+            ]
+          },
+          "sentence": {
+            "type": "object",
+            "properties": {
+              "words": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "words",
+              "value"
+            ]
+          },
           "people": {
             "anyOf": [
               {
