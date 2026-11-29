@@ -6,7 +6,7 @@ import { Bot, Check, MessageSquare } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { AgentAutomations } from './AgentAutomations.tsx'
 import { AgentInstructions } from './AgentInstructions.tsx'
-import { api, isGone, Problem } from './api.ts'
+import { api, isGone } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { useLayout } from './layout.ts'
 import { shownScreens } from './plugin/screens.ts'
@@ -116,6 +116,11 @@ export function AgentRail({
       aria-label="Agents"
       className="flex w-56 shrink-0 flex-col gap-0.5 border-hair border-r p-2.5"
     >
+      {/* how an agent is made, in its ⓘ: there is no Add until Kenil asks for one (U55) */}
+      <div className="flex items-center gap-1.5 px-2.5 pb-1 text-ink-3 text-sm">
+        Agents
+        <Info help="To make an agent, ask the Chief of staff in its chat: say what the agent is for and what it may do, and it writes the agent with you." />
+      </div>
       {agents.map((a) => (
         <button
           key={a.id}

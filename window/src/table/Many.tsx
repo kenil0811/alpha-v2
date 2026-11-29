@@ -8,6 +8,7 @@ import { askForNew } from '../ask.ts'
 import { Button } from '../ui/button.tsx'
 import { Confirm } from '../ui/dialog.tsx'
 import { Field, Select } from '../ui/field.tsx'
+import { Foot } from '../ui/foot.tsx'
 import { Popover } from '../ui/popover.tsx'
 import { Cross } from '../ui/yes-no.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
@@ -223,11 +224,11 @@ function SetForm({
         />
       )}
       {problem && <div className="text-bad text-sm">{problem}</div>}
-      <div className="flex gap-2">
+      <Foot>
         <Button type="submit" size="sm" variant="primary" disabled={!field}>
           Set it, as yours
         </Button>
-      </div>
+      </Foot>
     </form>
   )
 }

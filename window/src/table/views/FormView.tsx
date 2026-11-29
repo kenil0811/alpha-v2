@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { askForNew } from '../../ask.ts'
 import { Button, IconButton } from '../../ui/button.tsx'
 import { Field } from '../../ui/field.tsx'
+import { Foot } from '../../ui/foot.tsx'
 import { FRAME } from '../../ui/frame.tsx'
 import { ChoiceSelect } from '../ChoiceSelect.tsx'
 import { TagPicker } from '../Tags.tsx'
@@ -134,17 +135,22 @@ export function FormView({
           ))}
         </div>
         {problem && <div className="text-bad text-sm">{problem}</div>}
-        <div className="flex items-center gap-2">
+        <Foot
+          words={
+            <>
+              {saved && <span className="text-good text-sm">Saved.</span>}
+              {!adding && changed.length > 0 && (
+                <span className="text-ink-3 text-sm">
+                  {changed.length} change{changed.length === 1 ? '' : 's'}
+                </span>
+              )}
+            </>
+          }
+        >
           <Button type="submit" size="sm" variant="primary" disabled={!changed.length}>
             {adding ? 'Add it' : 'Save as yours'}
           </Button>
-          {saved && <span className="text-good text-sm">Saved.</span>}
-          {!adding && changed.length > 0 && (
-            <span className="text-ink-3 text-sm">
-              {changed.length} change{changed.length === 1 ? '' : 's'}
-            </span>
-          )}
-        </div>
+        </Foot>
       </form>
     </div>
   )

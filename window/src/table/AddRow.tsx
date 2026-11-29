@@ -6,6 +6,7 @@ import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Dialog } from '../ui/dialog.tsx'
 import { Field } from '../ui/field.tsx'
+import { Foot } from '../ui/foot.tsx'
 import { SidePanel } from '../ui/side-panel.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { TagPicker } from './Tags.tsx'
@@ -97,11 +98,11 @@ export function AddRow({
         </label>
       ))}
       {problem && <div className="text-bad text-sm">{problem}</div>}
-      <div className="flex gap-2">
+      <Foot>
         <Button type="submit" size="sm" variant="primary">
           Add
         </Button>
-      </div>
+      </Foot>
     </form>
   )
   return dialog ? (

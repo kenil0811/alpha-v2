@@ -232,11 +232,11 @@ export function FilingCard({
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Why not, in a few words"
               />
-              <Button type="submit" variant="warn" disabled={busy}>
-                Decline
-              </Button>
               <Button variant="ghost" onClick={() => setDeclining(false)}>
                 Back
+              </Button>
+              <Button type="submit" variant="warn" disabled={busy}>
+                Decline
               </Button>
             </div>
           </form>

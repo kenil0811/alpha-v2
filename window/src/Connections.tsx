@@ -15,13 +15,13 @@ import { useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Field, SecretField } from './ui/field.tsx'
+import { Foot } from './ui/foot.tsx'
 import { Frame } from './ui/frame.tsx'
 import { List } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { DeleteItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
 import { STATE_CARDS, StateCard } from './ui/state-card.tsx'
-import { Cross } from './ui/yes-no.tsx'
 
 // The pictures a connector can ask for (its manifest's icon).
 export const ICONS: Record<ConnectorView['icon'], ReactNode> = {
@@ -410,7 +410,7 @@ export function ConnectForm({
           )}
         </div>
       )}
-      <div className="flex gap-2">
+      <Foot onCancel={onCancel}>
         <Button
           type="submit"
           size="sm"
@@ -425,8 +425,7 @@ export function ConnectForm({
                 ? `Sign in with ${asPerson.title}`
                 : 'Connect'}
         </Button>
-        <Cross onClick={onCancel} />
-      </div>
+      </Foot>
     </form>
   )
 }

@@ -81,8 +81,8 @@ export function StoryCard({
   )
 }
 
-// Settings' Set up Alpha: the same count as Home's card, and the way back into it once declined or
-// finished (Open it again starts it over, what was done shown as done).
+// Settings' Set up Alpha: the same count as Home's card, and the way back into it: Done with Redo
+// once finished, Carry on once declined (U4), each starting it over, what was done shown as done.
 export function SetUpPart() {
   const [story, setStory] = useStory(0)
   const { busy, problem, act } = useAct()
@@ -95,11 +95,7 @@ export function SetUpPart() {
     >
       <div className="flex items-center gap-3">
         <span className="flex-1 text-ink-2 text-md">
-          {story.done
-            ? 'Finished.'
-            : story.declined
-              ? 'Declined for now.'
-              : `${stepsWords(story)}.`}
+          {story.done ? 'Done' : story.declined ? 'Declined for now.' : `${stepsWords(story)}.`}
         </span>
         <Button
           size="sm"
@@ -112,7 +108,7 @@ export function SetUpPart() {
             })
           }
         >
-          {through ? 'Open it again' : 'Carry on'}
+          {story.done ? 'Redo' : 'Carry on'}
         </Button>
       </div>
       <Refusal words={problem} />

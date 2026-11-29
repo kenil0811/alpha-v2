@@ -232,7 +232,7 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
 
   it('W4: labels are in sentence case', () => {
     // a capital after the first word is a name (Alpha, How to work…) or starts an example after a comma
-    const NAMES = /^(?:Alpha|Mac|Second|Brain|Monday|Georgia|CSV|Excel|PDF)\b/
+    const NAMES = /^(?:Alpha|Mac|Second|Brain|Monday|Georgia|CSV|Excel|PDF|Terminal|PowerShell)\b/
     const found: string[] = []
     for (const file of sources(SRC)) {
       if (!file.endsWith('.tsx')) continue
@@ -319,6 +319,37 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
       ))
         if (!trail.test(m[2] ?? ''))
           found.push(`${relative(SRC, file)}:${text.slice(0, m.index).split('\n').length}`)
+    }
+    expect(found).toEqual([])
+  })
+
+  it('R5: a refusal is a line beside the control, never only in a tip', () => {
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const text = readFileSync(file, 'utf8')
+      // the core's no: what useAct keeps as problem, or an error's words
+      const acts = /\buseAct\(/.test(text)
+      for (const m of text.matchAll(/data-tip=\{([^}]*)\}/g))
+        if (/\bwordsOf\(/.test(m[1] ?? '') || (acts && /\bproblem\b/.test(m[1] ?? '')))
+          found.push(`${relative(SRC, file)}:${text.slice(0, m.index).split('\n').length}`)
+    }
+    expect(found).toEqual([])
+  })
+
+  it('L7: worded buttons end with the main act at the right edge, as on a Mac', () => {
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const text = readFileSync(file, 'utf8')
+      const at = (i: number | undefined) =>
+        `${relative(SRC, file)}:${text.slice(0, i).split('\n').length}`
+      // a row of its own that starts with the main act, at the left: it is Foot (ui/foot.tsx)
+      for (const m of text.matchAll(
+        /<div className="(?![^"]*(?:justify-end|flex-row-reverse))flex\b[^"]*">\s*<Button\b[^>]*type="submit"/g,
+      ))
+        found.push(at(m.index))
+      // the main act before the way out: the way out comes first
+      for (const m of text.matchAll(/type="submit"[^>]*>[^<]*<\/Button>\s*<Button\b/g))
+        found.push(at(m.index))
     }
     expect(found).toEqual([])
   })

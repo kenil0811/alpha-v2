@@ -1,10 +1,10 @@
 // Settings › Connections › Your computers: each computer of the person's own that lends Alpha
 // a folder through the Bridge, connected now or when it was last seen, with what it lends. Add
-// this computer shows the Bridge's download for it and a one-time pairing link; the folder is lent
-// on the computer itself, never named here.
+// shows three plain steps for the computer being added, a new one-time pairing link each time it
+// is pressed (U5); the folder is lent on the computer itself, never named here.
 import type { BridgeDownload, ComputersView, ComputerView } from '@alpha/core/api'
-import { ChevronRight, Download, Laptop } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronRight, Download, Laptop, Plus } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
@@ -41,8 +41,9 @@ export function Computers({ version }: { version: number }) {
       title="Your computers"
       about="A computer of your own lends Alpha a folder through Alpha Bridge, a small app you install there. Alpha reads it only while the computer is on and the app is not paused."
       action={
-        <Button size="sm" disabled={busy} onClick={add}>
-          Add this computer
+        <Button size="sm" busy={busy} disabled={busy} onClick={add}>
+          <Plus className="size-3.5" />
+          Add
         </Button>
       }
     >
@@ -53,27 +54,27 @@ export function Computers({ version }: { version: number }) {
           ))}
         </List>
       )}
-      {made &&
-        (downloads.some((d) => d.kind === 'installer') ? (
-          <Install link={made.link} open={made.open} downloads={downloads} />
-        ) : (
-          <Pairing link={made.link} downloads={downloads} />
-        ))}
+      {made && <Install link={made.link} open={made.open} downloads={downloads} />}
       <Refusal words={problem} />
     </Section>
   )
 }
 
-// The link, shown once, to copy into Alpha Bridge's own window.
-function LinkLine({ link }: { link: string }) {
+// The way to pair or lend by hand, folded under its plain step (U5): opened only by whoever needs it.
+function ByHand({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="mt-1.5 flex items-center gap-2">
-      <CodeLine text={link} />
-    </div>
+    <details className="group/h mt-1">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-ink-3 text-sm hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-3.5 transition-transform group-open/h:rotate-90" />
+        {label}
+      </summary>
+      <div className="mt-1.5 flex flex-col gap-1.5">{children}</div>
+    </details>
   )
 }
 
-// On the computer being added: install the app, open the link in it, lend a folder.
+// On the computer being added, three plain steps: install Alpha Bridge, pair it, lend a folder.
+// The link, a Terminal's or PowerShell's commands, are in a fold under the step they belong to.
 export function Install({
   link,
   open,
@@ -83,46 +84,8 @@ export function Install({
   open: string
   downloads: BridgeDownload[]
 }) {
-  return (
-    <Frame className="flex flex-col gap-2.5 text-ink-2 text-md">
-      <p>On the computer you are adding:</p>
-      <ol className="flex list-decimal flex-col gap-1.5 pl-5">
-        <li>
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Install Alpha Bridge:
-            {downloads.map((d) => (
-              <a
-                key={d.platform}
-                href={d.url}
-                className="inline-flex items-center gap-1 text-accent underline underline-offset-3"
-              >
-                <Download className="size-3.5" />
-                {d.title}
-              </a>
-            ))}
-          </span>
-        </li>
-        <li>
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Then pair it:
-            <a href={open}>
-              <Button size="sm">Open in Alpha Bridge</Button>
-            </a>
-          </span>
-          <p data-step className="mt-1">
-            Or copy this link and choose Pair with the link I copied in Alpha Bridge’s menu. It
-            works once, for 15 minutes, and you will not see it again.
-          </p>
-          <LinkLine link={link} />
-        </li>
-        <li>Lend a folder from Alpha Bridge’s menu, or with Lend a folder on its row here.</li>
-      </ol>
-    </Frame>
-  )
-}
-
-// Step 1's way, while this Alpha has only the zip: what to do on the computer, in a terminal.
-export function Pairing({ link, downloads }: { link: string; downloads: BridgeDownload[] }) {
+  // an installer opens the link itself; the zip alone pairs in a terminal
+  const app = downloads.some((d) => d.kind === 'installer')
   return (
     <Frame className="flex flex-col gap-2.5 text-ink-2 text-md">
       <p>On the computer you are adding:</p>
@@ -130,7 +93,7 @@ export function Pairing({ link, downloads }: { link: string; downloads: BridgeDo
         <li>
           {downloads.length ? (
             <span className="inline-flex flex-wrap items-center gap-2">
-              Download Alpha Bridge and unzip it:
+              {app ? 'Install Alpha Bridge:' : 'Download Alpha Bridge and unzip it:'}
               {downloads.map((d) => (
                 <a
                   key={d.platform}
@@ -147,14 +110,37 @@ export function Pairing({ link, downloads }: { link: string; downloads: BridgeDo
           )}
         </li>
         <li>
-          In Terminal (Mac) or PowerShell (Windows), in the unzipped folder, run this. Its link
-          works once, for 15 minutes, and you will not see it again.
-          <CodeLine className="mt-1.5" text={`./alpha-bridge pair "${link}"`} />
+          {app ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              Pair it:
+              <a href={open}>
+                <Button size="sm">Open in Alpha Bridge</Button>
+              </a>
+            </span>
+          ) : (
+            'Pair it.'
+          )}
+          <ByHand label={app ? 'Pair with the link instead' : 'Pair it in Terminal or PowerShell'}>
+            <p data-step>
+              {app
+                ? 'Copy this link and choose Pair with the link I copied in Alpha Bridge’s menu.'
+                : 'In Terminal (Mac) or PowerShell (Windows), in the unzipped folder, run this.'}{' '}
+              It works once, for 15 minutes, and you will not see it again.
+            </p>
+            <CodeLine text={app ? link : `./alpha-bridge pair "${link}"`} />
+          </ByHand>
         </li>
         <li>
-          Lend a folder with this and its path, then leave the second going.
-          <CodeLine className="mt-1.5" text="./alpha-bridge lend" />
-          <CodeLine className="mt-1.5" text="./alpha-bridge run" />
+          {app
+            ? 'Lend a folder from Alpha Bridge’s menu, or with Lend a folder on its row here.'
+            : 'Lend a folder, then leave Alpha Bridge going.'}
+          {!app && (
+            <ByHand label="Lend it in Terminal or PowerShell">
+              <p data-step>Lend a folder with this and its path, then leave the second going.</p>
+              <CodeLine text="./alpha-bridge lend" />
+              <CodeLine text="./alpha-bridge run" />
+            </ByHand>
+          )}
         </li>
       </ol>
     </Frame>

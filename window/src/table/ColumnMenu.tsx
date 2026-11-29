@@ -30,11 +30,12 @@ import {
   WrapText,
 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { api, Problem } from '../api.ts'
 import { Button } from '../ui/button.tsx'
-import { Field, FOCUS, SEARCH_PAST, SearchLine, Select } from '../ui/field.tsx'
+import { Field, SEARCH_PAST, SearchLine, Select } from '../ui/field.tsx'
+import { Foot } from '../ui/foot.tsx'
 import { Choice } from '../ui/pill.tsx'
 import { MenuItem, MenuLine, SubMenu } from '../ui/popover.tsx'
+import { AboutEditor } from './AboutEditor.tsx'
 import {
   hide,
   move,
@@ -443,16 +444,19 @@ export function RuleEditor({
             ))}
         </div>
       )}
-      <div className="flex gap-2">
+      <Foot
+        others={
+          onRemove && (
+            <Button size="sm" variant="ghost" onClick={onRemove}>
+              Clear the filter
+            </Button>
+          )
+        }
+      >
         <Button type="submit" size="sm" variant="primary" disabled={!ready}>
           Apply
         </Button>
-        {onRemove && (
-          <Button size="sm" variant="ghost" onClick={onRemove}>
-            Clear the filter
-          </Button>
-        )}
-      </div>
+      </Foot>
     </form>
   )
 }
@@ -524,74 +528,25 @@ function ColourEditor({
           </option>
         ))}
       </Select>
-      <div className="flex gap-2">
+      <Foot
+        others={
+          was && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onSave(setWhen(config, field.id, null))}
+            >
+              No colour
+            </Button>
+          )
+        }
+      >
         <Button type="submit" size="sm" variant="primary" disabled={!value.trim()}>
           Apply
         </Button>
-        {was && (
-          <Button size="sm" variant="ghost" onClick={() => onSave(setWhen(config, field.id, null))}>
-            No colour
-          </Button>
-        )}
-      </div>
+      </Foot>
     </form>
   )
 }
 
 export type { TotalOp }
-
-// The person's own sentence on what a field means: theirs from then on, so a kit's update or
-// Alpha's guess never writes over it (the semantic layer).
-function AboutEditor({
-  tableId,
-  field,
-  onDone,
-}: {
-  tableId: string
-  field: FieldView
-  onDone: () => void
-}) {
-  const [about, setAbout] = useState(field.about ?? '')
-  const [problem, setProblem] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setProblem(null)
-    try {
-      await api.post(`/api/tables/${tableId}/about`, {
-        field: field.id,
-        about: about.trim() || null,
-      })
-      onDone()
-    } catch (err) {
-      setProblem(err instanceof Problem ? err.message : 'The sentence was not kept.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form onSubmit={save} className="flex w-72 flex-col gap-2 p-3">
-      <label className="text-ink-2 text-sm" htmlFor={`about-${field.id}`}>
-        What {field.name} means, in a sentence
-      </label>
-      <textarea
-        id={`about-${field.id}`}
-        value={about}
-        onChange={(e) => setAbout(e.target.value)}
-        rows={3}
-        maxLength={300}
-        className={`rounded-sm border border-line bg-surface px-2 py-1.5 text-md text-ink ${FOCUS}`}
-      />
-      {problem && <div className="text-bad text-sm">{problem}</div>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-          Leave it
-        </Button>
-        <Button type="submit" size="sm" disabled={busy}>
-          {busy ? 'Keeping…' : 'Keep'}
-        </Button>
-      </div>
-    </form>
-  )
-}

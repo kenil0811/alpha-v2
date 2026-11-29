@@ -38,6 +38,9 @@ export function WatchPage({
       }}
       actions={(send) => (
         <>
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
           {held ? (
             <Button size="sm" variant="primary" onClick={() => send({ kind: 'back' })}>
               Hand back
@@ -47,9 +50,6 @@ export function WatchPage({
               Take over
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={onClose}>
-            Close
-          </Button>
         </>
       )}
     />

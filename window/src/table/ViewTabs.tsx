@@ -12,6 +12,7 @@ import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Confirm } from '../ui/dialog.tsx'
 import { Field } from '../ui/field.tsx'
+import { Foot } from '../ui/foot.tsx'
 import { DeleteItem, MenuItem, MenuLine, Popover, useContextMenu } from '../ui/popover.tsx'
 import { listWords } from './list-words.ts'
 
@@ -315,11 +316,11 @@ export function NameForm({
         onChange={(e) => setName(e.target.value)}
         aria-label={about}
       />
-      <div className="flex gap-2">
+      <Foot>
         <Button type="submit" size="sm" variant="primary" disabled={!name.trim()}>
           {label}
         </Button>
-      </div>
+      </Foot>
     </form>
   )
 }

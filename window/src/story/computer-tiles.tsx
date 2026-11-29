@@ -5,7 +5,7 @@ import type { ComputersView, ConnectTile } from '@alpha/core/api'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api } from '../api.ts'
 import { ComputerReads } from '../ComputerReads.tsx'
-import { Install, lendsWords, mine, Pairing } from '../Computers.tsx'
+import { Install, lendsWords, mine } from '../Computers.tsx'
 import { Refusal, useAct } from '../ui/act.tsx'
 import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
@@ -100,11 +100,7 @@ export function BridgeTile({ tile: t, icon }: { tile: ConnectTile; icon: ReactNo
       <Refusal words={problem} />
       {made && (
         <>
-          {downloads.some((d) => d.kind === 'installer') ? (
-            <Install link={made.link} open={made.open} downloads={downloads} />
-          ) : (
-            <Pairing link={made.link} downloads={downloads} />
-          )}
+          <Install link={made.link} open={made.open} downloads={downloads} />
           {windows && (
             <p className="text-ink-3 text-sm">
               Windows may say it protected your computer: press More info, then Run anyway.

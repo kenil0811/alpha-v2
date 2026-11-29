@@ -184,7 +184,12 @@ export function TaskLine({
             open(t) && !finishing ? 'text-ink' : 'text-ink-3',
           )}
         >
-          {t.priority === 'high' && <span className="mr-1.5 text-warn">●</span>}
+          {/* high says so in words, so colour is never the only sign; a normal task shows nothing */}
+          {t.priority === 'high' && (
+            <span className="mr-1.5 text-sm text-warn">
+              <span aria-hidden>●</span> High
+            </span>
+          )}
           <span className={cn('strike', (finishing || !open(t)) && 'strike-on')}>{t.title}</span>
         </span>
         <Meta t={t} place={place ?? true} />

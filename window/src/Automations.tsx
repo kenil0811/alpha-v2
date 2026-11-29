@@ -2,7 +2,7 @@ import type { KeptTable } from '@alpha/core/api'
 import { api } from './api.ts'
 import { openLink } from './opened.ts'
 import { Embedded } from './Rules.tsx'
-import { useAct } from './ui/act.tsx'
+import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Failed, useLoad } from './ui/failed.tsx'
 import { Section } from './ui/section.tsx'
@@ -31,16 +31,18 @@ export function Automations({ version }: { version: number }) {
   )
 }
 
-// An automation run from the list (Kenil, 10 Nov); one already running says so beside it.
+// An automation run from the list (Kenil, 10 Nov); one already running says so in a line beside
+// it, read aloud, never only in a tip (R5)
 function RunNow({ id }: { id: string }) {
   const { busy, problem, act } = useAct()
   return (
-    <span data-tip={problem ?? undefined} className="flex items-center">
+    <span className="flex items-center gap-2">
+      <Refusal words={problem} />
       <Button
         size="sm"
         variant="ghost"
+        busy={busy}
         disabled={busy}
-        className={problem ? 'text-warn' : undefined}
         onClick={(e) => {
           e.stopPropagation()
           void act(() => api.post(`/api/automations/${id}/run`))

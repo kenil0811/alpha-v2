@@ -36,15 +36,15 @@ export function LiveSignIn({
       }}
       actions={(send) => (
         <>
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
           <Button
             size="sm"
             variant={tells ? 'default' : 'primary'}
             onClick={() => send({ kind: 'done' })}
           >
             I am signed in
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onClose}>
-            Close
           </Button>
         </>
       )}

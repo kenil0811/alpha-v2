@@ -2,7 +2,7 @@
 // Saved lists (All open, Today, This week, Overdue, Needs you, Done) in four views: a list, a tree
 // by place, a board by state and a calendar by due date. Add under the list. A
 // task's page: its state, due and reminder, repeat, priority, owner, place, notes, what it touches,
-// its checklist, the place's values and the other tasks there, and its history.
+// its steps, the place's values and the other tasks there, and its history.
 import type { KeptTable, TaskLineView, TaskView } from '@alpha/core/api'
 import { CircleDot } from 'lucide-react'
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
@@ -239,12 +239,12 @@ function TaskPage({
   const dueDay = t.due?.slice(0, 10) ?? ''
   const remind = t.remindAt ? toLocalInput(t.remindAt) : ''
   return (
-    <Record kind={t.parent ? 'Subtask' : 'Task'}>
+    <Record kind={t.parent ? 'Step' : 'Task'}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           {t.parent && (
             <a href={`#/tasks/${t.parent}`} className="text-ink-3 text-sm hover:underline">
-              Part of {t.parentTitle}
+              Step of {t.parentTitle}
             </a>
           )}
           <div className="flex items-center gap-2">
@@ -359,7 +359,7 @@ function TaskPage({
           />
         </Section>
 
-        <Section title="Checklist" about="The steps beneath it, each a task of its own">
+        <Section title="Steps" about="The steps beneath it, each a task of its own">
           {t.subtasks.length > 0 && (
             <Rows>
               {t.subtasks.map((s) => (

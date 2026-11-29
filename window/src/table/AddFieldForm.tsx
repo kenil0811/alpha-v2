@@ -18,6 +18,7 @@ import { api, Problem } from '../api.ts'
 import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Field, Select } from '../ui/field.tsx'
+import { Foot } from '../ui/foot.tsx'
 import { Popover } from '../ui/popover.tsx'
 import { useShapeFixed } from './Mirror.tsx'
 
@@ -199,7 +200,7 @@ export function AddFieldForm({
         </Select>
       )}
       {problem && <div className="text-bad text-sm">{problem}</div>}
-      <div className="flex gap-2">
+      <Foot>
         <Button
           type="submit"
           size="sm"
@@ -210,7 +211,7 @@ export function AddFieldForm({
         >
           Add it
         </Button>
-      </div>
+      </Foot>
     </form>
   )
 }

@@ -9,9 +9,9 @@ import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Failed, useFailed } from '../ui/failed.tsx'
 import { Field } from '../ui/field.tsx'
+import { Foot } from '../ui/foot.tsx'
 import { Pill } from '../ui/pill.tsx'
 import { SidePanel } from '../ui/side-panel.tsx'
-import { Cross } from '../ui/yes-no.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { useSources } from './sources.ts'
 import { TagPicker } from './Tags.tsx'
@@ -274,12 +274,11 @@ function Correct({
         />
       )}
       {problem && <div className="text-bad text-sm">{problem}</div>}
-      <div className="flex gap-2">
+      <Foot onCancel={onDone}>
         <Button type="submit" size="sm" variant="primary">
           Save as yours
         </Button>
-        <Cross onClick={onDone} />
-      </div>
+      </Foot>
     </form>
   )
 }

@@ -47,6 +47,8 @@ the per-install token. Prompts, models and judgements live in `core/config/`, no
   the test that holds it (`core/src/rules/`, held to the list by `pnpm rules` in `pnpm check`).
 - Read `docs/ui-rules.md` before any change to `window/`; a rule changes there in the same change
   that needs it, by Kenil or a UI contributor (`docs/ui-contributions.md`).
+- Before making a button, a field or a card, use a part from `window/src/ui/` (all on #/parts);
+  a new one goes there, never into a screen.
 - Tests never call the model or touch a real tenant; journeys run on a fresh tenant each.
 - Never `cp` a world file: copy it with SQLite's backup API.
 - `../alpha-brain` is v1: read-only reference. Reread what the design names, rewrite it, never

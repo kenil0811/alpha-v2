@@ -8,6 +8,7 @@ import { dayWords } from './time.ts'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Field, SecretField } from './ui/field.tsx'
+import { Foot } from './ui/foot.tsx'
 import { Frame } from './ui/frame.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
@@ -74,17 +75,22 @@ function YourPassword() {
           value={again}
           onChange={(e) => setAgain(e.target.value)}
         />
-        <div className="flex flex-wrap items-center gap-3">
+        <Foot
+          words={
+            <>
+              {differs && <span className="text-ink-3 text-sm">The two new ones differ.</span>}
+              {said && (
+                <span className={said.ok ? 'text-ink-2 text-sm' : 'text-bad text-sm'}>
+                  {said.words}
+                </span>
+              )}
+            </>
+          }
+        >
           <Button type="submit" size="sm" disabled={!ready}>
             Change password
           </Button>
-          {differs && <span className="text-ink-3 text-sm">The two new ones differ.</span>}
-          {said && (
-            <span className={said.ok ? 'text-ink-2 text-sm' : 'text-bad text-sm'}>
-              {said.words}
-            </span>
-          )}
-        </div>
+        </Foot>
       </form>
     </Section>
   )

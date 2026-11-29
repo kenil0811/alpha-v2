@@ -16,6 +16,10 @@
 
 <!-- screenshots in light and dark; test data only, never the ?t= address -->
 
+## Parts
+
+<!-- the parts of `window/src/ui/` this change reused, and any it added there (see #/parts) -->
+
 ## Lane 1: why the core is untouched
 
 <!-- After this change, could Alpha save, change, delete, send or decide anything differently, or

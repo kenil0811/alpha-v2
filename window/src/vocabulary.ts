@@ -33,6 +33,12 @@ export const NEVER_SAY: [RegExp, string][] = [
     /^(?:To do|Doing|Working on it|Working|Waits (?:for|on) you|Waiting on you|Waiting its turn|Not started|Reported)$/,
     'In progress, Needs you, Waiting, Done or Failed',
   ],
+  // step 2b (29 Nov): a task inside a task is a step; Setup is only a tab (W8); a finished story (U4)
+  [/\bsub-?tasks?\b|\bchecklists?\b/i, 'Step, Steps (W8)'],
+  [/^\s*Part of\b/, 'Step of (W8)'],
+  [/^\s*(?:Not )?set up\s*$/i, 'what the button does (Add), or Ready and Not ready (W8)'],
+  [/^\s*Finished\.?\s*$/, 'Done (U4)'],
+  [/^\s*Open it again\s*$/, 'Redo, or Carry on (U4)'],
 ]
 
 // A card's plain answers, as the person reads them: a yes is Approve, a no is Decline.

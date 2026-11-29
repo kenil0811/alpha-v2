@@ -9,9 +9,9 @@ import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Field, SecretField } from './ui/field.tsx'
+import { Foot } from './ui/foot.tsx'
 import { Section } from './ui/section.tsx'
 import { STATE_CARDS, StateCard } from './ui/state-card.tsx'
-import { Cross } from './ui/yes-no.tsx'
 
 // A connection's sign-in: the provider's page opens in the person's browser (the core opens it on
 // this Mac; else the window does).
@@ -38,18 +38,19 @@ export function SignInApps({ apps, onChange }: { apps: SignInAppView[]; onChange
   )
 }
 
-// One sign-in app as a small card: green set up, grey not yet; Set up or Change on its line.
+// One sign-in app as a small card: green Ready, grey Not ready; Add or Change on its line. Setup
+// names only a module's Setup tab (W8).
 function AppTile({ app: a, onChange }: { app: SignInAppView; onChange: () => void }) {
   const [open, setOpen] = useState(false)
   return (
     <StateCard
       state={a.set ? 'good' : 'off'}
-      says={a.set ? 'Set up' : 'Not set up'}
+      says={a.set ? 'Ready' : 'Not ready'}
       title={a.title}
       act={
         !open && (
           <Button size="sm" variant={a.set ? 'ghost' : 'default'} onClick={() => setOpen(true)}>
-            {a.set ? 'Change' : 'Set up'}
+            {a.set ? 'Change' : 'Add'}
           </Button>
         )
       }
@@ -161,13 +162,11 @@ export function AppSetup({
           </label>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <Foot words={<Refusal words={problem} />} onCancel={onCancel}>
         <Button type="submit" size="sm" variant="primary" disabled={busy || !ready}>
           {busy ? 'Saving…' : 'Save'}
         </Button>
-        <Cross onClick={onCancel} />
-        <Refusal words={problem} />
-      </div>
+      </Foot>
     </form>
   )
 }

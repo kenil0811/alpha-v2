@@ -159,11 +159,11 @@ export function DraftCard({
                 onChange={(e) => setWords(e.target.value)}
                 placeholder="Anything to add, for the automation"
               />
-              <Button type="submit" disabled={busy || !reason}>
-                Decline
-              </Button>
               <Button variant="ghost" onClick={() => setHolding(false)}>
                 Back
+              </Button>
+              <Button type="submit" disabled={busy || !reason}>
+                Decline
               </Button>
             </div>
           </form>

@@ -8,8 +8,8 @@ import { api, wordsOf } from './api.ts'
 import { Refusal } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Field } from './ui/field.tsx'
+import { Foot } from './ui/foot.tsx'
 import { Info } from './ui/info.tsx'
-import { Cross } from './ui/yes-no.tsx'
 
 const BY = { kit: 'From the module', alpha: 'Assumed by Alpha', person: 'Yours' } as const
 
@@ -75,7 +75,7 @@ export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => voi
             </label>
           ))}
           <Refusal words={problem} />
-          <div className="flex gap-2">
+          <Foot onCancel={() => setEditing(false)}>
             <Button
               type="submit"
               size="sm"
@@ -84,8 +84,7 @@ export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => voi
             >
               Save as yours
             </Button>
-            <Cross onClick={() => setEditing(false)} />
-          </div>
+          </Foot>
         </form>
       ) : (
         c && (
