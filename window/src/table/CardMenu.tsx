@@ -24,6 +24,7 @@ export function rowActions(
   write: (fn: () => Promise<unknown>) => Promise<boolean>,
 ): {
   duplicate: ((row: RowView) => Promise<boolean>) | undefined
+  duplicateAll: ((rows: RowView[]) => Promise<boolean>) | undefined // the ticked rows, at once
   remove: ((rows: RowView[]) => Promise<boolean>) | undefined
 } {
   const at = `/api/tables/${data.id}/rows`
@@ -37,6 +38,9 @@ export function rowActions(
     duplicate: kept
       ? undefined
       : (r) => write(() => api.post(`${at}/many`, { add: [{ values: typed(r) }] })),
+    duplicateAll: kept
+      ? undefined
+      : (rs) => write(() => api.post(`${at}/many`, { add: rs.map((r) => ({ values: typed(r) })) })),
     remove:
       kept || data.mirror
         ? undefined

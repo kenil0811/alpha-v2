@@ -1,7 +1,7 @@
 name: a-task-waits-for-its-day
 title: 'A task told to start later, and a repeating task, wait for their day'
 why: >
-  Agents on a schedule: a task given to an agent normally starts at once, but it can be told to
+  Agents on an automation: a task given to an agent normally starts at once, but it can be told to
   start later, and a repeating one starts each copy on its own day. A made-up firm's agent, on a
   fresh tenant.
 steps:

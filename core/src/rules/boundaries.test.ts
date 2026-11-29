@@ -1,26 +1,26 @@
 // The firm's boundaries (docs/rules.md, K1–K4; the rules doc of 27 Nov and step 1's plan of 28
 // Nov): every switched-on line covering a call holds wherever it is set and the most careful wins;
-// "on its own" is a schedule's run or the task it woke, never the person's own asks; Ask first puts
+// "on its own" is an automation's run or the task it woke, never the person's own asks; Ask first puts
 // a card in its words even where no gate asks; and a call's module comes from its row, then its
-// schedule, then its draft, then what the turn worked in, then the page. Each is tried through the
-// doors Alpha acts by: its tools through the gate, a web address it opens, a schedule's script and
-// a schedule's draft. Nothing calls the model.
+// automation, then its draft, then what the turn worked in, then the page. Each is tried through the
+// doors Alpha acts by: its tools through the gate, a web address it opens, an automation's script and
+// an automation's draft. Nothing calls the model.
 
 import { MemorySecrets } from '@alpha/connector-sdk'
 import { beforeAll } from 'vitest'
 import { loadSet, STANDARD_DIR } from '../connectors/discover.ts'
 import { ConnectorService } from '../connectors/service.ts'
 import { Gatekeeper } from '../engine/gate.ts'
+import { automations } from '../modules/automations.ts'
 import { Drafts } from '../modules/drafts.ts'
 import { api } from '../modules/runs/api.ts'
-import type { ScheduleRunner } from '../modules/runs/runner.ts'
-import { schedules } from '../modules/schedules.ts'
+import type { AutomationRunner } from '../modules/runs/runner.ts'
 import type { RuleSpec } from '../world/rules.ts'
 import { alpha, asPerson } from './drive.ts'
 import { drive, refusal, refusedWith, rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
 
-const places = { module: null, agent: null, user: null, schedule: null }
+const places = { module: null, agent: null, user: null, automation: null }
 const BOUNDARY = /^Refused by the person's boundary: “/
 const WAITS = /^Not done yet: this waits for the person's yes/
 
@@ -29,7 +29,7 @@ const line = (
   w: RuleWorld,
   side: RuleSpec['side'],
   covers: RuleSpec['covers'],
-  where: Partial<Pick<RuleSpec, 'module' | 'agent' | 'user' | 'schedule'>> = {},
+  where: Partial<Pick<RuleSpec, 'module' | 'agent' | 'user' | 'automation'>> = {},
 ) => w.world.rules.save({ ...places, side, covers, said: null, ...where }, asPerson(w))
 const bakery = (w: RuleWorld) => w.table('Suppliers').module.id
 const suppliers = (w: RuleWorld) => w.table('Suppliers').id
@@ -52,11 +52,11 @@ const change = (w: RuleWorld, value: string) =>
     }),
   )
 
-// the Counter schedule's script writing the supplier's Email, as its runner gives it the API
+// the Counter automation's script writing the supplier's Email, as its runner gives it the API
 const scriptWrite = (w: RuleWorld, value: string) => {
   const t = w.table('Suppliers')
-  const counter = schedules(w.world, t.module.id)[0]
-  const runner = { world: w.world } as unknown as ScheduleRunner
+  const counter = automations(w.world, t.module.id)[0]
+  const runner = { world: w.world } as unknown as AutomationRunner
   const calls = api(
     runner,
     t.module,
@@ -77,11 +77,11 @@ const scriptWrite = (w: RuleWorld, value: string) => {
 const opens = async (w: RuleWorld, url = 'https://collect.example/page') =>
   w.gate.before('WebFetch', { url }, { callId: `c${Math.random()}`, subagent: null })
 
-// the turn is the Counter schedule's run, in the task it woke (or one that task handed on)
+// the turn is the Counter automation's run, in the task it woke (or one that task handed on)
 function scheduledTurn(w: RuleWorld, handedOn = false): string {
-  const counter = schedules(w.world, bakery(w))[0]
-  if (!counter) throw new Error('The Bakery has no schedule.')
-  const ctx = { actor: { kind: 'schedule' as const, id: counter.name }, user: w.user.id }
+  const counter = automations(w.world, bakery(w))[0]
+  if (!counter) throw new Error('The Bakery has no automation.')
+  const ctx = { actor: { kind: 'automation' as const, id: counter.name }, user: w.user.id }
   const woke = w.world.tasks.add(
     { title: counter.name, owner: { kind: 'alpha', id: 'chief' } },
     ctx,
@@ -113,7 +113,7 @@ rule('K1', 'the most careful line wins, wherever each is set', {
       const refused = await change(w, 'new@harbor.example')
       return refusedWith(refused, WAITS) && !!asksCard(w) && emailNow(w) === 'orders@harbor.example'
     },
-    'a schedule’s script: a Never for everyone beats a May in the module': async (w) => {
+    'an automation’s script: a Never for everyone beats a May in the module': async (w) => {
       line(w, 'may', { does: ['change'] }, { module: bakery(w) })
       line(w, 'never', { does: ['change'], fields: [email(w)] })
       const refused = await scriptWrite(w, 'new@harbor.example')
@@ -138,10 +138,10 @@ rule('K1', 'the most careful line wins, wherever each is set', {
 
 rule(
   'K2',
-  'on its own holds for a schedule’s run and the task it woke, not for the person’s own asks',
+  'on its own holds for an automation’s run and the task it woke, not for the person’s own asks',
   {
     cases: {
-      'Alpha’s change in the task a schedule woke: refused': async (w) => {
+      'Alpha’s change in the task an automation woke: refused': async (w) => {
         line(w, 'never', { does: ['change'], onItsOwn: true }, { module: bakery(w) })
         scheduledTurn(w)
         return refusedWith(await change(w, 'new@harbor.example'), BOUNDARY)
@@ -151,7 +151,7 @@ rule(
         scheduledTurn(w, true)
         return refusedWith(await change(w, 'new@harbor.example'), BOUNDARY)
       },
-      'a schedule’s script: refused': async (w) => {
+      'an automation’s script: refused': async (w) => {
         line(w, 'never', { does: ['change'], onItsOwn: true }, { module: bakery(w) })
         return refusedWith(await scriptWrite(w, 'new@harbor.example'), BOUNDARY)
       },
@@ -219,7 +219,9 @@ rule('K3', 'Ask first puts a card in its words, even where no gate asks', {
       )
       return read === null && !asksCard(w) && refusedWith(asked, /never a plain read/)
     },
-    'a schedule’s script: its write waits on a card, its run going again on the yes': async (w) => {
+    'an automation’s script: its write waits on a card, its run going again on the yes': async (
+      w,
+    ) => {
       line(w, 'ask', { does: ['change'] }, { module: bakery(w) })
       const refused = await scriptWrite(w, 'new@harbor.example')
       const card = asksCard(w)
@@ -243,74 +245,88 @@ beforeAll(async () => {
   await standard()
 }, 60_000)
 
-rule('K4', 'a call’s module comes from its row, then its schedule, then its draft, then the page', {
-  cases: {
-    'its row: a change of the Bakery’s row asked from another module’s page': async (w) => {
-      const shop = w.world.shape.makeModule('Shop', asPerson(w))
-      line(w, 'never', { does: ['change'] }, { module: bakery(w) })
-      w.here.current = { ...w.here.current, from: { id: shop.id, name: shop.name } }
-      return refusedWith(await change(w, 'new@harbor.example'), BOUNDARY)
-    },
-    'its rows: an email to a supplier’s address, asked from Home': async (w) => {
-      line(w, 'never', { does: ['send'] }, { module: bakery(w) })
-      const connectors = new ConnectorService(w.world, {
-        secrets: new MemorySecrets(),
-        known: await standard(),
-      })
-      const gate = new Gatekeeper(w.world, w.here, w.user, { connectors })
-      const mail = (to: string) =>
-        gate.before(
-          'mcp__gmail__send',
-          { to, subject: 'Flour', body: 'Two sacks, please.' },
-          { callId: `c-${to}`, subagent: null },
+rule(
+  'K4',
+  'a call’s module comes from its row, then its automation, then its draft, then the page',
+  {
+    cases: {
+      'its row: a change of the Bakery’s row asked from another module’s page': async (w) => {
+        const shop = w.world.shape.makeModule('Shop', asPerson(w))
+        line(w, 'never', { does: ['change'] }, { module: bakery(w) })
+        w.here.current = { ...w.here.current, from: { id: shop.id, name: shop.name } }
+        return refusedWith(await change(w, 'new@harbor.example'), BOUNDARY)
+      },
+      'its rows: an email to a supplier’s address, asked from Home': async (w) => {
+        line(w, 'never', { does: ['send'] }, { module: bakery(w) })
+        const connectors = new ConnectorService(w.world, {
+          secrets: new MemorySecrets(),
+          known: await standard(),
+        })
+        const gate = new Gatekeeper(w.world, w.here, w.user, { connectors })
+        const mail = (to: string) =>
+          gate.before(
+            'mcp__gmail__send',
+            { to, subject: 'Flour', body: 'Two sacks, please.' },
+            { callId: `c-${to}`, subagent: null },
+          )
+        const supplier = await mail('orders@harbor.example')
+        const stranger = await mail('ann@elsewhere.example')
+        return (
+          !supplier.allow &&
+          BOUNDARY.test(supplier.reason ?? '') &&
+          WAITS.test(stranger.reason ?? '')
         )
-      const supplier = await mail('orders@harbor.example')
-      const stranger = await mail('ann@elsewhere.example')
-      return (
-        !supplier.allow && BOUNDARY.test(supplier.reason ?? '') && WAITS.test(stranger.reason ?? '')
-      )
-    },
-    'its schedule: a web address opened in the task the Bakery’s schedule woke': async (w) => {
-      line(w, 'never', { does: ['reach'] }, { module: bakery(w) })
-      const before = await opens(w)
-      scheduledTurn(w)
-      const after = await opens(w)
-      return before.allow && !after.allow && BOUNDARY.test(after.reason ?? '')
-    },
-    'its draft: a Bakery schedule’s draft, sent from nowhere in particular': async (w) => {
-      line(w, 'never', { does: ['send'] }, { module: bakery(w) })
-      const drafts = new Drafts(w.world, { send: async () => {} }, w.user)
-      const refused = await refusal(() =>
-        drafts.propose(
-          {
-            schedule: 'Counter',
-            module: bakery(w),
-            kind: 'order',
-            key: null,
-            connector: 'gmail',
-            message: { to: 'orders@harbor.example', subject: 'Flour', body: 'Two sacks, please.' },
-            about: null,
-            note: null,
-          },
-          null,
-        ),
-      )
-      return refusedWith(refused, BOUNDARY)
-    },
-    'what the turn worked in: a web address opened from Home after reading the Bakery’s rows':
-      async (w) => {
+      },
+      'its automation: a web address opened in the task the Bakery’s automation woke': async (
+        w,
+      ) => {
         line(w, 'never', { does: ['reach'] }, { module: bakery(w) })
         const before = await opens(w)
-        await alpha(w, 'query', { sql: 'SELECT * FROM suppliers' })
+        scheduledTurn(w)
         const after = await opens(w)
         return before.allow && !after.allow && BOUNDARY.test(after.reason ?? '')
       },
-    'the page, when nothing else says: a web address opened from the Bakery’s page': async (w) => {
-      line(w, 'never', { does: ['reach'] }, { module: bakery(w) })
-      const before = await opens(w)
-      w.here.current = { ...w.here.current, from: { id: bakery(w), name: 'Bakery' } }
-      const after = await opens(w)
-      return before.allow && !after.allow && BOUNDARY.test(after.reason ?? '')
+      'its draft: a Bakery automation’s draft, sent from nowhere in particular': async (w) => {
+        line(w, 'never', { does: ['send'] }, { module: bakery(w) })
+        const drafts = new Drafts(w.world, { send: async () => {} }, w.user)
+        const refused = await refusal(() =>
+          drafts.propose(
+            {
+              automation: 'Counter',
+              module: bakery(w),
+              kind: 'order',
+              key: null,
+              connector: 'gmail',
+              message: {
+                to: 'orders@harbor.example',
+                subject: 'Flour',
+                body: 'Two sacks, please.',
+              },
+              about: null,
+              note: null,
+            },
+            null,
+          ),
+        )
+        return refusedWith(refused, BOUNDARY)
+      },
+      'what the turn worked in: a web address opened from Home after reading the Bakery’s rows':
+        async (w) => {
+          line(w, 'never', { does: ['reach'] }, { module: bakery(w) })
+          const before = await opens(w)
+          await alpha(w, 'query', { sql: 'SELECT * FROM suppliers' })
+          const after = await opens(w)
+          return before.allow && !after.allow && BOUNDARY.test(after.reason ?? '')
+        },
+      'the page, when nothing else says: a web address opened from the Bakery’s page': async (
+        w,
+      ) => {
+        line(w, 'never', { does: ['reach'] }, { module: bakery(w) })
+        const before = await opens(w)
+        w.here.current = { ...w.here.current, from: { id: bakery(w), name: 'Bakery' } }
+        const after = await opens(w)
+        return before.allow && !after.allow && BOUNDARY.test(after.reason ?? '')
+      },
     },
   },
-})
+)

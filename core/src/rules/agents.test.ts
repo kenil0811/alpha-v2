@@ -1,6 +1,6 @@
 // Who may change an agent (docs/rules.md G1, G2): a shipped agent, a kit's (the made-up kit in
 // journeys/fixtures/kits/sourcing) or Alpha's own, tried through every way an agent is changed:
-// the Chief of staff or a person, another agent, the agent itself, a schedule kept for it, Undo in
+// the Chief of staff or a person, another agent, the agent itself, an automation kept for it, Undo in
 // the window, a proposal from the window, and its source's update. What the firm wants of a kit's
 // agent is its own How to work (rules build step 4, call 6). The ways are listed here; doors.ts
 // lists ways into rows.
@@ -8,10 +8,10 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { config } from '../config.ts'
-import { makeSchedule } from '../modules/agent-schedules.ts'
+import { makeAutomation } from '../modules/agent-automations.ts'
 import { instructionsOf, keepAgent, keepAgentFile, removeAgent } from '../modules/agents.ts'
 import { install, update } from '../modules/kits/index.ts'
-import { ScheduleRunner } from '../modules/runs/runner.ts'
+import { AutomationRunner } from '../modules/runs/runner.ts'
 import {
   ALPHA,
   BUILDER_KEY,
@@ -103,12 +103,12 @@ rule(
           /Sourcing/,
         )
       },
-      'a schedule kept for it: refused': async (w) => {
+      'an automation kept for it: refused': async (w) => {
         const id = await sourcing(w)
-        const runner = new ScheduleRunner(w.world, () => ({}) as BrowserEngine)
+        const runner = new AutomationRunner(w.world, () => ({}) as BrowserEngine)
         return refused(
           () =>
-            makeSchedule(
+            makeAutomation(
               w.world,
               runner,
               id,

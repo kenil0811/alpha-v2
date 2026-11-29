@@ -17,11 +17,11 @@ export type Act =
   | 'renameTable'
   | 'renameField'
   | 'describe' // a table's sentence on what its rows are
-  | 'keep' // a file in a module: a schedule, a skill, a page, NOTES.md
+  | 'keep' // a file in a module: an automation, a skill, a page, NOTES.md
 
 export interface Door {
   name: string
-  by: 'person' | 'alpha' | 'schedule' | 'connector' | 'plugin' | 'kit'
+  by: 'person' | 'alpha' | 'automation' | 'connector' | 'plugin' | 'kit'
   changes: 'rows' | 'module'
   where: string[]
   can: Act[]
@@ -84,12 +84,12 @@ export const DOORS: Door[] = [
     can: [],
   },
   {
-    name: 'window: a kept list (people, schedules, tasks)',
+    name: 'window: a kept list (people, automations, tasks)',
     by: 'person',
     changes: 'rows',
     where: [
       'POST /api/kept/*/rows/:id',
-      'POST /api/kept/schedules/rows/:id',
+      'POST /api/kept/automations/rows/:id',
       'POST /api/kept/tasks/rows/:id',
       'POST /api/tasks',
       'POST /api/tasks/:id',
@@ -130,7 +130,7 @@ export const DOORS: Door[] = [
     can: ['revert'],
   },
   {
-    name: 'window: Read now',
+    name: 'window: Sync',
     by: 'person',
     changes: 'rows',
     // what it brings in comes through the connector's landing, tried there
@@ -149,8 +149,8 @@ export const DOORS: Door[] = [
   { name: 'alpha: file', by: 'alpha', changes: 'rows', where: ['tool file'], can: ['add'] },
   { name: 'alpha: task', by: 'alpha', changes: 'rows', where: ['tool task'], can: [] },
   {
-    name: 'schedule: a script',
-    by: 'schedule',
+    name: 'automation: a script',
+    by: 'automation',
     changes: 'rows',
     where: ['the scripts’ API (modules/runs/api.ts)'],
     can: ['set', 'add', 'land'],
@@ -203,6 +203,7 @@ export const DOORS: Door[] = [
       'POST /api/kept/*/fields', // a property on People or Organizations, in its one-row-per-person or per-organization table
       'POST /api/tables/:id/tab',
       'POST /api/tables/:id/sidebar',
+      'POST /api/tables/sidebar', // every connection table in or out of the sidebar, at once
       'POST /api/tables/:id/default', // a choice's ★: the default a new row takes
     ],
     // a field is renamed by asking Alpha; the window renames the table only
@@ -233,25 +234,25 @@ export const DOORS: Door[] = [
     can: [],
   },
   {
-    name: 'window: schedules',
+    name: 'window: automations',
     by: 'person',
     changes: 'module',
     where: [
-      'POST /api/schedules/:id',
-      'POST /api/schedules/:id/run',
-      'POST /api/modules/:id/schedules',
-      'POST /api/agents/:id/schedules',
-      'POST /api/schedules/:id/change',
-      'POST /api/schedules/:id/remove',
-      'POST /api/schedules/:id/agent',
+      'POST /api/automations/:id',
+      'POST /api/automations/:id/run',
+      'POST /api/modules/:id/automations',
+      'POST /api/agents/:id/automations',
+      'POST /api/automations/:id/change',
+      'POST /api/automations/:id/remove',
+      'POST /api/automations/:id/agent',
     ],
     can: [],
   },
   {
-    name: 'alpha: an agent’s schedules',
+    name: 'alpha: an agent’s automations',
     by: 'alpha',
     changes: 'module',
-    where: ['tool schedule'],
+    where: ['tool automation'],
     can: [],
   },
   {
@@ -323,6 +324,7 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/agents/:id/memories': "an agent's memory, which is no row or module",
   'POST /api/memories/:id': "an agent's memory, which is no row or module",
   'POST /api/memories/:id/remove': "an agent's memory, which is no row or module",
+  'POST /api/memories/:id/back': "an agent's memory, which is no row or module",
   'POST /api/agents/:id/undo': "an agent's own folder, which is no module",
   'POST /api/agents/:id/remove': 'an agent, which is no row or module',
   'POST /api/agents/:id/model': 'the model an agent runs on, which is no row or module',
@@ -377,7 +379,7 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/sites/sign-out': 'a person signing out of a site, which is no row or module',
   'POST /api/rules/ask-before-sites':
     'the owner’s choice whether new sites ask, which the gates hold',
-  'POST /api/schedules/when': 'says how a time reads, and does nothing',
+  'POST /api/automations/when': 'says how a time reads, and does nothing',
   'POST /api/model/token': 'how a server reaches Claude, which is no row or module',
   'DELETE /api/model/token': 'a server’s Claude token taken off it, which is no row or module',
   'tool nothing_to_report': 'a scheduled run saying it found nothing',
@@ -409,7 +411,7 @@ export const NOT_DOORS: Record<string, string> = {
   'tool guide': 'reads',
   'tool ask': 'a card to the person',
   'tool rule': 'a rule for the gates, on the person’s yes',
-  'tool run': 'starts a schedule, whose script is the schedule’s door',
+  'tool run': 'starts an automation, whose script is the automation’s door',
   'plugin person': 'reads',
   'plugin rows': 'reads',
   'plugin catalogue': 'reads',
@@ -430,7 +432,7 @@ export const NOT_DOORS: Record<string, string> = {
   'plugin answer': 'reads',
   'plugin files': 'reads',
   'plugin read':
-    'a connector’s read now, as Read now does it, which writes through the connector’s own sync',
+    'a connector’s read now, as Sync does it, which writes through the connector’s own sync',
   'plugin activity': 'reads',
   'plugin converse': 'a turn in its own agent’s chat with the person, which writes nothing itself',
   'plugin howToWork':

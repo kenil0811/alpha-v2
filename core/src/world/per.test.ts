@@ -116,7 +116,7 @@ describe('one row per person', () => {
         person,
       ),
     ).toThrow(/has a row for Ann Lee already/)
-    // a schedule's land, keyed its own way, finds Ann's row and changes it
+    // an automation's land, keyed its own way, finds Ann's row and changes it
     world.records.land(
       tiers.id,
       [{ key: 'score:ann', values: { Person: ann, Score: 7 } }],

@@ -1,5 +1,5 @@
 // One control for short lists: Add on the heading, ⋮ › Delete on an entry when it is hovered or
-// focused (asked first in our own pop-up, R3), and a double-click edits it in place with the tick
+// focused (at once, with Undo at the foot: R3), and a double-click edits it in place with the tick
 // and the cross beside it, Enter keeping the change and Escape putting it back, as a saved list is
 // renamed. Add opens a new entry typed in place, kept as typed with ✓ (Kenil, 29 Nov: nothing put
 // in a chat box for the person). An entry that is fixed here (a kit's own line) has neither: a
@@ -8,12 +8,12 @@ import { Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { Button } from './button.tsx'
-import { Confirm } from './dialog.tsx'
 import { Failed } from './failed.tsx'
 import { Field } from './field.tsx'
 import { List, Row } from './list.tsx'
 import { More } from './more.tsx'
 import { NewLine } from './new-line.tsx'
+import { notify } from './notice.tsx'
 import { DeleteItem } from './popover.tsx'
 import { Section } from './section.tsx'
 import { tipNow } from './tooltip.tsx'
@@ -73,20 +73,17 @@ export function ShortList<T>({
   dimmed?: (item: T) => boolean // greyed: switched off
   failed?: string | null // the list did not load: Failed with Retry in its place
   onRetry?: () => void
+  // a line deletes at once, no question first: the notice at the foot says so, with Undo
+  // (ui-rules R3: what can be undone is not asked)
   remove: {
-    title: string
-    yes: string
     done: string // the notice once it is gone
-    undo?: (item: T) => void // Undo in that notice, bringing it back
-    what: (item: T) => ReactNode
+    undo: (item: T) => void // Undo in that notice, bringing it back
     run: (item: T) => Promise<unknown>
   }
 }) {
   const [edit, setEdit] = useState<Edit>(null)
   const [adding, setAdding] = useState(false)
-  const [asking, setAsking] = useState<string | null>(null)
   const { busy, on, problem, act } = useAct()
-  const asked = items?.find((i) => keyOf(i) === asking)
   const step = (s: Step) => {
     const out = editStep(edit, s)
     setEdit(out.edit)
@@ -168,7 +165,11 @@ export function ShortList<T>({
                           <DeleteItem
                             onClick={() => {
                               close()
-                              setAsking(key)
+                              void act(() => remove.run(item), key).then(
+                                (ok) =>
+                                  ok &&
+                                  notify({ words: remove.done, undo: () => remove.undo(item) }),
+                              )
                             }}
                           />
                         )}
@@ -182,23 +183,6 @@ export function ShortList<T>({
           {adding && <NewLine label={addLabel} onKeep={onAdd} onClose={() => setAdding(false)} />}
         </List>
       )}
-      <Confirm
-        open={!!asked}
-        title={remove.title}
-        yes={remove.yes}
-        done={{
-          words: remove.done,
-          ...(asked && remove.undo ? { undo: () => remove.undo?.(asked) } : {}),
-        }}
-        busy={busy}
-        onClose={() => setAsking(null)}
-        onYes={() => {
-          setAsking(null)
-          return asked ? act(() => remove.run(asked), keyOf(asked)) : false
-        }}
-      >
-        {asked ? remove.what(asked) : null}
-      </Confirm>
     </Section>
   )
 }

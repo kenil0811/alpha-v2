@@ -1,4 +1,4 @@
-// A switch for something that is on or off (a schedule, connection tables in the rail). Its label
+// A switch for something that is on or off (an automation, connection tables in the rail). Its label
 // is the thing's one name, the same on and off (its state is the switch's own, read aloud with
 // it); it shows as a tip too, unless the same name sits beside it (named), or a tip says more.
 import { cn } from './cn.ts'

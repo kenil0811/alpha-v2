@@ -1,4 +1,4 @@
-// The schedule runner: a schedule's script run in its sandbox, serving its module. A run is
+// The automation runner: an automation's script run in its sandbox, serving its module. A run is
 // a row; its steps are journal lines carrying its id; it reaches the person's stream only as a
 // card. The runner's pieces are the files beside this one: the walls, what a script may reach,
 // the `alpha` it is handed, what is due.
@@ -14,9 +14,9 @@ import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { all, run as exec, json, newId, now, one, parse } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { World } from '../../world/world.ts'
+import { type Automation, type AutomationFile, automations, type Runs } from '../automations.ts'
 import type { Drafts } from '../drafts.ts'
 import { Reviews } from '../reviews.ts'
-import { type Runs, type Schedule, type ScheduleFile, schedules } from '../schedules.ts'
 import { inScripts } from '../scripts.ts'
 import * as apiOf from './api.ts'
 import * as dueOf from './due.ts'
@@ -36,7 +36,7 @@ import { wake } from './wake.ts'
 import * as wallsOf from './walls.ts'
 import { unmetNeeds, type Walls } from './walls.ts'
 
-export class ScheduleRunner {
+export class AutomationRunner {
   world: World
   engine: () => BrowserEngine
   running = new Map<string, AbortController>()
@@ -46,17 +46,17 @@ export class ScheduleRunner {
   judgeAsk: Ask
   linesAsk: Ask // the model judging a module's judged lines on its rows (judge-lines.ts)
   tokens = new Map<string, number>() // a run's model tokens, while it runs
-  budgetSaid = new Map<string, number>() // when a schedule's runs budget was last said
-  // the schedules' own lane: the minute tick starts the due runs and goes on; while they
+  budgetSaid = new Map<string, number>() // when an automation's runs budget was last said
+  // the automations' own lane: the minute tick starts the due runs and goes on; while they
   // run, the next tick leaves them alone, so reminders and the backup keep the minute
   lane: Promise<void> | null = null
   private dueFailed: Error | null = null // the due runs that failed, said at the next start
-  failures = new Map<string, number>() // a schedule's runs that did not finish, in a row
-  held = new Map<string, string>() // schedules waiting on a Try again card, by the card's id
-  drafts: Drafts | null = null // a schedule's drafts, sent from the person's mail on their yes
+  failures = new Map<string, number>() // an automation's runs that did not finish, in a row
+  held = new Map<string, string>() // automations waiting on a Try again card, by the card's id
+  drafts: Drafts | null = null // an automation's drafts, sent from the person's mail on their yes
   connections: ConnectionReads | null = null // reads through a connection, for a kit that uses it
   give: ((by: string, task: string) => void) | null = null // a task handed to its agent
-  readonly reviews: Reviews // rows a schedule puts to the person, on a card
+  readonly reviews: Reviews // rows an automation puts to the person, on a card
 
   constructor(
     world: World,
@@ -91,10 +91,10 @@ export class ScheduleRunner {
     url: string,
     label: string,
     runId: string,
-    scheduleId: string | null,
+    automationId: string | null,
     who: RunFor,
   ): void {
-    reachOf.wantsSignIn(this, module, url, label, runId, scheduleId, who)
+    reachOf.wantsSignIn(this, module, url, label, runId, automationId, who)
   }
 
   async browse<T>(
@@ -102,11 +102,11 @@ export class ScheduleRunner {
     url: string,
     label: string,
     runId: string,
-    scheduleId: string | null,
+    automationId: string | null,
     who: RunFor,
     read: () => Promise<T>,
   ): Promise<T> {
-    return reachOf.browse(this, module, url, label, runId, scheduleId, who, read)
+    return reachOf.browse(this, module, url, label, runId, automationId, who, read)
   }
 
   api(
@@ -114,17 +114,17 @@ export class ScheduleRunner {
     label: string,
     runId: string,
     who: RunFor,
-    scheduleId: string | null,
+    automationId: string | null,
     walls: Walls | null = null,
   ) {
-    return apiOf.api(this, module, label, runId, who, scheduleId, walls)
+    return apiOf.api(this, module, label, runId, who, automationId, walls)
   }
 
-  fileOf(scheduleId: string, module: RunPlace): ScheduleFile | null {
-    return wallsOf.fileOf(this, scheduleId, module)
+  fileOf(automationId: string, module: RunPlace): AutomationFile | null {
+    return wallsOf.fileOf(this, automationId, module)
   }
 
-  wallsFor(module: RunPlace, file: ScheduleFile): Walls {
+  wallsFor(module: RunPlace, file: AutomationFile): Walls {
     return wallsOf.wallsFor(this, module, file)
   }
 
@@ -132,14 +132,14 @@ export class ScheduleRunner {
     return wallsOf.wallsForTry(this, module)
   }
 
-  overRuns(a: Schedule, file: ScheduleFile, nowMs: number): boolean {
+  overRuns(a: Automation, file: AutomationFile, nowMs: number): boolean {
     return wallsOf.overRuns(this, a, file, nowMs)
   }
 
   async runDue(nowMs = Date.now()): Promise<void> {
     return dueOf.runDue(this, nowMs)
   }
-  // The due runs started in the schedules' own lane: back at once, the runs going on behind. A
+  // The due runs started in the automations' own lane: back at once, the runs going on behind. A
   // lane that failed is thrown at the next start, so the scheduler says so (R1).
   startDue(nowMs = Date.now()): void {
     if (this.lane) return
@@ -157,44 +157,44 @@ export class ScheduleRunner {
     this.dueFailed = err instanceof Error ? err : new Error(String(err))
   }
   // The person's Try again on the card: one more run now, the count reset.
-  async retry(scheduleId: string, who: RunFor): Promise<RunOutcome> {
-    const a = schedules(this.world).find((x) => x.id === scheduleId)
-    if (!a) throw new Refused('That schedule is not there any more.')
+  async retry(automationId: string, who: RunFor): Promise<RunOutcome> {
+    const a = automations(this.world).find((x) => x.id === automationId)
+    if (!a) throw new Refused('That automation is not there any more.')
     this.failures.delete(a.id)
     this.held.delete(a.id)
-    return this.runSchedule(a, who, {}, { asked: true })
+    return this.runAutomation(a, who, {}, { asked: true })
   }
-  // The person's Leave it: what the schedule was handed is left behind, as if it had run.
-  leave(scheduleId: string, cursor: string | null): void {
-    this.failures.delete(scheduleId)
-    this.held.delete(scheduleId)
+  // The person's Leave it: what the automation was handed is left behind, as if it had run.
+  leave(automationId: string, cursor: string | null): void {
+    this.failures.delete(automationId)
+    this.held.delete(automationId)
     exec(
       this.world.db,
-      'UPDATE schedules SET cursor = coalesce(?, cursor), last_run_at = ? WHERE id = ?',
+      'UPDATE automations SET cursor = coalesce(?, cursor), last_run_at = ? WHERE id = ?',
       cursor,
       now(),
-      scheduleId,
+      automationId,
     )
   }
 
-  due(a: Schedule, nowMs: number): false | { filed?: Filed[] } {
+  due(a: Automation, nowMs: number): false | { filed?: Filed[] } {
     return dueOf.due(this, a, nowMs)
   }
 
-  isDue(a: Schedule, nowMs: number): boolean | { filed: Filed[] } {
+  isDue(a: Automation, nowMs: number): boolean | { filed: Filed[] } {
     return dueOf.isDue(this, a, nowMs)
   }
 
-  isDueBy(a: Schedule, t: Trigger, nowMs: number, seen: number): boolean | { filed: Filed[] } {
+  isDueBy(a: Automation, t: Trigger, nowMs: number, seen: number): boolean | { filed: Filed[] } {
     return dueOf.isDueBy(this, a, t, nowMs, seen)
   }
-  // One script of a module, run now: a schedule's, or a skill's when trying it out.
+  // One script of a module, run now: an automation's, or a skill's when trying it out.
   async runScript(
     module: RunPlace,
     script: string,
     input: unknown,
     label: string,
-    scheduleId: string | null,
+    automationId: string | null,
     who: RunFor = { user: null, turn: null },
   ): Promise<RunOutcome> {
     const path = resolve(module.dir, script)
@@ -206,15 +206,19 @@ export class ScheduleRunner {
         `${script} is not one of ${module.name}'s scripts, which are kept under scripts/.`,
       )
     const runId = newId('n')
-    // a schedule's run keeps to its file: what it touches, reads and may do, within its budget; a
+    // an automation's run keeps to its file: what it touches, reads and may do, within its budget; a
     // try from the chat keeps to its module
-    const file = scheduleId ? this.fileOf(scheduleId, module) : null
-    const walls = file ? this.wallsFor(module, file) : scheduleId ? null : this.wallsForTry(module)
+    const file = automationId ? this.fileOf(automationId, module) : null
+    const walls = file
+      ? this.wallsFor(module, file)
+      : automationId
+        ? null
+        : this.wallsForTry(module)
     exec(
       this.world.db,
-      "INSERT INTO runs (id, schedule_id, module_id, started_at, state) VALUES (?, ?, ?, ?, 'running')",
+      "INSERT INTO runs (id, automation_id, module_id, started_at, state) VALUES (?, ?, ?, ?, 'running')",
       runId,
-      scheduleId,
+      automationId,
       module.id,
       now(),
     )
@@ -231,7 +235,7 @@ export class ScheduleRunner {
         runId,
       )
       this.world.line({
-        actor: { kind: 'schedule', id: label },
+        actor: { kind: 'automation', id: label },
         kind: 'run_ended',
         words,
         data: { state: 'failed', skipped: true },
@@ -242,7 +246,7 @@ export class ScheduleRunner {
       return { id: runId, state: 'failed', words, result: null }
     }
     this.world.line({
-      actor: { kind: 'schedule', id: label },
+      actor: { kind: 'automation', id: label },
       kind: 'run_started',
       words: `${label} started.`,
       run: runId,
@@ -267,7 +271,7 @@ export class ScheduleRunner {
         script: path,
         moduleDir: module.box ?? module.dir,
         input,
-        api: this.api(module, label, runId, who, scheduleId, walls),
+        api: this.api(module, label, runId, who, automationId, walls),
         signal: stop.signal,
       })
     } catch (err) {
@@ -309,11 +313,16 @@ export class ScheduleRunner {
       json({ result: out.result, stderr: out.stderr.slice(-4000), tokens }),
       runId,
     )
-    // a run that did not finish leaves the schedule due, so it is tried again
-    if (scheduleId && state === 'ok')
-      exec(this.world.db, 'UPDATE schedules SET last_run_at = ? WHERE id = ?', now(), scheduleId)
+    // a run that did not finish leaves the automation due, so it is tried again
+    if (automationId && state === 'ok')
+      exec(
+        this.world.db,
+        'UPDATE automations SET last_run_at = ? WHERE id = ?',
+        now(),
+        automationId,
+      )
     this.world.line({
-      actor: { kind: 'schedule', id: label },
+      actor: { kind: 'automation', id: label },
       kind: 'run_ended',
       words,
       data: { state },
@@ -324,56 +333,56 @@ export class ScheduleRunner {
     return { id: runId, state, words, result: out.result }
   }
 
-  // One run of a schedule at a time, whoever asks (two could send the same email twice); a paused
-  // schedule runs only when the person asked for it now (Run now, the desk's run), never on its own
+  // One run of an automation at a time, whoever asks (two could send the same email twice); a paused
+  // automation runs only when the person asked for it now (Run now, the desk's run), never on its own
   // or on a follow-up.
-  // Why a schedule cannot run now, as a refusal: asked before a run starts (Run now says it at
+  // Why an automation cannot run now, as a refusal: asked before a run starts (Run now says it at
   // once), and again by the run itself.
-  refuseRun(schedule: Schedule, options: { asked?: boolean } = {}): RunPlace {
-    const module = this.placeOf(schedule)
-    if (!module) throw new Refused('That schedule’s module is not there.')
-    if (this.world.tasks.openOfSchedule(schedule.id))
+  refuseRun(automation: Automation, options: { asked?: boolean } = {}): RunPlace {
+    const module = this.placeOf(automation)
+    if (!module) throw new Refused('That automation’s module is not there.')
+    if (this.world.tasks.openOfAutomation(automation.id))
       throw new Refused(
-        `${schedule.name} is still on its last run; it runs again when that one is finished.`,
+        `${automation.name} is still on its last run; it runs again when that one is finished.`,
       )
     if (
       one(
         this.world.db,
-        "SELECT 1 FROM runs WHERE schedule_id = ? AND state = 'running'",
-        schedule.id,
+        "SELECT 1 FROM runs WHERE automation_id = ? AND state = 'running'",
+        automation.id,
       )
     )
       throw new Refused(
-        `${schedule.name} is busy with another run; it runs again when that one ends.`,
+        `${automation.name} is busy with another run; it runs again when that one ends.`,
       )
-    if (schedule.state !== 'on' && !options.asked)
+    if (automation.state !== 'on' && !options.asked)
       throw new Refused(
-        `${schedule.name} is paused; turn it on in Settings, or run it now yourself.`,
+        `${automation.name} is paused; turn it on in Settings, or run it now yourself.`,
       )
     return module
   }
 
-  async runSchedule(
-    schedule: Schedule,
+  async runAutomation(
+    automation: Automation,
     who?: RunFor,
     given: object = {},
     options: { asked?: boolean } = {},
   ): Promise<RunOutcome> {
-    const module = this.refuseRun(schedule, options)
-    if (schedule.agent) return wake(this, schedule, module, who, given, options)
-    const runs = schedule.runs as Runs
+    const module = this.refuseRun(automation, options)
+    if (automation.agent) return wake(this, automation, module, who, given, options)
+    const runs = automation.runs as Runs
     // what became of its drafts since its last run
     const decided =
-      this.drafts?.outcomes(schedule.name, module.id as string, schedule.lastRunAt) ?? []
+      this.drafts?.outcomes(automation.name, module.id as string, automation.lastRunAt) ?? []
     // the lines Alpha judges, judged first where anything changed, for the script to read; a
     // judging that fails is said, and the script runs on with the verdicts it has
     if (module.id)
       await judgeLines(this.world, module.id, this.linesAsk, {
-        actor: { kind: 'schedule', id: schedule.name },
+        actor: { kind: 'automation', id: automation.name },
         user: who?.user ?? null,
       }).catch((err) =>
         this.world.line({
-          actor: { kind: 'schedule', id: schedule.name },
+          actor: { kind: 'automation', id: automation.name },
           kind: 'judging_failed',
           words: `Alpha could not judge ${module.name}'s judged lines: ${err instanceof Error ? err.message : String(err)}`,
           data: { module: module.id },
@@ -388,16 +397,16 @@ export class ScheduleRunner {
         ...given,
         ...(decided.length ? { decided } : {}),
         // when it last ran, so it can look at what is new since
-        lastRun: schedule.lastRunAt,
+        lastRun: automation.lastRunAt,
       },
-      schedule.name,
-      schedule.id,
+      automation.name,
+      automation.id,
       who,
     )
   }
 
-  // Where a schedule's script runs from: its module, or its agent's folder.
-  placeOf(s: Schedule): RunPlace | null {
+  // Where an automation's script runs from: its module, or its agent's folder.
+  placeOf(s: Automation): RunPlace | null {
     if (s.module) return this.world.shape.module(s.module) ?? null
     if (!s.agent) return null
     const name = s.agent === CHIEF ? CHIEF_CARD.name : this.world.agents.get(s.agent)?.name
@@ -406,13 +415,13 @@ export class ScheduleRunner {
     return { id: null, name, dir, ...(s.runs ? { box: dirname(join(dir, s.runs.script)) } : {}) }
   }
 
-  // A run with no script of its own, already over: its schedule woke the agent straight away.
-  openRun(s: Schedule, words: string): string {
+  // A run with no script of its own, already over: its automation woke the agent straight away.
+  openRun(s: Automation, words: string): string {
     const id = newId('n')
     const at = now()
     exec(
       this.world.db,
-      "INSERT INTO runs (id, schedule_id, module_id, started_at, ended_at, state, words) VALUES (?, ?, ?, ?, ?, 'ok', ?)",
+      "INSERT INTO runs (id, automation_id, module_id, started_at, ended_at, state, words) VALUES (?, ?, ?, ?, ?, 'ok', ?)",
       id,
       s.id,
       s.module,
@@ -420,7 +429,7 @@ export class ScheduleRunner {
       at,
       words,
     )
-    exec(this.world.db, 'UPDATE schedules SET last_run_at = ? WHERE id = ?', at, s.id)
+    exec(this.world.db, 'UPDATE automations SET last_run_at = ? WHERE id = ?', at, s.id)
     return id
   }
 
@@ -460,11 +469,11 @@ export class ScheduleRunner {
   }
 
   private labelOf(row: RunRow): string {
-    const a = row.schedule
+    const a = row.automation
       ? all<{ name: string }>(
           this.world.db,
-          'SELECT name FROM schedules WHERE id = ?',
-          row.schedule,
+          'SELECT name FROM automations WHERE id = ?',
+          row.automation,
         )[0]
       : undefined
     return a?.name ?? 'A try'
@@ -481,7 +490,7 @@ export class ScheduleRunner {
       'running',
     )
     this.world.line({
-      actor: { kind: 'schedule', id: this.labelOf(row) },
+      actor: { kind: 'automation', id: this.labelOf(row) },
       kind: 'run_ended',
       words,
       data: { state },
@@ -491,11 +500,11 @@ export class ScheduleRunner {
     this.notify()
   }
 
-  runsOf(schedule: string, limit: number): RunRow[] {
+  runsOf(automation: string, limit: number): RunRow[] {
     return all<RunRowDb>(
       this.world.db,
-      'SELECT * FROM runs WHERE schedule_id = ? ORDER BY started_at DESC LIMIT ?',
-      schedule,
+      'SELECT * FROM runs WHERE automation_id = ? ORDER BY started_at DESC LIMIT ?',
+      automation,
       limit,
     ).map(toRun)
   }

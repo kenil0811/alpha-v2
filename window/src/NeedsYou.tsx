@@ -1,5 +1,5 @@
 // Needs you: one card for everything that waits on the person. Along its title, a face for each
-// one with something waiting (an agent, Schedules, Sign-ins) and how many; the chosen one's things one at a
+// one with something waiting (an agent, Automations, Sign-ins) and how many; the chosen one's things one at a
 // time, the page numbers under them.
 import type { AgentView, CardView, Stream } from '@alpha/core/api'
 import { Clock, KeyRound } from 'lucide-react'
@@ -14,7 +14,7 @@ import { Group, Line } from './ui/groups.tsx'
 
 type SignIn = Stream['attention'][number]
 
-// Who waiting things are from: an agent, Schedules (what a schedule's run raised and no agent did),
+// Who waiting things are from: an agent, Automations (what an automation's run raised and no agent did),
 // or Sign-ins (a connection's).
 export interface From {
   key: string
@@ -24,12 +24,12 @@ export interface From {
   signIns: SignIn[]
 }
 
-const SCHEDULES = { name: 'Automations', icon: <Clock className="size-4" /> }
+const AUTOMATIONS = { name: 'Automations', icon: <Clock className="size-4" /> }
 
-// The ones with something waiting: the agents in the team's order, then Schedules, Sign-ins last.
+// The ones with something waiting: the agents in the team's order, then Automations, Sign-ins last.
 export function fromWhom(cards: CardView[], signIns: SignIn[], agents: AgentView[]): From[] {
   const chief = agents.find((a) => a.chief)?.id
-  const whose = (c: CardView) => (c.schedule && c.agent === chief ? 'schedules' : c.agent)
+  const whose = (c: CardView) => (c.automation && c.agent === chief ? 'automations' : c.agent)
   const place = (key: string) => {
     const i = agents.findIndex((a) => a.id === key)
     return i < 0 ? agents.length : i
@@ -39,8 +39,8 @@ export function fromWhom(cards: CardView[], signIns: SignIn[], agents: AgentView
     .map(
       (key): From => ({
         key,
-        ...(key === 'schedules'
-          ? SCHEDULES
+        ...(key === 'automations'
+          ? AUTOMATIONS
           : { name: agents.find((a) => a.id === key)?.name ?? 'An agent' }),
         cards: cards.filter((c) => whose(c) === key),
         signIns: [],

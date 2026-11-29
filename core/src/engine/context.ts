@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { config } from '../config.ts'
-import { schedules } from '../modules/schedules.ts'
+import { automations } from '../modules/automations.ts'
 import { scriptsOf } from '../modules/scripts.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Table } from '../world/shape/index.ts'
@@ -85,7 +85,7 @@ export function startLayer(
   ]
   if (groups.length)
     parts.push(
-      `## Boundaries\nCode holds these on every call: a Never is refused before it runs, an Ask first waits on a card, a May needs no card; the most careful line wins wherever it is set, and a module's line holds on what is about its rows, whatever page you were asked from. "On its own" is what you do in a schedule's run or the task it woke, not what the person asks in their chat. Plan around them; a boundary changes only on the person's word (the rule tool asks, their Save makes it).\n${groups.join('\n')}`,
+      `## Boundaries\nCode holds these on every call: a Never is refused before it runs, an Ask first waits on a card, a May needs no card; the most careful line wins wherever it is set, and a module's line holds on what is about its rows, whatever page you were asked from. "On its own" is what you do in an automation's run or the task it woke, not what the person asks in their chat. Plan around them; a boundary changes only on the person's word (the rule tool asks, their Save makes it).\n${groups.join('\n')}`,
     )
   parts.push(...extra)
   const map = world.map()
@@ -119,7 +119,7 @@ export function startLayer(
       parts.push(
         `Skills, how its work is done (skills/<name>/SKILL.md says more):\n${skills.map((s) => `- ${s.name}${s.description ? `: ${s.description}` : ''}`).join('\n')}`,
       )
-    const scripts = mod ? scriptsOf(m.dir, schedules(world, mod.id)) : []
+    const scripts = mod ? scriptsOf(m.dir, automations(world, mod.id)) : []
     if (scripts.length)
       parts.push(
         `Scripts, its code (scripts/<name>/):\n${scripts.map((s) => `- ${s.name}${s.runBy.length ? `, run by ${s.runBy.join(', ')}` : ''}`).join('\n')}`,
@@ -346,7 +346,7 @@ export function handover(world: World, userId: string, agent: string): string {
 }
 
 // What changed in its memory or team since the session began, said once on the next turn.
-// What its scheduled work reported since it last heard, the latest of each schedule, so it can
+// What its scheduled work reported since it last heard, the latest of each automation, so it can
 // answer for it in its own chat though the report is not copied there.
 function reportsSince(
   world: World,
@@ -364,11 +364,11 @@ function reportsSince(
   const latest = new Map<string, string>()
   for (const l of lines) {
     const t = world.tasks.get(String(l.data.task))
-    if (!t?.schedule) continue
+    if (!t?.automation) continue
     const said = world
       .lines({ user: userId, turnPrefix: `task:${t.id}:`, kinds: ['replied'], limit: 400 })
       .at(-1)
-    if (said) latest.set(t.schedule, `- ${t.title} (${whenSaid(l.at)}): ${said.words}`)
+    if (said) latest.set(t.automation, `- ${t.title} (${whenSaid(l.at)}): ${said.words}`)
   }
   return latest.size
     ? `What your scheduled work reported:\n${[...latest.values()].join('\n')}`

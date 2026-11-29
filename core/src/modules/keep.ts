@@ -1,5 +1,5 @@
-// Keeping a file in a module (`keep`): a script, a skill, a schedule, a page or the module's notes.
-// Each keep is a commit in the module's folder, so its versions can be read back; a schedule kept
+// Keeping a file in a module (`keep`): a script, a skill, an automation, a page or the module's notes.
+// Each keep is a commit in the module's folder, so its versions can be read back; an automation kept
 // from the desk starts on, since the person asked for it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
@@ -9,12 +9,12 @@ import { maintainerOf, refuseManaged } from '../world/maintained.ts'
 import { asks } from '../world/shape/asks.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
+import { parseAutomation, syncAutomations, whenWords } from './automations.ts'
 import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
-import { parseSchedule, syncSchedules, whenWords } from './schedules.ts'
 import { inScripts, isCode } from './scripts.ts'
 
-const PLACES = ['scripts/', 'skills/', 'schedules/', 'pages/', 'files/']
+const PLACES = ['scripts/', 'skills/', 'automations/', 'pages/', 'files/']
 
 // A path inside the module, in one of its places; module.yaml and setup rows change by other ways.
 export function placeOf(path: string): string {
@@ -32,8 +32,8 @@ function check(module: Module, rel: string, text: string): string | null {
   // a skill is a how-to the model follows; what runs is a script (the definitions, 27 Nov)
   if (rel.startsWith('skills/') && isCode(rel))
     throw new Refused(`A skill is a how-to, never code: keep ${rel} under scripts/ instead.`)
-  if (/^schedules\/[^/]+\.md$/.test(rel)) {
-    const a = parseSchedule(text, rel)
+  if (/^automations\/[^/]+\.md$/.test(rel)) {
+    const a = parseAutomation(text, rel)
     if (a.runs && !inScripts(a.runs.script))
       throw new Refused(`${a.name} runs ${a.runs.script}; a module's code is kept under scripts/.`)
     if (a.runs && !existsSync(join(module.dir, a.runs.script)))
@@ -62,7 +62,7 @@ function shipped(world: World, module: Module, rel: string): boolean {
 }
 
 // The file's words, given or already written in the folder; checked, committed, and the module's
-// schedules read again.
+// automations read again.
 export async function keep(
   world: World,
   module: Module,
@@ -74,12 +74,12 @@ export async function keep(
   const full = join(module.dir, rel)
   const text = content ?? (existsSync(full) ? readFileSync(full, 'utf8') : null)
   if (text === null) throw new Refused(`${rel} is not in ${module.name} yet: give its words.`)
-  const schedule = check(module, rel, text)
+  const automation = check(module, rel, text)
   // nothing is kept in a managed module (rules M2); a file a kit someone else maintains shipped
   // asks the person first (M4), and one the firm adds to its module, as a source's own reader,
   // is theirs. A fix the person asked for needs no second yes: a data file the kit shipped,
   // changed in the turn they asked in, is kept at once and counted as a change of theirs the
-  // maintainer has not seen. What runs (a script, a schedule), what Alpha is told (a skill's
+  // maintainer has not seen. What runs (a script, an automation), what Alpha is told (a skill's
   // words, the notes) and a page still ask
   refuseManaged(world, module.id, `keep ${rel}`, ctx)
   if (shipped(world, module, rel)) {
@@ -98,9 +98,9 @@ export async function keep(
     writeFileSync(full, content)
   }
   const commit = await commitAll(module.dir, `Kept ${rel}`)
-  syncSchedules(world, module, 'on')
+  syncAutomations(world, module, 'on')
   const words = commit
-    ? `Kept ${rel} in ${module.name}${schedule ? `; ${schedule}` : ''}.`
+    ? `Kept ${rel} in ${module.name}${automation ? `; ${automation}` : ''}.`
     : `${rel} in ${module.name} was already kept as it is.`
   world.line({
     actor: ctx.actor,

@@ -5,11 +5,11 @@ import type { ConnectorService } from '../../connectors/service.ts'
 import type { World } from '../../world/world.ts'
 import type { ToolEntry } from '../registry.ts'
 import { agentTools } from './agents.ts'
+import { automationTools } from './automation.ts'
 import { browseTools } from './browse.ts'
 import { EFFECTS, type Hands, type Here, type Tooling } from './common.ts'
 import { deskTools } from './desk.ts'
 import { rowTools } from './rows.ts'
-import { scheduleTools } from './schedule.ts'
 import { shapeTools } from './shape.ts'
 import { taskTools } from './task.ts'
 
@@ -54,7 +54,7 @@ export function worldTools(
     ask,
     ...agentTools(t),
     ...taskTools(t),
-    ...scheduleTools(t),
+    ...automationTools(t),
     ...rest,
     ...browseTools(t),
     // a plugin's, for the agent this desk is

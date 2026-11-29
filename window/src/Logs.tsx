@@ -1,5 +1,5 @@
 // Settings › Logs (Activity until 24 Nov; what waits for the person is on Home): every run of a
-// schedule or a reader and every read of a connection, newest first, in one list by day, with
+// automation or a reader and every read of a connection, newest first, in one list by day, with
 // Alpha's turns that changed rows, removals and reverts. A run shows its time, name, module, state, one line of what
 // happened, how long it took and whether the model was used; it opens to its steps. Runs that
 // changed nothing fold into one line per name and day. A running one can be stopped; one that

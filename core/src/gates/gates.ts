@@ -35,12 +35,12 @@ export interface GateInput {
   turn?: string | null
   module?: string | null // the card's module: the first the call is in
   modules?: string[] // the modules the call is in, for the boundaries (rules K4); else module
-  run?: string | null // the schedule's run that met it, which goes again on the yes
+  run?: string | null // the automation's run that met it, which goes again on the yes
   table?: string | null // the table it writes, removes from or reads, by id
   fields?: string[] // the fields a change writes, by id
-  schedule?: string | null // the schedule whose run makes the call, by id
+  automation?: string | null // the automation whose run makes the call, by id
   agent?: string | null // who acts: an agent's id, chief for the Chief of staff
-  onItsOwn?: boolean // made by a schedule's run or the task it woke, not asked by the person
+  onItsOwn?: boolean // made by an automation's run or the task it woke, not asked by the person
   named?: string | null // what a boundary calls the tool, where its gate key differs (gmail.send)
 }
 
@@ -107,7 +107,7 @@ export function factsOf(input: GateInput): CallFacts {
     table: input.table ?? null,
     fields: input.fields ?? [],
     modules: input.modules ?? (input.module ? [input.module] : []),
-    schedule: input.schedule ?? null,
+    automation: input.automation ?? null,
     agent: agentOf(input.actor, input.agent),
     user: input.user ?? null,
     onItsOwn: !!input.onItsOwn,
@@ -116,7 +116,7 @@ export function factsOf(input: GateInput): CallFacts {
 }
 
 // Who acts, as the boundaries name an agent: the one given, else Alpha's own voice (the Chief of
-// staff when it names none); a person or a schedule acting is no agent.
+// staff when it names none); a person or an automation acting is no agent.
 function agentOf(actor: Actor, agent: string | null | undefined): string | null {
   if (agent) return agent
   return actor.kind === 'alpha' ? (actor.id ?? CHIEF) : null

@@ -23,12 +23,12 @@ import { Intake } from './files/intake.ts'
 import type { Ask } from './files/reading.ts'
 import { readInstall, writeInstall } from './install.ts'
 import { logToFile } from './log.ts'
+import { automations } from './modules/automations.ts'
 import { keepDefaults } from './modules/defaults.ts'
 import { Drafts } from './modules/drafts.ts'
 import { checkSigned } from './modules/kits/index.ts'
 import { installInbox } from './modules/packs.ts'
-import { ScheduleRunner } from './modules/runs/index.ts'
-import { schedules } from './modules/schedules.ts'
+import { AutomationRunner } from './modules/runs/index.ts'
 import { keepAlphaAgents } from './modules/shipped.ts'
 import { platformHere } from './platform/index.ts'
 import { switchOn } from './plugins/plugins.ts'
@@ -187,13 +187,13 @@ bridges.use(
   ),
 )
 for (const f of [...standard.failed, ...added.failed]) {
-  const words = `The connector in ${f.folder} did not load: ${f.why}`
-  console.error(words)
+  const words = `The connector in ${f.folder} did not load: ${f.why}.`
+  console.error(`${words} (${f.detail})`)
   world.line({
     actor: { kind: 'system' },
     kind: 'connector_load',
     words,
-    data: { folder: f.folder },
+    data: { folder: f.folder, detail: f.detail },
   })
 }
 // How this install reaches Claude: the person's subscription, or a key kept in the Keychain.
@@ -233,7 +233,7 @@ const browserEngine = () => {
 // engine is made after it, so until then there is no window to tell (a start with orphans
 // crashed on this).
 let started: Engine | null = null
-const runner = new ScheduleRunner(world, browserEngine, {
+const runner = new AutomationRunner(world, browserEngine, {
   owner: user.id,
   ask,
   judge: (prompt, schema) =>
@@ -252,14 +252,14 @@ const intake = new Intake(
   ask,
   user,
 )
-// Schedules' drafts, sent from the person's own mail on their yes.
+// Automations' drafts, sent from the person's own mail on their yes.
 const drafts = new Drafts(
   world,
   { send: (connector, message) => connectors.runTool(connector, 'send', { ...message }) },
   user,
-  (schedule, module) => {
-    const a = schedules(world, module).find((x) => x.name === schedule)
-    if (a) void runner.runSchedule(a).catch(() => undefined)
+  (automation, module) => {
+    const a = automations(world, module).find((x) => x.name === automation)
+    if (a) void runner.runAutomation(a).catch(() => undefined)
   },
 )
 runner.drafts = drafts
@@ -313,7 +313,7 @@ const scheduler = new Scheduler(
         if (await intake.due()) engine.events.emit('event', { type: 'lines', user: user.id })
       },
     },
-    // schedules in their own lane: the tick goes on while they run
+    // automations in their own lane: the tick goes on while they run
     { name: 'Starting what is scheduled', run: async (now) => runner.startDue(now) },
     // tasks' reminders as they come due (a Mac notification and a line on Home), and repeats made
     {
@@ -354,7 +354,7 @@ const scheduler = new Scheduler(
 scheduler.start()
 engine.resumeAsks()
 engine.tasks.resume()
-// A change runs the schedules waiting on it soon after, not at the next minute's tick.
+// A change runs the automations waiting on it soon after, not at the next minute's tick.
 let kick: ReturnType<typeof setTimeout> | null = null
 engine.events.on('event', (e: { type: string }) => {
   if (e.type !== 'lines' || kick) return

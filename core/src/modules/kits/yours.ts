@@ -6,8 +6,8 @@ import { countChange } from '../../world/maintained.ts'
 import type { WriteCtx } from '../../world/shape/index.ts'
 import { hashOf, resolveConfig } from '../../world/views.ts'
 import type { World } from '../../world/world.ts'
+import { syncAutomations } from '../automations.ts'
 import { commitAll } from '../git.ts'
-import { syncSchedules } from '../schedules.ts'
 import { installedKits, readKit, sha } from './read.ts'
 import { currentRowHash, landSetup } from './shape.ts'
 
@@ -96,7 +96,7 @@ export async function takeBack(
       what.path,
       sha(readFileSync(from)),
     )
-    syncSchedules(world, module, 'paused')
+    syncAutomations(world, module, 'paused')
     world.line({
       actor: ctx.actor,
       kind: 'installed',

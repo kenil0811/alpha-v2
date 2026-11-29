@@ -69,7 +69,7 @@ export class TaskRuns {
     this.world.tasks.setState(t.id, 'doing', this.as(agent, user.id))
     const place = this.world.tasks.placeWords(t.place, (_table, row) => row)
     this.lane(user, agent, t.id).takeWork(
-      t.schedule ? 'Came due.' : 'Started on this.',
+      t.automation ? 'Came due.' : 'Started on this.',
       t.opening ?? taskText(t, place === 'nowhere yet' ? null : place, user.name),
     )
   }
@@ -157,7 +157,7 @@ export class TaskRuns {
       agents.add(agent)
       if (t.state !== 'doing') continue
       // a scheduled run has told nobody anything yet, so it simply starts again
-      if (t.schedule) {
+      if (t.automation) {
         this.world.tasks.setState(t.id, 'todo', this.as(agent, t.given.by))
         continue
       }

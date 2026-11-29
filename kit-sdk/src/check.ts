@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { agentProblems, readAgents } from './agent.ts'
+import { AutomationFront, triggersOf } from './automation.ts'
 import { CALLS } from './index.ts'
 import { API_VERSIONS_SERVED } from './kinds.ts'
 import { type KitManifest, Manifest, Setup } from './manifest.ts'
 import { rulesProblems } from './rules.ts'
-import { ScheduleFront, triggersOf } from './schedule.ts'
 
 export interface CheckOptions {
   // the kits a `uses` may name, with their versions, when known (the installed ones, or the
@@ -111,6 +111,17 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     problems.push(
       `module.yaml says api: ${m.api}; this Alpha serves ${API_VERSIONS_SERVED.join(', ')}.`,
     )
+  // its automations live in automations/ (api 5: they were schedules/ before); one still in the
+  // old folder is said, never read from there and never lost without a word
+  if (existsSync(join(dir, 'schedules')))
+    problems.push(
+      'The kit keeps its automations in schedules/: move them to automations/ (kit API 5).',
+    )
+  const agentsOld = oldAgentFolders(dir)
+  if (agentsOld.length)
+    problems.push(
+      `Its agents ${agentsOld.join(', ')} keep their automations in schedules/: move them to automations/ (kit API 5).`,
+    )
   // the agents it carries, from api 3
   if (existsSync(join(dir, 'agents'))) {
     if ((m.api ?? 0) < 3) problems.push('The kit carries agents/, which needs api: 3.')
@@ -125,7 +136,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
       )
   const own = new Set(m.tables.map((t) => t.name))
   const usedTables = new Set(m.uses.flatMap((u) => u.tables))
-  // the keys of the agents it carries: a schedule of the module may name one to wake
+  // the keys of the agents it carries: an automation of the module may name one to wake
   const agentKeys = new Set(
     existsSync(join(dir, 'agents'))
       ? readAgents(join(dir, 'agents')).flatMap((a) => (typeof a === 'string' ? [] : [a.key]))
@@ -224,20 +235,20 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     for (const a of readdirSync(join(dir, 'agents')))
       for (const f of codeIn(join(dir, 'agents', a, 'skills'), `agents/${a}/skills`))
         problems.push(`${f} is code in a skill: an agent's skills are how-tos only.`)
-  const schedulesDir = join(dir, 'schedules')
-  const scheduleFiles = existsSync(schedulesDir)
-    ? readdirSync(schedulesDir).filter((f) => f.endsWith('.md'))
+  const automationsDir = join(dir, 'automations')
+  const automationFiles = existsSync(automationsDir)
+    ? readdirSync(automationsDir).filter((f) => f.endsWith('.md'))
     : []
-  for (const f of scheduleFiles) {
-    const text = readFileSync(join(schedulesDir, f), 'utf8')
+  for (const f of automationFiles) {
+    const text = readFileSync(join(automationsDir, f), 'utf8')
     const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
     if (!fm) {
-      problems.push(`schedules/${f} has no front matter.`)
+      problems.push(`automations/${f} has no front matter.`)
       continue
     }
-    const front = ScheduleFront.safeParse(parse(fm[1] as string))
+    const front = AutomationFront.safeParse(parse(fm[1] as string))
     if (!front.success) {
-      problems.push(`schedules/${f} is not right: ${z.prettifyError(front.error)}`)
+      problems.push(`automations/${f} is not right: ${z.prettifyError(front.error)}`)
       continue
     }
     const a = front.data
@@ -335,4 +346,11 @@ function textProblems(m: KitManifest, t: KitManifest['tables'][number]): string[
       out.push(`${x.measures} has no field ${x.leads} for an effect to lead with.`)
   }
   return out
+}
+
+// The agents whose automations are still in the folder kit API 4 used.
+function oldAgentFolders(dir: string): string[] {
+  const agents = join(dir, 'agents')
+  if (!existsSync(agents)) return []
+  return readdirSync(agents).filter((a) => existsSync(join(agents, a, 'schedules')))
 }

@@ -44,8 +44,8 @@ const HOLDS: Record<Side, string> = {
 
 // Where a line holds, for the pills of Settings › Boundaries.
 export type Where = 'all' | 'everyone' | 'module' | 'agent' | 'mine'
-const whereOf = (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'schedule'>): Where =>
-  r.user ? 'mine' : r.module ? 'module' : r.agent || r.schedule ? 'agent' : 'everyone'
+const whereOf = (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'automation'>): Where =>
+  r.user ? 'mine' : r.module ? 'module' : r.agent || r.automation ? 'agent' : 'everyone'
 
 export function useLines(version: number) {
   const [lines, setLines] = useState<RuleView[] | null>(null)
@@ -70,7 +70,7 @@ export function Boundaries({
   forEveryone,
 }: {
   version: number
-  shows: (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'schedule'>) => boolean // this place's lines
+  shows: (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'automation'>) => boolean // this place's lines
   place: { module?: string; agent?: string } // where New's boundary holds; none: everyone
   about: string
   pills?: boolean // Settings › Boundaries: one Where at a time

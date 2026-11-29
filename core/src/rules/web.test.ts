@@ -4,7 +4,7 @@
 // not in doors.ts, which lists the ways in.
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { allowHost, moduleNetwork, setAskBeforeSites } from '../modules/runs/reach.ts'
-import { ScheduleRunner } from '../modules/runs/runner.ts'
+import { AutomationRunner } from '../modules/runs/runner.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import { Refused } from '../world/kinds.ts'
 import { rule } from './rule.ts'
@@ -29,7 +29,7 @@ const WAYS: Record<string, Way> = {
   look: async (w, url) => (await w.gate.before('mcp__alpha__look', { url }, call())).allow,
   'the shell': async (w, url) => w.gate.network(new URL(url).host).allow,
   'a script': async (w, url) => {
-    const runner = new ScheduleRunner(w.world, () => ({}) as BrowserEngine, { owner: w.user.id })
+    const runner = new AutomationRunner(w.world, () => ({}) as BrowserEngine, { owner: w.user.id })
     try {
       runner.reach(place(w), url, 'r1', { user: w.user.id, turn: null })
       return true
@@ -59,7 +59,7 @@ const denyCollect = (w: RuleWorld) =>
       module: null,
       agent: null,
       user: null,
-      schedule: null,
+      automation: null,
       covers: { does: ['reach'], sites: ['collect.example'] },
       said: null,
     },
@@ -171,7 +171,7 @@ rule(
             module: null,
             agent: null,
             user: null,
-            schedule: null,
+            automation: null,
             covers: { does: ['reach'] },
             said: null,
           },

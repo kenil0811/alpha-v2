@@ -9,7 +9,7 @@ export type Place =
   | { at: 'parts' }
   | { at: 'new'; setup: boolean; task: string | null } // New module: what it should do, then the build's task
   | { at: 'plugin'; name: string } // a plugin's own page
-  | { at: 'item'; kind: 'schedule' | 'run' | 'rule'; id: string }
+  | { at: 'item'; kind: 'automation' | 'run' | 'rule'; id: string }
   | { at: 'agent'; id: string }
   | { at: 'work'; id: string } // the work on a task, on a page of its own
   | { at: 'row'; id: string }
@@ -116,8 +116,9 @@ export function placeOf(address: string): Place {
   if (pc?.[1]) return { at: 'computer', id: pc[1] }
   const ag = /^#\/agent\/([\w-]+)$/.exec(hash)
   if (ag?.[1]) return { at: 'agent', id: ag[1] }
-  const it = /^#\/(schedule|run|rule)\/([\w-]+)$/.exec(hash)
-  if (it?.[1] && it[2]) return { at: 'item', kind: it[1] as 'schedule' | 'run' | 'rule', id: it[2] }
+  const it = /^#\/(automation|run|rule)\/([\w-]+)$/.exec(hash)
+  if (it?.[1] && it[2])
+    return { at: 'item', kind: it[1] as 'automation' | 'run' | 'rule', id: it[2] }
   const mod = /^#\/module\/([^/]+)(?:\/(overview|setup|details|page\/([\w-]+)))?$/.exec(hash)
   if (mod?.[1])
     return {
@@ -129,7 +130,7 @@ export function placeOf(address: string): Place {
   return { at: 'home' }
 }
 
-// A computer's, a schedule's and a rule's own page sit under Settings on the rail, an agent's under
+// A computer's, an automation's and a rule's own page sit under Settings on the rail, an agent's under
 // Agents. Old Intelligence addresses become Settings' (bookmarks, links kept elsewhere), and Settings'
 // old list of agents is Agents' Setup.
 export const forward = (hash: string): string =>
@@ -143,4 +144,4 @@ export const inSettings = (p: Place): boolean =>
   p.at === 'settings' ||
   (p.at === 'item' && p.kind === 'rule') ||
   p.at === 'computer' ||
-  (p.at === 'item' && p.kind === 'schedule')
+  (p.at === 'item' && p.kind === 'automation')

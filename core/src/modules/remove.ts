@@ -1,7 +1,7 @@
 // Deleting a module, on an owner's word, in one of two ways. Keeping its data deletes what runs or
-// draws in it and the modules inside it (their schedules, scripts, skills and pages) and leaves
+// draws in it and the modules inside it (their automations, scripts, skills and pages) and leaves
 // their tables and rows. All of it deletes the modules too: their tables and rows, their folders,
-// schedules and runs, and what Alpha kept about them. Either way, cards waiting on them are
+// automations and runs, and what Alpha kept about them. Either way, cards waiting on them are
 // withdrawn, tasks and documents about them stay without a place, and the journal keeps every line,
 // with one more saying what went. A mirror goes only with its connection, except one its
 // connector no longer fills (released): that one goes with its module, as its connector's own.
@@ -13,11 +13,11 @@ import type { WriteCtx } from '../world/shape/index.ts'
 import { forgetModule } from '../world/table-prefs.ts'
 import type { World } from '../world/world.ts'
 import { removeAgent } from './agents.ts'
+import { automations } from './automations.ts'
 import { commitAll } from './git.ts'
-import { schedules } from './schedules.ts'
 
 // What runs or draws in a module: deleted when its data is kept.
-const MACHINERY = ['schedules', 'skills', 'pages']
+const MACHINERY = ['automations', 'skills', 'pages']
 
 export async function deleteModule(
   world: World,
@@ -39,10 +39,10 @@ export async function deleteModule(
   let rowsGone = 0
   tx(world.db, () => {
     for (const m of mods) {
-      for (const a of schedules(world, m.id)) {
-        run(world.db, 'UPDATE runs SET schedule_id = NULL WHERE schedule_id = ?', a.id)
-        run(world.db, 'DELETE FROM schedules WHERE id = ?', a.id)
-        world.rules.removeScoped({ schedule: a }, ctx)
+      for (const a of automations(world, m.id)) {
+        run(world.db, 'UPDATE runs SET automation_id = NULL WHERE automation_id = ?', a.id)
+        run(world.db, 'DELETE FROM automations WHERE id = ?', a.id)
+        world.rules.removeScoped({ automation: a }, ctx)
       }
       for (const c of all<{ id: string }>(
         world.db,
@@ -102,7 +102,7 @@ export async function deleteModule(
     if (keepData) {
       for (const d of MACHINERY) rmSync(join(m.dir, d), { recursive: true, force: true })
       if (existsSync(join(m.dir, '.git')))
-        await commitAll(m.dir, 'Deleted its schedules, scripts and pages').catch(() => null)
+        await commitAll(m.dir, 'Deleted its automations, scripts and pages').catch(() => null)
     } else if (existsSync(m.dir)) discard(m.dir)
   }
   const inside = mods.length - 1
@@ -111,7 +111,7 @@ export async function deleteModule(
     : ''
   const words =
     (keepData
-      ? `Deleted what runs in ${top.name}${inside ? ` and the ${inside} module${inside === 1 ? '' : 's'} inside it` : ''}: its schedules, scripts and pages. Its tables and rows are kept.`
+      ? `Deleted what runs in ${top.name}${inside ? ` and the ${inside} module${inside === 1 ? '' : 's'} inside it` : ''}: its automations, scripts and pages. Its tables and rows are kept.`
       : `Deleted the module ${top.name}${inside ? ` and the ${inside} module${inside === 1 ? '' : 's'} inside it` : ''}, with ${tablesGone} table${tablesGone === 1 ? '' : 's'} and ${rowsGone} row${rowsGone === 1 ? '' : 's'}.`) +
     agents
   world.line({

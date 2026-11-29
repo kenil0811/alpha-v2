@@ -1,13 +1,13 @@
-// A journey's checks on agents' schedules and the tasks they open.
+// A journey's checks on agents' automations and the tasks they open.
 import { z } from 'zod'
-import { agentSchedules } from '../modules/schedules.ts'
+import { agentAutomations } from '../modules/automations.ts'
 import { CHIEF } from '../world/agents/index.ts'
 import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
 
-export const ScheduleChecks = [
+export const AutomationChecks = [
   z.object({
-    schedule: z.object({
+    automation: z.object({
       agent: z.string(),
       count: z.number().optional(),
       check: z.boolean().optional(),
@@ -25,26 +25,26 @@ export const ScheduleChecks = [
 
 const agentId = (world: World, name: string) => world.agents.byName(name)?.id ?? CHIEF
 
-export function scheduleCheck(check: object, world: World) {
-  if ('schedule' in check) {
-    const c = check.schedule as { agent: string; count?: number; check?: boolean }
-    const list = agentSchedules(world, agentId(world, c.agent))
+export function automationCheck(check: object, world: World) {
+  if ('automation' in check) {
+    const c = check.automation as { agent: string; count?: number; check?: boolean }
+    const list = agentAutomations(world, agentId(world, c.agent))
     const ok =
       (c.count === undefined || list.length === c.count) &&
       (c.check === undefined || list.some((s) => !!s.runs === c.check))
     return {
-      check: `${c.agent} keeps ${c.count ?? 'some'} schedule(s)${c.check === undefined ? '' : c.check ? ' with a check' : ' with no check'}`,
+      check: `${c.agent} keeps ${c.count ?? 'some'} automation(s)${c.check === undefined ? '' : c.check ? ' with a check' : ' with no check'}`,
       ok,
       saw: list.map((s) => `${s.name} (${s.runs ? 'check' : 'no check'})`).join(', ') || 'none',
     }
   }
   if ('last_run_words' in check) {
     const c = check.last_run_words as { agent: string; matches: string }
-    const ids = agentSchedules(world, agentId(world, c.agent)).map((s) => s.id)
+    const ids = agentAutomations(world, agentId(world, c.agent)).map((s) => s.id)
     const words =
       all<{ words: string | null }>(
         world.db,
-        `SELECT words FROM runs WHERE schedule_id IN (${ids.map(() => '?').join(', ')}) ORDER BY started_at DESC LIMIT 1`,
+        `SELECT words FROM runs WHERE automation_id IN (${ids.map(() => '?').join(', ')}) ORDER BY started_at DESC LIMIT 1`,
         ...ids,
       )[0]?.words ?? ''
     return {

@@ -1,6 +1,6 @@
 # Step 1 of the Windows installer (the design's "prove it first"), on GitHub's Windows machine,
 # which runs WSL2: an Ubuntu brought in as Alpha's Linux, the servers' own setup and update inside
-# it, then what has to hold: Windows reaches it on this PC only; a schedule runs in the sandbox; an
+# it, then what has to hold: Windows reaches it on this PC only; an automation runs in the sandbox; an
 # agent's shell command runs walled; Alpha Bridge's code on Windows pairs with it and lends a
 # folder; and it stays up while nothing touches it, with a hidden link held open, as the engine
 # starter would. What needs a person (the administrator prompt, Claude's sign-in, no black window)
@@ -60,7 +60,7 @@ jobs:
           if ($outside) { throw "Alpha answers on $ip too, not only on this PC" }
           Write-Output "From this machine's own network address ($ip): no answer, as it should be"
           wsl -d Alpha -u root -- sh -c "ss -ltnp | grep 4700"
-      - name: A schedule runs in the sandbox (the servers' smoke test)
+      - name: An automation runs in the sandbox (the servers' smoke test)
         shell: pwsh
         run: |
           wsl -d Alpha -u root -- /opt/alpha/node/bin/node ./.github/wsl/smoke.mjs

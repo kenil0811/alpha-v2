@@ -1,4 +1,4 @@
-// A record's page, the same for a person, an organization, a task, a schedule, a run and a
+// A record's page, the same for a person, an organization, a task, an automation, a run and a
 // permission: the bar holds the way back, and the page is one centred column, a small line naming
 // what the record is, its serif title, then its sections as cards.
 import type { ReactNode } from 'react'

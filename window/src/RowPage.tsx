@@ -12,7 +12,7 @@ import type {
   TasksView,
 } from '@alpha/core/api'
 import { useEffect, useState } from 'react'
-import { api, Problem, wordsOf } from './api.ts'
+import { api, isGone, Problem, wordsOf } from './api.ts'
 import { PageView } from './PageView.tsx'
 import { type Block, Framed, RecordPage } from './RecordPage.tsx'
 import { TableName } from './table/context.ts'
@@ -20,7 +20,7 @@ import { RowBody } from './table/RowPanel.tsx'
 import { show, sourceTip } from './table/values.ts'
 import { Refusal } from './ui/act.tsx'
 import { cn } from './ui/cn.ts'
-import { Failed, useFailed } from './ui/failed.tsx'
+import { Failed, Gone, useFailed } from './ui/failed.tsx'
 import { PageTitle } from './ui/rename.tsx'
 import { SIDE_TONE, SIDE_WORDS } from './ui/sides.ts'
 import { Waiting } from './ui/waiting.tsx'
@@ -61,7 +61,7 @@ export function RowPage({
     if (version < 0) return
     api
       .get<RowPageView>(`/api/rows/${id}`)
-      .then(ok(setView), (e) => (e instanceof Problem ? setView(null) : fail(e)))
+      .then(ok(setView), (e) => (isGone(e) ? setView(null) : fail(e)))
   }, [id, version, tries, ok, fail])
   const tableId = view?.table.id
   const moduleId = view?.table.module.id
@@ -102,7 +102,7 @@ export function RowPage({
     ) : (
       <Waiting />
     )
-  if (view === null) return <p className="p-6 text-ink-2">This row is not there any more.</p>
+  if (view === null) return <Gone what="This row" back={{ label: 'Home', href: '#/' }} />
   // its name is its first text field that holds one (as the core names a row), else the first
   const texts = view.fields.filter((f) => f.kind === 'text' && !f.summary)
   const named = texts.find((f) => view.row.values[f.slug]) ?? texts[0]

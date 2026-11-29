@@ -6,13 +6,13 @@ why: >
   firm's price line stands, with the kit's $60,000 offered beside it, marked new, and the bid at
   $45,000 still does not fit. A made-up kit (journeys/fixtures/kits/bids, bids-2).
 steps:
-  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids, automations: on }
     checks:
       - errors: 0
   - rules_text: { table: Bid criteria, line: '50,000', to: 'Price is at most $40,000' }
     checks:
       - text_line: { table: Bid criteria, matches: '40,000', read: true }
-  - kit: { from: journeys/fixtures/kits/bids-2, update: true, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids-2, update: true, automations: on }
     checks:
       - text_line: { table: Bid criteria, matches: 'Region is one of', read: true }
       - text_line: { table: Bid criteria, matches: 'at most \$40,000', read: true, offered: '60,000' }

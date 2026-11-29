@@ -5,7 +5,7 @@ why: >
   "Price is at most $50,000" to "$40,000" on its line reads it into its check at once; the bid at
   $45,000 no longer fits and the others stand. A made-up kit (journeys/fixtures/kits/bids).
 steps:
-  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids, automations: on }
     checks:
       - errors: 0
   - due: true

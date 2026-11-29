@@ -18,14 +18,14 @@ export function replaced(db: Db, was: Rule, s: RuleSpec, words: string, ctx: Wri
   run(
     db,
     `UPDATE rules SET words = ?, said = ?, side = ?, module_id = ?, agent = ?, user_id = ?,
-       schedule_id = ?, covers = ?, kind = 'approved' WHERE id = ?`,
+       automation_id = ?, covers = ?, kind = 'approved' WHERE id = ?`,
     words,
     s.said,
     s.side,
     s.module,
     s.agent,
     s.user,
-    s.schedule,
+    s.automation,
     json(s.covers),
     was.id,
   )

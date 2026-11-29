@@ -1,5 +1,5 @@
 // Plugins (docs/rules.md, P1 and P2): a plugin loads only where alpha.yaml's plugins line names it,
-// and one switched off after use keeps what it made but hides its agents and schedules; the tools
+// and one switched off after use keeps what it made but hides its agents and automations; the tools
 // it gives are its own agent's alone, a conversation it starts is with that agent for the person
 // who asked, and How to work is written only on the person's Keep. Tried on the rule world with the
 // made-up plugin (core/src/plugins/test-plugin), never the model: a conversation's session is
@@ -10,8 +10,8 @@ import { buildServer } from '../api/server.ts'
 import type { QueryFn } from '../engine/desk.ts'
 import { Engine } from '../engine/engine.ts'
 import type { Here } from '../engine/tools/common.ts'
+import { shownAutomations } from '../modules/automations.ts'
 import { Reviews } from '../modules/reviews.ts'
-import { shownSchedules } from '../modules/schedules.ts'
 import { loadPlugins, named, Plugins } from '../plugins/plugins.ts'
 import { CHIEF } from '../world/agents/index.ts'
 import { rule } from './rule.ts'
@@ -67,9 +67,9 @@ async function switched(w: RuleWorld, names: string[], told: string[] = []) {
     query: scripted(told),
     starts: () => plugins.startBlocks(),
     hands: {
-      // no browser and no schedules here: a person who signed in to no site
+      // no browser and no automations here: a person who signed in to no site
       browser: () => ({ as: () => ({ sites: () => [] }) }) as never,
-      runner: undefined as never, // no schedules run here
+      runner: undefined as never, // no automations run here
       plugins: (agent, here) => plugins.toolsFor(agent, here),
     },
   })
@@ -95,7 +95,7 @@ const hereFor = (w: RuleWorld, agent: string): Here => ({
 
 rule('P1', 'a plugin loads only where alpha.yaml names it', {
   cases: {
-    'one not named adds no agent, tool, route, schedule, row or Home screen': async (w) => {
+    'one not named adds no agent, tool, route, automation, row or Home screen': async (w) => {
       const { app, engine } = await switched(w, [])
       try {
         const me = (await app.inject({ url: '/api/me', headers: TOKEN })).json() as {
@@ -107,14 +107,14 @@ rule('P1', 'a plugin loads only where alpha.yaml names it', {
           route.statusCode === 404 &&
           !w.world.shape.ownModule('Kept notes') &&
           !helperOf(w) &&
-          !shownSchedules(w.world).some((s) => s.name === 'Look at the notes')
+          !shownAutomations(w.world).some((s) => s.name === 'Look at the notes')
         )
       } finally {
         await app.close()
         engine.close()
       }
     },
-    'one named is on, with its agent, its schedule and its routes': async (w) => {
+    'one named is on, with its agent, its automation and its routes': async (w) => {
       const { app, engine } = await switched(w, ['test'])
       try {
         const me = (await app.inject({ url: '/api/me', headers: TOKEN })).json() as {
@@ -125,14 +125,14 @@ rule('P1', 'a plugin loads only where alpha.yaml names it', {
           me.plugins.join() === 'test' &&
           route.statusCode === 200 &&
           w.world.agents.list().some((a) => a.name === 'Note helper') &&
-          shownSchedules(w.world).some((s) => s.name === 'Look at the notes')
+          shownAutomations(w.world).some((s) => s.name === 'Look at the notes')
         )
       } finally {
         await app.close()
         engine.close()
       }
     },
-    'switched off after use, what it made stays and its agents and schedules are hidden': async (
+    'switched off after use, what it made stays and its agents and automations are hidden': async (
       w,
     ) => {
       const first = await switched(w, ['test'])
@@ -158,7 +158,7 @@ rule('P1', 'a plugin loads only where alpha.yaml names it', {
         !!w.world.shape.ownModule('Kept notes') &&
         w.world.records.list(t.id).length === 1 &&
         !w.world.agents.list().some((a) => a.name === 'Note helper') &&
-        !shownSchedules(w.world).some((s) => s.name === 'Look at the notes')
+        !shownAutomations(w.world).some((s) => s.name === 'Look at the notes')
       // on again, it carries on where it was
       const id = helperOf(w)?.id
       const again = await switched(w, ['test'])

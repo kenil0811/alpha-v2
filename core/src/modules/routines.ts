@@ -7,7 +7,7 @@ import { basename, dirname, join } from 'node:path'
 import { CHIEF } from '../world/agents/index.ts'
 import { run } from '../world/db.ts'
 import type { World } from '../world/world.ts'
-import { agentSchedules, syncAgentSchedules } from './schedules.ts'
+import { agentAutomations, syncAgentAutomations } from './automations.ts'
 
 // A name not yet taken among `taken`: as it is, else with "-2", "-3"… before its extension.
 function free(name: string, taken: (n: string) => boolean): string {
@@ -30,9 +30,9 @@ function named(text: string, name: string): string {
 export function passRoutines(world: World, agent: { id: string; name: string }): string[] {
   const from = world.agents.dirOf(agent.id)
   const to = world.agents.dirOf(CHIEF)
-  const chiefs = () => agentSchedules(world, CHIEF)
+  const chiefs = () => agentAutomations(world, CHIEF)
   const passed: string[] = []
-  for (const s of agentSchedules(world, agent.id)) {
+  for (const s of agentAutomations(world, agent.id)) {
     const text = existsSync(join(from, s.file)) ? readFileSync(join(from, s.file), 'utf8') : null
     if (text === null) continue
     let out = text
@@ -53,14 +53,14 @@ export function passRoutines(world: World, agent: { id: string; name: string }):
     const name = chiefs().some((c) => c.name === s.name) ? `${s.name} (from ${agent.name})` : s.name
     if (name !== s.name) out = named(out, name)
     const file = join(
-      'schedules',
-      free(basename(s.file), (n) => existsSync(join(to, 'schedules', n))),
+      'automations',
+      free(basename(s.file), (n) => existsSync(join(to, 'automations', n))),
     )
-    mkdirSync(join(to, 'schedules'), { recursive: true })
+    mkdirSync(join(to, 'automations'), { recursive: true })
     writeFileSync(join(to, file), out)
     run(
       world.db,
-      'UPDATE schedules SET agent = ?, file = ?, name = ? WHERE id = ?',
+      'UPDATE automations SET agent = ?, file = ?, name = ? WHERE id = ?',
       CHIEF,
       file,
       name,
@@ -68,6 +68,6 @@ export function passRoutines(world: World, agent: { id: string; name: string }):
     )
     passed.push(name)
   }
-  if (passed.length) syncAgentSchedules(world, CHIEF, null)
+  if (passed.length) syncAgentAutomations(world, CHIEF, null)
   return passed
 }

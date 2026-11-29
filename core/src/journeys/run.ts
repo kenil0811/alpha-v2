@@ -27,10 +27,10 @@ import { ClaudeCodeProvider } from '../engine/claudecode.ts'
 import { Engine } from '../engine/engine.ts'
 import { tokenRoute, unsetRoute } from '../engine/route.ts'
 import { stillReading } from '../files/documents.ts'
+import { automations } from '../modules/automations.ts'
 import { DRAFT, Drafts } from '../modules/drafts.ts'
 import { REVIEW } from '../modules/reviews.ts'
-import { ScheduleRunner } from '../modules/runs/index.ts'
-import { schedules } from '../modules/schedules.ts'
+import { AutomationRunner } from '../modules/runs/index.ts'
 import { switchOn } from '../plugins/plugins.ts'
 import { verify } from '../world/audit.ts'
 import { Refused } from '../world/kinds.ts'
@@ -110,16 +110,16 @@ export async function runOne(
     // journeys never read a real site: only the made-up ones served on this Mac
     only: ['127.0.0.1', 'localhost'],
   })
-  const runner = new ScheduleRunner(world, () => browser, {
+  const runner = new AutomationRunner(world, () => browser, {
     owner: user.id,
   })
   const drafts = new Drafts(
     world,
     { send: (connector, message) => connectors.runTool(connector, 'send', { ...message }) },
     user,
-    (schedule, module) => {
-      const a = schedules(world, module).find((x) => x.name === schedule)
-      if (a) void runner.runSchedule(a).catch(() => undefined)
+    (automation, module) => {
+      const a = automations(world, module).find((x) => x.name === automation)
+      if (a) void runner.runAutomation(a).catch(() => undefined)
     },
   )
   runner.drafts = drafts
@@ -193,7 +193,7 @@ export async function runOne(
   const limit = config.limits().journey_step_minutes * 60_000
   for (const [i, step] of (passed ? journey.steps : []).entries()) {
     const t0 = Date.now()
-    // a said sentence and an answered question start a desk turn; a schedule's draft answered does
+    // a said sentence and an answered question start a desk turn; an automation's draft answered does
     // not, nor an answer with no card to answer, which is waited on no longer (it waited out the
     // step's ten minutes)
     const first = step.answer ? world.cards.waiting(user.id)[0] : undefined
@@ -381,7 +381,7 @@ export async function runOne(
       const ks = world.connections.list().filter((x) => x.connector === step.read_now)
       if (!ks.length) throw new Error(`No connection of ${step.read_now} to read.`)
       for (const k of ks) await engine.sync(user, k.id)
-      what = `Pressed Read now on ${step.read_now}`
+      what = `Pressed Sync on ${step.read_now}`
     } else if (step.site) {
       const dir = resolve(base, step.site.from)
       const state = step.site.state ?? null
@@ -443,7 +443,7 @@ export async function runOne(
       passed &&= out.ok
       what = out.what
     } else if (step.due) {
-      // so many days on, as the scheduler's tick then: a monthly schedule comes due
+      // so many days on, as the scheduler's tick then: a monthly automation comes due
       const days = typeof step.due === 'object' ? step.due.days : 0
       await runner.runDue(Date.now() + days * 86_400_000)
       const ran = runner.runs(5).filter((r) => r.startedAt >= new Date(t0).toISOString())
@@ -505,7 +505,7 @@ export async function runOne(
     // agents asking each other go on after the first turn ends
     for (let w = 0; w < 3000 && engine.working(user); w++)
       await new Promise((ok) => setTimeout(ok, 200))
-    // a schedule's run the turn started (on a task, say) ends before the world is judged
+    // an automation's run the turn started (on a task, say) ends before the world is judged
     for (
       let w = 0;
       w < 300 && world.db.prepare("SELECT 1 FROM runs WHERE state = 'running'").get();

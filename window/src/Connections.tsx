@@ -101,7 +101,7 @@ export function Connections({
         )}
         {view.failed.map((f) => (
           <div key={f.folder} className="text-bad text-md">
-            The connection added from {f.folder.split('/').pop()} didn't load: {f.why}
+            The connection added from {f.folder.split('/').pop()} didn’t load: {f.why}.
           </div>
         ))}
         {lines.view && <Excluded apps={lines.view.left} onChange={again} />}
@@ -312,6 +312,8 @@ export function ConnectForm({
   const [secret, setSecret] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // the refusal's code, which the form acts on (System Settings after a no), never its words
+  const [code, setCode] = useState<string | undefined>(undefined)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -332,6 +334,7 @@ export function ConnectForm({
       onDone()
     } catch (err) {
       setProblem(err instanceof Problem ? err.message : 'That did not connect.')
+      setCode(err instanceof Problem ? err.code : undefined)
     } finally {
       setBusy(false)
     }
@@ -393,7 +396,7 @@ export function ConnectForm({
       {problem && (
         <div className="flex flex-wrap items-center gap-2 text-bad text-md">
           <span>{problem}</span>
-          {c.system && problem.includes('System Settings') && (
+          {code === 'system_settings' && c.system && (
             <Button
               size="sm"
               busy={opening.busy}

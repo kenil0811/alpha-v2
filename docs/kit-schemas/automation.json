@@ -84,6 +84,23 @@
               "required": [
                 "filed"
               ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "string"
+                },
+                "button": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              },
+              "required": [
+                "row",
+                "button"
+              ]
             }
           ]
         },
@@ -163,6 +180,23 @@
                 },
                 "required": [
                   "filed"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "row": {
+                    "type": "string"
+                  },
+                  "button": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "row",
+                  "button"
                 ]
               }
             ]

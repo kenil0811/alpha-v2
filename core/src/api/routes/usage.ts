@@ -1,5 +1,5 @@
 // What the model was used for and what it spent, a month at a time (core plan step 5). Every split
-// counts every spend row, so each adds up to the month's total: a row with no agent (a schedule's
+// counts every spend row, so each adds up to the month's total: a row with no agent (an automation's
 // run, a small ask) is counted under what it was, not left out.
 import { z } from 'zod'
 import { dayOf, monthOf } from '../../world/day.ts'
@@ -8,8 +8,8 @@ import type { Ctx } from '../ctx.ts'
 import { SPLITS, type UsageRow, type UsageSplit, type UsageView } from '../usage-types.ts'
 import { daysOf } from './usage-days.ts'
 
-const USE = { turn: 'Chat turns', run: 'Schedule runs', ask: 'Small asks' }
-const NO_AGENT = { run: 'Schedules (no agent)', ask: 'Small asks (no agent)' }
+const USE = { turn: 'Chat turns', run: 'Automation runs', ask: 'Small asks' }
+const NO_AGENT = { run: 'Automations (no agent)', ask: 'Small asks (no agent)' }
 
 export function registerUsage(ctx: Ctx): void {
   const { app, world, engine, user } = ctx
@@ -35,12 +35,12 @@ export function registerUsage(ctx: Ctx): void {
         r.kind === 'turn'
           ? (r.agent && world.agents.get(r.agent)?.name) || 'Chief of staff'
           : NO_AGENT[r.kind],
-      schedule: r.schedule ?? 'Not a schedule',
+      automation: r.automation ?? 'Not an automation',
       use: USE[r.kind],
       // who spent it is the owner's to see; a member sees their own line, the rest together
       person:
         user.role === 'owner' || r.user_id === user.id
-          ? (people.find((u) => u.id === r.user_id)?.name ?? 'No one: schedules and asks')
+          ? (people.find((u) => u.id === r.user_id)?.name ?? 'No one: automations and asks')
           : 'Everyone else',
     })
     return {

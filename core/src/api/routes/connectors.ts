@@ -48,7 +48,8 @@ export function registerConnectors(ctx: Ctx): void {
             .filter((c) => existsSync(join(options.connectorsDir ?? '', c.manifest.name)))
             .map((c) => c.manifest.name)
         : [],
-      failed: options.failedConnectors ?? [],
+      // the words alone: the system's own error stays in the core's log
+      failed: (options.failedConnectors ?? []).map(({ folder, why }) => ({ folder, why })),
       signInApps: signInApps(ctx),
     }
   })

@@ -1,13 +1,15 @@
 // What must fail loudly, and the rules held to their tests (docs/rules.md, R1 to R6). R3 is the
 // door-list wall too: every route, tool and plugin call that writes is a door or is named in
 // NOT_DOORS with why, and every act a door can do has its driver. R4 is held by review.
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
+import { buildServer } from '../api/server.ts'
+import { loadSet } from '../connectors/discover.ts'
 import { TOOL_NAMES, worldTools } from '../engine/tools/index.ts'
 import { keepAgent } from '../modules/agents.ts'
-import { ScheduleRunner } from '../modules/runs/index.ts'
-import { syncSchedules } from '../modules/schedules.ts'
+import { syncAutomations } from '../modules/automations.ts'
+import { AutomationRunner } from '../modules/runs/index.ts'
 import { backupJob } from '../scheduler/jobs.ts'
 import { Scheduler } from '../scheduler/scheduler.ts'
 import { CHIEF } from '../world/agents/index.ts'
@@ -35,18 +37,18 @@ async function failing(w: RuleWorld, times: number): Promise<number> {
   return from
 }
 
-// Two of the Bakery's schedules due every hour, First and Second, each ending well.
-function twoHourly(w: RuleWorld): ScheduleRunner {
+// Two of the Bakery's automations due every hour, First and Second, each ending well.
+function twoHourly(w: RuleWorld): AutomationRunner {
   const m = w.world.shape.module('Bakery')
   if (!m) throw new Error('The rule world has no Bakery.')
   writeFileSync(join(m.dir, 'scripts', 'well.js'), "export default async () => ({ words: 'done' })")
   for (const name of ['First', 'Second'])
     writeFileSync(
-      join(m.dir, 'schedules', `${name.toLowerCase()}.md`),
+      join(m.dir, 'automations', `${name.toLowerCase()}.md`),
       `---\nname: ${name}\ntrigger: { every: hour }\nruns: { script: scripts/well.js }\n---\n${name}.\n`,
     )
-  syncSchedules(w.world, m, 'on')
-  const runner = new ScheduleRunner(w.world, () => ({}) as unknown as BrowserEngine, {
+  syncAutomations(w.world, m, 'on')
+  const runner = new AutomationRunner(w.world, () => ({}) as unknown as BrowserEngine, {
     owner: w.user.id,
   })
   // First's trigger cannot be read
@@ -86,7 +88,7 @@ rule('R1', 'every scheduled job that fails says so', {
       await s.tick(MINUTE, Date.now() + MINUTE)
       return opened === 1 && heard === 2
     },
-    'a schedule that cannot start says so, and the others still run': async (w) => {
+    'an automation that cannot start says so, and the others still run': async (w) => {
       const runner = twoHourly(w)
       const from = w.lastLine()
       await runner.runDue()
@@ -97,7 +99,7 @@ rule('R1', 'every scheduled job that fails says so', {
         runner.runs().some((r) => r.words === 'Second: done')
       )
     },
-    'a schedule that cannot start twice in a row is a card on Home': async (w) => {
+    'an automation that cannot start twice in a row is a card on Home': async (w) => {
       const runner = twoHourly(w)
       const before = w.world.cards.waiting().length
       await runner.runDue()
@@ -107,10 +109,12 @@ rule('R1', 'every scheduled job that fails says so', {
         .slice(before)
         .some((c) => /^First could not start 2 times/.test(c.words))
     },
-    'the schedules’ lane that fails says so at the next tick, and a card after two': async (w) => {
-      const runner = new ScheduleRunner(w.world, () => ({}) as unknown as BrowserEngine)
+    'the automations’ lane that fails says so at the next tick, and a card after two': async (
+      w,
+    ) => {
+      const runner = new AutomationRunner(w.world, () => ({}) as unknown as BrowserEngine)
       runner.runDue = async () => {
-        throw new Error('the schedules could not be read')
+        throw new Error('the automations could not be read')
       }
       const s = new Scheduler(w.world, [
         { name: 'Starting what is scheduled', run: async (now) => runner.startDue(now) },
@@ -123,7 +127,7 @@ rule('R1', 'every scheduled job that fails says so', {
         await runner.lane
       }
       return (
-        w.linesAfter(from).some((l) => /the schedules could not be read/.test(l.words)) &&
+        w.linesAfter(from).some((l) => /the automations could not be read/.test(l.words)) &&
         w.world.cards.waiting().length === before + 1
       )
     },
@@ -257,6 +261,61 @@ rule('R5', 'plugins are first-party code in this repository', {
       if (astray.length)
         console.error(`Loads plugins from elsewhere: ${astray.map((a) => a.file).join(', ')}`)
       return all.length > 0 && astray.length === 0
+    },
+  },
+})
+
+// A refusal the window acts on carries its code, and the window acts on the code, never on the
+// words; a connector that did not load is said in words with what to do, never as the system's
+// own error.
+rule('R8', 'the window acts on a refusal’s code, never its words', {
+  cases: {
+    'a row that is not there is refused as gone, in words and a code': async (w) => {
+      const app = buildServer({
+        engine: w.engine,
+        user: w.user,
+        token: 'rule-token',
+        ports: [4700],
+      })
+      await app.ready()
+      const out = await app.inject({
+        url: '/api/rows/r_nothere',
+        headers: { host: '127.0.0.1:4700', 'x-alpha-token': 'rule-token' },
+      })
+      const body = out.json() as { problem?: string; code?: string }
+      return out.statusCode === 409 && body.code === 'gone' && /not there/.test(body.problem ?? '')
+    },
+    'no window part reads a refusal’s words to decide what to do': async () => {
+      const window = join(SRC, '..', '..', 'window', 'src')
+      const reads = (dir: string): string[] =>
+        readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+          e.isDirectory()
+            ? reads(join(dir, e.name))
+            : /\.tsx?$/.test(e.name) && !e.name.includes('.test.')
+              ? [join(dir, e.name)]
+              : [],
+        )
+      const found = reads(window).filter((f) =>
+        /(?:problem|err\.message|\.message)\??\.(?:includes|startsWith|match)\(/.test(
+          readFileSync(f, 'utf8'),
+        ),
+      )
+      if (found.length) console.error(`Reads a refusal's words: ${found.join(', ')}`)
+      return found.length === 0
+    },
+    'a connector that does not load is said in words, never the system’s error': async (w) => {
+      // a folder that says it is a connector, whose code is not there
+      const dir = join(w.home, 'added')
+      mkdirSync(join(dir, 'broken'), { recursive: true })
+      writeFileSync(
+        join(dir, 'broken', 'package.json'),
+        JSON.stringify({ name: 'broken', main: 'gone.js' }),
+      )
+      const out = await loadSet(dir)
+      return (
+        out.failed.length === 1 &&
+        out.failed.every((f) => !/ENOENT|errno|\//.test(f.why) && f.detail.length > 0)
+      )
     },
   },
 })

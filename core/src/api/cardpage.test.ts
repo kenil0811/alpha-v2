@@ -68,17 +68,17 @@ it('serves the person’s own card, answered through its own route, and no one e
   await a.close()
 })
 
-it('says which schedule raised a card through its run', async () => {
+it('says which automation raised a card through its run', async () => {
   const me = world.owner('Kenil')
   const a = buildServer({ engine, user: me, token, ports: [4700] })
   run(
     world.db,
-    `INSERT INTO schedules (id, module_id, agent, made_by, name, file, state, trigger)
+    `INSERT INTO automations (id, module_id, agent, made_by, name, file, state, trigger)
      VALUES ('s_1', NULL, 'chief', 'person', 'Morning', 'morning.ts', 'on', 'daily')`,
   )
   run(
     world.db,
-    `INSERT INTO runs (id, schedule_id, started_at, state) VALUES ('r_1', 's_1', '2026-11-23', 'ok')`,
+    `INSERT INTO runs (id, automation_id, started_at, state) VALUES ('r_1', 's_1', '2026-11-23', 'ok')`,
   )
   const raised = world.cards.open({
     kind: 'question',
@@ -94,7 +94,7 @@ it('says which schedule raised a card through its run', async () => {
     user: me.id,
   })
   const get = async (id: string) =>
-    ((await a.inject({ url: `/api/cards/${id}`, headers: ok })).json() as CardView).schedule
+    ((await a.inject({ url: `/api/cards/${id}`, headers: ok })).json() as CardView).automation
   expect(await get(raised.id)).toEqual({ id: 's_1', name: 'Morning' })
   expect(await get(said.id)).toBeNull()
   await a.close()

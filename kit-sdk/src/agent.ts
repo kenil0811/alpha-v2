@@ -1,12 +1,12 @@
 // An agent a kit carries (api 3), in agents/<key>/: AGENT.md with its name, title, description
-// and model on top and its instructions below, beside skills/, files/, schedules/ and the checks/
-// its schedules run, the same
+// and model on top and its instructions below, beside skills/, files/, automations/ and the checks/
+// its automations run, the same
 // folder an agent has in a firm. Alpha's own agents ship in the same format.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
-import { ScheduleFront, triggersOf } from './schedule.ts'
+import { AutomationFront, triggersOf } from './automation.ts'
 
 export const AgentHead = z.object({
   // its lasting name in its source, so an update finds it; the folder's name when none is given
@@ -58,7 +58,7 @@ export function readAgents(root: string): (ShippedAgent | string)[] {
 }
 
 // What is wrong with the agents in a folder: each one's head, a model Alpha knows (when the list
-// is given), a name and a key once each, and its skills' and schedules' heads.
+// is given), a name and a key once each, and its skills' and automations' heads.
 export function agentProblems(root: string, models?: string[]): string[] {
   const problems: string[] = []
   const names = new Set<string>()
@@ -85,21 +85,25 @@ export function agentProblems(root: string, models?: string[]): string[] {
       if (!head?.name || !head.description)
         problems.push(`${at}'s skill ${s} needs a SKILL.md with a name and a description.`)
     }
-    const schedules = join(a.dir, 'schedules')
-    for (const s of existsSync(schedules) ? readdirSync(schedules) : []) {
+    const automations = join(a.dir, 'automations')
+    for (const s of existsSync(automations) ? readdirSync(automations) : []) {
       if (!s.endsWith('.md')) continue
-      const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(readFileSync(join(schedules, s), 'utf8'))
-      const front = fm ? ScheduleFront.safeParse(parse(fm[1] as string)) : null
-      if (!front?.success) problems.push(`${at}'s schedule ${s} is not right.`)
-      else if (!(fm?.[2] ?? '').trim()) problems.push(`${at}'s schedule ${s} has no brief.`)
-      // an agent's own schedules are routines, on a clock: what a changed row or a filed document
-      // starts is its module's work, and goes in the module's schedules/
+      const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(
+        readFileSync(join(automations, s), 'utf8'),
+      )
+      const front = fm ? AutomationFront.safeParse(parse(fm[1] as string)) : null
+      if (!front?.success) problems.push(`${at}'s automation ${s} is not right.`)
+      else if (!(fm?.[2] ?? '').trim()) problems.push(`${at}'s automation ${s} has no brief.`)
+      // an agent's own automations are routines, on a clock: what a changed row or a filed document
+      // starts is its module's work, and goes in the module's automations/
       else if (triggersOf(front.data.trigger).some((t) => 'changes' in t || 'filed' in t))
         problems.push(
-          `${at}'s schedule ${s} runs when a row changes or a document is filed: that is work its module starts, so it goes in the module's schedules/, waking ${a.key} (wakes: ${a.key}).`,
+          `${at}'s automation ${s} runs when a row changes or a document is filed: that is work its module starts, so it goes in the module's automations/, waking ${a.key} (wakes: ${a.key}).`,
         )
       else if (typeof front.data.wakes === 'string')
-        problems.push(`${at}'s schedule ${s} names an agent to wake; its own schedules wake it.`)
+        problems.push(
+          `${at}'s automation ${s} names an agent to wake; its own automations wake it.`,
+        )
     }
   }
   return problems

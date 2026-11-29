@@ -7,7 +7,7 @@ why: >
   saying why, and the bid already over the price is not sent. With nothing changed, the next run
   judges nothing again. A made-up kit (journeys/fixtures/kits/bids).
 steps:
-  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids, automations: on }
     checks:
       - errors: 0
   - rules_text: { table: Bid criteria, under: A bid fits when, to: 'Prefer family firms with a long trading history' }

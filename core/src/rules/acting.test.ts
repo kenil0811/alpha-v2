@@ -142,7 +142,7 @@ rule(
             module: null,
             agent: null,
             user: null,
-            schedule: null,
+            automation: null,
             covers: { does: ['reach'], sites: ['drive.example'] },
             said: null,
           },

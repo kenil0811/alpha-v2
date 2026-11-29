@@ -77,7 +77,8 @@ export class Memories {
     const key = normal(text)
     const twin = one<MemoryRow>(
       this.db,
-      `SELECT * FROM agent_memories WHERE agent_id = ? AND COALESCE(user_id, '') = ? AND normalized = ?`,
+      `SELECT * FROM agent_memories WHERE agent_id = ? AND COALESCE(user_id, '') = ? AND normalized = ?
+         AND removed_at IS NULL`,
       m.agent,
       m.user ?? '',
       key,
@@ -136,14 +137,40 @@ export class Memories {
     return this.get(id) as Memory
   }
 
-  // An agent forgets only what it wrote; a person forgets anything.
+  // An agent forgets only what it wrote; a person forgets anything. It is kept, marked deleted, so
+  // Undo brings it back (ui-rules R3); no list, search or prompt reads it again.
   forget(id: string, by: 'agent' | 'person'): Memory {
     const was = this.get(id)
-    if (!was) throw new Refused('That memory is not there.')
+    if (!was || this.removed(id)) throw new Refused('That memory is not there.', 'gone')
     if (by === 'agent' && was.origin === 'person')
       throw new Refused('A person wrote that memory, so it stays until they change it.')
-    run(this.db, 'DELETE FROM agent_memories WHERE id = ?', id)
+    run(this.db, 'UPDATE agent_memories SET removed_at = ? WHERE id = ?', now(), id)
     return was
+  }
+
+  // Undo of a delete: the memory as it was, unless the same words came back since.
+  back(id: string): Memory {
+    if (!this.removed(id)) throw new Refused('That memory is not deleted.')
+    const was = this.get(id) as Memory
+    const twin = one<{ id: string }>(
+      this.db,
+      `SELECT id FROM agent_memories WHERE agent_id = ? AND COALESCE(user_id, '') = ?
+         AND normalized = ? AND removed_at IS NULL`,
+      was.agent,
+      was.user ?? '',
+      normal(was.text),
+    )
+    if (twin) throw new Refused('That memory is there again already.')
+    run(this.db, 'UPDATE agent_memories SET removed_at = NULL WHERE id = ?', id)
+    return this.get(id) as Memory
+  }
+
+  private removed(id: string): boolean {
+    return !!one<{ id: string }>(
+      this.db,
+      'SELECT id FROM agent_memories WHERE id = ? AND removed_at IS NOT NULL',
+      id,
+    )
   }
 
   // The firm's and this person's, newest first.
@@ -151,6 +178,7 @@ export class Memories {
     return all<MemoryRow>(
       this.db,
       `SELECT * FROM agent_memories WHERE agent_id = ? AND (user_id IS NULL OR user_id = ?)
+         AND removed_at IS NULL
        ORDER BY updated_at DESC, rowid DESC`,
       agent,
       user ?? '',
@@ -176,6 +204,7 @@ export class Memories {
           this.db,
           `SELECT m.* FROM agent_memories_fts f JOIN agent_memories m ON m.rowid = f.rowid
            WHERE agent_memories_fts MATCH ? AND m.agent_id = ? AND (m.user_id IS NULL OR m.user_id = ?)
+             AND m.removed_at IS NULL
            ORDER BY bm25(agent_memories_fts) LIMIT ?`,
           query,
           agent,

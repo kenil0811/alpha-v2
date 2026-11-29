@@ -141,7 +141,7 @@ const agentName = (world: World, id: string) =>
 // What an Always for acting covers: this agent, on this site, as this person.
 export const coveredBy = (agent: string, site: string, user: string): Covered => ({
   action: ACT_ON_SITE,
-  schedule: null,
+  automation: null,
   module: null,
   place: { agent, site, user },
 })
@@ -158,8 +158,8 @@ export async function judgeStep(
   user: User,
   actor: Actor,
   input: Record<string, unknown>,
-  // where the step stands for the boundaries: its modules, its schedule, whether on its own
-  standing: Partial<Pick<CallFacts, 'modules' | 'schedule' | 'onItsOwn'>> = {},
+  // where the step stands for the boundaries: its modules, its automation, whether on its own
+  standing: Partial<Pick<CallFacts, 'modules' | 'automation' | 'onItsOwn'>> = {},
 ): Promise<{ allow: true; card?: Card } | { allow: false; reason: string }> {
   const tab = tabOf(cur)
   // the person has taken the page over: nothing of the agent's reaches it until they hand it back

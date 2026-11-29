@@ -1,18 +1,18 @@
-// What is due: each schedule's triggers, read against the clock and the journal, one run at a time.
+// What is due: each automation's triggers, read against the clock and the journal, one run at a time.
 import { type Trigger, triggersOf } from '@alpha/kit-sdk'
 import { Cron } from 'croner'
 import { config } from '../../config.ts'
 import { all, run as exec, one } from '../../world/db.ts'
-import { gapOf, latestAt, type Schedule, shownSchedules } from '../schedules.ts'
-import type { ScheduleRunner } from './runner.ts'
+import { type Automation, gapOf, latestAt, shownAutomations } from '../automations.ts'
+import type { AutomationRunner } from './runner.ts'
 import { CHANGE_KINDS, type Filed, RUN_AGAIN, type RunOutcome, type RunRowDb } from './types.ts'
 
-// What is due by each schedule's trigger, and tasks whose cards are all decided. One run of a
-// schedule at a time. Each schedule is judged on its own: one that cannot be judged says so, and
+// What is due by each automation's trigger, and tasks whose cards are all decided. One run of a
+// automation at a time. Each automation is judged on its own: one that cannot be judged says so, and
 // the others still run.
-export async function runDue(runner: ScheduleRunner, nowMs = Date.now()): Promise<void> {
+export async function runDue(runner: AutomationRunner, nowMs = Date.now()): Promise<void> {
   resumeRuns(runner)
-  for (const a of shownSchedules(runner.world)) {
+  for (const a of shownAutomations(runner.world)) {
     let judged: Judged | null
     try {
       judged = judge(runner, a, nowMs)
@@ -24,7 +24,7 @@ export async function runDue(runner: ScheduleRunner, nowMs = Date.now()): Promis
     }
     if (!judged) continue
     const { given, cursorTo } = judged
-    const out = await runner.runSchedule(a, undefined, given).catch(
+    const out = await runner.runAutomation(a, undefined, given).catch(
       (err): RunOutcome => ({
         id: '',
         state: 'failed',
@@ -37,7 +37,7 @@ export async function runDue(runner: ScheduleRunner, nowMs = Date.now()): Promis
       // the run counts at the tick's time, the clock its next one is judged by
       exec(
         runner.world.db,
-        'UPDATE schedules SET cursor = coalesce(?, cursor), last_run_at = ? WHERE id = ?',
+        'UPDATE automations SET cursor = coalesce(?, cursor), last_run_at = ? WHERE id = ?',
         cursorTo,
         new Date(nowMs).toISOString(),
         a.id,
@@ -64,11 +64,13 @@ interface Judged {
   cursorTo: string | null // where the journal stood as it was judged
 }
 
-// Whether a schedule runs now, and what it is handed: none when it is off, running, waiting on the
+// Whether an automation runs now, and what it is handed: none when it is off, running, waiting on the
 // person, not due, or past its budget.
-function judge(runner: ScheduleRunner, a: Schedule, nowMs: number): Judged | null {
+function judge(runner: AutomationRunner, a: Automation, nowMs: number): Judged | null {
   if (a.state !== 'on' || !triggersOf(a.trigger).length) return null
-  if (one(runner.world.db, "SELECT 1 FROM runs WHERE schedule_id = ? AND state = 'running'", a.id))
+  if (
+    one(runner.world.db, "SELECT 1 FROM runs WHERE automation_id = ? AND state = 'running'", a.id)
+  )
     return null
   // waiting on the person's Try again or Leave it
   if (runner.held.has(a.id)) return null
@@ -77,14 +79,14 @@ function judge(runner: ScheduleRunner, a: Schedule, nowMs: number): Judged | nul
   if (
     one(
       runner.world.db,
-      "SELECT 1 FROM cards c JOIN runs r ON r.id = c.run_id WHERE r.schedule_id = ? AND c.kind = 'permission' AND c.state = 'waiting'",
+      "SELECT 1 FROM cards c JOIN runs r ON r.id = c.run_id WHERE r.automation_id = ? AND c.kind = 'permission' AND c.state = 'waiting'",
       a.id,
     )
   )
     return null
   // a run still open holds the next one, and they become one when it closes
-  if (runner.world.tasks.openOfSchedule(a.id)) return null
-  // where the journal stands as the schedule is judged: its place moves here only after a run
+  if (runner.world.tasks.openOfAutomation(a.id)) return null
+  // where the journal stands as the automation is judged: its place moves here only after a run
   // that ended well, so a failed run is handed the same things again
   const cursorTo = readsJournal(a) ? String(runner.world.lastLineId()) : null
   const given = runner.due(a, nowMs)
@@ -97,7 +99,7 @@ function judge(runner: ScheduleRunner, a: Schedule, nowMs: number): Judged | nul
     if (nowMs - said >= 86_400_000) {
       runner.budgetSaid.set(a.id, nowMs)
       runner.world.line({
-        actor: { kind: 'schedule', id: a.name },
+        actor: { kind: 'automation', id: a.name },
         kind: 'run_step',
         words: `${a.name} has run ${file.budget.runs} time${file.budget.runs === 1 ? '' : 's'} in a day, its budget; it runs again tomorrow.`,
         module: a.module,
@@ -108,12 +110,12 @@ function judge(runner: ScheduleRunner, a: Schedule, nowMs: number): Judged | nul
   return { given, cursorTo }
 }
 
-// A schedule that did not finish a run, or could not be judged to start one. A run says so in its
+// An automation that did not finish a run, or could not be judged to start one. A run says so in its
 // own row; a start that failed says so in a line. After run_retries in a row the person decides on a
-// card, and the schedule waits on it.
+// card, and the automation waits on it.
 function failed(
-  runner: ScheduleRunner,
-  a: Schedule,
+  runner: AutomationRunner,
+  a: Automation,
   why: { run: string } | { start: string },
   given: { filed?: Filed[] },
   cursorTo: string | null,
@@ -122,10 +124,10 @@ function failed(
   runner.failures.set(a.id, times)
   if ('start' in why) {
     runner.world.line({
-      actor: { kind: 'schedule', id: a.name },
+      actor: { kind: 'automation', id: a.name },
       kind: 'job_failed',
       words: `${a.name} could not start: ${why.start}`,
-      data: { schedule: a.id, times },
+      data: { automation: a.id, times },
       module: a.module,
     })
     runner.notify()
@@ -140,8 +142,8 @@ function failed(
         : `${a.name} did not finish ${times} times${files.length ? ` on ${files.join(', ')}` : ''}: ${why.run}`,
     restsOn: [`${a.name}'s last ${times} ${'start' in why ? 'starts' : 'runs'}`],
     options: ['Try again', 'Leave it'],
-    call: { tool: RUN_AGAIN, input: { schedule: a.id, cursor: cursorTo } },
-    actor: { kind: 'schedule', id: a.name },
+    call: { tool: RUN_AGAIN, input: { automation: a.id, cursor: cursorTo } },
+    actor: { kind: 'automation', id: a.name },
     user: runner.owner,
     module: a.module,
   })
@@ -149,17 +151,17 @@ function failed(
   runner.notify()
 }
 
-// A schedule's run that opened a card (a sign-in, a site to reach, a removal) and ended on it goes
+// An automation's run that opened a card (a sign-in, a site to reach, a removal) and ended on it goes
 // again at the next tick once the person has said yes, as a task's does: the yes is used while it
-// still means what it meant, not at the schedule's next trigger, which can be the next day. A card
+// still means what it meant, not at the automation's next trigger, which can be the next day. A card
 // the desk's own turn opened is the desk's to carry on; a draft's yes sends the draft itself and
 // starts nothing.
-export function resumeRuns(runner: ScheduleRunner): void {
-  for (const a of shownSchedules(runner.world)) {
+export function resumeRuns(runner: AutomationRunner): void {
+  for (const a of shownAutomations(runner.world)) {
     if (runner.held.has(a.id)) continue
     const last = one<RunRowDb>(
       runner.world.db,
-      'SELECT * FROM runs WHERE schedule_id = ? ORDER BY started_at DESC LIMIT 1',
+      'SELECT * FROM runs WHERE automation_id = ? ORDER BY started_at DESC LIMIT 1',
       a.id,
     )
     const ended = last?.ended_at
@@ -167,34 +169,34 @@ export function resumeRuns(runner: ScheduleRunner): void {
     const cards = all<{ state: string; decided_at: string | null }>(
       runner.world.db,
       `SELECT state, decided_at FROM cards WHERE run_id = ? AND kind = 'permission' AND turn_id IS NULL
-         AND json_extract(call, '$.tool') != 'schedule_draft'`,
+         AND json_extract(call, '$.tool') != 'automation_draft'`,
       last.id,
     )
     if (!cards.length || cards.some((c) => c.state === 'waiting')) continue
     if (!cards.some((c) => c.state === 'yes' && c.decided_at && c.decided_at > ended)) continue
     runner.world.line({
-      actor: { kind: 'schedule', id: a.name },
+      actor: { kind: 'automation', id: a.name },
       kind: 'run_step',
       words: `${a.name} runs again on your yes.`,
       module: a.module,
     })
-    // the run started here is the schedule's newest, so the next tick finds no yes after it
+    // the run started here is the automation's newest, so the next tick finds no yes after it
     runner
-      .runSchedule(a, { user: runner.owner, turn: null }, {}, { asked: true })
+      .runAutomation(a, { user: runner.owner, turn: null }, {}, { asked: true })
       .catch(() => undefined)
   }
 }
 
-// Whether any of a schedule's triggers reads the journal (a filing, a change), so its place in it
+// Whether any of an automation's triggers reads the journal (a filing, a change), so its place in it
 // matters.
-function readsJournal(a: Schedule): boolean {
+function readsJournal(a: Automation): boolean {
   return triggersOf(a.trigger).some((t) => 'filed' in t || 'changes' in t)
 }
 
-// Whether a schedule is due, and what its trigger hands it when it is (a filing's documents).
+// Whether an automation is due, and what its trigger hands it when it is (a filing's documents).
 export function due(
-  runner: ScheduleRunner,
-  a: Schedule,
+  runner: AutomationRunner,
+  a: Automation,
   nowMs: number,
 ): false | { filed?: Filed[] } {
   const is = runner.isDue(a, nowMs)
@@ -202,10 +204,10 @@ export function due(
 }
 
 // Due by any of its triggers. The ones that read the journal (filed, changes) share the
-// schedule's cursor: it is read once before and moved once after, so a list of them agrees.
+// automation's cursor: it is read once before and moved once after, so a list of them agrees.
 export function isDue(
-  runner: ScheduleRunner,
-  a: Schedule,
+  runner: AutomationRunner,
+  a: Automation,
   nowMs: number,
 ): boolean | { filed: Filed[] } {
   const seen = Number(a.cursor ?? 0)
@@ -224,8 +226,8 @@ export function isDue(
 }
 
 export function isDueBy(
-  runner: ScheduleRunner,
-  a: Schedule,
+  runner: AutomationRunner,
+  a: Automation,
   t: Trigger,
   nowMs: number,
   seen: number,
@@ -240,11 +242,11 @@ export function isDueBy(
     return !!next && next.getTime() <= nowMs
   }
   if ('filed' in t) {
-    // a document read, or put on a row, since the schedule last looked (not by the schedule itself)
+    // a document read, or put on a row, since the automation last looked (not by the automation itself)
     const files = new Set<string>()
     for (const l of runner.world.lines({ after: seen, kinds: ['filed'] })) {
       const d = l.data as { file?: string; document?: string; record?: string; off?: boolean }
-      if (l.actor.kind === 'schedule' && l.actor.id === a.name) continue
+      if (l.actor.kind === 'automation' && l.actor.id === a.name) continue
       if (d.file && (d.document || (d.record && !d.off))) files.add(d.file)
     }
     const filed: Filed[] = []
@@ -265,6 +267,8 @@ export function isDueBy(
     }
     return filed.length ? { filed } : false
   }
+  // a row's button runs it when pressed, never by itself
+  if ('row' in t) return false
   const tables = new Set(
     (Array.isArray(t.changes) ? t.changes : [t.changes])
       .map((name) => runner.world.shape.table(name)?.id)
@@ -279,7 +283,7 @@ export function isDueBy(
         // (a module's deletion once counted its tables there: a number, not names)
         ...listOf((l.data as { tables?: unknown }).tables),
       ].some((id) => tables.has(id)) &&
-      !(l.actor.kind === 'schedule' && l.actor.id === a.name) &&
+      !(l.actor.kind === 'automation' && l.actor.id === a.name) &&
       !undidOwn(runner, l.data, a),
   )
   return lines.length > 0
@@ -288,15 +292,15 @@ export function isDueBy(
 const listOf = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((t) => typeof t === 'string') : []
 
-// A revert of the schedule's own run does not wake it to do that work again.
-function undidOwn(runner: ScheduleRunner, data: Record<string, unknown>, a: Schedule): boolean {
+// A revert of the automation's own run does not wake it to do that work again.
+function undidOwn(runner: AutomationRunner, data: Record<string, unknown>, a: Automation): boolean {
   const run = (data.target as { run?: string } | undefined)?.run
   return (
     !!run &&
-    one<{ schedule_id: string | null }>(
+    one<{ automation_id: string | null }>(
       runner.world.db,
-      'SELECT schedule_id FROM runs WHERE id = ?',
+      'SELECT automation_id FROM runs WHERE id = ?',
       run,
-    )?.schedule_id === a.id
+    )?.automation_id === a.id
   )
 }

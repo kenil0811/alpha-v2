@@ -40,7 +40,7 @@ function StartsAt({ task }: { task: TaskView }) {
 }
 
 export function TaskWorkLine({ task }: { task: TaskView }) {
-  const waits = task.state === 'todo' && !task.schedule
+  const waits = task.state === 'todo' && !task.automation
   if (!task.agent) return waits ? <StartsAt task={task} /> : null
   const later =
     task.state === 'todo' && task.beginsAt && Date.parse(task.beginsAt) > Date.now()
@@ -66,9 +66,12 @@ export function TaskWorkLine({ task }: { task: TaskView }) {
         <span className="shrink-0 text-ink-3">See what it did</span>
         <ChevronRight className="size-3.5 shrink-0 text-ink-3" />
       </a>
-      {task.schedule && (
-        <a href={`#/schedule/${task.schedule.id}`} className="text-ink-3 text-sm hover:text-ink">
-          From {task.schedule.name}
+      {task.automation && (
+        <a
+          href={`#/automation/${task.automation.id}`}
+          className="text-ink-3 text-sm hover:text-ink"
+        >
+          From {task.automation.name}
         </a>
       )}
       {waits && <StartsAt task={task} />}

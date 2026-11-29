@@ -35,7 +35,7 @@ const BY_WORD: [RegExp, Icon][] = [
   [/ship|deliver|logistic/i, Truck],
   [/market|campaign|social/i, Megaphone],
   [/report|metric|dashboard|analytic/i, ChartLine],
-  [/calendar|schedule|booking/i, CalendarDays],
+  [/calendar|automation|booking/i, CalendarDays],
   [/doc|contract|file/i, FileText],
   [/repair|service|maintenance|job/i, Wrench],
   [/learn|course|training|note/i, BookOpen],

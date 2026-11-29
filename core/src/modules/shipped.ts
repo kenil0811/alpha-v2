@@ -24,9 +24,9 @@ import { newId, one, run } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
 import type { WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
+import { syncAgentAutomations } from './automations.ts'
 import { commitAll } from './git.ts'
 import { walk } from './kits/read.ts'
-import { syncAgentSchedules } from './schedules.ts'
 
 export const ALPHA = 'alpha'
 export const CORE_AGENTS = join(import.meta.dirname, '..', '..', 'agents')
@@ -43,7 +43,7 @@ export const FIRM_INSTRUCTIONS = 'AGENT.firm.md'
 export interface Source {
   id: string // ALPHA, or the kit's module id
   label: string // "Alpha", or the kit's name and version
-  on: boolean // whether a schedule it brings starts on
+  on: boolean // whether an automation it brings starts on
   api?: number // the kit API its kit was written for
 }
 
@@ -84,8 +84,8 @@ export function shippedRefusal(
   const from = fromOf(world, agent)
   if (!agent || from.kind === 'here') return null
   if (from.kind === 'kit')
-    return `${agent.name} comes with ${from.name}, so its instructions, title, description, skills and schedules change only with ${from.name}'s updates, which replace them as the kit writes them. Keep what the person wants of it as ${agent.name}'s own How to work (the rule tool, kind how_to_work, agent ${agent.name}), which every update keeps, saying where a line contradicts its instructions; or add to its memories, or make an agent of your own from it. Tell the person first that its instructions were not changed, and why, then what you did instead.`
-  return `${agent.name} comes with ${from.name}, so its instructions, skills and schedules change only with ${from.name}'s updates, which would undo a change made here. Add to it through its memories or How to work, or make an agent of your own from it. Tell the person first that ${agent.name}'s own instructions were not changed, and why, then what you did instead.`
+    return `${agent.name} comes with ${from.name}, so its instructions, title, description, skills and automations change only with ${from.name}'s updates, which replace them as the kit writes them. Keep what the person wants of it as ${agent.name}'s own How to work (the rule tool, kind how_to_work, agent ${agent.name}), which every update keeps, saying where a line contradicts its instructions; or add to its memories, or make an agent of your own from it. Tell the person first that its instructions were not changed, and why, then what you did instead.`
+  return `${agent.name} comes with ${from.name}, so its instructions, skills and automations change only with ${from.name}'s updates, which would undo a change made here. Add to it through its memories or How to work, or make an agent of your own from it. Tell the person first that ${agent.name}'s own instructions were not changed, and why, then what you did instead.`
 }
 
 export function refuseShipped(
@@ -239,7 +239,7 @@ async function bring(world: World, a: ShippedAgent, source: Source, ctx: WriteCt
     key: a.key,
   })
   const dir = copyIn(world, agent.id, a)
-  syncAgentSchedules(world, agent.id, ctx.user ?? null, source.on ? 'on' : 'paused')
+  syncAgentAutomations(world, agent.id, ctx.user ?? null, source.on ? 'on' : 'paused')
   const commit = await commitAll(dir, `From ${source.label}`)
   world.line({
     actor: ctx.actor,
@@ -274,7 +274,7 @@ async function refresh(
   const was = kitInstructions(world, known.id)
   const dir = copyIn(world, known.id, a)
   const beside = was !== null && was !== a.instructions.trim()
-  syncAgentSchedules(world, known.id, ctx.user ?? null, source.on ? 'on' : 'paused')
+  syncAgentAutomations(world, known.id, ctx.user ?? null, source.on ? 'on' : 'paused')
   const commit = await commitAll(dir, `From ${source.label}`)
   if (!commit) return null
   world.agents.touch(known.id)
@@ -313,7 +313,7 @@ async function refresh(
     : `Updated ${name} from ${source.label}.`
 }
 
-// The source's instructions, skills, schedules and the checks its schedules run in place of what
+// The source's instructions, skills, automations and the checks its automations run in place of what
 // was there; under files/, what it brought before and dropped goes, and what the agent kept itself
 // stays.
 function copyIn(world: World, id: string, a: ShippedAgent): string {
@@ -323,7 +323,7 @@ function copyIn(world: World, id: string, a: ShippedAgent): string {
     join(dir, ownInstructions(world, id) ? KIT_INSTRUCTIONS : 'AGENT.md'),
     `${a.instructions}\n`,
   )
-  for (const sub of ['skills', 'schedules', 'checks']) {
+  for (const sub of ['skills', 'automations', 'checks']) {
     rmSync(join(dir, sub), { recursive: true, force: true })
     if (existsSync(join(a.dir, sub))) cpSync(join(a.dir, sub), join(dir, sub), { recursive: true })
   }

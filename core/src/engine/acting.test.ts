@@ -174,7 +174,7 @@ describe('acting asks once for an agent, a site and a piece of work', () => {
         module: null,
         agent: null,
         user: null,
-        schedule: null,
+        automation: null,
         covers: { does: ['reach'], sites: ['drive.example.com'] },
         said: null,
       },

@@ -1,7 +1,7 @@
 // Activity: what the window lists, newest first, from the journal and the runs.
 
+import { automations } from '../modules/automations.ts'
 import type { RunRow } from '../modules/runs/index.ts'
-import { schedules } from '../modules/schedules.ts'
 import type { Line } from '../world/journal.ts'
 import { undoable } from '../world/records/index.ts'
 import type { BaseCtx } from './ctx.ts'
@@ -12,7 +12,7 @@ export function activityView(
   byWords: (madeBy: string) => string,
 ): { activity: () => RunView[]; runOut: (r: RunRow) => RunView } {
   const { world, engine } = ctx
-  // Activity: schedules' runs and connections' reads, newest first, and Alpha's turns
+  // Activity: automations' runs and connections' reads, newest first, and Alpha's turns
   // that changed rows, removals outside both, and the person's reverts, each with its Revert or
   // Bring back where it can be undone. A run that ended having changed nothing is quiet, so the
   // window can fold it.
@@ -26,7 +26,8 @@ export function activityView(
     const steps = world
       .lines({ run: r.id, kinds: ['run_step', 'told', ...ROWS, 'card_opened', 'task'] })
       .map((l) => ({ id: l.id, at: l.at, kind: l.kind, words: l.words }))
-    const name = (r.schedule && schedules(world).find((a) => a.id === r.schedule)?.name) || 'A try'
+    const name =
+      (r.automation && automations(world).find((a) => a.id === r.automation)?.name) || 'A try'
     return {
       id: r.id,
       kind: 'run',

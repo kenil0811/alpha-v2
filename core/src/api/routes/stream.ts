@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { agentOf } from '../../engine/task-runs.ts'
 import { failedAgents } from '../../modules/agent-marks.ts'
-import { schedules } from '../../modules/schedules.ts'
+import { automations } from '../../modules/automations.ts'
 import { askOfTurn } from '../../world/agents/asks.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -92,7 +92,7 @@ export function registerStream(ctx: Ctx): void {
           module: moduleOf(l.module),
           data:
             l.kind === 'told'
-              ? { about: aboutRows(l.data.about), schedule: l.data.schedule ?? null }
+              ? { about: aboutRows(l.data.about), automation: l.data.automation ?? null }
               : shown(l.kind, l.data),
         }),
       )
@@ -129,7 +129,9 @@ export function registerStream(ctx: Ctx): void {
         .filter((r) => r.state === 'running')
         .map((r) => ({
           id: r.id,
-          name: (r.schedule && schedules(world).find((a) => a.id === r.schedule)?.name) || 'A try',
+          name:
+            (r.automation && automations(world).find((a) => a.id === r.automation)?.name) ||
+            'A try',
           module: r.module,
         })),
       attention: world.connections

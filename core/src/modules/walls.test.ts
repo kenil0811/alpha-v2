@@ -1,4 +1,4 @@
-// The walls a schedule's file sets: what it touches, what it may
+// The walls an automation's file sets: what it touches, what it may
 // read, the effects it may have, what it needs, and its budget, each enforced where the call
 // lands and said in the run.
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { World } from '../world/world.ts'
+import { automations, setAutomationState } from './automations.ts'
 import { install } from './kits/index.ts'
-import { ScheduleRunner } from './runs/index.ts'
-import { schedules, setScheduleState } from './schedules.ts'
+import { AutomationRunner } from './runs/index.ts'
 
 const KIT = join(import.meta.dirname, 'test-kit')
 let home: string
@@ -29,40 +29,40 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-// The test kit with one more schedule and its script.
+// The test kit with one more automation and its script.
 async function kitWith(front: string, script: string) {
   const dir = join(home, 'kit')
   cpSync(KIT, dir, { recursive: true })
   mkdirSync(join(dir, 'scripts', 'walled'), { recursive: true })
   writeFileSync(join(dir, 'scripts', 'walled', 'run.js'), script)
   writeFileSync(
-    join(dir, 'schedules', 'walled.md'),
-    `---\nname: Walled\n${front}\nruns: { script: scripts/walled/run.js }\n---\nA made-up schedule for the walls.\n`,
+    join(dir, 'automations', 'walled.md'),
+    `---\nname: Walled\n${front}\nruns: { script: scripts/walled/run.js }\n---\nA made-up automation for the walls.\n`,
   )
   const m = await install(world, dir, ctx)
-  const schedule = schedules(world, m.id).find((a) => a.name === 'Walled')
-  if (!schedule) throw new Error('no schedule')
-  return { m, schedule, runner: new ScheduleRunner(world, () => engine, { owner: 'u_1' }) }
+  const automation = automations(world, m.id).find((a) => a.name === 'Walled')
+  if (!automation) throw new Error('no automation')
+  return { m, automation, runner: new AutomationRunner(world, () => engine, { owner: 'u_1' }) }
 }
 
-describe('the walls of a schedule', () => {
+describe('the walls of an automation', () => {
   it('refuses a landing in a table it does not touch, and says so in the run', async () => {
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: day }\ntouches: [Orders]',
       "export default async (alpha) => alpha.rows.land('Suppliers', [{ key: 's', values: { Name: 'X' } }])",
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.state).toBe('failed')
     expect(out.words).toMatch(/Walled does not touch Suppliers: its file says touches: \[orders\]/)
     expect(world.lines({ kinds: ['run_step'] }).some((l) => /^Refused: /.test(l.words))).toBe(true)
   }, 60_000)
 
   it('writes its module’s own tables when its file names none', async () => {
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: day }',
       "export default async (alpha) => alpha.rows.land('Suppliers', [{ key: 's', values: { Name: 'X' } }])",
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.state).toBe('ok')
     const rows = world.records.list(world.shape.table('Suppliers')?.id as string)
     expect(rows.some((r) => r.values.name === 'X')).toBe(true)
@@ -73,11 +73,11 @@ describe('the walls of a schedule', () => {
     world.shape.makeTable(other.id, 'Secrets', [{ name: 'Name', kind: 'text' }], {
       actor: { kind: 'alpha' },
     })
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: day }\ntouches: [Orders]',
       "export default async (alpha) => alpha.rows.list('Secrets')",
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.words).toMatch(/may not read Secrets/)
   }, 60_000)
 
@@ -88,15 +88,15 @@ describe('the walls of a schedule', () => {
     })
     // the kit check refuses a file that touches another module's table; one edited after the
     // install to say so (the file is read again at each run) is refused at the write
-    const { m, schedule, runner } = await kitWith(
+    const { m, automation, runner } = await kitWith(
       'trigger: { every: day }\ntouches: [Orders]',
       "export default async (alpha) => alpha.rows.land('Secrets', [{ key: 's', values: { Name: 'X' } }])",
     )
     writeFileSync(
-      join(m.dir, 'schedules', 'walled.md'),
+      join(m.dir, 'automations', 'walled.md'),
       '---\nname: Walled\ntrigger: { every: day }\ntouches: [Secrets]\nruns: { script: scripts/walled/run.js }\n---\nEdited.\n',
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.words).toMatch(/Secrets is not one of Bakery's tables/)
     // a try has no file: its module is its wall
     const tried = await runner.runScript(m, 'scripts/walled/run.js', {}, 'A try of walled', null)
@@ -108,11 +108,11 @@ describe('the walls of a schedule', () => {
   }, 90_000)
 
   it('refuses an effect its file does not name, before any card; an older file that names none is allowed', async () => {
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: day }\ntouches: [Suppliers]\neffects: []',
       "export default async (alpha) => alpha.browser.extract('https://supplies.example/list', { list: '.item' })",
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.words).toMatch(/may not browser.extract: its file names no such effect/)
     expect(world.cards.waiting().filter((c) => c.kind === 'permission')).toHaveLength(0)
     world.close()
@@ -121,31 +121,31 @@ describe('the walls of a schedule', () => {
       'trigger: { every: day }\ntouches: [Suppliers]',
       "export default async (alpha) => alpha.browser.extract('https://supplies.example/list', { list: '.item' })",
     )
-    const out2 = await older.runner.runSchedule(older.schedule, undefined, {}, { asked: true })
+    const out2 = await older.runner.runAutomation(older.automation, undefined, {}, { asked: true })
     expect(out2.words).not.toMatch(/no such effect/)
   }, 90_000)
 
   it('stops a run past the minutes of its budget, and says so', async () => {
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: day }\ntouches: [Orders]\nbudget: { minutes: 0.002 }',
       'export default async () => { await new Promise((r) => setTimeout(r, 3000)); return { words: "slept" } }',
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.state).toBe('stopped')
     expect(out.words).toMatch(/stopped at 0.002 minutes, its budget/)
   }, 60_000)
 
   it('skips a run past the runs of its budget for the day, saying so once', async () => {
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: hour }\ntouches: [Orders]\nbudget: { runs: 1 }',
       'export default async () => ({ words: "ran" })',
     )
-    setScheduleState(world, schedule.id, 'on', 'u_1')
+    setAutomationState(world, automation.id, 'on', 'u_1')
     const t0 = Date.now()
     await runner.runDue(t0)
     await runner.runDue(t0 + 2 * 3_600_000)
     await runner.runDue(t0 + 3 * 3_600_000)
-    expect(runner.runs().filter((r) => r.schedule === schedule.id)).toHaveLength(1)
+    expect(runner.runs().filter((r) => r.automation === automation.id)).toHaveLength(1)
     const said = world
       .lines({ kinds: ['run_step'] })
       .filter((l) => /its budget; it runs again tomorrow/.test(l.words))
@@ -153,11 +153,11 @@ describe('the walls of a schedule', () => {
   }, 60_000)
 
   it('does not run when what it needs is not there, and says what', async () => {
-    const { schedule, runner } = await kitWith(
+    const { automation, runner } = await kitWith(
       'trigger: { every: day }\ntouches: [Orders]\nneeds: { connectors: [gmail] }',
       'export default async () => ({ words: "ran" })',
     )
-    const out = await runner.runSchedule(schedule, undefined, {}, { asked: true })
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.state).toBe('failed')
     expect(out.words).toBe('Walled did not run: it needs gmail connected.')
   }, 60_000)

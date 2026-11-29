@@ -30,7 +30,7 @@ export function takeKitLines(
         module: agent ? null : module.id,
         agent: agent?.id ?? null,
         user: null,
-        schedule: null,
+        automation: null,
         covers: coversOf(world, module, b),
         said: null,
       })

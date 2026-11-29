@@ -1,29 +1,34 @@
-// The walls on a schedule's run: what its file lets it touch, read and do, and its budget.
+// The walls on an automation's run: what its file lets it touch, read and do, and its budget.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Manifest } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { one } from '../../world/db.ts'
 import type { World } from '../../world/world.ts'
-import { readSchedule, type Schedule, type ScheduleFile, schedules } from '../schedules.ts'
-import type { ScheduleRunner } from './runner.ts'
+import {
+  type Automation,
+  type AutomationFile,
+  automations,
+  readAutomation,
+} from '../automations.ts'
+import type { AutomationRunner } from './runner.ts'
 import type { RunPlace } from './types.ts'
 
 // Who a run serves: the person, and the desk's turn when the desk started it, so a card it
 // opens shows in that turn; and the task it works on, when it was started on one.
-// What a schedule's file lets its run do, enforced where each call lands: the tables it may write
+// What an automation's file lets its run do, enforced where each call lands: the tables it may write
 // (touches), the tables it may read (its module's and its kit's uses), and the calls with an
 // effect it may make (effects; a file that says nothing is an older one, allowed and said).
 export interface Walls {
-  kind: 'file' | 'try' | 'check' // a schedule's file, a try from the chat, or an agent's check
+  kind: 'file' | 'try' | 'check' // an automation's file, a try from the chat, or an agent's check
   touches: Set<string> // table names, lower case
   reads: Set<string> | null // none: any table
   effects: Set<string> | null
   connectors: Set<string> // the connectors whose reads it may use: its kit's uses, lower case
 }
 
-// A connector or a table a schedule needs that is not there (needs), in words.
-export function unmetNeeds(world: World, file: ScheduleFile): string[] {
+// A connector or a table an automation needs that is not there (needs), in words.
+export function unmetNeeds(world: World, file: AutomationFile): string[] {
   const out: string[] = []
   const connected = new Set(
     world.connections
@@ -40,16 +45,16 @@ export function unmetNeeds(world: World, file: ScheduleFile): string[] {
   return out.length ? out : []
 }
 
-// A schedule's file, read again at each run, so an edit counts at once.
+// An automation's file, read again at each run, so an edit counts at once.
 export function fileOf(
-  runner: ScheduleRunner,
-  scheduleId: string,
+  runner: AutomationRunner,
+  automationId: string,
   module: RunPlace,
-): ScheduleFile | null {
-  const a = schedules(runner.world).find((x) => x.id === scheduleId)
+): AutomationFile | null {
+  const a = automations(runner.world).find((x) => x.id === automationId)
   if (!a) return null
   const path = join(module.dir, a.file)
-  return existsSync(path) ? readSchedule(path) : null
+  return existsSync(path) ? readAutomation(path) : null
 }
 
 const lower = (names: string[]) => new Set(names.map((n) => n.toLowerCase()))
@@ -58,7 +63,7 @@ const lower = (names: string[]) => new Set(names.map((n) => n.toLowerCase()))
 // tables, and the connectors whose reads it may use; a run's walls take a table by its name or its
 // lasting key (api.ts).
 function reach(
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   module: { id: string; dir: string },
 ): { own: string[]; uses: string[]; connectors: string[] } {
   const own = runner.world.shape
@@ -94,11 +99,11 @@ const CHECK: Walls = {
   connectors: new Set(),
 }
 
-// A try of a script from the chat has no schedule file, so its module is its wall: it writes the
+// A try of a script from the chat has no automation file, so its module is its wall: it writes the
 // module's own tables and reads those and its kit's uses.
 // Its effects are not walled here: a try is how a reader is tried before it runs on its own, and
 // a site not on the module's list waits on the person's card as ever.
-export function wallsForTry(runner: ScheduleRunner, module: RunPlace): Walls {
+export function wallsForTry(runner: AutomationRunner, module: RunPlace): Walls {
   if (!module.id) return CHECK
   const { own, uses, connectors } = reach(runner, { id: module.id, dir: module.dir })
   return {
@@ -110,10 +115,10 @@ export function wallsForTry(runner: ScheduleRunner, module: RunPlace): Walls {
   }
 }
 
-export function wallsFor(runner: ScheduleRunner, module: RunPlace, file: ScheduleFile): Walls {
+export function wallsFor(runner: AutomationRunner, module: RunPlace, file: AutomationFile): Walls {
   if (!module.id) return CHECK
   const { own, uses, connectors } = reach(runner, { id: module.id, dir: module.dir })
-  // a module's schedule that wakes an agent runs a check, which only looks as an agent's does
+  // a module's automation that wakes an agent runs a check, which only looks as an agent's does
   // (rules R7): its module's tables and what it reads, the pages on its list, and no writes
   if (file.wakes)
     return {
@@ -133,17 +138,17 @@ export function wallsFor(runner: ScheduleRunner, module: RunPlace, file: Schedul
   }
 }
 
-// The runs a schedule has started in the last day, against the runs of its budget.
+// The runs an automation has started in the last day, against the runs of its budget.
 export function overRuns(
-  runner: ScheduleRunner,
-  a: Schedule,
-  file: ScheduleFile,
+  runner: AutomationRunner,
+  a: Automation,
+  file: AutomationFile,
   nowMs: number,
 ): boolean {
   const n = Number(
     one<{ n: number }>(
       runner.world.db,
-      'SELECT count(*) AS n FROM runs WHERE schedule_id = ? AND started_at >= ? AND (data IS NULL OR (data NOT LIKE \'%"skipped":true%\' AND data NOT LIKE \'%"quiet":true%\'))',
+      'SELECT count(*) AS n FROM runs WHERE automation_id = ? AND started_at >= ? AND (data IS NULL OR (data NOT LIKE \'%"skipped":true%\' AND data NOT LIKE \'%"quiet":true%\'))',
       a.id,
       new Date(nowMs - 86_400_000).toISOString(),
     )?.n ?? 0,

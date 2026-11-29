@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { run } from '../world/db.ts'
 import { keptTabs, setTabs } from '../world/table-prefs.ts'
 import { World } from '../world/world.ts'
+import { automations } from './automations.ts'
 import { install } from './kits/index.ts'
 import { deleteModule } from './remove.ts'
-import { schedules } from './schedules.ts'
 
 let home: string
 let world: World
@@ -35,7 +35,7 @@ async function bakery() {
     gate: 'sign_in',
     words: 'mill.example wants you to sign in',
     options: ['Sign in', 'Not now'],
-    actor: { kind: 'schedule', id: 'n_1' },
+    actor: { kind: 'automation', id: 'n_1' },
     user: 'u_1',
     module: m.id,
   })
@@ -46,11 +46,11 @@ describe('deleting a module', () => {
   it('keeping its data: nothing runs any more, and its tables and rows stay', async () => {
     const { m, card } = await bakery()
     const tables = world.shape.tables(m.id).length
-    expect(schedules(world, m.id).length).toBeGreaterThan(0)
+    expect(automations(world, m.id).length).toBeGreaterThan(0)
     const words = await deleteModule(world, m.id, true, ctx)
-    expect(words).toMatch(/its schedules, scripts and pages\. Its tables and rows are kept\./)
-    expect(schedules(world, m.id)).toEqual([])
-    expect(existsSync(join(m.dir, 'schedules'))).toBe(false)
+    expect(words).toMatch(/its automations, scripts and pages\. Its tables and rows are kept\./)
+    expect(automations(world, m.id)).toEqual([])
+    expect(existsSync(join(m.dir, 'automations'))).toBe(false)
     expect(existsSync(join(m.dir, 'skills'))).toBe(false)
     expect(world.shape.module(m.id)).toBeDefined()
     expect(world.shape.tables(m.id).length).toBe(tables)

@@ -7,12 +7,12 @@ import { Button } from './ui/button.tsx'
 import { Failed, useLoad } from './ui/failed.tsx'
 import { Section } from './ui/section.tsx'
 
-// Settings › Automations: every schedule in one shared table, each opening its page. A module's
-// Setup and the model's own words still call them schedules.
-export function Schedules({ version }: { version: number }) {
-  // every module's schedules as one table from the core: On or Paused changes in its cell
+// Settings › Automations: every automation in one shared table, each opening its page. A module's
+// Setup and the model's own words still call them automations.
+export function Automations({ version }: { version: number }) {
+  // every module's automations as one table from the core: On or Paused changes in its cell
   const { data, failed, retry } = useLoad<KeptTable>(
-    version >= 0 ? '/api/kept/schedules' : null,
+    version >= 0 ? '/api/kept/automations' : null,
     version,
   )
   return (
@@ -22,7 +22,7 @@ export function Schedules({ version }: { version: number }) {
         <Embedded
           data={data}
           open={(id) => {
-            openLink(`#/schedule/${id}`)
+            openLink(`#/automation/${id}`)
           }}
           rowAction={(r) => <RunNow id={r.id} />}
         />
@@ -31,7 +31,7 @@ export function Schedules({ version }: { version: number }) {
   )
 }
 
-// A schedule run from the list (Kenil, 10 Nov); one already running says so beside it.
+// An automation run from the list (Kenil, 10 Nov); one already running says so beside it.
 function RunNow({ id }: { id: string }) {
   const { busy, problem, act } = useAct()
   return (
@@ -43,7 +43,7 @@ function RunNow({ id }: { id: string }) {
         className={problem ? 'text-warn' : undefined}
         onClick={(e) => {
           e.stopPropagation()
-          void act(() => api.post(`/api/schedules/${id}/run`))
+          void act(() => api.post(`/api/automations/${id}/run`))
         }}
       >
         Run now

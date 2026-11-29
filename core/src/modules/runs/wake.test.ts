@@ -1,4 +1,4 @@
-// A schedule that wakes an agent: the check looks first, and only what it found opens a task.
+// An automation that wakes an agent: the check looks first, and only what it found opens a task.
 // The real sandbox runs the checks; no model is called.
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,16 +10,16 @@ import { CHIEF } from '../../world/agents/index.ts'
 import type { Task } from '../../world/tasks/index.ts'
 import type { User } from '../../world/world.ts'
 import { World } from '../../world/world.ts'
-import { changeSchedule, makeSchedule, removeSchedule } from '../agent-schedules.ts'
+import { changeAutomation, makeAutomation, removeAutomation } from '../agent-automations.ts'
 import { removeAgent } from '../agents.ts'
+import { type Automation, agentAutomations, nextRun, whenWords } from '../automations.ts'
 import { install } from '../kits/index.ts'
-import { agentSchedules, nextRun, type Schedule, whenWords } from '../schedules.ts'
-import { ScheduleRunner } from './index.ts'
+import { AutomationRunner } from './index.ts'
 
 let home: string
 let world: World
 let user: User
-let runner: ScheduleRunner
+let runner: AutomationRunner
 let given: string[]
 let scout: string
 const person = () => ({ actor: { kind: 'person' as const, id: user.id }, user: user.id })
@@ -36,7 +36,7 @@ beforeEach(async () => {
     model: null,
     madeBy: user.id,
   }).id
-  runner = new ScheduleRunner(world, () => ({}) as unknown as BrowserEngine, { owner: user.id })
+  runner = new AutomationRunner(world, () => ({}) as unknown as BrowserEngine, { owner: user.id })
   given = []
   runner.give = (_by, id) => given.push(id)
 })
@@ -51,25 +51,25 @@ const FOUND =
   "export default async function () { return { wake: true, found: { new: ['Oat Mill'] } } }"
 const DAILY = { every: 'day', at: '08:00' } as const
 
-async function made(name: string, check?: string): Promise<Schedule> {
-  await makeSchedule(
+async function made(name: string, check?: string): Promise<Automation> {
+  await makeAutomation(
     world,
     runner,
     scout,
     { name, when: DAILY, what: 'Tell me what is new.', ...(check ? { check } : {}) },
     person(),
   )
-  return agentSchedules(world, scout).find((s) => s.name === name) as Schedule
+  return agentAutomations(world, scout).find((s) => s.name === name) as Automation
 }
 
 const asked = { user: 'x', turn: null }
-const run = (s: Schedule) => runner.runSchedule(s, asked, {}, { asked: true })
+const run = (s: Automation) => runner.runAutomation(s, asked, {}, { asked: true })
 const taskOf = (id: string) => world.tasks.get(id) as Task
 
-describe('a schedule that wakes an agent', () => {
+describe('an automation that wakes an agent', () => {
   it('is a file in the agent’s folder, on, and waits for its first time to come round', async () => {
     const s = await made('Morning check')
-    expect(existsSync(join(world.agents.dirOf(scout), 'schedules/morning-check.md'))).toBe(true)
+    expect(existsSync(join(world.agents.dirOf(scout), 'automations/morning-check.md'))).toBe(true)
     expect([s.state, s.agent, s.by, s.module]).toEqual(['on', scout, user.id, null])
     expect(runner.isDue(s, Date.now())).toBe(false)
   })
@@ -91,7 +91,7 @@ describe('a schedule that wakes an agent', () => {
     const task = taskOf(given[0] as string)
     expect(task.title).toBe('Watch the mill')
     expect(task.owner).toEqual({ kind: 'alpha', id: scout })
-    expect(task.schedule).toBe(s.id)
+    expect(task.automation).toBe(s.id)
     expect(task.opening).toContain('Oat Mill')
     expect(task.opening).toContain('Tell me what is new.')
     expect(task.opening).toContain('nothing_to_report')
@@ -129,7 +129,7 @@ describe('a schedule that wakes an agent', () => {
 
   it('does not keep a check that crashes or answers neither way', async () => {
     await expect(
-      makeSchedule(
+      makeAutomation(
         world,
         runner,
         scout,
@@ -143,7 +143,7 @@ describe('a schedule that wakes an agent', () => {
       ),
     ).rejects.toThrow('The check did not work')
     await expect(
-      makeSchedule(
+      makeAutomation(
         world,
         runner,
         scout,
@@ -156,13 +156,13 @@ describe('a schedule that wakes an agent', () => {
         person(),
       ),
     ).rejects.toThrow('must return')
-    expect(agentSchedules(world, scout)).toEqual([])
+    expect(agentAutomations(world, scout)).toEqual([])
     expect(existsSync(join(world.agents.dirOf(scout), 'checks/bad'))).toBe(false)
   })
 
   it('fails loudly when a kept check stops answering', async () => {
     const s = await made('Watch', QUIET)
-    await changeSchedule(world, runner, s, { check: QUIET }, person())
+    await changeAutomation(world, runner, s, { check: QUIET }, person())
     const file = join(world.agents.dirOf(scout), 'checks/watch/check.js')
     const { writeFileSync } = await import('node:fs')
     writeFileSync(file, 'export default async function () { return { maybe: true } }')
@@ -175,7 +175,7 @@ describe('a schedule that wakes an agent', () => {
   it('a check only looks: it cannot write a row', async () => {
     await install(world, join(import.meta.dirname, '..', 'test-kit'), person())
     await expect(
-      makeSchedule(
+      makeAutomation(
         world,
         runner,
         scout,
@@ -189,7 +189,7 @@ describe('a schedule that wakes an agent', () => {
         person(),
       ),
     ).rejects.toThrow('A check only looks')
-    expect(agentSchedules(world, scout)).toEqual([])
+    expect(agentAutomations(world, scout)).toEqual([])
   })
 
   it('counts wakes, not the looks that found nothing', async () => {
@@ -206,8 +206,8 @@ describe('a schedule that wakes an agent', () => {
     const s = await made('Briefing')
     await run(s)
     world.tasks.setState(given[0] as string, 'done', person())
-    await removeSchedule(world, s, person())
-    expect(agentSchedules(world, scout)).toEqual([])
+    await removeAutomation(world, s, person())
+    expect(agentAutomations(world, scout)).toEqual([])
     expect(runner.runs(5).length).toBeGreaterThan(0)
   })
 
@@ -216,8 +216,8 @@ describe('a schedule that wakes an agent', () => {
     await run(s)
     world.tasks.setState(given[0] as string, 'done', person())
     removeAgent(world, scout, person())
-    expect(agentSchedules(world, scout)).toEqual([])
-    const passed = agentSchedules(world, CHIEF).find((x) => x.id === s.id) as Schedule
+    expect(agentAutomations(world, scout)).toEqual([])
+    const passed = agentAutomations(world, CHIEF).find((x) => x.id === s.id) as Automation
     expect(passed).toMatchObject({ name: 'Another', agent: CHIEF, by: user.id, module: null })
     const dir = world.agents.dirOf(CHIEF)
     expect(existsSync(join(dir, passed.file))).toBe(true)
@@ -231,7 +231,7 @@ describe('a schedule that wakes an agent', () => {
   })
 })
 
-describe('when a schedule runs', () => {
+describe('when an automation runs', () => {
   it('says weekdays, named days and patterns in words', () => {
     expect(whenWords({ every: 'weekday', at: '08:00' })).toBe('every weekday at 08:00')
     expect(whenWords({ every: 'monday', at: '09:00' })).toBe('every Monday at 09:00')

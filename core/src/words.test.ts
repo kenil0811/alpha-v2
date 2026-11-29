@@ -1,6 +1,6 @@
 // Where Alpha's words send a person must be a place in the window. Intelligence went into Settings,
 // and on 24 Nov Settings' parts took their names: Models (was LLM), Rules (Permissions and How to
-// work), Members (People), Logs (Activity), Automations (Schedules), Backup and restore (Data);
+// work), Members (People), Logs (Activity), Automations (Automations), Backup and restore (Data);
 // agents and modules left Settings. Nothing Alpha says, to the model or to people, sends anyone to
 // a part by an old name.
 import { readdirSync, readFileSync } from 'node:fs'

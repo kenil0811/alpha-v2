@@ -32,7 +32,7 @@ draft: |
   before. Give none when nothing is blank.
 
   proposal: for a workflow with no blanks left, what Alpha would build for it (a module, an
-  agent or a schedule): its name, and what it does in three to five short lines; or "not worth
+  agent or an automation): its name, and what it does in three to five short lines; or "not worth
   building" and why. Never one the person declined: after a "Not this", restate it differently
   or ask a question about that workflow first.
 

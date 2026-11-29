@@ -17,9 +17,9 @@ export interface Covers {
   sites?: string[] // hosts, a site's own subdomains with it
   tables?: string[] // table ids
   fields?: string[] // field ids: a change that writes one of them
-  onItsOwn?: boolean // only what Alpha does on its own: a schedule's run, or the task it woke
-  // a standing permission's own cover, with the schedule it is for by name
-  always?: { action: string; place: Record<string, string>; schedule?: string | null }
+  onItsOwn?: boolean // only what Alpha does on its own: an automation's run, or the task it woke
+  // a standing permission's own cover, with the automation it is for by name
+  always?: { action: string; place: Record<string, string>; automation?: string | null }
 }
 
 // A boundary as Alpha's tool or a card proposes it, before it is kept. Its places: none is
@@ -29,13 +29,13 @@ export interface RuleSpec {
   module: string | null // a module, by id
   agent: string | null // an agent, by id (chief: the Chief of staff)
   user: string | null // one person's own: their asks only
-  schedule: string | null // one schedule, by id
+  automation: string | null // one automation, by id
   covers: Covers
   said: string | null // the words it was asked in
   replaces?: string | null // the boundary it rewrites, by id, on its line
 }
 
-export type Place = Pick<RuleSpec, 'side' | 'module' | 'agent' | 'user' | 'schedule' | 'covers'>
+export type Place = Pick<RuleSpec, 'side' | 'module' | 'agent' | 'user' | 'automation' | 'covers'>
 
 export interface Rule extends RuleSpec {
   id: string
@@ -67,10 +67,10 @@ export interface CallFacts {
   table: string | null
   fields: string[] // the fields a change writes, by id
   modules: string[] // the module it is in (rules K4); several only where the turn worked in several
-  schedule: string | null // the schedule whose run it is, by id
+  automation: string | null // the automation whose run it is, by id
   agent: string | null // who acts: an agent's id, chief for the Chief of staff
   user: string | null // the person it is for
-  onItsOwn: boolean // made by a schedule's run or the task it woke, not asked by the person
+  onItsOwn: boolean // made by an automation's run or the task it woke, not asked by the person
   own: boolean // the rows it writes or removes are the person's own
 }
 
@@ -83,7 +83,7 @@ export const callFacts = (
   table: null,
   fields: [],
   modules: [],
-  schedule: null,
+  automation: null,
   agent: null,
   user: null,
   onItsOwn: false,
@@ -91,12 +91,12 @@ export const callFacts = (
   ...f,
 })
 
-// What a yes or a standing permission covers: the action (send_email, file_from_mail), the schedule
-// by name and its module when a schedule asks, and the place (a kind of message; a sender, a row
+// What a yes or a standing permission covers: the action (send_email, file_from_mail), the automation
+// by name and its module when an automation asks, and the place (a kind of message; a sender, a row
 // and a kind).
 export interface Covered {
   action: string
-  schedule: string | null
+  automation: string | null
   module: string | null
   place: Record<string, string>
 }
@@ -112,7 +112,7 @@ export const ALWAYS_AFTER = 3
 // One key per thing covered, whatever order its place was written in.
 export function keyOf(c: Covered): string {
   const place = Object.fromEntries(Object.entries(c.place).sort(([a], [b]) => a.localeCompare(b)))
-  return JSON.stringify([c.action, c.schedule, c.module, place])
+  return JSON.stringify([c.action, c.automation, c.module, place])
 }
 
 // What a call does, in the boundaries' words.
@@ -143,7 +143,7 @@ export function covers(r: Place, f: CallFacts): boolean {
   if (r.module && !f.modules.includes(r.module)) return false
   if (r.agent && r.agent !== f.agent) return false
   if (r.user && r.user !== f.user) return false
-  if (r.schedule && r.schedule !== f.schedule) return false
+  if (r.automation && r.automation !== f.automation) return false
   if (c.onItsOwn && !f.onItsOwn) return false
   const does = doesOf(f)
   if (!c.does.includes(does)) return false

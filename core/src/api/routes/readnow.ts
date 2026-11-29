@@ -1,4 +1,4 @@
-// Read now: on a connection, and on a table, which reads every connection that fills it and can
+// Sync: on a connection, and on a table, which reads every connection that fills it and can
 // be read now (Mail: Gmail and Outlook in one press). One waiting on a sign-in or the customer's
 // own step is not read, and says why (W3). Both go the same way: a connection signed in as the
 // person renews its token first, so a sign-in revoked since shows at once; one with nothing to
@@ -40,7 +40,7 @@ export function registerReadNow(ctx: BaseCtx): void {
     else await engine.sync(user, id)
   }
 
-  // Read now, and Try again, on a connection
+  // Sync, and Try again, on a connection
   app.post('/api/connections/:id/sync', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     await readNow(id)
@@ -48,7 +48,7 @@ export function registerReadNow(ctx: BaseCtx): void {
     return { ok: true }
   })
 
-  // Read now on a table: every connection filling it that can be read now
+  // Sync on a table: every connection filling it that can be read now
   app.post('/api/tables/:id/read', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const t = world.shape.table(id)

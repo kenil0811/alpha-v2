@@ -407,7 +407,7 @@ describe('the api over a world', () => {
     expect(view.modules.map((m: { name: string }) => m.name)).toEqual(['Bakery'])
     expect(view.modules[0]).toMatchObject({
       kit: null,
-      schedules: 0,
+      automations: 0,
       running: 0,
       needs: 0,
       tasks: 0,
@@ -562,7 +562,7 @@ describe('the api over a world', () => {
     await a.close()
   })
 
-  it('serves People, Tasks, Schedules and the rules as tables, each changed where the core allows it', async () => {
+  it('serves People, Tasks, Automations and the rules as tables, each changed where the core allows it', async () => {
     const me = world.owner('Kenil')
     const person = { actor: { kind: 'person' as const, id: me.id }, user: me.id }
     const connector = { kind: 'connector' as const, id: 'contacts' }
@@ -642,25 +642,25 @@ describe('the api over a world', () => {
     await a.close()
   })
 
-  it('pauses a schedule from its cell, and finds where People lives by module.yaml', async () => {
+  it('pauses an automation from its cell, and finds where People lives by module.yaml', async () => {
     const m = await install(world, join(import.meta.dirname, '..', 'modules', 'test-kit'), {
       actor: { kind: 'alpha' },
     })
     const a = app()
     const get = async (path: string) => (await a.inject({ url: path, headers: ok })).json()
-    const schedules = await get('/api/kept/schedules')
-    const counter = schedules.rows.find(
+    const automations = await get('/api/kept/automations')
+    const counter = automations.rows.find(
       (r: { values: { automation: string } }) => r.values.automation === 'Counter',
     )
     expect(counter.values.state).toBe('Paused')
     await a.inject({
       method: 'POST',
-      url: `/api/kept/schedules/rows/${counter.id}`,
+      url: `/api/kept/automations/rows/${counter.id}`,
       headers: ok,
       payload: { field: 'State', value: 'On' },
     })
     expect(
-      (await get('/api/kept/schedules')).rows.find((r: { id: string }) => r.id === counter.id)
+      (await get('/api/kept/automations')).rows.find((r: { id: string }) => r.id === counter.id)
         .values.state,
     ).toBe('On')
     // no module says it holds People until its module.yaml does
@@ -735,16 +735,16 @@ describe('the api over a world', () => {
     world.records.land(
       t.id,
       [{ key: 'HP101', values: { Name: 'Harbor firm', Stage: 'New' } }],
-      { connector: 'schedule:Reader' },
-      { actor: { kind: 'schedule', id: 'Reader' } },
+      { connector: 'automation:Reader' },
+      { actor: { kind: 'automation', id: 'Reader' } },
     )
     const [row] = world.records.list(t.id)
     world.line({
-      actor: { kind: 'schedule', id: 'Figures' },
+      actor: { kind: 'automation', id: 'Figures' },
       kind: 'told',
       words: 'Figures: 1 new deal fits your thesis.',
       data: {
-        schedule: 'Figures',
+        automation: 'Figures',
         about: {
           table: t.id,
           rows: [row?.id],
@@ -833,8 +833,8 @@ describe('the api over a world', () => {
       ],
       { actor: { kind: 'alpha' } },
     )
-    const src = { connector: 'schedule:Reader' }
-    const ctx = { actor: { kind: 'schedule' as const, id: 'Reader' } }
+    const src = { connector: 'automation:Reader' }
+    const ctx = { actor: { kind: 'automation' as const, id: 'Reader' } }
     world.records.land(
       t.id,
       [{ key: 'A1', values: { Name: 'A firm', SDE: { amount: 300000, currency: 'USD' } } }],

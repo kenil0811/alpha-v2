@@ -109,8 +109,8 @@ export function stepWords(tool: string, input: Input): string {
           : `Kept ${basename(s(input.path))} for ${s(input.agent)}`
       const [place, name] = s(input.path).split('/')
       const what =
-        place === 'schedules'
-          ? `the schedule ${(name ?? '').replace(/\.md$/, '')}`
+        place === 'automations'
+          ? `the automation ${(name ?? '').replace(/\.md$/, '')}`
           : place === 'skills'
             ? `the skill ${name ?? ''}`
             : place === 'pages'
@@ -160,7 +160,7 @@ export function stepWords(tool: string, input: Input): string {
     case 'memory':
       return input.action === 'search' ? 'Looked in its memory' : 'Noted something to remember'
     case 'run':
-      return `Ran ${s(input.schedule) || basename(s(input.script))} to try it`
+      return `Ran ${s(input.automation) || basename(s(input.script))} to try it`
     case 'connect':
       return `Connect ${s(input.connector)}`
     default:

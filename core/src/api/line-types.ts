@@ -9,11 +9,11 @@ export interface RuleView {
   said: string | null // the words it was asked in
   side: 'never' | 'ask' | 'may'
   kind: 'approved' | 'inferred'
-  where: string // everyone, or the places it names (a module, an agent, a schedule, a person's own)
+  where: string // everyone, or the places it names (a module, an agent, an automation, a person's own)
   module: string | null
   agent: string | null
   user: string | null // one person's own
-  schedule: string | null
+  automation: string | null
   madeBy: string
   madeAt: string
   uses: number
@@ -35,7 +35,7 @@ export interface WaitingRuleView {
   module: string | null
   agent: string | null
   user: string | null
-  schedule: string | null
+  automation: string | null
   replaces: string | null // the boundary it would be saved over, rewritten on its line
   askedAt: string
   yes: string

@@ -9,7 +9,7 @@ import type { World } from '../world/world.ts'
 const SEEN = (agent: string) => `agent_seen:${agent}`
 
 // The agent a card waits on the person from: the chat it shows in. A card no agent raised (a
-// schedule's, a match, a kit's signature) shows in the Chief of staff's, so it is the Chief's.
+// automation's, a match, a kit's signature) shows in the Chief of staff's, so it is the Chief's.
 export function cardAgent(c: Card): string {
   return c.agent ?? CHIEF
 }
@@ -25,7 +25,7 @@ export function forgetMarks(world: World, agent: string): void {
 }
 
 // The agents that failed since the person last opened their chat: the latest finished run of one
-// of the schedules that wake it ended Failed, or a task given to it stopped on a failure.
+// of the automations that wake it ended Failed, or a task given to it stopped on a failure.
 export function failedAgents(world: World, user: string): string[] {
   const ids = [CHIEF, ...world.agents.list().map((a) => a.id)]
   return ids.filter((id) => {
@@ -33,8 +33,8 @@ export function failedAgents(world: World, user: string): string[] {
     const seenAt = (seen && world.lineById(seen)?.at) || ''
     const ran = one(
       world.db,
-      `SELECT 1 AS x FROM schedules s
-         JOIN runs r ON r.id = (SELECT id FROM runs WHERE schedule_id = s.id AND state != 'running'
+      `SELECT 1 AS x FROM automations s
+         JOIN runs r ON r.id = (SELECT id FROM runs WHERE automation_id = s.id AND state != 'running'
                                 ORDER BY started_at DESC LIMIT 1)
        WHERE s.agent = ? AND r.state = 'failed' AND COALESCE(r.ended_at, r.started_at) > ?
        LIMIT 1`,

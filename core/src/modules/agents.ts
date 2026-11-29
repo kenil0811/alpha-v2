@@ -11,9 +11,9 @@ import { Refused } from '../world/kinds.ts'
 import type { WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { forgetMarks } from './agent-marks.ts'
+import { agentAutomations, syncAgentAutomations } from './automations.ts'
 import { commitAll, restoreFile } from './git.ts'
 import { passRoutines } from './routines.ts'
-import { agentSchedules, syncAgentSchedules } from './schedules.ts'
 import { isCode } from './scripts.ts'
 import {
   ALPHA,
@@ -219,7 +219,7 @@ export async function undoAgentChange(
   const done = await commitAll(dir, `Undid a change to ${path}`)
   if (!done) throw new Refused('That change is already undone.')
   if (path === INSTRUCTIONS) world.agents.touch(id)
-  if (path.startsWith('schedules/')) syncAgentSchedules(world, id, ctx.user ?? null)
+  if (path.startsWith('automations/')) syncAgentAutomations(world, id, ctx.user ?? null)
   const words = `Undid a change to ${agent.name}'s ${path === INSTRUCTIONS ? 'instructions' : path}.`
   world.line({
     actor: ctx.actor,
@@ -236,19 +236,19 @@ export function removeAgent(world: World, id: string, ctx: WriteCtx): void {
   if (id === CHIEF) throw new Refused('The Chief of staff is always here.')
   const agent = world.agents.get(id)
   if (!agent) throw new Refused('That agent is not there.')
-  // what a module's schedule woke it for goes to the Chief of staff, and so do the routines people
+  // what a module's automation woke it for goes to the Chief of staff, and so do the routines people
   // asked of an agent made here, still for them; a kit agent's routines are its kit's and go with it
   run(
     world.db,
-    'UPDATE schedules SET agent = ? WHERE agent = ? AND module_id IS NOT NULL',
+    'UPDATE automations SET agent = ? WHERE agent = ? AND module_id IS NOT NULL',
     CHIEF,
     id,
   )
   const passed = agent.source ? [] : passRoutines(world, agent)
-  for (const s of agentSchedules(world, id)) {
-    run(world.db, 'UPDATE runs SET schedule_id = NULL WHERE schedule_id = ?', s.id)
-    run(world.db, 'DELETE FROM schedules WHERE id = ?', s.id)
-    world.rules.removeScoped({ schedule: { id: s.id, name: s.name } }, { actor: ctx.actor })
+  for (const s of agentAutomations(world, id)) {
+    run(world.db, 'UPDATE runs SET automation_id = NULL WHERE automation_id = ?', s.id)
+    run(world.db, 'DELETE FROM automations WHERE id = ?', s.id)
+    world.rules.removeScoped({ automation: { id: s.id, name: s.name } }, { actor: ctx.actor })
   }
   // its own boundaries go with it; the journal keeps them
   world.rules.removeScoped({ agent: id }, { actor: ctx.actor })

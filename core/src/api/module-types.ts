@@ -4,7 +4,7 @@ import type { ModuleSummary } from './types.ts'
 
 export interface ModuleScript {
   name: string
-  runBy: string[] // the schedules that run it
+  runBy: string[] // the automations that run it
 }
 
 export interface ModuleSkill {
@@ -22,7 +22,7 @@ export interface ModuleRead {
 // A module inside another, as the parent's Overview lists it: where it comes from and what goes on in it now, the modules inside it counted too.
 export interface InsideModuleView extends ModuleSummary {
   kit: string | null
-  schedules: number // on
+  automations: number // on
   running: number
   needs: number // cards waiting on the person
   tasks: number // open

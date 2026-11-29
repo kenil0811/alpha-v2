@@ -1,17 +1,17 @@
 // An agent's routines, what people asked it to do on a clock for themselves: a line each on its
 // page with who asked, and each one's own page with what it does, when, and how its runs came out.
-// Made in chat with the agent, or here. Under them, the modules' schedules that hand it their work.
-import type { AgentDetail, AgentScheduleView } from '@alpha/core/api'
+// Made in chat with the agent, or here. Under them, the modules' automations that hand it their work.
+import type { AgentAutomationView, AgentDetail } from '@alpha/core/api'
 import { CalendarClock, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { api, Problem } from './api.ts'
+import { api, isGone, Problem } from './api.ts'
 import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
-import { Failed, useFailed } from './ui/failed.tsx'
+import { Failed, Gone, useFailed } from './ui/failed.tsx'
 import { Field, FOCUS, Select } from './ui/field.tsx'
 import { Frame } from './ui/frame.tsx'
 import { Info } from './ui/info.tsx'
@@ -41,14 +41,14 @@ const EVERY: [string, string][] = [
 
 const money = (usd: number | null) => (usd === null ? '' : ` ($${usd.toFixed(2)})`)
 
-function ScheduleForm({
+function AutomationForm({
   agent,
   was,
   onDone,
   onCancel,
 }: {
   agent: string
-  was?: AgentScheduleView
+  was?: AgentAutomationView
   onDone: () => void
   onCancel: () => void
 }) {
@@ -62,7 +62,7 @@ function ScheduleForm({
   useEffect(() => {
     if (fixed) return
     api
-      .post<{ next: string | null }>('/api/schedules/when', {
+      .post<{ next: string | null }>('/api/automations/when', {
         when: every === 'hour' ? { every } : { every, at },
       })
       .then(
@@ -79,8 +79,8 @@ function ScheduleForm({
         ...(fixed ? {} : { when: every === 'hour' ? { every } : { every, at } }),
       }
       return was
-        ? api.post(`/api/schedules/${was.id}/change`, body)
-        : api.post(`/api/agents/${agent}/schedules`, body)
+        ? api.post(`/api/automations/${was.id}/change`, body)
+        : api.post(`/api/agents/${agent}/automations`, body)
     })
   return (
     <Frame className="flex flex-col gap-2">
@@ -133,7 +133,7 @@ function ScheduleForm({
   )
 }
 
-function Controls({ s, onChange }: { s: AgentScheduleView; onChange: () => void }) {
+function Controls({ s, onChange }: { s: AgentAutomationView; onChange: () => void }) {
   const { busy, problem, act } = useAct(onChange)
   return (
     <>
@@ -143,7 +143,7 @@ function Controls({ s, onChange }: { s: AgentScheduleView; onChange: () => void 
         size="sm"
         variant="ghost"
         disabled={busy || s.running}
-        onClick={() => act(() => api.post(`/api/schedules/${s.id}/run`))}
+        onClick={() => act(() => api.post(`/api/automations/${s.id}/run`))}
       >
         Run now
       </Button>
@@ -152,14 +152,14 @@ function Controls({ s, onChange }: { s: AgentScheduleView; onChange: () => void 
         disabled={busy}
         label={s.name}
         onChange={(on) =>
-          act(() => api.post(`/api/schedules/${s.id}`, { state: on ? 'on' : 'paused' }))
+          act(() => api.post(`/api/automations/${s.id}`, { state: on ? 'on' : 'paused' }))
         }
       />
     </>
   )
 }
 
-function lineUnder(s: AgentScheduleView): string {
+function lineUnder(s: AgentAutomationView): string {
   const last = s.runs[0]
   return [
     s.for ? `For ${s.for}` : '',
@@ -171,18 +171,18 @@ function lineUnder(s: AgentScheduleView): string {
     .join(' · ')
 }
 
-export function AgentSchedules({
+export function AgentAutomations({
   agent,
-  routines: schedules,
+  routines: automations,
   wokenBy = [],
   onChange,
   from = null,
 }: {
   agent: string
-  routines: AgentScheduleView[]
+  routines: AgentAutomationView[]
   wokenBy?: AgentDetail['wokenBy']
   onChange: () => void
-  from?: string | null // a shipped agent's source: its schedules change only with it
+  from?: string | null // a shipped agent's source: its automations change only with it
 }) {
   const [adding, setAdding] = useState(false)
   return (
@@ -199,7 +199,7 @@ export function AgentSchedules({
         )}
       </div>
       {adding && (
-        <ScheduleForm
+        <AutomationForm
           agent={agent}
           onCancel={() => setAdding(false)}
           onDone={() => {
@@ -208,14 +208,14 @@ export function AgentSchedules({
           }}
         />
       )}
-      {schedules.length > 0 && (
+      {automations.length > 0 && (
         <List>
-          {schedules.map((s) => (
+          {automations.map((s) => (
             <Row
               key={s.id}
               lead={<CalendarClock className="size-4 text-ink-3" />}
               title={
-                <a href={`#/schedule/${s.id}`} className="hover:underline">
+                <a href={`#/automation/${s.id}`} className="hover:underline">
                   {s.name}
                 </a>
               }
@@ -243,7 +243,7 @@ export function AgentSchedules({
   )
 }
 
-export function AgentSchedulePage({
+export function AgentAutomationPage({
   id,
   version,
   onName,
@@ -252,16 +252,16 @@ export function AgentSchedulePage({
   version: number
   onName: (name: string) => void
 }) {
-  const [s, setS] = useState<AgentScheduleView | null | undefined>(undefined)
+  const [s, setS] = useState<AgentAutomationView | null | undefined>(undefined)
   // the core's refusal says it is not there; a core not answering is Failed, with Retry
   const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<AgentScheduleView>(`/api/schedules/${id}`).then(
-      ok((d: AgentScheduleView) => {
+    api.get<AgentAutomationView>(`/api/automations/${id}`).then(
+      ok((d: AgentAutomationView) => {
         setS(d)
         onName(d.name)
       }),
-      (e) => (e instanceof Problem ? setS(null) : fail(e)),
+      (e) => (isGone(e) ? setS(null) : fail(e)),
     )
   }, [id, onName, ok, fail])
   useEffect(() => {
@@ -272,7 +272,13 @@ export function AgentSchedulePage({
   const { busy, problem, act } = useAct()
   if (s === undefined)
     return failed ? <Failed className="p-6" words={failed} onRetry={load} /> : <Waiting />
-  if (s === null) return <p className="p-6 text-ink-2">This automation is not there any more.</p>
+  if (s === null)
+    return (
+      <Gone
+        what="This automation"
+        back={{ label: 'Automations', href: '#/settings/automations' }}
+      />
+    )
   return (
     <Record kind={`Automation of ${s.agent.name}`}>
       <h1 className="font-serif text-2xl text-ink">{s.name}</h1>
@@ -305,7 +311,7 @@ export function AgentSchedulePage({
         <Refusal words={problem} />
       </div>
       {changing && (
-        <ScheduleForm
+        <AutomationForm
           agent={s.agent.id}
           was={s}
           onCancel={() => setChanging(false)}
@@ -356,7 +362,7 @@ export function AgentSchedulePage({
           onYes={() => {
             setAsking(false)
             return act(async () => {
-              await api.post(`/api/schedules/${s.id}/remove`)
+              await api.post(`/api/automations/${s.id}/remove`)
               window.location.hash = `#/agent/${s.agent.id}`
             })
           }}

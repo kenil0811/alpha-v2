@@ -2,7 +2,7 @@ name: a-quiet-month-wakes-no-one
 title: A month after the owner goes through Set up Alpha, the Interviewer's check finds nothing new and wakes no one
 why: >
   Regular interviews (Kenil's 18 Nov calls 35 to 37, kept by the 22 Nov redesign, call 21): a
-  check on the Interviewer's schedule, monthly from the person's first time through What I
+  check on the Interviewer's automation, monthly from the person's first time through What I
   learned, only looks. It wakes the Interviewer only when it finds something, as a Home row whose short
   interview opens the story; a month with nothing new costs nothing, leaves no row and no task. A
   made-up bookkeeper who goes through the story at once, letting Alpha read nothing.
@@ -18,7 +18,7 @@ steps:
   - story: { chapter: done }
     checks:
       - story: { done: true, row: null }
-      - schedule: { agent: Interviewer, count: 1, check: true }
+      - automation: { agent: Interviewer, count: 1, check: true }
       - errors: 0
   - due: { days: 31 }
     checks:

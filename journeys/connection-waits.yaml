@@ -3,7 +3,7 @@ title: A connection waits for the customer, is not retried, and connects once th
 why: >
   Step 2, part 4 (Kenil's ok, 30 Oct): a setup step only the client can do (their IT approving
   Alpha for the tenant) is a state of its own, Waiting for the customer, with what they must do
-  in words; Alpha stops retrying it on its schedule; Try again checks once more and connects when
+  in words; Alpha stops retrying it on its automation; Try again checks once more and connects when
   the step is done. Each connection names who set it up.
 steps:
   - connector: { from: journeys/fixtures/connectors/tenant, account: '{tmp}' }

@@ -23,6 +23,7 @@ import type { BaseCtx, Ctx } from './ctx.ts'
 import { liveSignIn } from './live.ts'
 import { registerActivity } from './routes/activity.ts'
 import { registerAgents } from './routes/agents.ts'
+import { registerAutomations } from './routes/automations.ts'
 import { registerCards } from './routes/cards.ts'
 import { APP_FILE, PAIR, registerComputers, UPDATE } from './routes/computers.ts'
 import { registerConnect } from './routes/connect.ts'
@@ -37,7 +38,6 @@ import { registerReadReport } from './routes/read-report.ts'
 import { registerReadNow } from './routes/readnow.ts'
 import { registerRows } from './routes/rows.ts'
 import { registerRules } from './routes/rules.ts'
-import { registerSchedules } from './routes/schedules.ts'
 import { cookieIn, cookieOf, registerSession, SESSION_PATHS } from './routes/session.ts'
 import { registerSettings } from './routes/settings.ts'
 import { BACK, registerSignIn } from './routes/signin.ts'
@@ -241,7 +241,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerReadReport(ctx)
   registerSignIn(ctx)
   registerAgents(ctx)
-  registerSchedules(ctx)
+  registerAutomations(ctx)
   registerKits(ctx)
   registerModules(ctx)
   registerSettings(ctx)
@@ -304,7 +304,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof z.ZodError)
       return reply.code(400).send({ problem: 'That request is not right.' })
-    if (err instanceof Refused) return reply.code(409).send({ problem: err.message })
+    if (err instanceof Refused)
+      return reply.code(409).send({ problem: err.message, ...(err.code ? { code: err.code } : {}) })
     reply.code(500).send({ problem: 'Something went wrong in the core.' })
   })
 

@@ -5,8 +5,8 @@ import { config } from '../config.ts'
 import { actingView } from '../engine/acting.ts'
 import { startOf } from '../engine/task-runs.ts'
 import { cardAgent } from '../modules/agent-marks.ts'
+import { type Automation, automations, readAutomation } from '../modules/automations.ts'
 import { unmetNeeds } from '../modules/runs/index.ts'
-import { readSchedule, type Schedule } from '../modules/schedules.ts'
 import { fromView } from '../modules/shipped.ts'
 import { pagesFor } from '../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
@@ -64,11 +64,11 @@ export function makeViews(ctx: BaseCtx) {
     match: c.kind === 'match' ? world.people.matchView(c.id) : null,
     review: engine.hands?.runner?.reviews.view(c) ?? null,
     acting: actingView(world, c),
-    // what a schedule's run raised: Home shows it under Schedules
-    schedule: c.run
+    // what an automation's run raised: Home shows it under Automations
+    automation: c.run
       ? (one<{ id: string; name: string }>(
           world.db,
-          'SELECT s.id, s.name FROM runs r JOIN schedules s ON s.id = r.schedule_id WHERE r.id = ?',
+          'SELECT s.id, s.name FROM runs r JOIN automations s ON s.id = r.automation_id WHERE r.id = ?',
           c.run,
         ) ?? null)
       : null,
@@ -179,15 +179,17 @@ export function makeViews(ctx: BaseCtx) {
     return {
       ...lineOf(t),
       agent,
-      schedule: t.schedule ? { id: t.schedule, name: t.title } : null,
+      automation: t.automation ? { id: t.automation, name: t.title } : null,
       startsAt: t.startsAt,
       beginsAt: begins === null ? null : new Date(begins).toISOString(),
       notes: t.notes,
       remindedAt: t.remindedAt,
       madeBy: t.madeBy.startsWith('person')
         ? 'You'
-        : t.madeBy.startsWith('schedule:')
-          ? t.madeBy.slice(6)
+        : t.madeBy.startsWith('automation:')
+          ? // the automation's name, never its id (it was cut three letters short: "ule:…")
+            (automations(world).find((a) => a.id === t.madeBy.slice('automation:'.length))?.name ??
+            'An automation')
           : 'Alpha',
       placedBy: t.placedBy,
       placedWhy: t.placedWhy,
@@ -243,12 +245,12 @@ export function makeViews(ctx: BaseCtx) {
 
   // The modules the window shows: each with a page or a table in sight, and the modules they sit
   // inside (a module only of a connection's hidden tables stays out).
-  // What a schedule needs that is not there, in words, from its file.
-  const needsOf = (m: Module, a: Schedule): string | null => {
+  // What an automation needs that is not there, in words, from its file.
+  const needsOf = (m: Module, a: Automation): string | null => {
     const path = join(m.dir, a.file)
     if (!existsSync(path)) return null
     try {
-      const missing = unmetNeeds(world, readSchedule(path))
+      const missing = unmetNeeds(world, readAutomation(path))
       return missing.length ? `needs ${missing.join(' and ')}` : null
     } catch {
       return null
@@ -291,7 +293,7 @@ export function makeViews(ctx: BaseCtx) {
   const byWords = (madeBy: string): string => {
     const [kind, id] = madeBy.split(/:(.*)/s)
     if (kind === 'person') return id === user.id ? 'You' : (world.user(id ?? '')?.name ?? 'Someone')
-    if (kind === 'schedule' || kind === 'connector') return id ?? kind
+    if (kind === 'automation' || kind === 'connector') return id ?? kind
     if (kind === 'system') return 'Its kit'
     return 'Alpha'
   }
@@ -384,8 +386,8 @@ export function makeViews(ctx: BaseCtx) {
             },
           }
         }
-        const by = p.source.connector?.startsWith('schedule:')
-          ? `, read by ${p.source.connector.slice('schedule:'.length)}`
+        const by = p.source.connector?.startsWith('automation:')
+          ? `, read by ${p.source.connector.slice('automation:'.length)}`
           : ''
         if (p.source.url)
           return {

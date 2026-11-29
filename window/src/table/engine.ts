@@ -15,6 +15,8 @@ export const BLANK: ViewConfig = {
   until: null,
   measure: null,
   hidden: [],
+  rows: [],
+  away: [],
   order: [],
   widths: {},
   frozen: 1,
@@ -22,6 +24,13 @@ export const BLANK: ViewConfig = {
   overflow: [],
   totals: {},
   colours: { tint: null, when: [] },
+}
+
+// The rows a list keeps: exactly its rows when it names them, less those taken out of it.
+export function keptRows(rows: RowView[], config: ViewConfig): RowView[] {
+  const only = config.rows.length ? new Set(config.rows) : null
+  const away = new Set(config.away)
+  return rows.filter((r) => (!only || only.has(r.id)) && !away.has(r.id))
 }
 
 // A saved view's config may predate a part; fill what is missing.
@@ -481,4 +490,21 @@ export function widthOf(field: FieldView, config: ViewConfig, first: boolean): n
               : 190
   // room for the name, a sort arrow and the menu button
   return Math.max(byKind, Math.round(field.name.length * 7.2) + 64)
+}
+
+// The rows a view shows, in its order: the rows it keeps, searched, filtered, sorted.
+export function viewRows(
+  base: RowView[],
+  fields: FieldView[],
+  config: ViewConfig,
+  names: Record<string, string>,
+): RowView[] {
+  const kept = keptRows(base, config)
+  const found = applyFilters(
+    applySearch(kept, fields, config.search, names),
+    fields,
+    config.filters,
+    names,
+  )
+  return sortRows(found, fields, config.sorts, names)
 }

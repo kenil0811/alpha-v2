@@ -1,15 +1,19 @@
-// The schedule tools: an agent's standing work, on a clock or when something changes, and the way
+// The automation tools: an agent's standing work, on a clock or when something changes, and the way
 // a scheduled run says it has nothing to tell.
 import { Trigger } from '@alpha/kit-sdk'
 import { z } from 'zod'
-import { changeSchedule, makeSchedule, removeSchedule } from '../../modules/agent-schedules.ts'
 import {
-  agentSchedules,
+  changeAutomation,
+  makeAutomation,
+  removeAutomation,
+} from '../../modules/agent-automations.ts'
+import {
+  type Automation,
+  agentAutomations,
   nextRun,
-  type Schedule,
-  setScheduleState,
+  setAutomationState,
   whenWords,
-} from '../../modules/schedules.ts'
+} from '../../modules/automations.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
 import { taskOfTurn } from '../../world/tasks/index.ts'
@@ -17,7 +21,7 @@ import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guard, guardAsync, ok, tool } from './common.ts'
 
-export function scheduleTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
+export function automationTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
   const agentOf = (name?: string): string => {
     if (!name?.trim()) return here.current.agent ?? CHIEF
     if (/^chief( of staff)?$/i.test(name.trim())) return CHIEF
@@ -27,9 +31,9 @@ export function scheduleTools({ world, here, hands, ctx }: Tooling): ToolEntry[]
   }
   const scheduledRun = () => {
     const task = taskOfTurn(here.current.turn)
-    return task && world.tasks.get(task)?.schedule ? task : null
+    return task && world.tasks.get(task)?.automation ? task : null
   }
-  const shown = (s: Schedule) => ({
+  const shown = (s: Automation) => ({
     name: s.name,
     state: s.state,
     when: whenWords(s.trigger),
@@ -39,10 +43,10 @@ export function scheduleTools({ world, here, hands, ctx }: Tooling): ToolEntry[]
   })
   return [
     tool(
-      'schedule',
+      'automation',
       [
-        'Standing work for an agent: it runs by itself on a clock or when something changes. A task is one piece of work someone will want to see on the board, even if it repeats; a schedule is for watching and routines.',
-        'Actions: make (name, when, what, and check when the job is watching something), change (name, then what changes), pause, resume, remove, list. It is your own unless you name another agent. A schedule that belongs to a module is a file instead: write schedules/<name>.md with keep.',
+        'Standing work for an agent: it runs by itself on a clock or when something changes. A task is one piece of work someone will want to see on the board, even if it repeats; an automation is for watching and routines.',
+        'Actions: make (name, when, what, and check when the job is watching something), change (name, then what changes), pause, resume, remove, list. It is your own unless you name another agent. An automation that belongs to a module is a file instead: write automations/<name>.md with keep.',
         "when: { every: 'hour' | 'day' | 'weekday' | 'week' | 'month' | 'monday' ... 'sunday', at: '08:00' }, { cron: '*/15 * * * *' }, { changes: 'A table' } or { filed: true }, in the person's own time.",
         'what: what to do at each run, written for yourself with no memory of this conversation.',
         "check: plain JavaScript that looks first, so you wake only when there is something to do. It costs nothing to run: `export default async function (alpha) { ...; return { wake: false } }`, or `return { wake: true, found: ... }` with what you will need. alpha.input.lastRun is when it last ran. It can read (alpha.rows.list, alpha.documents.list, alpha.people.list, alpha.journal.list, alpha.browser.open, alpha.browser.extract) and keep files in its own folder to remember what it saw, and it cannot write, draft, send or use the model. A new site waits on the person's yes. It is tried once when you make it, and you see what it returned. A job with no check wakes you every time, which suits a daily briefing and not a frequent watch.",
@@ -59,21 +63,21 @@ export function scheduleTools({ world, here, hands, ctx }: Tooling): ToolEntry[]
       async (a) =>
         guardAsync(async () => {
           const runner = hands?.runner
-          if (!runner) throw new Refused('Schedules are not set up here.')
+          if (!runner) throw new Refused('Automations are not set up here.')
           if (a.action === 'list') {
-            const list = agentSchedules(world, agentOf(a.agent))
-            return ok(list.length ? list.map(shown) : 'No schedules yet.')
+            const list = agentAutomations(world, agentOf(a.agent))
+            return ok(list.length ? list.map(shown) : 'No automations yet.')
           }
           if (scheduledRun())
             throw new Refused(
-              'A scheduled run cannot make or change schedules. Say in your report what you would change.',
+              'A scheduled run cannot make or change automations. Say in your report what you would change.',
             )
           const agent = agentOf(a.agent)
           if (here.current.agent && agent !== here.current.agent)
-            throw new Refused('Only the Chief of staff keeps schedules for another agent.')
+            throw new Refused('Only the Chief of staff keeps automations for another agent.')
           if (a.action === 'make')
             return ok(
-              await makeSchedule(
+              await makeAutomation(
                 world,
                 runner,
                 agent,
@@ -81,12 +85,12 @@ export function scheduleTools({ world, here, hands, ctx }: Tooling): ToolEntry[]
                 ctx(),
               ),
             )
-          const s = agentSchedules(world, agent).find(
+          const s = agentAutomations(world, agent).find(
             (x) => x.name.toLowerCase() === a.name?.trim().toLowerCase(),
           )
-          if (!s) throw new Refused(`There is no schedule called ${a.name}.`)
+          if (!s) throw new Refused(`There is no automation called ${a.name}.`)
           if (a.action === 'pause' || a.action === 'resume') {
-            setScheduleState(
+            setAutomationState(
               world,
               s.id,
               a.action === 'pause' ? 'paused' : 'on',
@@ -95,11 +99,11 @@ export function scheduleTools({ world, here, hands, ctx }: Tooling): ToolEntry[]
             return ok(`${s.name} is ${a.action === 'pause' ? 'paused' : 'on'}.`)
           }
           if (a.action === 'remove') {
-            await removeSchedule(world, s, ctx())
+            await removeAutomation(world, s, ctx())
             return ok(`${s.name} is removed.`)
           }
           return ok(
-            await changeSchedule(
+            await changeAutomation(
               world,
               runner,
               s,

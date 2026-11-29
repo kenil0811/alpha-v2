@@ -51,7 +51,18 @@ export const socketProtocols = (): string[] => {
   return t ? ['alpha', `alpha-token.${t}`] : ['alpha']
 }
 
-export class Problem extends Error {}
+// A refusal in the core's words, and its code when it gave one: what the window acts on (a way back
+// from a thing that is gone, System Settings after a no), never the words (rules R8).
+export class Problem extends Error {
+  readonly code: string | undefined
+  constructor(words: string, code?: string) {
+    super(words)
+    this.code = code
+  }
+}
+
+// The core said the thing is not there (its page gives a way back), not that it failed to answer.
+export const isGone = (err: unknown) => err instanceof Problem && err.code === 'gone'
 
 // The window's words for a core that gave none: it is on this Mac, so "not answering" is the
 // whole story.
@@ -108,10 +119,10 @@ async function send<T>(
     },
     ...(body !== undefined ? { body: body instanceof Blob ? body : JSON.stringify(body) } : {}),
   })
-  const data = (await res.json().catch(() => ({}))) as T & { problem?: string }
+  const data = (await res.json().catch(() => ({}))) as T & { problem?: string; code?: string }
   // a session that ran out: the sign-in page again
   if (res.status === 401) window.dispatchEvent(new Event('alpha:signed-out'))
-  if (!res.ok) throw new Problem(data.problem ?? NOT_ANSWERING)
+  if (!res.ok) throw new Problem(data.problem ?? NOT_ANSWERING, data.code)
   return data
 }
 

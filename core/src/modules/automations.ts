@@ -1,12 +1,12 @@
-// Schedules: a schedule is a file `schedules/<name>.md` in its module, with front matter
-// (its trigger, what it runs, what it may touch) and its brief. The world keeps each schedule's state
+// Automations: an automation is a file `automations/<name>.md` in its module, with front matter
+// (its trigger, what it runs, what it may touch) and its brief. The world keeps each automation's state
 // (on or paused) and its trigger as read; the file stays the truth.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  AutomationFront,
+  type AutomationFrontMatter,
   type Runs,
-  ScheduleFront,
-  type ScheduleFrontMatter,
   type Trigger,
   triggersOf,
   WEEK_DAYS,
@@ -37,6 +37,7 @@ function oneWhen(t: Trigger): string {
   }
   if ('cron' in t) return cronWords(t.cron)
   if ('filed' in t) return 'when a document is filed'
+  if ('row' in t) return `when someone presses ${t.button} on a row of ${t.row}`
   const tables = Array.isArray(t.changes) ? t.changes : [t.changes]
   return `when ${tables.join(' or ')} change${tables.length === 1 ? 's' : ''}`
 }
@@ -83,7 +84,7 @@ export function latestAt(t: Every, nowMs: number): Date {
   return at
 }
 
-// When a schedule on the clock came due, so a run that starts late can be told so.
+// When an automation on the clock came due, so a run that starts late can be told so.
 export function cameDue(
   t: Trigger | Trigger[] | null,
   lastRunAt: string | null,
@@ -132,7 +133,7 @@ function nextRunOf(t: Trigger, lastRunAt: string | null, nowMs: number): Date | 
   return null
 }
 
-export interface Schedule {
+export interface Automation {
   id: string
   module: string | null // none: it sits in an agent's own folder
   agent: string | null // who it wakes; none: a module's script alone
@@ -147,7 +148,7 @@ export interface Schedule {
   lastRunAt: string | null
 }
 
-export interface ScheduleFile {
+export interface AutomationFile {
   name: string
   description: string | null
   trigger: Trigger | Trigger[] | null
@@ -156,21 +157,21 @@ export interface ScheduleFile {
   touches: string[] | null // null: it names none, so its module's own tables
   effects: string[] | null // null: the file says nothing, an older one
   needs: { connectors: string[]; tables: string[] }
-  input: ScheduleFrontMatter['input'] | null
+  input: AutomationFrontMatter['input'] | null
   budget: { minutes: number; runs: number }
   brief: string
 }
 
-export function readSchedule(file: string): ScheduleFile {
-  return parseSchedule(readFileSync(file, 'utf8'), file)
+export function readAutomation(file: string): AutomationFile {
+  return parseAutomation(readFileSync(file, 'utf8'), file)
 }
 
-export function parseSchedule(text: string, file: string): ScheduleFile {
+export function parseAutomation(text: string, file: string): AutomationFile {
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
   if (!m) throw new Refused(`${file} has no front matter.`)
-  const front = ScheduleFront.safeParse(parse(m[1] as string))
+  const front = AutomationFront.safeParse(parse(m[1] as string))
   if (!front.success)
-    throw new Refused(`The schedule ${file} is not right: ${z.prettifyError(front.error)}`)
+    throw new Refused(`The automation ${file} is not right: ${z.prettifyError(front.error)}`)
   const name = front.data.name ?? (file.split('/').pop() as string).replace(/\.md$/, '')
   return {
     name,
@@ -187,16 +188,16 @@ export function parseSchedule(text: string, file: string): ScheduleFile {
   }
 }
 
-// The module's schedules as its files say: new ones start in `state`, known ones keep theirs, and
-// one whose file is gone goes. A schedule is known by its file first, then its name, so a rename
+// The module's automations as its files say: new ones start in `state`, known ones keep theirs, and
+// one whose file is gone goes. An automation is known by its file first, then its name, so a rename
 // in the file keeps it whole: its state, last run and history. Returns how many there are.
-export function syncSchedules(world: World, module: Module, state: 'on' | 'paused'): number {
+export function syncAutomations(world: World, module: Module, state: 'on' | 'paused'): number {
   return syncFiles(world, { module, agent: null, by: null }, module.dir, state)
 }
 
-// An agent's own schedules, from its folder. A new one waits for its first time to come round.
-// An agent's schedule files: one new starts on, unless it came with a client's kit (paused)
-export function syncAgentSchedules(
+// An agent's own automations, from its folder. A new one waits for its first time to come round.
+// An agent's automation files: one new starts on, unless it came with a client's kit (paused)
+export function syncAgentAutomations(
   world: World,
   agent: string,
   by: string | null,
@@ -210,32 +211,32 @@ type Home =
   | { module: null; agent: string; by: string | null }
 
 function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused'): number {
-  const dir = join(root, 'schedules')
+  const dir = join(root, 'automations')
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')) : []
-  const kept = new Set<string>() // the ids of the schedules still there
+  const kept = new Set<string>() // the ids of the automations still there
   const of = home.module ? 'module_id = ?' : 'module_id IS NULL AND agent = ?'
   const key = home.module ? home.module.id : home.agent
   const module = home.module?.id ?? null
   for (const f of files) {
-    const a = readSchedule(join(dir, f))
+    const a = readAutomation(join(dir, f))
     type Known = { id: string; name: string; agent: string | null }
     const byFile = all<Known>(
       world.db,
-      `SELECT id, name, agent FROM schedules WHERE ${of} AND file = ?`,
+      `SELECT id, name, agent FROM automations WHERE ${of} AND file = ?`,
       key,
-      `schedules/${f}`,
+      `automations/${f}`,
     )[0]
     const known =
       (byFile && !kept.has(byFile.id) ? byFile : undefined) ??
       all<Known>(
         world.db,
-        `SELECT id, name, agent FROM schedules WHERE ${of} AND name = ?`,
+        `SELECT id, name, agent FROM automations WHERE ${of} AND name = ?`,
         key,
         a.name,
       ).find((x) => !kept.has(x.id))
-    // which agent a module's schedule wakes: the person's choice on Setup once made, else the one
-    // its kit names by key (that agent comes after the kit's schedules: until then none, and the
-    // install syncs again), else the Chief of staff. An agent's own schedule wakes that agent.
+    // which agent a module's automation wakes: the person's choice on Setup once made, else the one
+    // its kit names by key (that agent comes after the kit's automations: until then none, and the
+    // install syncs again), else the Chief of staff. An agent's own automation wakes that agent.
     const wakes = (was: string | null): string | null => {
       if (!home.module) return home.agent
       if (!a.wakes) return null
@@ -248,9 +249,9 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
       kept.add(known.id)
       run(
         world.db,
-        'UPDATE schedules SET name = ?, file = ?, trigger = ?, runs = ?, description = ?, agent = ? WHERE id = ?',
+        'UPDATE automations SET name = ?, file = ?, trigger = ?, runs = ?, description = ?, agent = ? WHERE id = ?',
         a.name,
-        `schedules/${f}`,
+        `automations/${f}`,
         json(a.trigger),
         a.runs ? json(a.runs) : null,
         a.description,
@@ -262,7 +263,7 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
           actor: { kind: 'system' },
           kind: 'shaped',
           words: `${known.name} is now called ${a.name}.`,
-          data: { schedule: known.id, from: known.name, to: a.name },
+          data: { automation: known.id, from: known.name, to: a.name },
           module,
         })
     } else {
@@ -270,13 +271,13 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
       kept.add(id)
       run(
         world.db,
-        'INSERT INTO schedules (id, module_id, agent, made_by, name, file, state, trigger, runs, description, last_run_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO automations (id, module_id, agent, made_by, name, file, state, trigger, runs, description, last_run_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         module,
         wakes(null),
         home.by,
         a.name,
-        `schedules/${f}`,
+        `automations/${f}`,
         state,
         json(a.trigger),
         a.runs ? json(a.runs) : null,
@@ -287,20 +288,20 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
   }
   for (const a of all<{ id: string; name: string }>(
     world.db,
-    `SELECT id, name FROM schedules WHERE ${of}`,
+    `SELECT id, name FROM automations WHERE ${of}`,
     key,
   ))
     if (!kept.has(a.id)) {
       // its runs stay in the history, no longer tied to it
-      run(world.db, 'UPDATE runs SET schedule_id = NULL WHERE schedule_id = ?', a.id)
-      run(world.db, 'DELETE FROM schedules WHERE id = ?', a.id)
+      run(world.db, 'UPDATE runs SET automation_id = NULL WHERE automation_id = ?', a.id)
+      run(world.db, 'DELETE FROM automations WHERE id = ?', a.id)
       // its rules go with it; the journal keeps them
-      world.rules.removeScoped({ schedule: a }, { actor: { kind: 'system' } })
+      world.rules.removeScoped({ automation: a }, { actor: { kind: 'system' } })
     }
   return kept.size
 }
 
-interface ScheduleRow {
+interface AutomationRow {
   id: string
   module_id: string | null
   agent: string | null
@@ -315,10 +316,10 @@ interface ScheduleRow {
   last_run_at: string | null
 }
 
-export function schedules(world: World, moduleId?: string): Schedule[] {
-  return all<ScheduleRow>(
+export function automations(world: World, moduleId?: string): Automation[] {
+  return all<AutomationRow>(
     world.db,
-    `SELECT * FROM schedules ${moduleId ? 'WHERE module_id = ?' : ''} ORDER BY name`,
+    `SELECT * FROM automations ${moduleId ? 'WHERE module_id = ?' : ''} ORDER BY name`,
     ...(moduleId ? [moduleId] : []),
   ).map((r) => ({
     id: r.id,
@@ -336,11 +337,11 @@ export function schedules(world: World, moduleId?: string): Schedule[] {
   }))
 }
 
-// The schedules a person sees and the scheduler starts: none that came with a plugin switched off
+// The automations a person sees and the scheduler starts: none that came with a plugin switched off
 // here, nor any waking an agent it brought (rules P1).
-export function shownSchedules(world: World, moduleId?: string): Schedule[] {
+export function shownAutomations(world: World, moduleId?: string): Automation[] {
   const off = world.offModules()
-  const all = schedules(world, moduleId)
+  const all = automations(world, moduleId)
   if (!off.size) return all
   const hidden = new Set(
     world.agents
@@ -354,43 +355,60 @@ export function shownSchedules(world: World, moduleId?: string): Schedule[] {
 export const agentName = (world: World, agent: string): string =>
   agent === CHIEF ? CHIEF_CARD.name : (world.agents.get(agent)?.name ?? 'An agent')
 
-// One agent's own schedules.
-export const agentSchedules = (world: World, agent: string): Schedule[] =>
-  schedules(world).filter((a) => a.module === null && a.agent === agent)
+// One agent's own automations.
+export const agentAutomations = (world: World, agent: string): Automation[] =>
+  automations(world).filter((a) => a.module === null && a.agent === agent)
 
-// Which agent a module's schedule wakes: the person's choice, on the module's Setup.
-export function setScheduleAgent(world: World, id: string, agent: string, user: string): void {
-  const a = schedules(world).find((x) => x.id === id)
-  if (!a?.module || !a.agent) throw new Refused('That schedule does not wake an agent.')
+// Which agent a module's automation wakes: the person's choice, on the module's Setup.
+export function setAutomationAgent(world: World, id: string, agent: string, user: string): void {
+  const a = automations(world).find((x) => x.id === id)
+  if (!a?.module || !a.agent) throw new Refused('That automation does not wake an agent.')
   if (agent !== CHIEF && !world.agents.get(agent)) throw new Refused('That agent is not there.')
   if (a.agent === agent) return
-  run(world.db, 'UPDATE schedules SET agent = ? WHERE id = ?', agent, id)
+  run(world.db, 'UPDATE automations SET agent = ? WHERE id = ?', agent, id)
   world.line({
     actor: { kind: 'person', id: user },
-    kind: 'schedule',
+    kind: 'automation',
     words: `${a.name} now wakes ${agentName(world, agent)}.`,
-    data: { schedule: id, agent },
+    data: { automation: id, agent },
     user,
     module: a.module,
   })
 }
 
-export function setScheduleState(
+export function setAutomationState(
   world: World,
   id: string,
   state: 'on' | 'paused',
   user: string,
 ): void {
-  const a = schedules(world).find((x) => x.id === id)
-  if (!a) throw new Refused('That schedule is not there.')
+  const a = automations(world).find((x) => x.id === id)
+  if (!a) throw new Refused('That automation is not there.')
   if (a.state === state) return
-  run(world.db, 'UPDATE schedules SET state = ? WHERE id = ?', state, id)
+  run(world.db, 'UPDATE automations SET state = ? WHERE id = ?', state, id)
   world.line({
     actor: { kind: 'person', id: user },
-    kind: 'schedule',
+    kind: 'automation',
     words: state === 'on' ? `Turned on ${a.name}.` : `Paused ${a.name}.`,
-    data: { schedule: id, state },
+    data: { automation: id, state },
     user,
     module: a.module,
   })
+}
+
+// The buttons its module's automations, switched on, put on each of a table's rows (a row
+// trigger naming the table, by its name or its slug).
+export function rowButtons(
+  world: World,
+  t: { id: string; name: string; slug: string; module: { id: string } },
+): { automation: string; label: string }[] {
+  return automations(world, t.module.id)
+    .filter((a) => a.state === 'on')
+    .flatMap((a) =>
+      triggersOf(a.trigger).flatMap((x) =>
+        'row' in x && [t.name, t.slug].some((n) => n.toLowerCase() === x.row.toLowerCase())
+          ? [{ automation: a.id, label: x.button }]
+          : [],
+      ),
+    )
 }

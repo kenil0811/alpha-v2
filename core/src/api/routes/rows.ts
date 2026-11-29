@@ -63,7 +63,7 @@ export function registerRows(ctx: Ctx): void {
   app.get('/api/rows/:row', async (req): Promise<RowPageView> => {
     const { row } = z.object({ row: z.string() }).parse(req.params)
     const got = world.records.get(row)
-    if (!got) throw new Refused('That row is not there.')
+    if (!got) throw new Refused('That row is not there.', 'gone')
     const t = got.table
     const r = got.record
     const related = t.fields
@@ -92,7 +92,7 @@ export function registerRows(ctx: Ctx): void {
   app.get('/api/rows/:row/around', async (req): Promise<RowAround> => {
     const { row } = z.object({ row: z.string() }).parse(req.params)
     const t = world.records.tableOf(row)
-    if (!t) throw new Refused('That row is not there.')
+    if (!t) throw new Refused('That row is not there.', 'gone')
     const parts = world.shape.partsOf(t.id).map((p) => {
       const rel = p.table.fields.find((f) => f.id === p.field)
       const ids = rel ? world.records.idsWhere(p.table.id, rel.name, [row]) : []

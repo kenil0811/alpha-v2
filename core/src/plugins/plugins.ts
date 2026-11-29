@@ -26,10 +26,10 @@ import type { ConnectorService } from '../connectors/service.ts'
 import type { Engine } from '../engine/engine.ts'
 import type { ToolEntry } from '../engine/registry.ts'
 import { guardAsync, type Here, ok } from '../engine/tools/common.ts'
+import { shownAutomations } from '../modules/automations.ts'
 import { keepKit } from '../modules/defaults.ts'
 import { readKit } from '../modules/kits/index.ts'
 import { Reviews } from '../modules/reviews.ts'
-import { shownSchedules } from '../modules/schedules.ts'
 import { run } from '../world/db.ts'
 import { keepLine } from '../world/how-to-work.ts'
 import { type ProvenanceInput, Refused } from '../world/kinds.ts'
@@ -188,7 +188,7 @@ export class Plugins {
         const folder = join(l.dir, l.plugin.kit)
         const out = await keepKit(this.deps.world, folder, ctx, { managed: true })
         if (out) said.push(out)
-        // whose kit it is, so its agents and schedules hide while the plugin is off (rules P1)
+        // whose kit it is, so its agents and automations hide while the plugin is off (rules P1)
         const m = this.deps.world.shape.ownModule(readKit(folder).manifest.name)
         if (m)
           run(
@@ -318,7 +318,7 @@ export class Plugins {
             .some((k) => k.connector === c.manifest.name && k.state === 'connected'),
         })),
         agents: world.agents.list().map((a) => ({ name: a.name, title: a.title })),
-        schedules: shownSchedules(world).map((s) => ({
+        automations: shownAutomations(world).map((s) => ({
           name: s.name,
           module: s.module ? (world.shape.module(s.module)?.name ?? null) : null,
           on: s.state === 'on',

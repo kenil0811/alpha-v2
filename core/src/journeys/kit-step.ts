@@ -1,14 +1,15 @@
 // A journey's kit step: a kit installed from a folder (signed with the journey's own key where it
-// says so) or a newer version of one already there, its schedules on as the step says.
+// says so) or a newer version of one already there, its automations on as the step says.
+
+import { automations, setAutomationState } from '../modules/automations.ts'
 import { install, readKit, update } from '../modules/kits/index.ts'
-import { schedules, setScheduleState } from '../modules/schedules.ts'
 import type { Module } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { installSigned } from './signed.ts'
 
 export interface KitStep {
   from: string
-  schedules: 'on' | 'paused' | string[]
+  automations: 'on' | 'paused' | string[]
   signed?: boolean | undefined
   update?: boolean | undefined
 }
@@ -29,13 +30,13 @@ export async function kitStep(
     : step.signed
       ? await installSigned(world, from, home, person)
       : await install(world, from, person)
-  const on = step.schedules
-  for (const a of schedules(world, m.id))
-    setScheduleState(
+  const on = step.automations
+  for (const a of automations(world, m.id))
+    setAutomationState(
       world,
       a.id,
       Array.isArray(on) ? (on.includes(a.name) ? 'on' : 'paused') : on,
       user,
     )
-  return `${step.update ? 'Updated to' : 'Installed'} the kit ${step.from}, ${Array.isArray(on) ? `${on.join(', ')} on` : `its schedules ${on}`}`
+  return `${step.update ? 'Updated to' : 'Installed'} the kit ${step.from}, ${Array.isArray(on) ? `${on.join(', ')} on` : `its automations ${on}`}`
 }

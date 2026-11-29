@@ -14,7 +14,7 @@ const SPLITS: [UsageSplit, string][] = [
   ['day', 'Day'],
   ['module', 'Module'],
   ['agent', 'Agent'],
-  ['schedule', 'Automation'],
+  ['automation', 'Automation'],
   ['use', 'Use'],
   ['person', 'Person'],
 ]

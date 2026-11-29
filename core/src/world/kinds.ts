@@ -53,7 +53,17 @@ export interface ProvenanceInput {
   basis?: string
 }
 
-export class Refused extends Error {}
+// A refusal in the person's words. Its code, when it has one, is what the window acts on (a way
+// back from a thing that is gone, System Settings after a no), never the words (rules R8).
+export type RefusedCode = 'gone' | 'system_settings' | 'sign_in' | 'blocked' | 'busy' | 'waiting'
+
+export class Refused extends Error {
+  readonly code: RefusedCode | undefined
+  constructor(words: string, code?: RefusedCode) {
+    super(words)
+    this.code = code
+  }
+}
 
 // The person's own words, the turn a write is made in: a stated value points at them.
 export interface Said {

@@ -1,7 +1,7 @@
 name: a-check-wakes-an-agent
 title: 'A check that finds nothing wakes nobody, and one that finds something wakes the agent'
 why: >
-  Agents on a schedule: a script looks first and costs nothing, so the agent wakes only when there
+  Agents on an automation: a script looks first and costs nothing, so the agent wakes only when there
   is something to do, and is told what was found. The agent writes the check itself and Alpha tries
   it when it is made. A made-up firm's table, on a fresh tenant.
 steps:
@@ -15,11 +15,11 @@ steps:
       - errors: 0
   - to: Watcher
     say: >
-      Keep a schedule called Watch the leads, every hour. It must look first with a check that reads
+      Keep an automation called Watch the leads, every hour. It must look first with a check that reads
       the Leads table and wakes you only when the table has a row, with their names as what it found.
       Each time you wake, tell me the names in one sentence.
     checks:
-      - schedule: { agent: Watcher, count: 1, check: true }
+      - automation: { agent: Watcher, count: 1, check: true }
       - errors: 0
   - run_now: { agent: Watcher }
     checks:

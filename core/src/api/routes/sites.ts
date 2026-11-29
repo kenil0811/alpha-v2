@@ -47,7 +47,7 @@ export function registerSites(ctx: Ctx): void {
       detail: `Sign in opens ${host} in Alpha's browser, where you type your login yourself; Alpha never sees it, and reads and works on ${site} as you from then on.`,
       restsOn: [`your asking to sign in to ${site}`],
       options: ['Sign in', 'Not now'],
-      call: { tool: 'site_sign_in', input: { host, url: at, schedule: null } },
+      call: { tool: 'site_sign_in', input: { host, url: at, automation: null } },
       actor: { kind: 'person', id: user.id },
       user: user.id,
     })

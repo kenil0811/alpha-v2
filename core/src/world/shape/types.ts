@@ -81,7 +81,7 @@ export interface Table {
   key: string | null // the name the kit or connector that made it gave it; none for others
   mirror: string | null // the system that keeps its rows' record, for one a connection fills (D1)
   hidden: boolean // out of the sidebar
-  setup: boolean // what the module's schedules read: on the module's Setup, not a tab
+  setup: boolean // what the module's automations read: on the module's Setup, not a tab
   tab: boolean // kept as a tab of its module wherever it sits, by the person or its kit
   startView: StartView | null // how its kit says it first opens, until the person picks a view
   addedOn: string | null // Alpha adds a row only once the person has answered this on a card

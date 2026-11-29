@@ -112,7 +112,7 @@ describe('the gate adapter', () => {
           module: null,
           agent: null,
           user: null,
-          schedule: null,
+          automation: null,
           said: 'never email outside',
           covers: { does: ['send'], through, to: { outside: ['example.com'] } },
         },

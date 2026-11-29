@@ -4,6 +4,13 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { exportsDir } from '../../data.ts'
 import {
+  agentName,
+  automations,
+  setAutomationState,
+  shownAutomations,
+  whenWords,
+} from '../../modules/automations.ts'
+import {
   install,
   installedKits,
   takeBack,
@@ -13,13 +20,6 @@ import {
 } from '../../modules/kits/index.ts'
 import { makeKit } from '../../modules/makekit.ts'
 import { installPack } from '../../modules/packs.ts'
-import {
-  agentName,
-  schedules,
-  setScheduleState,
-  shownSchedules,
-  whenWords,
-} from '../../modules/schedules.ts'
 import { FOLDERS } from '../../signing.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
@@ -35,16 +35,16 @@ export function registerKits(ctx: Ctx): void {
   }
   const { needsOf } = ctx.views
 
-  // Kits and schedules: what each module does on its own.
+  // Kits and automations: what each module does on its own.
   app.get('/api/working', async (): Promise<WorkingModuleView[]> => working())
-  // Every module's schedules as one table, Settings › Automations: each turned On or Paused in a
+  // Every module's automations as one table, Settings › Automations: each turned On or Paused in a
   // cell. Its words are the window's, so it says automation (ui-rules W2).
   const WHY = 'An automation is turned on or paused here; the rest is in its file.'
   app.get(
-    '/api/kept/schedules',
+    '/api/kept/automations',
     async (): Promise<KeptTable> =>
       keptTable(
-        'schedules',
+        'automations',
         'Automations',
         [
           keptField('Automation', 'text'),
@@ -57,7 +57,7 @@ export function registerKits(ctx: Ctx): void {
         ],
         [
           ...working().flatMap((m) =>
-            m.schedules.map((a) => ({
+            m.automations.map((a) => ({
               id: a.id,
               values: {
                 automation: a.name,
@@ -71,7 +71,7 @@ export function registerKits(ctx: Ctx): void {
             })),
           ),
           // an agent's own have no module
-          ...schedules(world)
+          ...automations(world)
             .filter((a) => a.module === null)
             .map((a) => ({
               id: a.id,
@@ -89,11 +89,11 @@ export function registerKits(ctx: Ctx): void {
         { editable: ['State'], why: WHY },
       ),
   )
-  app.post('/api/kept/schedules/rows/:id', async (req) => {
+  app.post('/api/kept/automations/rows/:id', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { value } = keptEdit(req.body, ['State'], WHY)
     if (value !== 'On' && value !== 'Paused') throw new Refused('An automation is On or Paused.')
-    setScheduleState(world, id, value === 'On' ? 'on' : 'paused', user.id)
+    setAutomationState(world, id, value === 'On' ? 'on' : 'paused', user.id)
     live()
     return { ok: true }
   })
@@ -102,7 +102,7 @@ export function registerKits(ctx: Ctx): void {
     const running = new Set(
       (engine.hands?.runner.runs(200) ?? [])
         .filter((r) => r.state === 'running')
-        .map((r) => r.schedule),
+        .map((r) => r.automation),
     )
     return world.shape.modules().map((m) => {
       const k = kits.get(m.id)
@@ -120,7 +120,7 @@ export function registerKits(ctx: Ctx): void {
               changes: k.maintainer ? unseenChanges(world, m.id) : 0,
             }
           : null,
-        schedules: shownSchedules(world, m.id).map((a) => ({
+        automations: shownAutomations(world, m.id).map((a) => ({
           id: a.id,
           name: a.name,
           state: a.state,
@@ -232,37 +232,48 @@ export function registerKits(ctx: Ctx): void {
     return { ok: true }
   })
 
-  app.post('/api/schedules/:id', async (req) => {
+  app.post('/api/automations/:id', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { state } = z.object({ state: z.enum(['on', 'paused']) }).parse(req.body)
-    setScheduleState(world, id, state, user.id)
+    setAutomationState(world, id, state, user.id)
     engine.events.emit('event', { type: 'lines', user: user.id })
     return { ok: true }
   })
 
-  // Every schedule of a module on, or paused, at once (a kit's readers start paused).
-  app.post('/api/modules/:id/schedules', async (req) => {
+  // Every automation of a module on, or paused, at once (a kit's readers start paused).
+  app.post('/api/modules/:id/automations', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { state } = z.object({ state: z.enum(['on', 'paused']) }).parse(req.body)
     const m = world.shape.module(id)
     if (!m) throw new Refused('That module is not there.')
-    const list = schedules(world, m.id)
-    for (const a of list) setScheduleState(world, a.id, state, user.id)
+    const list = automations(world, m.id)
+    for (const a of list) setAutomationState(world, a.id, state, user.id)
     engine.events.emit('event', { type: 'lines', user: user.id })
     return { changed: list.length }
   })
 
-  // Run a schedule now; its outcome reaches Activity, not this answer.
-  app.post('/api/schedules/:id/run', async (req) => {
+  // Run an automation now; its outcome reaches Activity, not this answer.
+  app.post('/api/automations/:id/run', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
+    // a row's button: the run gets that row ({ id, table }) as input.row
+    const { row } = z.object({ row: z.string().optional() }).parse(req.body ?? {})
     const runner = engine.hands?.runner
-    const a = schedules(world).find((x) => x.id === id)
-    if (!runner || !a) throw new Refused('That schedule is not there.')
-    // the person asked for it now: a paused schedule runs this once; a busy one says so at once,
+    const a = automations(world).find((x) => x.id === id)
+    if (!runner || !a) throw new Refused('That automation is not there.', 'gone')
+    const on = row ? world.records.get(row) : null
+    if (row && !on) throw new Refused('That row is not there.', 'gone')
+    if (on && on.table.module.id !== a.module)
+      throw new Refused('That automation is not on this row’s table.')
+    // the person asked for it now: a paused automation runs this once; a busy one says so at once,
     // beside the button, and the run goes on behind
     runner.refuseRun(a, { asked: true })
     void runner
-      .runSchedule(a, { user: user.id, turn: null }, {}, { asked: true })
+      .runAutomation(
+        a,
+        { user: user.id, turn: null },
+        on ? { row: { id: on.record.id, table: on.table.name } } : {},
+        { asked: true },
+      )
       .catch(() => undefined)
     return { ok: true }
   })

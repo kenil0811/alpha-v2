@@ -1,4 +1,4 @@
-// The task tool's walls: only the run's own word makes a schedule's task done.
+// The task tool's walls: only the run's own word makes an automation's task done.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +13,7 @@ let home: string
 let world: World
 let user: User
 let task: ToolEntry
-let _helper: string // the test kit's schedule that takes tasks
+let _helper: string // the test kit's automation that takes tasks
 
 beforeEach(async () => {
   home = mkdtempSync(join(tmpdir(), 'alpha-task-tool-'))

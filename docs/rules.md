@@ -2,7 +2,7 @@
 
 These are the rules the core keeps on who may change a module, who owns the data, what the
 journal proves and what must fail loudly. Each rule is one line, as agreed with Kenil. Read this
-before any change to the core's world, its routes or tools, a schedule's scripts, a connector's
+before any change to the core's world, its routes or tools, an automation's scripts, a connector's
 tables or a plugin. A rule lands here, with its date, once Kenil has said yes to it. Where this
 list and `docs/design.md` disagree, the design wins and this list is corrected the same day.
 
@@ -36,11 +36,11 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 | # | Rule | Date | Held by |
 |---|---|---|---|
 | M1 | Every module is open or managed. Only a pack signed by Kenil's key makes one managed (`managed: true` in its module.yaml). A plugin's module is managed by Alpha itself, and a connector's module for its source fields (the firm's own fields beside them stay the firm's, D7) | 4 Nov, 5 Nov | test |
-| M2 | In a managed module nobody changes its tables, fields, choices, relations, schedules, skills, scripts, pages or business case: not a person, the model, a schedule or a plugin. Every door refuses in words that say who manages it; the window greys the control with that reason. A connector that comes with a plugin makes its own mirror tables in the plugin's module, as the plugin's kit does. What a person adds to People and Organizations (their +) is theirs: two tables in Alpha's own People module, People details and Organization details, marked by lasting keys, which only the person makes and adds fields to; nothing else in a managed module, never Alpha's tool or a kit, and a connection's field there stays its connector's | 4 Nov, 20 Nov, 22 Nov | skip (Dell's contract) |
+| M2 | In a managed module nobody changes its tables, fields, choices, relations, automations, skills, scripts, pages or business case: not a person, the model, an automation or a plugin. Every door refuses in words that say who manages it; the window greys the control with that reason. A connector that comes with a plugin makes its own mirror tables in the plugin's module, as the plugin's kit does. What a person adds to People and Organizations (their +) is theirs: two tables in Alpha's own People module, People details and Organization details, marked by lasting keys, which only the person makes and adds fields to; nothing else in a managed module, never Alpha's tool or a kit, and a connection's field there stays its connector's | 4 Nov, 20 Nov, 22 Nov | skip (Dell's contract) |
 | M3 | Only a newer signed pack changes a managed module. Its files are checked against the signature at every start; a changed file does not load and says what changed | 4 Nov | test |
-| M4 | In an open module everything is the firm's to change. A kit's update follows the ownership rule, and a maintained kit's shape change, or a change to a file it shipped, goes on its card from every door, not only the model's tool; a file the firm adds to its module (a source's own reader) is the firm's. A fix the person asked for needs no second yes: a data file the kit shipped (a reader, a list a script reads), changed in the turn the person asked in, is kept without the card and counted as a change the maintainer has not seen; the same holds for a list of choices the person asks to change (a new stage, a renamed one, a new order); a script, a schedule, a skill's words, the notes, a page and every other change of shape (a table, a field) still go on the card | 4 Nov, 5 Nov, 15 Nov | test |
-| M5 | Kit code finds tables and fields by their lasting key, never by a name a person can change, so a rename never breaks a schedule or a reader | 4 Nov | test |
-| M6 | Who may build is one firm setting: everyone, admins or nobody. Building is a new module, table, field, schedule or page, and installing or packing a kit | 4 Nov | with Dell's contract |
+| M4 | In an open module everything is the firm's to change. A kit's update follows the ownership rule, and a maintained kit's shape change, or a change to a file it shipped, goes on its card from every door, not only the model's tool; a file the firm adds to its module (a source's own reader) is the firm's. A fix the person asked for needs no second yes: a data file the kit shipped (a reader, a list a script reads), changed in the turn the person asked in, is kept without the card and counted as a change the maintainer has not seen; the same holds for a list of choices the person asks to change (a new stage, a renamed one, a new order); a script, an automation, a skill's words, the notes, a page and every other change of shape (a table, a field) still go on the card | 4 Nov, 5 Nov, 15 Nov | test |
+| M5 | Kit code finds tables and fields by their lasting key, never by a name a person can change, so a rename never breaks an automation or a reader | 4 Nov | test |
+| M6 | Who may build is one firm setting: everyone, admins or nobody. Building is a new module, table, field, automation or page, and installing or packing a kit | 4 Nov | with Dell's contract |
 | M7 | The developer switch (`developer: true` in alpha.yaml, out of the window since 7 Nov), installing packs, restoring, bringing in or removing data are for admins only (the owner, until there are users); the model's route is everyone's to set | 4 Nov, 7 Nov, 19 Nov | with Dell's contract |
 | M8 | A managed kit's update may rename, retype and remove, by a scripted migration signed with it; an open kit's update only adds | 4 Nov | with Dell's contract |
 | M9 | A module names the other modules whose tables its scripts read (`uses`), and reads nothing else of theirs; a change that deletes or renames a table, or a field of one, that another module reads is on a card from every door, naming that module, and nothing changes until the person says Do it now anyway | 28 Nov | test |
@@ -50,7 +50,7 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 | # | Rule | Date | Held by |
 |---|---|---|---|
 | D1 | Every table is Alpha's own or a mirror. A mirror names the system that keeps its record; a field its connector does not fill is Alpha's own | 4 Nov | test |
-| D2 | The person's value beats every machine. No reader, connector, script, schedule, revert of a machine's run, or the model on its own writes over it or clears it; the model changes it only in a turn on the person's own words, or stated on their yes to a card for that row's change (an Ask first, K3) | 4 Nov, 28 Nov | test |
+| D2 | The person's value beats every machine. No reader, connector, script, automation, revert of a machine's run, or the model on its own writes over it or clears it; the model changes it only in a turn on the person's own words, or stated on their yes to a card for that row's change (an Ask first, K3) | 4 Nov, 28 Nov | test |
 | D3 | A machine's newer value for a field the person set is kept beside theirs, with its source and time. The cell is marked ("the page now says …") and Reset puts the source's value back | 4 Nov | test |
 | D4 | A row the person removed stays removed: its item key is remembered, so a reader that meets it again leaves it out. Bring back returns it | 4 Nov | test |
 | D5 | A number, an amount or a date the model calls "stated" must be in the person's message or a card's answer; otherwise it lands as assumed | 4 Nov | test |
@@ -72,25 +72,25 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 
 | # | Rule | Date | Held by |
 |---|---|---|---|
-| G1 | An agent that shipped, Alpha's own or a kit's, changes only with its source. No one changes a shipped agent's instructions, title, description, skills or schedules in place: not the model, another agent, itself or a person; each refuses in words that name the source. What the firm wants of a kit's agent is that agent's own How to work, kept by the Chief of staff on the person's word (a proposal from the window, or asked in the chat), under its instructions on its page | 11 Nov, 25 Nov, 28 Nov | test |
+| G1 | An agent that shipped, Alpha's own or a kit's, changes only with its source. No one changes a shipped agent's instructions, title, description, skills or automations in place: not the model, another agent, itself or a person; each refuses in words that name the source. What the firm wants of a kit's agent is that agent's own How to work, kept by the Chief of staff on the person's word (a proposal from the window, or asked in the chat), under its instructions on its page | 11 Nov, 25 Nov, 28 Nov | test |
 | G2 | An update never touches an agent's memories, conversations, the files it kept itself, its own How to work or the model the person picked, and a shipped agent the firm deleted stays deleted. Instructions the firm changed before 28 Nov stay its own on a kit before api 4 (the kit's new ones beside them, and its line says so); on the first update to api 4 they go back to the kit, the firm's kept beside them on the agent's page until the person removes them, and the Chief of staff is given the task of keeping the firm's changes as that agent's How to work, asking first | 11 Nov, 25 Nov, 28 Nov | test |
 
 ## Boundaries the firm keeps
 
 A boundary is a line the person saves on its card: Never (refused before it runs), Ask first (a
 card first) or May (no card where a gate would ask), for everyone or only where it names a place: a
-module, an agent, one person's asks, one schedule. It covers what Alpha does, through what, to whom,
+module, an agent, one person's asks, one automation. It covers what Alpha does, through what, to whom,
 which sites, tables and fields, and whether on its own; it never names a row's values. Switched off,
 it is kept, and switched on again it holds. The doors are Alpha's: its tools, a connector's call, a
-web address or a browse step, a schedule's script and a schedule's draft; the person's own edits in
+web address or a browse step, an automation's script and an automation's draft; the person's own edits in
 the window are theirs.
 
 | # | Rule | Date | Held by |
 |---|---|---|---|
 | K1 | Every switched-on line that covers a call holds, wherever it is set, and the most careful wins: Never beats Ask first beats May, so a May anywhere never loosens a Never or an Ask first anywhere | 28 Nov | test |
-| K2 | "On its own" holds for what a schedule's run does: its script, the task it woke and any task that one handed on. It never holds for the person's own asks: their chat, or their own words in that task's thread | 28 Nov | test |
-| K3 | Ask first puts a card in the boundary's words before the call, even where no gate would ask, and the person's yes lets that one call through; it never holds up a plain read. A schedule's script that meets it waits on the card, and its run goes again on the yes | 28 Nov | test |
-| K4 | A call's module, for the boundaries, is its row's or table's (for a send, the rows holding its recipients' addresses), then its schedule's, then its draft's, then the modules the turn read or wrote in, and only then the page it was asked from, so a module's Never holds on what is about its rows wherever it is asked | 28 Nov | test |
+| K2 | "On its own" holds for what an automation's run does: its script, the task it woke and any task that one handed on. It never holds for the person's own asks: their chat, or their own words in that task's thread | 28 Nov | test |
+| K3 | Ask first puts a card in the boundary's words before the call, even where no gate would ask, and the person's yes lets that one call through; it never holds up a plain read. An automation's script that meets it waits on the card, and its run goes again on the yes | 28 Nov | test |
+| K4 | A call's module, for the boundaries, is its row's or table's (for a send, the rows holding its recipients' addresses), then its automation's, then its draft's, then the modules the turn read or wrote in, and only then the page it was asked from, so a module's Never holds on what is about its rows wherever it is asked | 28 Nov | test |
 | K5 | A kit's own lines (kit API 4: Never and Ask first boundaries and How to work, for its module or one of its agents) come in by their keys: an install puts them in, switched on and holding; an update replaces each by its key, puts a new one in and takes out one it no longer ships, never touching the firm's own lines, and one the firm switched off stays off. A kit's line is never deleted, rewritten or re-sided here (an update would undo it), only switched, and in a module its maintainer manages it stays on | 28 Nov | test |
 
 ## What leaves
@@ -127,7 +127,7 @@ the window are theirs.
 
 | # | Rule | Date | Held by |
 |---|---|---|---|
-| P1 | A plugin loads only where the Alpha's alpha.yaml names it (`plugins: [interviews]`), set per Alpha shipped and never in the window: one not named adds no agent, tool, route, schedule, row or screen. One switched off after use keeps what it made (its module and rows, the lines kept in How to work) while its agents and schedules are hidden and do not run; switched on again, it carries on where it was | 19 Nov | test |
+| P1 | A plugin loads only where the Alpha's alpha.yaml names it (`plugins: [interviews]`), set per Alpha shipped and never in the window: one not named adds no agent, tool, route, automation, row or screen. One switched off after use keeps what it made (its module and rows, the lines kept in How to work) while its agents and automations are hidden and do not run; switched on again, it carries on where it was | 19 Nov | test |
 | P2 | A plugin works through an agent its kit carries: the tools it gives are that agent's alone, a conversation it starts is in that agent's chat for the person who asked, and lines it proposes for How to work are put to the person on a card, written there as theirs only on their Keep (For everyone here only by the owner) | 19 Nov | test |
 
 ## Audit
@@ -135,7 +135,7 @@ the window are theirs.
 | # | Rule | Date | Held by |
 |---|---|---|---|
 | A1 | One journal line per change, written in the change's own transaction by the world function that makes it; no door writes a line of its own beside it | 4 Nov | test |
-| A2 | Every line names a real actor: the signed-in person, a schedule with its run, a connector with its account, or Alpha's turn with the message it served | 4 Nov | with Dell's contract |
+| A2 | Every line names a real actor: the signed-in person, an automation with its run, a connector with its account, or Alpha's turn with the message it served | 4 Nov | with Dell's contract |
 | A3 | The chain's newest hash is written outside the world every day, in a manifest beside the daily backup, so a rewritten tail cannot verify | 4 Nov, 10 Nov | test |
 | A4 | A line that adds, changes or lands rows carries a digest of the values it wrote, so `pnpm journal verify` finds a value changed in the file | 4 Nov | test |
 | A5 | In a firm with users, reading a managed module's records is a journal line, folded after its days like the model's reads | 4 Nov | with Dell's contract |
@@ -151,4 +151,5 @@ the window are theirs.
 | R4 | The scenario journeys that do not wait run before any push that touches the world, and the session's log names their reports | 4 Nov | — |
 | R5 | Plugins are first-party code in this repository; nothing from elsewhere loads through the plugin host. One that must, runs in its own process as a connector does | 4 Nov | test |
 | R6 | One request of a person makes at most 8 asks or tasks given between agents and 4 hops in a chain, then waits for Continue; Alpha counts them, not the model, and the same ask is not made twice in one chain | 9 Nov | test |
-| R7 | A check only looks, an agent's or that of a module's schedule that wakes one: it reads and cannot write, draft, send or use the model. A scheduled run cannot make or change a schedule | 10 Nov, 28 Nov | test |
+| R7 | A check only looks, an agent's or that of a module's automation that wakes one: it reads and cannot write, draft, send or use the model. A scheduled run cannot make or change an automation | 10 Nov, 28 Nov | test |
+| R8 | A refusal the window acts on carries a code beside its words (gone, System Settings after a no), and the window acts on the code, never on the words; a connector that does not load is said in words with what to do, the system's own error kept for the core's log | 29 Nov | test |

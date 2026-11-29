@@ -27,6 +27,7 @@ import { FieldList } from './FieldList.tsx'
 import type { Grey } from './GreyChoice.tsx'
 import { ReadLine } from './Mirror.tsx'
 import { Notes } from './Notes.tsx'
+import { RowButtonBar } from './RowButtons.tsx'
 import { useSources } from './sources.ts'
 import { EMPTY_WORDS, show } from './values.ts'
 
@@ -145,6 +146,12 @@ export function RowBody({
     <>
       {failed && (
         <Failed className="px-4.5 pt-3" words={failed} onRetry={() => setTries((t) => t + 1)} />
+      )}
+      {/* the buttons its automations put on each row (shown only where there are some) */}
+      {!only && row.id && (
+        <div className="px-4.5 pt-3 empty:hidden">
+          <RowButtonBar row={row.id} />
+        </div>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files; Add a file is the keyboard way */}
       <div

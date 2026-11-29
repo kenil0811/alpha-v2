@@ -1,10 +1,12 @@
-// When a schedule next runs, as Today's "Coming up" shows it.
+// When an automation next runs, as Today's "Coming up" shows it.
+
+import { AutomationFront } from '@alpha/kit-sdk'
 import { describe, expect, it } from 'vitest'
-import { nextRun } from './schedules.ts'
+import { nextRun, whenWords } from './automations.ts'
 
 const at = (s: string) => new Date(s).getTime()
 
-describe('a schedule’s next run', () => {
+describe('an automation’s next run', () => {
   it('is tomorrow at its hour when it ran today', () => {
     const next = nextRun(
       { every: 'day', at: '07:00' },
@@ -35,7 +37,7 @@ describe('a schedule’s next run', () => {
     expect(next?.getTime()).toBe(at('2026-10-20T13:30:00'))
   })
 
-  it('follows a schedule', () => {
+  it('follows an automation', () => {
     const next = nextRun({ cron: '0 9 * * 1' }, null, at('2026-10-20T13:00:00')) // Mondays at 9
     expect(next?.getDay()).toBe(1)
     expect(next?.getHours()).toBe(9)
@@ -43,5 +45,18 @@ describe('a schedule’s next run', () => {
 
   it('has no time when it runs on changes', () => {
     expect(nextRun({ changes: 'Deals' }, null, Date.now())).toBeNull()
+  })
+})
+
+describe('a row’s button (a row trigger)', () => {
+  const t = { row: 'Deals', button: 'Send a reminder' }
+  it('reads as a button on the table’s rows, in words', () => {
+    expect(whenWords(t)).toBe('when someone presses Send a reminder on a row of Deals')
+    expect(AutomationFront.safeParse({ trigger: t, runs: { script: 'remind.js' } }).success).toBe(
+      true,
+    )
+  })
+  it('is never due by itself, and has no next run', () => {
+    expect(nextRun(t, null, Date.now())).toBeNull()
   })
 })

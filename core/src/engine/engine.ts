@@ -357,7 +357,7 @@ export class Engine {
     return ask ? this.nameOf(ask.from) : null
   }
 
-  // A schedule's draft answered with the card's own buttons or in words: sent as drafted only on
+  // An automation's draft answered with the card's own buttons or in words: sent as drafted only on
   // its yes, Send it; anything else holds it, the words typed kept as the reason.
   async answerDraft(user: User, cardId: string, answer: string): Promise<Card> {
     const drafts = this.options.hands?.drafts
@@ -411,7 +411,7 @@ export class Engine {
     // a yes or a no to acting in the browser counts toward Always for that agent on that site
     answered(this.world, card, always, user)
     this.events.emit('event', { type: 'lines', user: user.id } satisfies EngineEvent)
-    // the desk carries on only with a card its own turn opened, or a run it started; a schedule's
+    // the desk carries on only with a card its own turn opened, or a run it started; an automation's
     // card from a scheduled run is the run's to go on with
     const task = taskOfTurn(card.turn)
     if (task && card.state !== 'waiting' && this.world.tasks.get(task)?.state === 'waiting')

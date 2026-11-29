@@ -23,7 +23,7 @@ import { Board } from './table/Board.tsx'
 import { rowActions, useCardMenu } from './table/CardMenu.tsx'
 import { TableName } from './table/context.ts'
 import { setRule } from './table/edits.ts'
-import { applyFilters, applySearch, columns, complete, differs, sortRows } from './table/engine.ts'
+import { columns, complete, differs, viewRows } from './table/engine.ts'
 import { FootBar, Pages } from './table/FootBar.tsx'
 import { Grid, type PastePlan } from './table/Grid.tsx'
 import { KindPicker } from './table/KindPicker.tsx'
@@ -158,20 +158,12 @@ export function TableView({
       }),
     )
   }, [present, data.fields, only, of])
+  // worked out again only when what picks and orders the rows changes, never a column's width
+  const { search, filters, sorts, rows: keep, away } = config
   const rows = useMemo(
     () =>
-      sortRows(
-        applyFilters(
-          applySearch(base, fields, config.search, data.names),
-          fields,
-          config.filters,
-          data.names,
-        ),
-        fields,
-        config.sorts,
-        data.names,
-      ),
-    [base, data.names, fields, config.search, config.filters, config.sorts],
+      viewRows(base, fields, { ...config, search, filters, sorts, rows: keep, away }, data.names),
+    [base, data.names, fields, search, filters, sorts, keep, away],
   )
   // a board moves a card by setting its one choice: never tags, never a summary
   const choices = fields.filter(
@@ -224,9 +216,10 @@ export function TableView({
     write(() => api.post(`${rowsAt}/${row.id}`, { field: field.name, value, grey }))
   const tickedRows = data.rows.filter((r) => ticked.has(r.id))
   const dateBy = fields.find((f) => f.id === config.by && f.kind === 'date')
-  const saveAs = (name: string) =>
+  const saveAs = (name: string, rows?: string[]) =>
     act(async () => {
-      const v = await api.post<SavedView>(`/api/tables/${data.id}/views`, { name, config })
+      const kept = rows ? { ...config, rows, away: [] } : config
+      const v = await api.post<SavedView>(`/api/tables/${data.id}/views`, { name, config: kept })
       setViews((vs) => [...vs, v])
       setViewId(v.id)
       setConfig(complete(v.config))
@@ -250,7 +243,7 @@ export function TableView({
     setAdding(false)
   }
   // a row copied and rows deleted, for the grid's menu and a card's right-click (table/CardMenu.tsx)
-  const { duplicate, remove } = rowActions(data, !!kept, write)
+  const { duplicate, duplicateAll, remove } = rowActions(data, !!kept, write)
   const { onMenu, menu } = useCardMenu({
     tableId: data.id,
     rows: data.rows,
@@ -288,7 +281,9 @@ export function TableView({
   const count = loading || totalsRow ? null : rowCount(rows.length, data.rows.length)
 
   return (
-    <TableName.Provider value={{ name: data.name, id: own ? null : data.id }}>
+    <TableName.Provider
+      value={{ name: data.name, id: own ? null : data.id, buttons: data.buttons }}
+    >
       <ShapeFixed.Provider value={managedWhy(data.managed)}>
         <div className="flex h-full min-h-0">
           {menu}
@@ -445,6 +440,9 @@ export function TableView({
                     fields={fields}
                     onClear={() => setTicked(new Set())}
                     fixed={mirrorKeeps(data)}
+                    onDuplicate={duplicateAll}
+                    onHide={() => setConfig({ ...config, away: [...config.away, ...ticked] })}
+                    onSaveList={(name) => saveAs(name, [...ticked])}
                     onSet={(field, value) =>
                       write(() =>
                         api.post(`/api/tables/${data.id}/rows/many`, {

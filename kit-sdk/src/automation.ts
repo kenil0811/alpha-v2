@@ -1,4 +1,4 @@
-// A schedule's file as the kit API says it: its front matter is declared here and enforced by the
+// An automation's file as the kit API says it: its front matter is declared here and enforced by the
 // core; the body stays the brief, prose for the model's judgement. A trigger may be one, or a list.
 import { z } from 'zod'
 
@@ -23,6 +23,9 @@ export const Trigger = z.union([
   z.object({ cron: z.string() }),
   z.object({ changes: z.union([z.string(), z.array(z.string())]) }), // a row added or changed in a table
   z.object({ filed: z.literal(true) }), // a document filed and read (an export dropped, say)
+  // a button on each row of a table (its ⋮ and its panel), pressed by a person: the run gets that
+  // row as input.row ({ id, table }); never due by itself (kit API 5)
+  z.object({ row: z.string(), button: z.string().min(1).max(40) }),
 ])
 export type Trigger = z.infer<typeof Trigger>
 
@@ -34,12 +37,12 @@ export type Runs = z.infer<typeof Runs>
 
 export const BUDGET = { minutes: 15, runs: 24 } as const
 
-export const ScheduleFront = z
+export const AutomationFront = z
   .object({
     name: z.string().optional(),
     description: z.string().optional(), // one line for Settings and the kit directory
     trigger: z.union([Trigger, z.array(Trigger).min(1)]),
-    runs: Runs.optional(), // its script; a schedule that wakes an agent may go without
+    runs: Runs.optional(), // its script; an automation that wakes an agent may go without
     // it hands what it found to an agent, as a task: in a module, true (the Chief of staff, until
     // a person picks another on Setup) or the key of one of its kit's agents; in an agent's own
     // folder, true (that agent)
@@ -79,9 +82,9 @@ export const ScheduleFront = z
       .default({ minutes: BUDGET.minutes, runs: BUDGET.runs }),
   })
   .refine((f) => f.runs || f.wakes, {
-    message: 'A schedule runs a script, wakes an agent, or both.',
+    message: 'An automation runs a script, wakes an agent, or both.',
   })
-export type ScheduleFrontMatter = z.infer<typeof ScheduleFront>
+export type AutomationFrontMatter = z.infer<typeof AutomationFront>
 
 // A trigger, or a list of them, as a list.
 export function triggersOf(t: Trigger | Trigger[] | null | undefined): Trigger[] {

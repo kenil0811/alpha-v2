@@ -54,7 +54,7 @@ export interface ConnectionView {
   leftOut: number // what its last read left out as on the never-use list (rules N1)
 }
 
-// A connection that fills a table: Read now on the table reads every one that
+// A connection that fills a table: Sync on the table reads every one that
 // can be read now; one that can't says why, greyed (W3).
 export interface ReadByView {
   connection: string
@@ -68,7 +68,7 @@ export interface ConnectorsView {
   connectors: ConnectorView[]
   connections: ConnectionView[]
   added: string[] // the connectors loaded from Alpha's own connectors/, by name
-  failed: { folder: string; why: string }[] // folders that did not load at start
+  failed: { folder: string; why: string }[] // folders that did not load at start, in words
   signInApps: SignInAppView[] // for the providers the loaded connectors sign in with
 }
 

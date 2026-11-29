@@ -44,7 +44,7 @@ tables:
     fields:
       - { name: Workflow, kind: relation, relates_to: Workflows, part_of: true, about: "The workflow it is for." }
       - { name: Name, kind: text, about: "What it would be called, as the playback says it: We'd build <name>." }
-      - { name: Kind, kind: choice, choices: [Module, Agent, Schedule, Not worth building], about: "What it would be." }
+      - { name: Kind, kind: choice, choices: [Module, Agent, Automation, Not worth building], about: "What it would be." }
       - { name: What it does, kind: text, about: "What it would do, in three to five lines; or why it is not worth building." }
       - { name: Target, kind: text, about: "What it should change, in the person's terms: hours saved, a step that no longer stalls." }
       - { name: Answer, kind: choice, choices: [Waiting, Yes, Yes and also, Not this], tones: { Waiting: warn, Yes: good, Yes and also: good, Not this: bad }, about: "The person's answer to the playback." }

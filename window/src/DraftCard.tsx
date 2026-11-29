@@ -1,5 +1,5 @@
-// A schedule's draft on its card: the whole email, which the person can change
-// before Send it; Not now asks why, from a few reasons the schedule sees on its next run. After three
+// An automation's draft on its card: the whole email, which the person can change
+// before Send it; Not now asks why, from a few reasons the automation sees on its next run. After three
 // unchanged sends of its kind the card offers Always, confirmed in a second step here.
 import type { CardView, DraftView } from '@alpha/core/api'
 import { TriangleAlert } from 'lucide-react'
@@ -55,7 +55,7 @@ export function DraftCard({
       <Card label="Goes outside Alpha" waits="Needs you">
         <div className="font-medium text-ink text-lg">{card.words}</div>
         <div className="text-ink-3 text-sm">
-          {draft.schedule}’s {draft.kind}
+          {draft.automation}’s {draft.kind}
           {draft.about && (
             <>
               {' for '}

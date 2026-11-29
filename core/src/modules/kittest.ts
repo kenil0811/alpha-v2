@@ -1,6 +1,6 @@
 // `alpha kit test <dir>`: a kit's skills run against a fixture world and recorded
 // answers, without the model, and the rows they land are compared with what the kit's test
-// expects. A case is tests/<name>.yaml in the kit: which schedule or script, its input, the rows to
+// expects. A case is tests/<name>.yaml in the kit: which automation or script, its input, the rows to
 // seed, the pages a browser call gets, the model's recorded answers, and what to expect. `then`
 // runs it again in the same world, each time with the pages a site shows by then and what to
 // expect of that run (a reader's second read: a new listing, a changed one, one gone), and with
@@ -24,9 +24,9 @@ import type { Ask } from '../files/reading.ts'
 import { Refused } from '../world/kinds.ts'
 import type { Table } from '../world/shape/index.ts'
 import { World } from '../world/world.ts'
+import { automations } from './automations.ts'
 import { install } from './kits/index.ts'
-import { ScheduleRunner } from './runs/index.ts'
-import { schedules } from './schedules.ts'
+import { AutomationRunner } from './runs/index.ts'
 
 const Expect = z
   .object({
@@ -56,7 +56,7 @@ const Conn = z.object({
 })
 
 const Case = z.object({
-  schedule: z.string().optional(),
+  automation: z.string().optional(),
   script: z.string().optional(),
   input: z.record(z.string(), z.unknown()).default({}),
   rows: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).default({}),
@@ -138,7 +138,8 @@ async function runCase(dir: string, file: string, record: boolean): Promise<void
   const parsed = Case.safeParse(parse(readFileSync(file, 'utf8')) ?? {})
   if (!parsed.success) throw new Refused(`The case is not right: ${z.prettifyError(parsed.error)}`)
   const c = parsed.data
-  if (!c.schedule && !c.script) throw new Refused('A case names a schedule, or a script to run.')
+  if (!c.automation && !c.script)
+    throw new Refused('A case names an automation, or a script to run.')
   const home = mkdtempSync(join(tmpdir(), 'alpha-kit-test-'))
   const world = await World.open(join(home, 'tenants', 't_test'))
   const recorded = new Map(c.answers.map((a) => [a.key, a.answer]))
@@ -197,7 +198,7 @@ async function runCase(dir: string, file: string, record: boolean): Promise<void
       learned.push({ key, about: prompt.slice(0, 120).replace(/\s+/g, ' '), answer: out.answer })
       return out
     }
-    const runner = new ScheduleRunner(world, () => engine, { owner: null, ask, judge: ask })
+    const runner = new AutomationRunner(world, () => engine, { owner: null, ask, judge: ask })
     // the case's connections, each read answered from what it recorded
     const reads = new Map<string, z.infer<typeof Reads>>()
     for (const k of c.connections) {
@@ -225,12 +226,12 @@ async function runCase(dir: string, file: string, record: boolean): Promise<void
     }
     // One run and what it is expected to leave; `nth` names a later run in what a failure says.
     const run = async (input: Record<string, unknown>, expect: KitTestCase['expect'], nth = '') => {
-      const out = c.schedule
+      const out = c.automation
         ? await (async () => {
-            const a = schedules(world, module.id).find((x) => x.name === c.schedule)
-            if (!a) throw new Refused(`The kit has no schedule called ${c.schedule}.`)
-            // a kit's test is its author asking: a paused schedule runs for it
-            return runner.runSchedule(a, undefined, input, { asked: true })
+            const a = automations(world, module.id).find((x) => x.name === c.automation)
+            if (!a) throw new Refused(`The kit has no automation called ${c.automation}.`)
+            // a kit's test is its author asking: a paused automation runs for it
+            return runner.runAutomation(a, undefined, input, { asked: true })
           })()
         : await runner.runScript(module, c.script as string, input, 'the test', null)
       const refused = world

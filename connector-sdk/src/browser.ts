@@ -227,7 +227,7 @@ export async function connectOver(endpoint: string, timeoutMs = 30_000): Promise
 export function robotsAllow(robots: string, path: string): boolean {
   const disallow: string[] = []
   const allow: string[] = []
-  let schedules: string[] = []
+  let automations: string[] = []
   let inRules = false
   for (const raw of robots.split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim()
@@ -237,12 +237,12 @@ export function robotsAllow(robots: string, path: string): boolean {
     const value = (m[2] as string).trim()
     if (key === 'user-agent') {
       // a User-agent line after rules starts the next group
-      if (inRules) schedules = []
+      if (inRules) automations = []
       inRules = false
-      schedules.push(value)
+      automations.push(value)
     } else if (key !== 'sitemap') {
       inRules = true
-      if (!value || !schedules.includes('*')) continue
+      if (!value || !automations.includes('*')) continue
       if (key === 'disallow') disallow.push(value)
       else if (key === 'allow') allow.push(value)
     }

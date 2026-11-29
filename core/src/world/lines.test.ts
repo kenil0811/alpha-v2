@@ -12,7 +12,7 @@ import { World } from './world.ts'
 let home: string
 let world: World
 let person: { actor: { kind: 'person'; id: string }; user: string }
-const places = { module: null, agent: null, user: null, schedule: null }
+const places = { module: null, agent: null, user: null, automation: null }
 const outside: RuleSpec = {
   ...places,
   side: 'never',

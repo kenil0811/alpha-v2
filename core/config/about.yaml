@@ -4,8 +4,8 @@
 boundary: >-
   They wrote this as a new boundary on {where}'s Boundaries. Write it with the rule tool (kind
   boundary{place}) for their Save; if it is not a boundary, say so.
-schedule: >-
-  They wrote this as a new schedule of {module}, on its Setup. Make it with the schedule tool, in
+automation: >-
+  They wrote this as a new automation of {module}, on its Setup. Make it with the automation tool, in
   {module}.
 row: >-
   They wrote this about the row {row} in {table} (id {id}){card}.

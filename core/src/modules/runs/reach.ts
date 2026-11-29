@@ -10,7 +10,7 @@ import { Refused } from '../../world/kinds.ts'
 import { callFacts } from '../../world/rules.ts'
 import type { WriteCtx } from '../../world/shape/types.ts'
 import type { World } from '../../world/world.ts'
-import type { ScheduleRunner } from './runner.ts'
+import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunPlace } from './types.ts'
 
 // Whether the firm asks before an agent or a script opens a site it was not shown and has not
@@ -70,7 +70,7 @@ export const onList = (list: string[], host: string) =>
 // Sites a module's scripts may read: its list, or a yes on a card for that site (gate 1), which
 // puts the site on the list for good.
 export function reach(
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   module: RunPlace,
   url: string,
   runId: string,
@@ -82,16 +82,16 @@ export function reach(
   } catch {
     throw new Refused(`That is not a link: ${url}`)
   }
-  // the schedule whose run it is: a boundary may be its own; a script's run is on its own
-  const schedule =
-    one<{ schedule_id: string | null }>(
+  // the automation whose run it is: a boundary may be its own; a script's run is on its own
+  const automation =
+    one<{ automation_id: string | null }>(
       runner.world.db,
-      'SELECT schedule_id FROM runs WHERE id = ?',
+      'SELECT automation_id FROM runs WHERE id = ?',
       runId,
-    )?.schedule_id ?? null
+    )?.automation_id ?? null
   const standing = {
     modules: module.id ? [module.id] : [],
-    schedule,
+    automation,
     user: who.user,
     onItsOwn: true,
   }
@@ -104,7 +104,7 @@ export function reach(
       denied,
       `Refused: ${module.name} reading ${host}. Your boundary: ${denied.words}`,
       {
-        actor: { kind: 'schedule', id: schedule ?? runId },
+        actor: { kind: 'automation', id: automation ?? runId },
         user: who.user,
         turn: who.turn,
         run: runId,
@@ -122,7 +122,7 @@ export function reach(
     restsOn: [`a run of ${module.name}’s reader`],
     detail: `${module.name}'s readers would open pages on ${host} at a person's pace, keeping to its robots rules.`,
     cannotUndo: 'What a reader asks a site for leaves your world.',
-    actor: { kind: 'schedule', id: runId },
+    actor: { kind: 'automation', id: runId },
     turn: who.turn,
     module: module.id,
     ...standing,
@@ -143,14 +143,14 @@ export function reach(
 }
 
 // A site that wants the person to sign in: a card with Sign in, which opens the site in a window
-// of Alpha's browser where they sign in themselves; then the schedule runs again (api: sign-in).
+// of Alpha's browser where they sign in themselves; then the automation runs again (api: sign-in).
 export function wantsSignIn(
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   module: RunPlace,
   url: string,
   label: string,
   runId: string,
-  scheduleId: string | null,
+  automationId: string | null,
   who: RunFor,
 ): void {
   const host = new URL(url).host.toLowerCase()
@@ -161,8 +161,8 @@ export function wantsSignIn(
     detail: `${label} could not read ${host} without your sign-in. Sign in opens the site in a window of Alpha's browser; you type your login there yourself, Alpha never sees it, and the reader reads as you from then on.`,
     restsOn: [`a run of ${label}`],
     options: ['Sign in', 'Not now'],
-    call: { tool: 'site_sign_in', input: { host, url, schedule: scheduleId } },
-    actor: { kind: 'schedule', id: runId },
+    call: { tool: 'site_sign_in', input: { host, url, automation: automationId } },
+    actor: { kind: 'automation', id: runId },
     user: who.user ?? runner.owner,
     module: module.id,
     run: runId,
@@ -170,12 +170,12 @@ export function wantsSignIn(
 }
 
 export async function browse<T>(
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   module: RunPlace,
   url: string,
   label: string,
   runId: string,
-  scheduleId: string | null,
+  automationId: string | null,
   who: RunFor,
   read: () => Promise<T>,
 ): Promise<T> {
@@ -183,7 +183,7 @@ export async function browse<T>(
     return await read()
   } catch (err) {
     if ((err as { kind?: string }).kind === 'sign_in')
-      runner.wantsSignIn(module, url, label, runId, scheduleId, who)
+      runner.wantsSignIn(module, url, label, runId, automationId, who)
     throw err
   }
 }

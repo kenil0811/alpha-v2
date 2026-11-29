@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { worldTools } from '../engine/tools/index.ts'
 import { Drafts } from '../modules/drafts.ts'
 import { reach } from '../modules/runs/reach.ts'
-import type { ScheduleRunner } from '../modules/runs/runner.ts'
+import type { AutomationRunner } from '../modules/runs/runner.ts'
 import { Refused } from '../world/kinds.ts'
 import type { RuleSpec } from '../world/rules.ts'
 import { SAVE_RULE } from '../world/rules.ts'
@@ -39,7 +39,7 @@ const send = (to: string): GateInput => ({
   user: person.user,
 })
 
-const places = { module: null, agent: null, user: null, schedule: null }
+const places = { module: null, agent: null, user: null, automation: null }
 
 const outside = (side: 'may' | 'never' = 'never'): RuleSpec => ({
   side,
@@ -250,13 +250,13 @@ describe('an approved Never', () => {
     ])
   })
 
-  it('refuses a schedule’s draft, and the person’s own Send of it', async () => {
+  it('refuses an automation’s draft, and the person’s own Send of it', async () => {
     const owner = world.owner()
     const m = world.shape.makeModule('Desk', { actor: alpha })
     const sent: unknown[] = []
     const drafts = new Drafts(world, { send: async (_c, msg) => void sent.push(msg) }, owner)
     const draft = (to: string) => ({
-      schedule: 'Outreach',
+      automation: 'Outreach',
       module: m.id,
       kind: 'quote request',
       key: null,
@@ -280,7 +280,7 @@ describe('an approved Never', () => {
     expect(sent).toEqual([])
   })
 
-  it('closes a site to a schedule’s reader even on its module’s list', () => {
+  it('closes a site to an automation’s reader even on its module’s list', () => {
     const m = world.shape.makeModule('DealPilot', { actor: alpha })
     mkdirSync(m.dir, { recursive: true })
     world.rules.save(
@@ -292,7 +292,7 @@ describe('an approved Never', () => {
       },
       person,
     )
-    const runner = { world } as unknown as ScheduleRunner
+    const runner = { world } as unknown as AutomationRunner
     expect(() =>
       reach(runner, m, 'https://www.crexi.com/listings', 'run_1', { user: null, turn: null }),
     ).toThrow(/^Refused by the person's boundary: “Alpha never opens crexi.com/)

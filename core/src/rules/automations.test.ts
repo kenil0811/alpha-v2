@@ -1,13 +1,13 @@
-// An agent's schedules (docs/rules.md, R7): a check only looks, and a scheduled run cannot grow its
+// An agent's automations (docs/rules.md, R7): a check only looks, and a scheduled run cannot grow its
 // own work.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
+import { automationTools } from '../engine/tools/automation.ts'
 import type { Tooling } from '../engine/tools/common.ts'
-import { scheduleTools } from '../engine/tools/schedule.ts'
-import { makeSchedule } from '../modules/agent-schedules.ts'
-import { ScheduleRunner } from '../modules/runs/index.ts'
-import { agentSchedules, schedules, syncSchedules } from '../modules/schedules.ts'
+import { makeAutomation } from '../modules/agent-automations.ts'
+import { agentAutomations, automations, syncAutomations } from '../modules/automations.ts'
+import { AutomationRunner } from '../modules/runs/index.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
 
@@ -25,17 +25,17 @@ function agentIn(w: RuleWorld): string {
 }
 
 const runnerIn = (w: RuleWorld) =>
-  new ScheduleRunner(w.world, () => ({}) as unknown as BrowserEngine, { owner: w.user.id })
+  new AutomationRunner(w.world, () => ({}) as unknown as BrowserEngine, { owner: w.user.id })
 
 const person = (w: RuleWorld) => ({
   actor: { kind: 'person' as const, id: w.user.id },
   user: w.user.id,
 })
 
-rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or change a schedule', {
+rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or change an automation', {
   cases: {
     'a check cannot write to a table': async (w) => {
-      const said = await makeSchedule(
+      const said = await makeAutomation(
         w.world,
         runnerIn(w),
         agentIn(w),
@@ -55,7 +55,9 @@ rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or ch
       )
       return said.includes('A check only looks')
     },
-    'a module’s schedule that wakes an agent runs a check that cannot write either': async (w) => {
+    'a module’s automation that wakes an agent runs a check that cannot write either': async (
+      w,
+    ) => {
       const m = w.world.shape.module('Bakery')
       if (!m) return false
       mkdirSync(join(m.dir, 'scripts', 'watch'), { recursive: true })
@@ -64,13 +66,13 @@ rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or ch
         "export default async (alpha) => { await alpha.rows.land('Orders', []); return { wake: false } }\n",
       )
       writeFileSync(
-        join(m.dir, 'schedules', 'watch.md'),
+        join(m.dir, 'automations', 'watch.md'),
         '---\nname: Watch\ntrigger: { changes: Orders }\nruns: { script: scripts/watch/check.js }\nwakes: true\n---\nLooks.\n',
       )
-      syncSchedules(w.world, m, 'on')
-      const s = schedules(w.world, m.id).find((x) => x.name === 'Watch')
+      syncAutomations(w.world, m, 'on')
+      const s = automations(w.world, m.id).find((x) => x.name === 'Watch')
       if (!s) return false
-      const out = await runnerIn(w).runSchedule(
+      const out = await runnerIn(w).runAutomation(
         s,
         { user: w.user.id, turn: null },
         {},
@@ -78,14 +80,14 @@ rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or ch
       )
       return out.state === 'failed' && /A check only looks/.test(out.words ?? '')
     },
-    'a scheduled run cannot make a schedule': async (w) => {
+    'a scheduled run cannot make an automation': async (w) => {
       const agent = agentIn(w)
       const task = w.world.tasks.add(
         { title: 'A run', owner: { kind: 'alpha', id: agent } },
         person(w),
       )
       w.world.tasks.markScheduled(task.id, 'sch_1', 'do it')
-      const tool = scheduleTools({
+      const tool = automationTools({
         world: w.world,
         hands: { runner: runnerIn(w) },
         here: {
@@ -100,9 +102,9 @@ rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or ch
           turn: '1',
           said: null,
         }),
-      } as unknown as Tooling).find((t) => t.name === 'schedule')
+      } as unknown as Tooling).find((t) => t.name === 'automation')
       await tool?.handler({ action: 'make', name: 'More', when: DAILY, what: 'x' })
-      return agentSchedules(w.world, agent).length === 0
+      return agentAutomations(w.world, agent).length === 0
     },
   },
 })

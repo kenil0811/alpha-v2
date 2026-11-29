@@ -1,5 +1,5 @@
 // Inside Alpha's Linux, as root: the servers' smoke test against a PC's Alpha. It answers, runs
-// as a PC, serves the window, takes a made-up kit and runs its schedule in the sandbox; and the
+// as a PC, serves the window, takes a made-up kit and runs its automation in the sandbox; and the
 // pairing link a Bridge on this PC would be given. Says each step; exits 1 on the first that fails.
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -31,9 +31,9 @@ console.log('serves the window')
 const kit = await call('/api/kits', { folder: '/opt/alpha/current/core/src/modules/test-kit' })
 if (!kit.ok) fail(`the made-up kit did not install: ${JSON.stringify(kit.data)}`)
 const view = await call(`/api/modules/${kit.data.module}`)
-const counter = (view.data.schedules ?? []).find((s) => s.name === 'Counter')
-if (!counter) fail('the made-up kit has no Counter schedule')
-await call(`/api/schedules/${counter.id}/run`, {})
+const counter = (view.data.automations ?? []).find((s) => s.name === 'Counter')
+if (!counter) fail('the made-up kit has no Counter automation')
+await call(`/api/automations/${counter.id}/run`, {})
 let ran = ''
 for (let i = 0; i < 60 && !ran; i++) {
   await new Promise((r) => setTimeout(r, 1000))
@@ -42,8 +42,8 @@ for (let i = 0; i < 60 && !ran; i++) {
     (Array.isArray(runs) ? runs : []).find((r) => r.name === 'Counter' && r.state !== 'running')
       ?.state ?? ''
 }
-if (ran !== 'ok') fail(`the schedule did not run in the sandbox (${ran || 'no run'})`)
-console.log('a schedule ran in the sandbox')
+if (ran !== 'ok') fail(`the automation did not run in the sandbox (${ran || 'no run'})`)
+console.log('an automation ran in the sandbox')
 const link = await call('/api/computers/link', {})
 if (!link.ok) fail('no pairing link')
 // kept on Linux's disk: /tmp is emptied whenever Windows stops this Linux and it starts again

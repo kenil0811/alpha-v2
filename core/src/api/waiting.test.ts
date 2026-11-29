@@ -37,7 +37,7 @@ const rule = (module: string | null, to: string): RuleSpec => ({
   module,
   agent: null,
   user: null,
-  schedule: null,
+  automation: null,
   covers: { does: ['send'], to: { outside: [to] } },
   said: `never email anyone outside ${to}`,
 })

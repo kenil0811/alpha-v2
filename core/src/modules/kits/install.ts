@@ -7,8 +7,8 @@ import type { Module, WriteCtx } from '../../world/shape/index.ts'
 import { setBusinessCase } from '../../world/shape/manifest.ts'
 import type { TextSpec } from '../../world/text.ts'
 import type { World } from '../../world/world.ts'
+import { syncAutomations } from '../automations.ts'
 import { commitAll } from '../git.ts'
-import { syncSchedules } from '../schedules.ts'
 import { keepShippedAgents, refuseClashes } from '../shipped.ts'
 import { takeKitLines } from './lines.ts'
 import { checked, readKit, sha } from './read.ts'
@@ -84,11 +84,11 @@ export async function install(
           manifest.maintainer ? JSON.stringify(manifest.maintainer) : null,
           manifest.core ? 'Alpha' : manifest.managed && options.signed ? 'Kenil' : null,
         )
-        const schedules = syncSchedules(world, m, 'paused')
+        const automations = syncAutomations(world, m, 'paused')
         world.line({
           actor: ctx.actor,
           kind: 'installed',
-          words: `Installed ${kitName}: ${manifest.tables.length} table${manifest.tables.length === 1 ? '' : 's'}, ${rows.landed} setup row${rows.landed === 1 ? '' : 's'}${schedules ? `, ${schedules} schedule${schedules === 1 ? '' : 's'} (paused)` : ''}.`,
+          words: `Installed ${kitName}: ${manifest.tables.length} table${manifest.tables.length === 1 ? '' : 's'}, ${rows.landed} setup row${rows.landed === 1 ? '' : 's'}${automations ? `, ${automations} automation${automations === 1 ? '' : 's'} (paused)` : ''}.`,
           data: { module: m.id, kit: manifest.name, version: manifest.version },
           user: ctx.user ?? null,
           module: m.id,
@@ -98,7 +98,7 @@ export async function install(
   )
   world.shape.writeManifest(world.shape.module(module.id) as Module)
   await commitAll(module.dir, `Installed ${kitName}`)
-  // its agents, by their keys: Alpha's own kit's start on, a client kit's schedules start paused
+  // its agents, by their keys: Alpha's own kit's start on, a client kit's automations start paused
   await keepShippedAgents(
     world,
     agents,
@@ -107,8 +107,8 @@ export async function install(
   )
   // its own lines, now that its agents are here to hold theirs (kit API 4)
   takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
-  // its schedules again, now that the agents they name to wake are here
-  syncSchedules(world, world.shape.module(module.id) as Module, 'paused')
+  // its automations again, now that the agents they name to wake are here
+  syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
   return module
 }
 
@@ -273,7 +273,7 @@ export async function update(
       copyFileSync(join(kitDir, f), join(module.dir, f))
     }
     for (const f of out.removed) rmSync(join(module.dir, f), { force: true })
-    syncSchedules(world, module, 'paused')
+    syncAutomations(world, module, 'paused')
     world.line({
       actor: ctx.actor,
       kind: 'installed',
@@ -302,7 +302,7 @@ export async function update(
   )
   // its own lines by their keys: the firm's untouched, one switched off kept off (kit API 4)
   takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
-  syncSchedules(world, world.shape.module(module.id) as Module, 'paused')
+  syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
   return report
 }
 

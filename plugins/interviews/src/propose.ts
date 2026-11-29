@@ -83,7 +83,7 @@ export const proposeTool = (host: PluginHost) =>
       proposal: z
         .object({
           workflow: z.string().describe('its row id or its name'),
-          kind: z.enum(['module', 'agent', 'schedule', 'not worth building']),
+          kind: z.enum(['module', 'agent', 'automation', 'not worth building']),
           name: z
             .string()
             .describe('what it would be called, or why it is not worth building in a few words'),
@@ -311,7 +311,7 @@ function proposal(
   turn: Turn,
   p: {
     workflow: string
-    kind: 'module' | 'agent' | 'schedule' | 'not worth building'
+    kind: 'module' | 'agent' | 'automation' | 'not worth building'
     name: string
     does: string
     target?: string | undefined

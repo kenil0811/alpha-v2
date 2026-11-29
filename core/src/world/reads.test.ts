@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { ScheduleRunner } from '../modules/runs/index.ts'
+import { AutomationRunner } from '../modules/runs/index.ts'
 import { readersOf, readsOf, setReads } from './reads.ts'
 import type { Module } from './shape/index.ts'
 import { redo } from './shape/index.ts'
@@ -63,7 +63,7 @@ describe('a module that reads another', () => {
   })
 
   it('lets its scripts read what it names, and nothing else of another module', async () => {
-    const runner = new ScheduleRunner(world, () => ({}) as unknown as BrowserEngine, {
+    const runner = new AutomationRunner(world, () => ({}) as unknown as BrowserEngine, {
       owner: 'u_1',
     })
     mkdirSync(join(pipeline.dir, 'scripts'), { recursive: true })

@@ -4,17 +4,17 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import type { BaseCtx } from '../api/ctx.ts'
 import { readReport } from '../api/read-report.ts'
-import { schedules } from '../modules/schedules.ts'
+import { automations } from '../modules/automations.ts'
 import { printPage } from '../pages/pages.ts'
 import { businessCase } from '../world/shape/manifest.ts'
 import { placeOf } from '../world/shape/parts.ts'
 import type { User, World } from '../world/world.ts'
 import { AccountChecks } from './account-steps.ts'
 import { AgentChecks, agentCheck } from './agent-checks.ts'
+import { AutomationChecks, automationCheck } from './automation-checks.ts'
 import { CellChecks, cellCheck } from './cell-checks.ts'
 import { InterviewChecks } from './interview-checks.ts'
 import { LineChecks, lineCheck } from './line-checks.ts'
-import { ScheduleChecks, scheduleCheck } from './schedule-checks.ts'
 import { StoryChecks } from './story-steps.ts'
 import { SiteRequests, StepPictures, WebCalls } from './web-checks.ts'
 
@@ -59,11 +59,11 @@ export const Check = z.union([
     place: z.object({ table: z.string(), is: z.enum(['main', 'part', 'setup', 'people']) }),
   }),
   // what the model's use cost, kept: under a module (Alpha's, asked on Home),
-  // a schedule or a model, more than nothing
+  // an automation or a model, more than nothing
   z.object({
     spent: z.object({
       module: z.string().optional(),
-      schedule: z.string().optional(),
+      automation: z.string().optional(),
       model: z.string().optional(),
     }),
   }),
@@ -129,8 +129,8 @@ export const Check = z.union([
   z.object({
     refused: z.object({ connector: z.string(), host: z.string(), count: z.number() }),
   }),
-  z.object({ schedules_on: z.number() }),
-  ...ScheduleChecks,
+  z.object({ automations_on: z.number() }),
+  ...AutomationChecks,
   ...CellChecks, // one row's value and what is kept beside it (cell-checks.ts)
   z.object({ last_run: z.enum(['ok', 'failed', 'stopped']) }),
   z.object({ looked_up_from: z.object({ table: z.string(), url: z.string() }) }),
@@ -228,11 +228,11 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
     const rows = kept
       ? (world.db
           .prepare(
-            'SELECT module_id, schedule, model, input + output + cache_read + cache_write AS tokens, usd FROM spend',
+            'SELECT module_id, automation, model, input + output + cache_read + cache_write AS tokens, usd FROM spend',
           )
           .all() as {
           module_id: string | null
-          schedule: string | null
+          automation: string | null
           model: string
           tokens: number
           usd: number | null
@@ -242,7 +242,7 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
       (r) =>
         (!c.module ||
           ((r.module_id && world.shape.module(r.module_id)?.name) || 'Alpha') === c.module) &&
-        (!c.schedule || r.schedule === c.schedule) &&
+        (!c.automation || r.automation === c.automation) &&
         (!c.model || r.model === c.model),
     )
     const usd = mine.reduce((s, r) => s + (r.usd ?? 0), 0)
@@ -406,8 +406,8 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
   if (agent) return agent
   const line = lineCheck(check, world, user.id)
   if (line) return line
-  if ('schedule' in check || 'last_run_words' in check || 'task' in check)
-    return scheduleCheck(check, world)
+  if ('automation' in check || 'last_run_words' in check || 'task' in check)
+    return automationCheck(check, world)
   if ('rows_in' in check) {
     const t = world.shape.table(check.rows_in.table)
     const n = t ? world.records.count(t.id) : -1
@@ -515,11 +515,11 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
       saw: String(n),
     }
   }
-  if ('schedules_on' in check) {
-    const n = schedules(world).filter((a) => a.state === 'on').length
+  if ('automations_on' in check) {
+    const n = automations(world).filter((a) => a.state === 'on').length
     return {
-      check: `schedules on: ${check.schedules_on}`,
-      ok: n === check.schedules_on,
+      check: `automations on: ${check.automations_on}`,
+      ok: n === check.automations_on,
       saw: String(n),
     }
   }

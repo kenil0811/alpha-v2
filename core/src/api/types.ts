@@ -63,7 +63,7 @@ export interface AboutRows {
 export interface StreamLine {
   id: number
   at: string
-  actor: 'person' | 'alpha' | 'schedule' | 'connector' | 'system'
+  actor: 'person' | 'alpha' | 'automation' | 'connector' | 'system'
   kind: string
   words: string
   turn: string | null
@@ -145,9 +145,9 @@ export interface PersonView {
   createdAt: string
 }
 
-// A schedule's draft on its card: the email to change, what it is about, the Not now reasons, and Always when three unchanged sends of its kind have earned it.
+// An automation's draft on its card: the email to change, what it is about, the Not now reasons, and Always when three unchanged sends of its kind have earned it.
 export interface DraftView {
-  schedule: string
+  automation: string
   kind: string
   message: { to: string; cc?: string; subject: string; body: string }
   note: string | null
@@ -200,7 +200,7 @@ export interface Stream {
   serving: string | null // the teammate this agent is working for just now
   watch: { tab: string; site: string } | null // the page this agent works on as you, to watch
   busy: boolean
-  running: { id: string; name: string; module: string | null }[] // schedules' runs going now
+  running: { id: string; name: string; module: string | null }[] // automations' runs going now
   reading: { connection: string; title: string; account: string }[] // connections being read now
   // connections that need the person to sign in; one read as them signs in in Chrome
   // connections that need the person: a sign-in, or the customer's own step (waiting, with what)
@@ -307,9 +307,12 @@ export interface TableView {
   drawn: ViewOf | null // how the asking person draws it, as the core keeps it (a list Alpha laid out for them)
   number?: string | null // its address, 1.3 (shape/numbers.ts)
   readBy: ReadByView[] // the connections that fill it, read again from its ⋮
+  // the buttons its module's automations put on each row (a row trigger): each runs that
+  // automation on the row it is pressed on
+  buttons?: { automation: string; label: string }[]
 }
 
-// A list kept outside a module's tables (people, organizations, tasks, schedules, standing
+// A list kept outside a module's tables (people, organizations, tasks, automations, standing
 // permissions), served as a table to draw and edit in place.
 export interface KeptTable extends TableView {
   kept: {
@@ -391,6 +394,8 @@ export interface ViewConfig {
   until: string | null // the date a calendar's item ends, for its week and day
   measure: string | null
   hidden: string[]
+  rows: string[] // a list that keeps exactly these rows (Save as a list on ticked rows); none: all
+  away: string[] // rows taken out of this list (Hide on ticked rows)
   order: string[]
   widths: Record<string, number>
   frozen: number // the columns that stay at the left as the table scrolls across
@@ -432,8 +437,8 @@ export interface DataPageView {
   exportsTo: string // where Take my data puts the archive
 }
 
-// A schedule as Settings shows it: its trigger in words, on or paused.
-export interface ScheduleView {
+// An automation as Settings shows it: its trigger in words, on or paused.
+export interface AutomationView {
   id: string
   name: string
   state: 'on' | 'paused'
@@ -458,7 +463,7 @@ export interface WorkingModuleView {
     core: boolean // Alpha's own kit: kept by the core, never uninstalled
     changes: number // changes of the person's a maintained kit's maintainer has not seen
   } | null
-  schedules: ScheduleView[]
+  automations: AutomationView[]
 }
 
 // What of a kit is the person's now: changed files, rows, views and fields, and the fields the kit no longer uses with the rows still under them.
@@ -482,10 +487,10 @@ export interface ModuleView {
     core: boolean
     changes: number
   } | null
-  schedules: ScheduleView[]
+  automations: AutomationView[]
   sites: number // how many sites its readers may read
   notes: string // NOTES.md, as written
-  scripts: ModuleScript[] // its code, with the schedules that run each
+  scripts: ModuleScript[] // its code, with the automations that run each
   skills: ModuleSkill[] // how its work is done (how-tos)
   reads: ModuleRead[] // the other modules whose tables its scripts read
   readBy: ModuleRead[] // and those that read its
@@ -521,10 +526,10 @@ export interface ModelView {
   providers: ProviderView[]
 }
 
-// A run in Activity: a schedule's or a reader's, or a connection reading its account.
+// A run in Activity: an automation's or a reader's, or a connection reading its account.
 export interface RunView {
   id: string
-  // a schedule's run, a connection's read, Alpha's turn changing rows, a removal, a person's revert
+  // an automation's run, a connection's read, Alpha's turn changing rows, a removal, a person's revert
   kind: 'run' | 'read' | 'turn' | 'removal' | 'revert'
   name: string
   module: string | null // its name
@@ -541,7 +546,7 @@ export interface RunView {
   undo: { target: UndoTarget; label: 'Revert' | 'Bring back'; what: string } | null
 }
 
-// What a revert puts back: a schedule's run, a turn of Alpha's, or one line (a removal, a revert).
+// What a revert puts back: an automation's run, a turn of Alpha's, or one line (a removal, a revert).
 export type UndoTarget = { run: string } | { turn: string } | { line: number }
 
 // What Revert or Bring back would do, said before it does it.
@@ -579,7 +584,7 @@ export interface TasksView {
 // A task's page.
 export interface TaskView extends TaskLineView {
   agent: AgentView | null // the agent that has it
-  schedule: { id: string; name: string } | null // the schedule this is one run of
+  automation: { id: string; name: string } | null // the automation this is one run of
   startsAt: string | null // when the person said it starts
   beginsAt: string | null // when its agent begins, a repeat's day counted
   notes: string | null

@@ -121,10 +121,7 @@ export function HowToWork({
       }
       onEdit={(l, words) => after(api.post(`/api/how/${l.id}`, { words }))}
       remove={{
-        title: 'Delete this line?',
-        yes: 'Delete',
-        done: 'Deleted.',
-        what: (l) => `Alpha stops doing it from now on: “${l.words}”.`,
+        done: 'Deleted: Alpha stops doing it from now on.',
         run: (l) => after(api.post(`/api/rules/${l.id}/remove`)),
         undo: (l) => void api.post(`/api/rules/${l.id}/back`).then(load),
       }}

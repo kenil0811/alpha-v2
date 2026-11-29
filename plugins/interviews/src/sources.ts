@@ -279,7 +279,7 @@ export const SOURCES: Source[] = [
     name: 'What you have in Alpha',
     asks: 'may I read what you have set up and done here?',
     reads:
-      'The modules, agents and schedules here, and what you did in Alpha in the last few months, as Activity keeps it.',
+      'The modules, agents and automations here, and what you did in Alpha in the last few months, as Activity keeps it.',
     connectors: [],
     read: (host, person, days) => {
       const c = host.catalogue()
@@ -289,7 +289,7 @@ export const SOURCES: Source[] = [
       const words = [
         `Modules: ${c.modules.map((m) => m.name).join(', ') || 'none'}.`,
         `Agents: ${c.agents.map((a) => a.name).join(', ') || 'none'}.`,
-        `Schedules: ${c.schedules.map((s) => `${s.name}${s.on ? '' : ' (paused)'}`).join(', ') || 'none'}.`,
+        `Automations: ${c.automations.map((s) => `${s.name}${s.on ? '' : ' (paused)'}`).join(', ') || 'none'}.`,
         `What you did in the last ${days} days: ${lines.length} lines; ${[...kinds]
           .sort((a, b) => b[1] - a[1])
           .slice(0, 6)

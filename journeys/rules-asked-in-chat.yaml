@@ -6,7 +6,7 @@ why: >
   person's Keep keeps it, and the bid in Florida no longer fits. A made-up kit
   (journeys/fixtures/kits/bids).
 steps:
-  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids, automations: on }
     checks:
       - errors: 0
   - due: true

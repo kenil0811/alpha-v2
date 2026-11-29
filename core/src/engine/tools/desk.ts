@@ -1,15 +1,15 @@
 // The desk's other hands: ask (a card), rule (a boundary on its Save card, or a How to work line),
-// connect, look (a page, a module, a row), keep (a file in a module) and run (a schedule or a
+// connect, look (a page, a module, a row), keep (a file in a module) and run (an automation or a
 // script, for a try).
 
 import { z } from 'zod'
 import { config } from '../../config.ts'
 import { FILING, type Filing } from '../../files/intake.ts'
 import { keepAgent, keepAgentFile } from '../../modules/agents.ts'
+import { automations } from '../../modules/automations.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
-import type { ScheduleRunner } from '../../modules/runs/index.ts'
-import { schedules } from '../../modules/schedules.ts'
+import type { AutomationRunner } from '../../modules/runs/index.ts'
 import { pagesOf, printPage } from '../../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { keepLine } from '../../world/how-to-work.ts'
@@ -55,7 +55,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
             const choice = a.choice ?? ''
             if (card.options.length && !card.options.includes(choice))
               throw new Refused(`The choices on that card are ${card.options.join(', ')}.`)
-            // a schedule's draft is sent or held, a file from the mail filed or declined, as drafted
+            // an automation's draft is sent or held, a file from the mail filed or declined, as drafted
             const no = choice === card.options[1]
             if (card.call?.tool === DRAFT && hands?.drafts) {
               const done = no
@@ -109,8 +109,8 @@ export function deskTools(t: Tooling): ToolEntry[] {
       [
         'What the person says from now on, filed by its kind. kind boundary (the default): what Alpha may or may not do (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it; anything about sending, changing, removing, reading, opening a site or signing in is a boundary. kind how_to_work: how they want things done (a tone, a format, a habit: “write dates as 3 Dec”, “key insights are three bullets”), kept at once in their words, which you then follow; for_me for this person’s own, module for one module’s, agent for one agent’s own (what the firm wants of a kit’s agent, whose instructions are its kit’s), none for everyone.',
         'After it, say in one line what it became and where it is kept (Settings › Boundaries, or the module’s Setup).',
-        'For a boundary, side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in a schedule’s run or the task it woke, never what the person asks in their chat.',
-        'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), schedule (that schedule, by name); none: everyone. words: the person’s own words asking for it.',
+        'For a boundary, side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in an automation’s run or the task it woke, never what the person asks in their chat.',
+        'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), automation (that automation, by name); none: everyone. words: the person’s own words asking for it.',
         'It opens a card showing the boundary in code’s own words, for the person to Save: only their Save makes it hold. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Boundaries.',
         'kind module_rule: a rule of a module about its rows (“a bid fits only when its region is Ohio or Texas”, “deals over $1M don’t fit”), a line of one of its rules written as text: module, table (when it has more than one), under (one of its headings), words (the line, short and in the person’s terms) and replaces (a line’s key, to change it). It opens a card showing how the line reads and its effect on the rows; only the person’s Keep keeps it. A boundary never names a row’s values: that is a module_rule. Words that say none of these (be polite to brokers) are not a rule: say so, and offer the module’s notes.',
       ].join('\n'),
@@ -131,7 +131,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
         module: z.string().optional(),
         agent: z.string().optional(),
         for_me: z.boolean().optional(),
-        schedule: z.string().optional(),
+        automation: z.string().optional(),
         words: z.string().optional(),
         noticed: z.array(z.number().int()).optional(),
         replaces: z.string().optional(),
@@ -167,14 +167,14 @@ export function deskTools(t: Tooling): ToolEntry[] {
           const replaces = a.replaces ? world.rules.get(a.replaces) : undefined
           if (a.replaces && !replaces) throw new Refused('The boundary it rewrites is not there.')
           const agent = a.agent ? agentByName(world, a.agent) : null
-          const schedule = a.schedule ? scheduleByName(world, a.schedule, module?.id) : null
+          const automation = a.automation ? automationByName(world, a.automation, module?.id) : null
           const tables = (a.tables ?? []).map((x) => tableOf(world, x))
           const spec = world.rules.check({
             side: a.side,
             module: module?.id ?? null,
             agent,
             user: a.for_me ? here.current.user.id : null,
-            schedule,
+            automation,
             covers: {
               does: a.does,
               ...(a.through ? { through: a.through } : {}),
@@ -282,8 +282,8 @@ export function deskTools(t: Tooling): ToolEntry[] {
     tool(
       'keep',
       [
-        'Keep a file in a module: a script, its code (scripts/<name>/run.js, with what it reads beside it), a skill, a how-to only (skills/<name>/SKILL.md with front matter name and description, never code), a schedule (schedules/<name>.md, running a script under scripts/), a page (pages/…) or NOTES.md. Give content, or leave it out to keep what you wrote there with Write. Each keep is a commit in the module’s folder.',
-        'A schedule file: front matter `name`, `trigger` ({ every: hour | day | week, at: "07:00" }, { cron: "…" }, { changes: <table> } or { filed: true }, a document filed), and `runs: { script: <path in the module> }`, then its brief: what it does. Keep its script first. A schedule kept here is on.',
+        'Keep a file in a module: a script, its code (scripts/<name>/run.js, with what it reads beside it), a skill, a how-to only (skills/<name>/SKILL.md with front matter name and description, never code), an automation (automations/<name>.md, running a script under scripts/), a page (pages/…) or NOTES.md. Give content, or leave it out to keep what you wrote there with Write. Each keep is a commit in the module’s folder.',
+        'An automation file: front matter `name`, `trigger` ({ every: hour | day | week, at: "07:00" }, { cron: "…" }, { changes: <table> } or { filed: true }, a document filed), and `runs: { script: <path in the module> }`, then its brief: what it does. Keep its script first. An automation kept here is on.',
         'An agent: agent: its name, with define: { title (its job in a few words), description (when to use it; teammates decide from this), instructions (how it works and what a good answer looks like), model } makes it or changes it, and the Chief of staff alone makes one or changes another. agent with path skills/<name>/SKILL.md or files/… keeps a skill or file in that agent’s folder, and improve a skill you have before making another.',
         'Before you write a page or a script, read its grammar with guide (about: pages, or scripts).',
       ].join('\n'),
@@ -335,10 +335,10 @@ export function deskTools(t: Tooling): ToolEntry[] {
     ),
     tool(
       'run',
-      'Run a module’s schedule, or one of its scripts with an input, now: to try a reader before it runs on its own. Its steps go to Logs and its outcome comes back here when it ends within a short while; a longer run (a whole morning’s read) goes on by itself and this says it is still running, so say so to the person instead of waiting. A site not on the module’s list waits on the person’s yes on a card.',
+      'Run a module’s automation, or one of its scripts with an input, now: to try a reader before it runs on its own. Its steps go to Logs and its outcome comes back here when it ends within a short while; a longer run (a whole morning’s read) goes on by itself and this says it is still running, so say so to the person instead of waiting. A site not on the module’s list waits on the person’s yes on a card.',
       {
         module: z.string(),
-        schedule: z.string().optional(),
+        automation: z.string().optional(),
         script: z.string().optional(),
         input: z.record(z.string(), z.unknown()).optional(),
       },
@@ -350,17 +350,18 @@ export function deskTools(t: Tooling): ToolEntry[] {
           const who = { user: here.current.user.id, turn: here.current.turn }
           // waited for a short while only: a long run goes on by itself and the turn is told so
           const wait = config.limits().run_wait_seconds
-          let run: ReturnType<ScheduleRunner['runScript']>
+          let run: ReturnType<AutomationRunner['runScript']>
           let what: string
           let seconds: number
-          if (a.schedule) {
-            const schedule = schedules(world, module.id).find(
-              (x) => x.name.toLowerCase() === a.schedule?.toLowerCase(),
+          if (a.automation) {
+            const automation = automations(world, module.id).find(
+              (x) => x.name.toLowerCase() === a.automation?.toLowerCase(),
             )
-            if (!schedule) throw new Refused(`${module.name} has no schedule called ${a.schedule}.`)
-            run = hands.runner.runSchedule(schedule, who, {}, { asked: true })
-            what = schedule.name
-            seconds = wait.schedule
+            if (!automation)
+              throw new Refused(`${module.name} has no automation called ${a.automation}.`)
+            run = hands.runner.runAutomation(automation, who, {}, { asked: true })
+            what = automation.name
+            seconds = wait.automation
           } else if (a.script) {
             run = hands.runner.runScript(
               module,
@@ -372,7 +373,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
             )
             what = a.script
             seconds = wait.script
-          } else throw new Refused('Give the schedule or the script to run.')
+          } else throw new Refused('Give the automation or the script to run.')
           const ended = await within(run, seconds)
           if (!ended.done)
             return ok({
@@ -403,12 +404,12 @@ function agentByName(world: Tooling['world'], name: string): string {
   return a.id
 }
 
-// A schedule a boundary names, by its name: in the module given first.
-function scheduleByName(world: Tooling['world'], name: string, module?: string): string {
+// An automation a boundary names, by its name: in the module given first.
+function automationByName(world: Tooling['world'], name: string, module?: string): string {
   const n = name.trim().toLowerCase()
-  const all = schedules(world).filter((s) => s.name.toLowerCase() === n || s.id === name)
+  const all = automations(world).filter((s) => s.name.toLowerCase() === n || s.id === name)
   const s = all.find((x) => x.module === (module ?? null)) ?? all[0]
-  if (!s) throw new Refused(`There is no schedule called ${name}.`)
+  if (!s) throw new Refused(`There is no automation called ${name}.`)
   return s.id
 }
 

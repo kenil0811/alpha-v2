@@ -1,4 +1,4 @@
-// An agent and its schedules as the window reads them.
+// An agent and its automations as the window reads them.
 
 // An agent as the window reads it; the Chief of staff is first and has no row.
 export interface AgentView {
@@ -34,15 +34,15 @@ export interface AgentDetail extends AgentView {
   memories: MemoryView[]
   tasks: { id: string; title: string; state: string }[]
   // what people asked it to do on a clock, for themselves, each with who asked
-  routines: AgentScheduleView[]
-  // the modules' schedules that hand it what they find (Repair a source, in Deal pilot)
+  routines: AgentAutomationView[]
+  // the modules' automations that hand it what they find (Repair a source, in Deal pilot)
   wokenBy: { id: string; name: string; module: { id: string; name: string } }[]
   // a kit agent's own instructions from before, kept beside its kit's once handed back (step 4)
   earlier: string | null
   sites: string[] // the sites it opens with no card, shared with its scripts and shell (sites.yaml)
 }
 
-export interface ScheduleRunView {
+export interface AutomationRunView {
   id: string
   at: string
   words: string // how it came out, in a few words
@@ -50,7 +50,7 @@ export interface ScheduleRunView {
   usd: number | null
 }
 
-export interface AgentScheduleView {
+export interface AgentAutomationView {
   id: string
   name: string
   state: 'on' | 'paused'
@@ -63,7 +63,7 @@ export interface AgentScheduleView {
   running: boolean
   agent: { id: string; name: string }
   for: string | null // a routine: the person who asked for it, by name
-  runs: ScheduleRunView[] // newest first
+  runs: AutomationRunView[] // newest first
 }
 
 // A site the person signed in to, in Alpha's browser

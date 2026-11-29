@@ -79,6 +79,8 @@ export const ViewConfig = z.object({
   until: z.string().nullable().default(null), // the date a calendar's item ends, for its week and day
   measure: z.string().nullable().default(null), // what a chart adds up (a number); none counts rows
   hidden: z.array(z.string()).default([]),
+  rows: z.array(z.string()).max(5000).default([]), // a list keeping exactly these rows; none: all
+  away: z.array(z.string()).max(5000).default([]), // rows taken out of this list
   order: z.array(z.string()).default([]),
   widths: z.record(z.string(), z.number().min(48).max(1200)).default({}),
   frozen: z.number().int().min(1).max(50).default(1), // columns that stay at the left as it scrolls across

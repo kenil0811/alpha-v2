@@ -6,7 +6,7 @@ import type { WebSocket } from '@fastify/websocket'
 import { z } from 'zod'
 import { config } from '../config.ts'
 import type { Engine } from '../engine/engine.ts'
-import { schedules } from '../modules/schedules.ts'
+import { automations } from '../modules/automations.ts'
 import type { User, World } from '../world/world.ts'
 import { framesTo } from './frames.ts'
 
@@ -41,7 +41,7 @@ export function liveSignIn(
     socket.close()
   }
   const card = world.cards.get(id)
-  const input = (card?.call?.input ?? {}) as { url?: string; schedule?: string | null }
+  const input = (card?.call?.input ?? {}) as { url?: string; automation?: string | null }
   const hands = engine.hands
   if (card?.state !== 'waiting' || card.call?.tool !== 'site_sign_in' || !input.url) {
     refuse('That sign-in is not waiting.')
@@ -69,9 +69,11 @@ export function liveSignIn(
     world.cards.answer(id, 'Sign in', { kind: 'person', id: user.id })
     say({ done: true })
     socket.close()
-    const schedule = schedules(world).find((a) => a.id === input.schedule)
-    if (schedule)
-      void hands.runner.runSchedule(schedule, { user: user.id, turn: null }).catch(() => undefined)
+    const automation = automations(world).find((a) => a.id === input.automation)
+    if (automation)
+      void hands.runner
+        .runAutomation(automation, { user: user.id, turn: null })
+        .catch(() => undefined)
     engine.events.emit('event', { type: 'lines', user: user.id })
   }
   socket.on('message', (raw: Buffer) => {

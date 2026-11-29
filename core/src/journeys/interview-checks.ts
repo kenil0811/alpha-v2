@@ -294,7 +294,7 @@ export async function interviewCheck(check: object, h: CheckHere): Promise<Saw |
 }
 
 // Nothing of a plugin the Alpha has not switched on: not loaded, no route answering, no module of
-// its kit, no agent of its kit, no schedule of theirs, no line in its name.
+// its kit, no agent of its kit, no automation of theirs, no line in its name.
 async function noTrace(name: string, h: CheckHere): Promise<Saw> {
   const { world } = h
   const found: string[] = []

@@ -38,7 +38,8 @@ export const STANDARD_DIR = join(import.meta.dirname, '..', '..', '..', 'connect
 
 export interface Loaded {
   connectors: Connector[]
-  failed: { folder: string; why: string }[] // said on Home, left out
+  // said on Home, left out: why in the person's words with what to do, detail for the core's log
+  failed: { folder: string; why: string; detail: string }[]
 }
 
 // The packages a connector folder shares with the core, so one copy of each runs: linked into an
@@ -155,7 +156,20 @@ export async function loadSet(dir: string, taken: string[] = [], trust?: Trust):
     try {
       out.connectors.push(...named(await s, names()))
     } catch (err) {
-      out.failed.push({ folder, why: err instanceof Error ? err.message : String(err) })
+      const detail = err instanceof Error ? err.message : String(err)
+      // the person reads what is wrong and what to do, never the system's own error (ENOENT):
+      // a check's own words (a changed file, a manifest's missing part) are said as they are
+      const code = (err as { code?: unknown } | null)?.code
+      const system = typeof code === 'string' && /^E[A-Z]+$/.test(code)
+      out.failed.push({
+        folder,
+        why: !system
+          ? detail
+          : code === 'ENOENT'
+            ? 'its folder is not there any more. Add it again from where it is now'
+            : 'it did not start. Whoever made it can look at what is wrong in it',
+        detail,
+      })
     }
   }
   return out

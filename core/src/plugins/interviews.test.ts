@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import type { Connector } from '@alpha/connector-sdk'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { landIn } from '../connectors/places.ts'
-import { ScheduleRunner } from '../modules/runs/runner.ts'
-import { schedules } from '../modules/schedules.ts'
+import { automations } from '../modules/automations.ts'
+import { AutomationRunner } from '../modules/runs/runner.ts'
 import { one } from '../world/db.ts'
 import { World } from '../world/world.ts'
 import { switchOn } from './plugins.ts'
@@ -60,7 +60,7 @@ it('loads where alpha.yaml names it, and its kit makes Your work with the Interv
   expect(interviewer?.source).toBe(m?.id)
   // its regular check, on: it wakes the Interviewer only when something changed
   expect(
-    schedules(world)
+    automations(world)
       .filter((x) => x.agent === interviewer?.id)
       .map((x) => [x.name, x.state]),
   ).toEqual([['A short interview', 'on']])
@@ -260,7 +260,7 @@ it('lets the readers that come with it make their tables in Your work, which Alp
 })
 
 it('looks each month, waking the Interviewer only when something changed', async () => {
-  // the check as its schedule runs it, given a made-up month: a file outside this package, by path
+  // the check as its automation runs it, given a made-up month: a file outside this package, by path
   const at = join(import.meta.dirname, '..', '..', '..', 'plugins', 'interviews', 'kit', 'agents')
   const check = (await import(join(at, 'interviewer', 'checks', 'a-short-interview', 'check.js')))
     .default as (alpha: unknown) => Promise<{ wake: boolean; found?: { again: unknown[] } }>
@@ -300,7 +300,7 @@ it('runs its regular check a month on and, with nothing new, wakes no one', asyn
     connectors: null,
   })
   await plugins.keepKits({ actor: { kind: 'system' }, user: user.id })
-  const runner = new ScheduleRunner(
+  const runner = new AutomationRunner(
     world,
     () => {
       throw new Error('No browser here.')

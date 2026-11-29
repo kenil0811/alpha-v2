@@ -96,7 +96,7 @@ export class World {
   readonly accounts: Accounts
   readonly db: Db
   // The plugins this Alpha has switched on (alpha.yaml's plugins line, rules P1); none said: every
-  // plugin counts as on. What a plugin switched off brought stays, but its agents and schedules
+  // plugin counts as on. What a plugin switched off brought stays, but its agents and automations
   // are hidden and stop.
   pluginsOn: string[] | null = null
   readonly paths: TenantPaths
@@ -349,7 +349,7 @@ export class World {
   }
 
   // A file put on a row, with its kind (one the row's table takes, when it names them). The same
-  // file on the same row again only changes its kind. Journaled as filed, so the schedules waiting
+  // file on the same row again only changes its kind. Journaled as filed, so the automations waiting
   // on a filing read it with the rows it sits on.
   placeFile(hash: string, recordId: string, kind: string | null, ctx: WriteCtx): RowFile {
     return tx(this.db, () => {

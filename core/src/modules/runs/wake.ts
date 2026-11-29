@@ -1,9 +1,9 @@
-// A schedule that wakes an agent: its script looks first, when it has one, and what it found goes
+// An automation that wakes an agent: its script looks first, when it has one, and what it found goes
 // to the agent as a task in a fresh thread. A look that finds nothing leaves a line in the history
 // and costs nothing.
 import { scheduledText } from '../../engine/ask-words.ts'
-import { agentName, cameDue, type Schedule, whenWords } from '../schedules.ts'
-import type { ScheduleRunner } from './runner.ts'
+import { type Automation, agentName, cameDue, whenWords } from '../automations.ts'
+import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunOutcome, RunPlace } from './types.ts'
 
 // What a check answers: wake or no wake, and with wake what it found.
@@ -19,11 +19,11 @@ export const NOT_AN_ANSWER =
 
 // What the agent reported the last time, so a run can say what is new since.
 function lastReport(
-  runner: ScheduleRunner,
-  s: Schedule,
+  runner: AutomationRunner,
+  s: Automation,
   by: string,
 ): { at: string; words: string } | null {
-  const t = runner.world.tasks.lastOfSchedule(s.id)
+  const t = runner.world.tasks.lastOfAutomation(s.id)
   const line =
     t &&
     runner.world
@@ -33,8 +33,8 @@ function lastReport(
 }
 
 export async function wake(
-  runner: ScheduleRunner,
-  s: Schedule,
+  runner: AutomationRunner,
+  s: Automation,
   place: RunPlace,
   who: RunFor | undefined,
   given: object,
@@ -43,7 +43,7 @@ export async function wake(
   const agent = s.agent as string
   const by = s.by ?? runner.owner ?? who?.user ?? null
   const nowMs = Date.now()
-  // read before its run moves the schedule's last run on
+  // read before its run moves the automation's last run on
   const due = options.asked ? null : cameDue(s.trigger, s.lastRunAt, nowMs)
   let found: unknown = 'filed' in given ? (given as { filed: unknown }).filed : null
   let id: string
@@ -83,7 +83,7 @@ export async function wake(
       owner: { kind: 'alpha', id: agent },
       on: s.module ? { module: s.module } : null,
     },
-    { actor: { kind: 'schedule', id: s.name }, user: by, run: id },
+    { actor: { kind: 'automation', id: s.name }, user: by, run: id },
   )
   runner.world.tasks.markScheduled(
     task.id,

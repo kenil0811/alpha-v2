@@ -19,7 +19,7 @@ beforeEach(async () => {
   user = world.owner('Kenil').id
   run(
     world.db,
-    `INSERT INTO schedules (id, module_id, agent, made_by, name, file, state, trigger)
+    `INSERT INTO automations (id, module_id, agent, made_by, name, file, state, trigger)
      VALUES ('s_1', NULL, ?, 'person', 'Morning', 'morning.ts', 'on', 'daily')`,
     CHIEF,
   )
@@ -32,7 +32,7 @@ afterEach(() => {
 const ran = (id: string, state: string, at: string) =>
   run(
     world.db,
-    `INSERT INTO runs (id, schedule_id, started_at, ended_at, state) VALUES (?, 's_1', ?, ?, ?)`,
+    `INSERT INTO runs (id, automation_id, started_at, ended_at, state) VALUES (?, 's_1', ?, ?, ?)`,
     id,
     at,
     at,
@@ -40,7 +40,7 @@ const ran = (id: string, state: string, at: string) =>
   )
 
 describe('an agent marked Failed', () => {
-  it('is marked when the latest run of its schedule failed, until its chat is opened', () => {
+  it('is marked when the latest run of its automation failed, until its chat is opened', () => {
     ran('r_1', 'ok', '2000-01-01T08:00:00.000Z')
     expect(failedAgents(world, user)).toEqual([])
     ran('r_2', 'failed', '2000-01-02T08:00:00.000Z')

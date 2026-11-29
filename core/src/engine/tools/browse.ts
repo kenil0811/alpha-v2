@@ -197,7 +197,7 @@ export function browseTools(t: Tooling): ToolEntry[] {
       detail: `An agent is working on ${host} as you and met its sign-in. Sign in opens it in Alpha's browser, where you type your login yourself; Alpha never sees it.`,
       restsOn: [`work on ${host} for you`],
       options: ['Sign in', 'Not now'],
-      call: { tool: 'site_sign_in', input: { host, url, schedule: null } },
+      call: { tool: 'site_sign_in', input: { host, url, automation: null } },
       actor: { kind: 'system' },
       user,
       turn,

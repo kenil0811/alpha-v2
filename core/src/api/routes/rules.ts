@@ -5,8 +5,8 @@
 // the engine's answer); everyone signed in may change every line for now (the rules doc, call 14).
 import { z } from 'zod'
 import { config } from '../../config.ts'
+import { agentName, automations } from '../../modules/automations.ts'
 import { asksBeforeSites, setAskBeforeSites } from '../../modules/runs/reach.ts'
-import { agentName, schedules } from '../../modules/schedules.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import type { HowLine } from '../../world/how.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -22,12 +22,15 @@ export function registerRules(ctx: Ctx): void {
   const { byWords } = ctx.views
 
   // where a line holds: each place it names, or everyone
-  const whereOf = (s: Pick<RuleSpec, 'module' | 'agent' | 'user' | 'schedule'>) => {
+  const whereOf = (s: Pick<RuleSpec, 'module' | 'agent' | 'user' | 'automation'>) => {
     const places = [
       ...(s.module ? [world.shape.module(s.module)?.name ?? 'A module removed since'] : []),
       ...(s.agent ? [agentName(world, s.agent)] : []),
-      ...(s.schedule
-        ? [schedules(world).find((x) => x.id === s.schedule)?.name ?? 'A schedule removed since']
+      ...(s.automation
+        ? [
+            automations(world).find((x) => x.id === s.automation)?.name ??
+              'An automation removed since',
+          ]
         : []),
       ...(s.user ? [`${world.user(s.user)?.name ?? 'Someone'}'s own`] : []),
     ]
@@ -47,7 +50,7 @@ export function registerRules(ctx: Ctx): void {
     module: r.module,
     agent: r.agent,
     user: r.user,
-    schedule: r.schedule,
+    automation: r.automation,
     madeBy: byWords(r.madeBy),
     madeAt: r.madeAt,
     uses: r.uses,
@@ -85,7 +88,7 @@ export function registerRules(ctx: Ctx): void {
           module: s.module,
           agent: s.agent,
           user: s.user,
-          schedule: s.schedule,
+          automation: s.automation,
           replaces: s.replaces ?? null,
           askedAt: c.createdAt,
           ...SAVE_ANSWERS,

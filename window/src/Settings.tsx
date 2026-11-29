@@ -4,6 +4,7 @@ import type { ConnectorsView, DataPageView, Health, Me, ModelView } from '@alpha
 import { Plus, SlidersHorizontal } from 'lucide-react'
 import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { AccountsSection } from './Accounts.tsx'
+import { Automations } from './Automations.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { ClaudeCode, useSignIn } from './ClaudeSignIn.tsx'
@@ -15,7 +16,6 @@ import { when } from './Modules.tsx'
 import { modelHelp } from './model-help.ts'
 import { ReadReport } from './ReadReport.tsx'
 import { AskSites } from './Rules.tsx'
-import { Schedules } from './Schedules.tsx'
 import { useSetup } from './SetupPanel.tsx'
 import { InBar } from './Shell.tsx'
 import { SetUpPart } from './story/StoryCard.tsx'
@@ -83,7 +83,6 @@ const MOVED: Record<string, string> = {
   rules: 'boundaries',
   data: 'backup',
   activity: 'logs',
-  schedules: 'automations',
 }
 
 export function Settings({
@@ -128,7 +127,7 @@ export function Settings({
     alpha: <AlphaPart me={me} />,
     usage: <UsageSection />,
     model: <ModelSection />,
-    automations: <Schedules version={version} />,
+    automations: <Automations version={version} />,
     connections: (
       <Connections view={view} open={open} version={version} owner={!member} onChange={load} />
     ),
@@ -492,7 +491,8 @@ function Appearance({ view, onChange }: { view: ConnectorsView; onChange: () => 
   const { busy, problem, act } = useAct(onChange)
   const showTables = (on: boolean) =>
     act(async () => {
-      for (const t of tables) await api.post(`/api/tables/${t.id}/sidebar`, { shown: on })
+      // every table in one call: a stop halfway never leaves some in and some out
+      await api.post('/api/tables/sidebar', { tables: tables.map((t) => t.id), shown: on })
     })
   return (
     <Section title="Appearance">

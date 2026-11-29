@@ -1,10 +1,10 @@
-// Tasks' Setup, as a module's: the schedules that make tasks, the agents holding them and the
+// Tasks' Setup, as a module's: the automations that make tasks, the agents holding them and the
 // properties a task has, each a part in the module Setup's own look.
-import type { FieldView, ScheduleView, TasksView, WorkingModuleView } from '@alpha/core/api'
+import type { AutomationView, FieldView, TasksView, WorkingModuleView } from '@alpha/core/api'
 import { useCallback, useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api } from './api.ts'
-import { OneSchedule } from './ModuleSetup.tsx'
+import { OneAutomation } from './ModuleSetup.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Part } from './ui/part.tsx'
@@ -41,8 +41,8 @@ export function TasksSetup({ version, fields }: { version: number; fields: Field
       return { id, name: a?.name ?? ts[0]?.owner ?? id, title: a?.title, n: ts.length }
     })
     .sort((x, y) => y.n - x.n)
-  // a schedule that wakes an agent hands it a task each time it runs
-  const making: ScheduleView[] = modules.flatMap((m) => m.schedules).filter((s) => s.wakes)
+  // an automation that wakes an agent hands it a task each time it runs
+  const making: AutomationView[] = modules.flatMap((m) => m.automations).filter((s) => s.wakes)
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-7 px-7 py-6">
@@ -54,7 +54,7 @@ export function TasksSetup({ version, fields }: { version: number; fields: Field
           {making.length > 0 && (
             <List>
               {making.map((s) => (
-                <OneSchedule key={s.id} a={s} agents={agents} onChange={load} />
+                <OneAutomation key={s.id} a={s} agents={agents} onChange={load} />
               ))}
             </List>
           )}

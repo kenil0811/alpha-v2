@@ -14,7 +14,7 @@ CREATE TABLE meta (
 CREATE TABLE journal (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL,
-  actor_kind TEXT NOT NULL CHECK (actor_kind IN ('person', 'alpha', 'schedule', 'connector', 'system')),
+  actor_kind TEXT NOT NULL CHECK (actor_kind IN ('person', 'alpha', 'automation', 'connector', 'system')),
   actor_id TEXT,
   source TEXT,
   kind TEXT NOT NULL,
@@ -319,7 +319,7 @@ CREATE INDEX cards_call ON cards (call_key, state);
 
 -- The firm's lines. A boundary: what Alpha never does, asks before, or may do without asking;
 -- approved by the person, or noticed and awaiting them; for everyone, or only where it names: a
--- module, an agent, one person's asks, one schedule (by its id); switched off, it is kept. A How to
+-- module, an agent, one person's asks, one automation (by its id); switched off, it is kept. A How to
 -- work line: how the person wants things done, in their words, for everyone, one person or a
 -- module, under a heading when it has one ("About you"). A kit's line (kit API 4) names the kit's
 -- module and the line's lasting key: an update replaces it by that key, keeping its switch.
@@ -337,7 +337,7 @@ CREATE TABLE rules (
   module_id TEXT,
   agent TEXT,
   user_id TEXT,
-  schedule_id TEXT,
+  automation_id TEXT,
   covers TEXT NOT NULL,
   source TEXT NOT NULL DEFAULT '{}',
   made_by TEXT NOT NULL,
@@ -435,9 +435,10 @@ CREATE TABLE agent_memories (
   said_by TEXT,
   turn_id TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  removed_at TEXT -- deleted by a person: kept so Undo brings it back, never read again
 );
-CREATE UNIQUE INDEX agent_memories_one ON agent_memories (agent_id, COALESCE(user_id, ''), normalized);
+CREATE UNIQUE INDEX agent_memories_one ON agent_memories (agent_id, COALESCE(user_id, ''), normalized) WHERE removed_at IS NULL;
 CREATE VIRTUAL TABLE agent_memories_fts USING fts5 (text, content = 'agent_memories', content_rowid = 'rowid', tokenize = 'porter unicode61');
 CREATE TRIGGER agent_memories_indexed AFTER INSERT ON agent_memories BEGIN INSERT INTO agent_memories_fts (rowid, text) VALUES (new.rowid, new.text); END;
 CREATE TRIGGER agent_memories_gone AFTER DELETE ON agent_memories BEGIN INSERT INTO agent_memories_fts (agent_memories_fts, rowid, text) VALUES ('delete', old.rowid, old.text); END;
@@ -478,7 +479,7 @@ CREATE TABLE spend (
   turn TEXT,
   run TEXT,
   module_id TEXT,
-  schedule TEXT,
+  automation TEXT,
   model TEXT NOT NULL,
   input INTEGER NOT NULL DEFAULT 0,
   output INTEGER NOT NULL DEFAULT 0,
@@ -491,7 +492,7 @@ CREATE TABLE spend (
 CREATE INDEX spend_at ON spend (at);
 CREATE INDEX spend_turn ON spend (turn);
 
--- ---- Kits and schedules ----
+-- ---- Kits and automations ----
 
 -- The kit a module came from, who keeps it, and who manages it.
 CREATE TABLE kits (
@@ -504,7 +505,7 @@ CREATE TABLE kits (
   api INTEGER NOT NULL DEFAULT 1,
   maintainer TEXT,
   managed TEXT,
-  plugin TEXT -- the plugin whose kit it is (rules P1): its agents and schedules hide while it is off
+  plugin TEXT -- the plugin whose kit it is (rules P1): its agents and automations hide while it is off
 );
 
 -- A kit's file as it was installed, by hash.
@@ -532,10 +533,10 @@ CREATE TABLE kit_changes (
   seen_at TEXT
 );
 
--- A schedule as its file says, and whether it is on. The file sits in a module or in an agent's
+-- An automation as its file says, and whether it is on. The file sits in a module or in an agent's
 -- folder. agent is who it wakes, none for a module's script alone; made_by is who asked for an
 -- agent's own, and its reports and cards go to them.
-CREATE TABLE schedules (
+CREATE TABLE automations (
   id TEXT PRIMARY KEY,
   module_id TEXT REFERENCES modules (id),
   agent TEXT,
@@ -551,12 +552,12 @@ CREATE TABLE schedules (
   UNIQUE (module_id, name),
   CHECK (module_id IS NOT NULL OR agent IS NOT NULL)
 );
-CREATE UNIQUE INDEX schedules_of_agent ON schedules (agent, name) WHERE module_id IS NULL;
+CREATE UNIQUE INDEX automations_of_agent ON automations (agent, name) WHERE module_id IS NULL;
 
--- Each run of a schedule or a script.
+-- Each run of an automation or a script.
 CREATE TABLE runs (
   id TEXT PRIMARY KEY,
-  schedule_id TEXT REFERENCES schedules (id),
+  automation_id TEXT REFERENCES automations (id),
   module_id TEXT REFERENCES modules (id),
   started_at TEXT NOT NULL,
   ended_at TEXT,
@@ -564,7 +565,7 @@ CREATE TABLE runs (
   words TEXT,
   data TEXT NOT NULL DEFAULT '{}'
 );
-CREATE INDEX runs_schedule ON runs (schedule_id, started_at);
+CREATE INDEX runs_automation ON runs (automation_id, started_at);
 
 -- ---- People and organizations ----
 
@@ -671,7 +672,7 @@ CREATE TABLE tasks (
   placed_why TEXT,
   made_by TEXT NOT NULL,
   run_id TEXT,
-  schedule_id TEXT,
+  automation_id TEXT,
   opening TEXT,
   starts_at TEXT,
   created_at TEXT NOT NULL,

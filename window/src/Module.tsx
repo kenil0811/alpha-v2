@@ -2,7 +2,7 @@
 // people live in it (module.yaml's people: true), an Overview of the modules inside it when it
 // holds any (a plain list: each one's name, where it comes from and what goes on in it right
 // now), its pages with the front one first, its tables with their counts, and Setup, always
-// last: its schedules and every table, with the rest about the module on a details page under
+// last: its automations and every table, with the rest about the module on a details page under
 // it (ModuleSetup.tsx). Nothing sits under a table or a page. A
 // module holding others opens on its Overview, else on its front page, else its first table,
 // else its Setup.
@@ -214,18 +214,18 @@ export const peopleTabs = (kind: 'person' | 'company' | null): Tab[] => [
 ]
 
 // The modules inside this one, a row each: its name, where it comes from, and what goes on in
-// it right now (schedules on and running, open tasks); what waits on the person stands out.
+// it right now (automations on and running, open tasks); what waits on the person stands out.
 function Overview({ m }: { m: ModuleView }) {
   return (
     <div className="h-full overflow-y-auto">
       <div className="max-w-page px-7 py-6">
         <List>
           {m.modules.map((c) => {
-            const quiet = !c.schedules && !c.running && !c.needs && !c.tasks
+            const quiet = !c.automations && !c.running && !c.needs && !c.tasks
             const sub = [
               c.kit ? `From ${c.kit}` : 'Made in a conversation',
-              c.schedules
-                ? `${c.schedules} automation${c.schedules === 1 ? '' : 's'} on${c.running ? `, ${c.running} running` : ''}`
+              c.automations
+                ? `${c.automations} automation${c.automations === 1 ? '' : 's'} on${c.running ? `, ${c.running} running` : ''}`
                 : c.running
                   ? `${c.running} running`
                   : '',

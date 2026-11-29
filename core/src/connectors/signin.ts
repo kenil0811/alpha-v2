@@ -351,7 +351,7 @@ export class SignIn {
     return this.access.get(conn.id)?.token as string
   }
 
-  // A held short-lived token dropped, so the next call renews it (Read now: a revoked sign-in
+  // A held short-lived token dropped, so the next call renews it (Sync: a revoked sign-in
   // shows at once rather than when the token runs out).
   forget(connection: string): void {
     const held = this.access.get(connection)

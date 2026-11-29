@@ -1,7 +1,7 @@
 // The person's value beats every machine (docs/rules.md, D2). A value they typed, answered on a
 // card or stated on their words changes only by their hand: in the window, or from Alpha in a turn
 // where they spoke, stated on their message, or stated on their yes to a card for that row's change
-// (a boundary that asks first, K3). Alpha on its own, a subagent, a schedule's script and a kit
+// (a boundary that asks first, K3). Alpha on its own, a subagent, an automation's script and a kit
 // are refused, in words that say whose it is; a reader's and a connection's landing leave it
 // before this (records.land).
 import { type Db, one, parse } from '../db.ts'

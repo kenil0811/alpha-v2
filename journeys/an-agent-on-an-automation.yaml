@@ -1,7 +1,7 @@
-name: an-agent-on-a-schedule
-title: 'An agent keeps a schedule made in a sentence, reports on it, and can answer for it later'
+name: an-agent-on-an-automation
+title: 'An agent keeps an automation made in a sentence, reports on it, and can answer for it later'
 why: >
-  Agents on a schedule: a person asks an agent in chat and it keeps the schedule itself. A run is a
+  Agents on an automation: a person asks an agent in chat and it keeps the automation itself. A run is a
   task in a fresh thread that ends Done with its report, and the agent's own chat knows what it
   reported though the report is not copied there. A made-up firm's agent, on a fresh tenant.
 steps:
@@ -14,9 +14,9 @@ steps:
   - to: Herald
     say: >
       Every weekday at 8 in the morning, send me the word bluebird and nothing else. Keep that as a
-      schedule called Morning word.
+      automation called Morning word.
     checks:
-      - schedule: { agent: Herald, count: 1, check: false }
+      - automation: { agent: Herald, count: 1, check: false }
       - errors: 0
   - run_now: { agent: Herald }
     checks:
@@ -24,7 +24,7 @@ steps:
       - reply_matches: bluebird
       - errors: 0
   - to: Herald
-    say: What word did you send me from your schedule?
+    say: What word did you send me from your automation?
     checks:
       - reply_matches: bluebird
       - errors: 0

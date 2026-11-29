@@ -91,8 +91,8 @@ function parseAnswer(text: string, asker = 'Alpha'): unknown {
       const what = access[1] === 'calendar' ? 'Calendars' : 'Contacts'
       throw new Problem(
         access[2] === 'is off'
-          ? `${what} is off for ${asker} in System Settings › Privacy & Security › ${what}. Turn it on there, then Read now.`
-          : `macOS asked whether ${asker} may read your ${what.toLowerCase()}, and it was not allowed. Turn it on in System Settings › Privacy & Security › ${what}, then Read now.`,
+          ? `${what} is off for ${asker} in System Settings › Privacy & Security › ${what}. Turn it on there, then Sync.`
+          : `macOS asked whether ${asker} may read your ${what.toLowerCase()}, and it was not allowed. Turn it on in System Settings › Privacy & Security › ${what}, then Sync.`,
         'sign_in',
       )
     }

@@ -1,9 +1,9 @@
 // Waiting for the person's turn to end: true once the engine says this person's turn is idle,
-// false when a journey's step has waited its full time; and for a schedule's Run now.
+// false when a journey's step has waited its full time; and for an automation's Run now.
 import { config } from '../config.ts'
 import type { Engine } from '../engine/engine.ts'
-import type { ScheduleRunner } from '../modules/runs/index.ts'
-import { agentSchedules, schedules } from '../modules/schedules.ts'
+import { agentAutomations, automations } from '../modules/automations.ts'
+import type { AutomationRunner } from '../modules/runs/index.ts'
 import { CHIEF } from '../world/agents/index.ts'
 import type { User, World } from '../world/world.ts'
 
@@ -44,22 +44,22 @@ export async function taskEnds(
   return { ended: false, said: '' }
 }
 
-// Run now on an agent's schedule: its own routines, then the modules' schedules that wake it. A
-// schedule that woke the agent ends the step when the task it gave has ended. What it did, in words.
+// Run now on an agent's automation: its own routines, then the modules' automations that wake it. A
+// automation that woke the agent ends the step when the task it gave has ended. What it did, in words.
 export async function runNow(
   world: World,
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   user: User,
   n: { agent: string; name?: string | undefined },
   i: number,
 ): Promise<string> {
   const agent = world.agents.byName(n.agent)?.id ?? CHIEF
   const s = [
-    ...agentSchedules(world, agent),
-    ...schedules(world).filter((x) => x.module && x.agent === agent),
+    ...agentAutomations(world, agent),
+    ...automations(world).filter((x) => x.module && x.agent === agent),
   ].find((x) => !n.name || x.name === n.name)
-  if (!s) throw new Error(`Step ${i + 1}: ${n.agent} has no schedule ${n.name ?? ''}.`)
-  const out = await runner.runSchedule(s, { user: user.id, turn: null }, {}, { asked: true })
+  if (!s) throw new Error(`Step ${i + 1}: ${n.agent} has no automation ${n.name ?? ''}.`)
+  const out = await runner.runAutomation(s, { user: user.id, turn: null }, {}, { asked: true })
   const what = `Pressed Run now on ${s.name}: ${out.words}`
   const task = (out.result as { task?: string } | null)?.task
   if (!task) return what

@@ -65,7 +65,7 @@ const SCHEMA = {
             type: ['object', 'null'],
             required: ['kind', 'name', 'does', 'rests_on'],
             properties: {
-              kind: { enum: ['module', 'agent', 'schedule', 'not worth building'] },
+              kind: { enum: ['module', 'agent', 'automation', 'not worth building'] },
               name: str,
               does: str,
               target: maybe('string'),
@@ -109,7 +109,7 @@ export interface Draft {
       rests_on: string[]
     }[]
     proposal?: {
-      kind: 'module' | 'agent' | 'schedule' | 'not worth building'
+      kind: 'module' | 'agent' | 'automation' | 'not worth building'
       name: string
       does: string
       target?: string | null
@@ -283,7 +283,7 @@ function numbers(w: Draft['workflows'][number], r: Readable) {
 const KIND: Record<string, string> = {
   module: 'Module',
   agent: 'Agent',
-  schedule: 'Schedule',
+  automation: 'Automation',
   'not worth building': 'Not worth building',
 }
 

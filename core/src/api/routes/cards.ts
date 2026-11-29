@@ -8,11 +8,11 @@ import {
   MAINTAINED_SHAPE,
   type ShapeAction,
 } from '../../engine/tools/index.ts'
+import { automations } from '../../modules/automations.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { installedKits, recordChange } from '../../modules/kits/index.ts'
 import { RUN_AGAIN } from '../../modules/runs/index.ts'
-import { schedules } from '../../modules/schedules.ts'
 import { JOB_FAILED } from '../../scheduler/scheduler.ts'
 import { Refused } from '../../world/kinds.ts'
 import { READ_BY_SHAPE } from '../../world/reads.ts'
@@ -42,14 +42,14 @@ export function registerCards(ctx: Ctx): void {
     return cardOut(c)
   })
 
-  // A schedule's rows on a card: the person's choice on some, or on every one not yet decided.
+  // An automation's rows on a card: the person's choice on some, or on every one not yet decided.
   app.post('/api/cards/:id/rows', async (req): Promise<CardView | null> => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { rows, value } = z
       .object({ rows: z.union([z.array(z.string()).min(1), z.literal('rest')]), value: z.string() })
       .parse(req.body)
     const reviews = engine.hands?.runner?.reviews
-    if (!reviews) throw new Refused('Schedules are not set up in this core.')
+    if (!reviews) throw new Refused('Automations are not set up in this core.')
     reviews.choose(id, rows, value, asPerson)
     live()
     const c = world.cards.get(id)
@@ -57,7 +57,7 @@ export function registerCards(ctx: Ctx): void {
     if (c && c.state !== 'waiting' && c.turn && c.agent) engine.desk(user, c.agent).cardAnswered(c)
     return c ? cardOut(c) : null
   })
-  // A schedule's draft: sent as it is or as the person changed it (with Always when offered), or
+  // An automation's draft: sent as it is or as the person changed it (with Always when offered), or
   // held with a reason.
   app.post('/api/cards/:id/send', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
@@ -138,13 +138,13 @@ export function registerCards(ctx: Ctx): void {
         live()
         return cardOut(out)
       }
-      // a schedule that did not finish: one more run now, or left as if it had run
+      // an automation that did not finish: one more run now, or left as if it had run
       if (c?.call?.tool === RUN_AGAIN && engine.hands?.runner) {
         const runner = engine.hands.runner
-        const input = c.call.input as { schedule: string; cursor: string | null }
+        const input = c.call.input as { automation: string; cursor: string | null }
         if (answer === c.options[0])
-          void runner.retry(input.schedule, { user: user.id, turn: null }).catch(() => undefined)
-        else runner.leave(input.schedule, input.cursor)
+          void runner.retry(input.automation, { user: user.id, turn: null }).catch(() => undefined)
+        else runner.leave(input.automation, input.cursor)
         const out = world.cards.answer(id, answer, person)
         live()
         return cardOut(out)
@@ -190,7 +190,7 @@ export function registerCards(ctx: Ctx): void {
         if (drafts)
           await drafts.propose(
             {
-              schedule: 'Alpha',
+              automation: 'Alpha',
               module: m.id,
               kind: 'request to the maintainer',
               key: null,
@@ -238,12 +238,12 @@ export function registerCards(ctx: Ctx): void {
   })
 
   // A site's sign-in: it opens in the person's own Google Chrome on this Mac, they sign in there
-  // themselves, and when they quit that Chrome the card is answered and the schedule that met the
+  // themselves, and when they quit that Chrome the card is answered and the automation that met the
   // sign-in runs again.
   app.post('/api/cards/:id/sign-in', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const card = world.cards.get(id)
-    const input = (card?.call?.input ?? {}) as { url?: string; schedule?: string | null }
+    const input = (card?.call?.input ?? {}) as { url?: string; automation?: string | null }
     if (card?.state !== 'waiting' || card.call?.tool !== 'site_sign_in' || !input.url)
       throw new Refused('That sign-in is not waiting.')
     const hands = engine.hands
@@ -253,8 +253,8 @@ export function registerCards(ctx: Ctx): void {
     const site = siteOf(new URL(url).host)
     const done = async () => {
       world.cards.answer(id, 'Sign in', { kind: 'person', id: user.id })
-      const schedule = schedules(world).find((a) => a.id === input.schedule)
-      if (schedule) await hands.runner.runSchedule(schedule, { user: user.id, turn: null })
+      const automation = automations(world).find((a) => a.id === input.automation)
+      if (automation) await hands.runner.runAutomation(automation, { user: user.id, turn: null })
       engine.events.emit('event', { type: 'lines', user: user.id })
     }
     // a site that refuses a server: in its own window on the person's computer, where they close

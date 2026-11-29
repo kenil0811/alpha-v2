@@ -18,9 +18,9 @@ import type { Module } from '../world/shape/index.ts'
 import { moduleNumber } from '../world/shape/numbers.ts'
 import { listOrders, setListOrder } from '../world/table-prefs.ts'
 import { World } from '../world/world.ts'
+import { automations, setAutomationAgent, syncAutomations } from './automations.ts'
 import { history } from './git.ts'
 import { install, installedKits, takeBack, update, yours } from './kits/index.ts'
-import { schedules, setScheduleAgent, syncSchedules } from './schedules.ts'
 
 const KIT = join(import.meta.dirname, 'test-kit')
 let home: string
@@ -39,7 +39,7 @@ afterEach(() => {
 })
 
 describe('installing a kit', () => {
-  it('makes its tables, lands its setup rows as the kit’s, and leaves its schedules paused', async () => {
+  it('makes its tables, lands its setup rows as the kit’s, and leaves its automations paused', async () => {
     const m = await install(world, KIT, ctx)
     expect(world.shape.tables(m.id).map((t) => [t.name, t.fields.map((f) => f.name)])).toEqual([
       ['Orders', ['Item', 'Quantity', 'Supplier']],
@@ -57,7 +57,7 @@ describe('installing a kit', () => {
       basis: "the address on the mill's invoices",
     })
     expect(world.records.count(world.shape.table('Orders')?.id as string)).toBe(0)
-    expect(schedules(world, m.id).map((a) => [a.name, a.state, a.trigger])).toEqual([
+    expect(automations(world, m.id).map((a) => [a.name, a.state, a.trigger])).toEqual([
       ['Counter', 'paused', { every: 'day', at: '07:00' }],
     ])
     expect(installedKits(world)).toEqual([
@@ -74,7 +74,7 @@ describe('installing a kit', () => {
     expect(readFileSync(join(m.dir, 'module.yaml'), 'utf8')).toContain('example.com')
     expect((await history(m.dir)).map((c) => c.message)).toEqual(['Installed Bakery 0.1.0'])
     expect(world.lines({ kinds: ['installed'] })[0]?.words).toBe(
-      'Installed Bakery 0.1.0: 2 tables, 2 setup rows, 1 schedule (paused).',
+      'Installed Bakery 0.1.0: 2 tables, 2 setup rows, 1 automation (paused).',
     )
     await expect(install(world, KIT, ctx)).rejects.toThrow(/already installed/)
   })
@@ -166,13 +166,13 @@ describe('updating a kit', () => {
     expect([field('Kind'), field('Grade')]).toEqual(['Milk', 'B'])
   })
 
-  it('keeps a renamed schedule whole: its id, its state and its last run (matched by its file)', async () => {
+  it('keeps a renamed automation whole: its id, its state and its last run (matched by its file)', async () => {
     const m = await install(world, KIT, ctx)
-    const before = schedules(world, m.id).find((a) => a.name === 'Counter')
+    const before = automations(world, m.id).find((a) => a.name === 'Counter')
     if (!before) throw new Error('no Counter')
     run(
       world.db,
-      "UPDATE schedules SET state = 'on', last_run_at = ? WHERE id = ?",
+      "UPDATE automations SET state = 'on', last_run_at = ? WHERE id = ?",
       '2026-10-25T07:00:00.000Z',
       before.id,
     )
@@ -183,14 +183,14 @@ describe('updating a kit', () => {
       readFileSync(join(KIT, 'module.yaml'), 'utf8').replace('version: 0.1.0', 'version: 0.2.0'),
     )
     writeFileSync(
-      join(next, 'schedules', 'counter.md'),
-      readFileSync(join(KIT, 'schedules', 'counter.md'), 'utf8').replace(
+      join(next, 'automations', 'counter.md'),
+      readFileSync(join(KIT, 'automations', 'counter.md'), 'utf8').replace(
         'name: Counter',
         'name: Order counter',
       ),
     )
     await update(world, 'Bakery', next, ctx)
-    const after = schedules(world, m.id)
+    const after = automations(world, m.id)
     expect(after.map((a) => a.name)).toEqual(['Order counter'])
     expect(after[0]).toMatchObject({
       id: before.id,
@@ -650,7 +650,7 @@ describe('a module inside another', () => {
 })
 
 describe('Alpha’s own modules', () => {
-  it('installs each shipped kit once with its schedules on, and updates it when a newer one ships', async () => {
+  it('installs each shipped kit once with its automations on, and updates it when a newer one ships', async () => {
     const { keepDefaults, newer } = await import('./defaults.ts')
     const dir = join(home, 'defaults')
     cpSync(KIT, join(dir, 'bakery'), { recursive: true })
@@ -658,8 +658,8 @@ describe('Alpha’s own modules', () => {
     expect(await keepDefaults(world, system, dir)).toEqual(["Installed Bakery 0.1.0, Alpha's own."])
     const m = world.shape.module('Bakery')
     expect(m).toBeTruthy()
-    const { schedules } = await import('./schedules.ts')
-    expect(schedules(world, m?.id).every((a) => a.state === 'on')).toBe(true)
+    const { automations } = await import('./automations.ts')
+    expect(automations(world, m?.id).every((a) => a.state === 'on')).toBe(true)
     expect(await keepDefaults(world, system, dir)).toEqual([])
     writeFileSync(
       join(dir, 'bakery', 'module.yaml'),
@@ -698,9 +698,9 @@ describe('the contracts a kit signs', () => {
     await expect(install(world, dir, ctx)).rejects.toThrow(/says no api/)
   })
 
-  it('keeps who maintains a kit, and a schedule’s description', async () => {
+  it('keeps who maintains a kit, and an automation’s description', async () => {
     const dir = copyKit((m) => `${m}maintainer: { name: Avilo, address: kits@avilo.example }\n`, {
-      'schedules/counter.md':
+      'automations/counter.md':
         '---\nname: Counter\ndescription: Counts the orders.\ntrigger: [{ every: day, at: "07:00" }, { changes: Orders }]\nruns: { script: scripts/count/run.js }\ntouches: [Orders]\nbudget: { minutes: 5 }\n---\nCounts the orders each morning.\n',
     })
     const m = await install(world, dir, ctx)
@@ -708,14 +708,14 @@ describe('the contracts a kit signs', () => {
       name: 'Avilo',
       address: 'kits@avilo.example',
     })
-    const [counter] = schedules(world, m.id)
+    const [counter] = automations(world, m.id)
     expect(counter?.description).toBe('Counts the orders.')
     expect(Array.isArray(counter?.trigger) ? counter.trigger.length : 0).toBe(2)
   })
 
   it('says what is wrong with a kit before anything installs', async () => {
     const dir = copyKit((m) => m, {
-      'schedules/bad.md':
+      'automations/bad.md':
         '---\nname: Bad\ntrigger: { changes: Nowhere }\nruns: { script: scripts/none/run.js }\ntouches: [Elsewhere]\neffects: [fly]\n---\n',
     })
     await expect(install(world, dir, ctx)).rejects.toThrow(
@@ -724,8 +724,8 @@ describe('the contracts a kit signs', () => {
   })
 })
 
-describe('a kit’s schedules and its agents', () => {
-  // the test kit with an agent of its own, and its schedule waking it by key
+describe('a kit’s automations and its agents', () => {
+  // the test kit with an agent of its own, and its automation waking it by key
   function withAgent(routine: string | null = null): string {
     const dir = join(home, 'kit-agent')
     cpSync(KIT, dir, { recursive: true })
@@ -734,25 +734,25 @@ describe('a kit’s schedules and its agents', () => {
       readFileSync(join(KIT, 'module.yaml'), 'utf8').replace('api: 2', 'api: 3'),
     )
     writeFileSync(
-      join(dir, 'schedules', 'counter.md'),
+      join(dir, 'automations', 'counter.md'),
       '---\nname: Counter\ntrigger: { changes: Orders }\nruns: { script: scripts/count/run.js }\nwakes: baker\ntouches: [Orders]\n---\nCounts the orders when one changes, and hands the baker what needs a look.\n',
     )
-    mkdirSync(join(dir, 'agents', 'baker', 'schedules'), { recursive: true })
+    mkdirSync(join(dir, 'agents', 'baker', 'automations'), { recursive: true })
     writeFileSync(
       join(dir, 'agents', 'baker', 'AGENT.md'),
       '---\nname: Baker\ntitle: Bakes\ndescription: Looks after the orders.\n---\nAnswer from the tables.\n',
     )
-    if (routine) writeFileSync(join(dir, 'agents', 'baker', 'schedules', 'routine.md'), routine)
+    if (routine) writeFileSync(join(dir, 'agents', 'baker', 'automations', 'routine.md'), routine)
     return dir
   }
 
-  it('wakes the agent a schedule names by its key, and a person’s pick on Setup stays', async () => {
+  it('wakes the agent an automation names by its key, and a person’s pick on Setup stays', async () => {
     const m = await install(world, withAgent(), ctx)
     const baker = world.agents.byName('Baker')?.id as string
-    const counter = () => schedules(world, m.id).find((s) => s.name === 'Counter')
+    const counter = () => automations(world, m.id).find((s) => s.name === 'Counter')
     expect(counter()?.agent).toBe(baker)
-    setScheduleAgent(world, counter()?.id as string, CHIEF, 'u_1')
-    syncSchedules(world, world.shape.module(m.id) as Module, 'paused')
+    setAutomationAgent(world, counter()?.id as string, CHIEF, 'u_1')
+    syncAutomations(world, world.shape.module(m.id) as Module, 'paused')
     expect(counter()?.agent).toBe(CHIEF)
   })
 
@@ -766,13 +766,13 @@ describe('a kit’s schedules and its agents', () => {
     )
   })
 
-  it('refuses a schedule naming an agent it does not carry, and an agent’s routine its module starts', async () => {
+  it('refuses an automation naming an agent it does not carry, and an agent’s routine its module starts', async () => {
     const dir = withAgent(
       '---\nname: Watch\ntrigger: { changes: Orders }\nwakes: true\n---\nLooks when an order changes.\n',
     )
     writeFileSync(
-      join(dir, 'schedules', 'counter.md'),
-      readFileSync(join(dir, 'schedules', 'counter.md'), 'utf8').replace(
+      join(dir, 'automations', 'counter.md'),
+      readFileSync(join(dir, 'automations', 'counter.md'), 'utf8').replace(
         'wakes: baker',
         'wakes: miller',
       ),

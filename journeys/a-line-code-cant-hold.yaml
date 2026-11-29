@@ -6,7 +6,7 @@ why: >
   note says so; it is never stretched into a check that pretends. A made-up kit
   (journeys/fixtures/kits/bids).
 steps:
-  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids, automations: on }
     checks:
       - errors: 0
   - rules_text: { table: Bid criteria, under: A bid fits when, to: 'Prefer bids near Chicago' }

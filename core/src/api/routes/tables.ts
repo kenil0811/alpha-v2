@@ -2,6 +2,7 @@ import { type Cell, sheetBytes } from '@alpha/connector-files'
 import { z } from 'zod'
 import { config } from '../../config.ts'
 import { importRows, sheetHeaders } from '../../files/documents.ts'
+import { rowButtons } from '../../modules/automations.ts'
 import { now, run, tx } from '../../world/db.ts'
 import { FIELD_KINDS, Refused } from '../../world/kinds.ts'
 import { managedBy } from '../../world/maintained.ts'
@@ -66,7 +67,7 @@ export function registerTables(ctx: Ctx): void {
       })
       .parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     if (view) {
       const v = world.views.get(view)
       if (!v || v.table !== t.id) throw new Refused('That view is not there.')
@@ -93,7 +94,7 @@ export function registerTables(ctx: Ctx): void {
       .object({ field: z.string(), value: z.string().nullable() })
       .parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     world.shape.setDefault(t.id, field, value, asPerson)
     live()
     return { ok: true }
@@ -105,10 +106,27 @@ export function registerTables(ctx: Ctx): void {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { name } = z.object({ name: z.string().max(80) }).parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     const now = world.shape.rename({ table: t.id }, name, asPerson)
     live()
     return { id: now.id, name: now.name }
+  })
+
+  // Mail, events and contacts in the sidebar, or out of it: every table at once, in one
+  // transaction, so a stop halfway never leaves some in and some out
+  app.post('/api/tables/sidebar', async (req) => {
+    const { tables, shown } = z
+      .object({ tables: z.array(z.string()).min(1).max(200), shown: z.boolean() })
+      .parse(req.body)
+    const ctx = { actor: { kind: 'person' as const, id: user.id }, user: user.id }
+    const out = tx(world.db, () =>
+      tables.map((id) => {
+        const t = world.shape.setHidden(id, !shown, ctx)
+        return { id: t.id, hidden: t.hidden }
+      }),
+    )
+    live()
+    return out
   })
 
   app.post('/api/tables/:id/sidebar', async (req) => {
@@ -129,7 +147,7 @@ export function registerTables(ctx: Ctx): void {
       .object({ file: z.string(), sheet: z.string().optional() })
       .parse(req.query ?? {})
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     const f = world.files.findFile(file)
     if (!f) throw new Refused('That file is not there.')
     return sheetHeaders(world, f.hash, sheet ?? null, t)
@@ -149,7 +167,7 @@ export function registerTables(ctx: Ctx): void {
       })
       .parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     const f = world.files.findFile(file)
     if (!f) throw new Refused('That file is not there.')
     const out = importRows(world, f.hash, t, columns, sheet ?? null, asPerson, again ?? false)
@@ -161,7 +179,7 @@ export function registerTables(ctx: Ctx): void {
   app.get('/api/tables/:id/names', async (req): Promise<Pick[]> => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     return world.records
       .list(t.id)
       .map((r) => ({ id: r.id, name: world.rowName(t, r.values) || 'A row', hint: null }))
@@ -248,7 +266,7 @@ export function registerTables(ctx: Ctx): void {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { values } = z.object({ values: z.record(z.string(), z.unknown()) }).parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     const given = Object.fromEntries(
       Object.entries(values).filter(([, v]) => v !== '' && v !== null && v !== undefined),
     )
@@ -274,7 +292,7 @@ export function registerTables(ctx: Ctx): void {
       })
       .parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     if (!body.set.length && !body.add.length) throw new Refused('There is nothing to put in.')
     for (const v of [...body.set, ...body.add])
       for (const name of Object.keys(v.values)) {
@@ -372,7 +390,7 @@ export function registerTables(ctx: Ctx): void {
       })
       .parse(req.body)
     const t = world.shape.table(id)
-    if (!t) throw new Refused('That table is not there.')
+    if (!t) throw new Refused('That table is not there.', 'gone')
     const fields = body.fields.map((f) => findField(t, f))
     const byId = new Map(world.records.list(t.id).map((r) => [r.id, r]))
     const names = new Map<string, string>()
@@ -473,6 +491,7 @@ export function registerTables(ctx: Ctx): void {
       drawn: drawnTable(world.db, user.id, t.id) as ViewOf | null,
       number: tableNumber(world.db, t.id),
       readBy: readByOf(ctx, t.id),
+      buttons: rowButtons(world, t),
       rows: listed.map((r) => cellSources(rowOut(t, r))),
       names: {
         ...Object.fromEntries(

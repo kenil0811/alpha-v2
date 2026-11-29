@@ -1,4 +1,4 @@
-// Rows a schedule puts to the person (D7: batch cards): one card in Needs you with the
+// Rows an automation puts to the person (D7: batch cards): one card in Needs you with the
 // rows it is about, each with the few choices it offers (In or Left out; Draft a note or Not now)
 // and one button for all. A choice is the person's word on that row's field, journaled as when
 // they set it in the window, so a later run never writes over it; the card is answered when every
@@ -18,15 +18,15 @@ export interface ReviewInput {
   field: string // the choice field the person decides, by name
   choices: string[] // two or three of its choices, the first the usual yes
   rows: string[]
-  note: string | null // a field shown under each row: why the schedule put it there
+  note: string | null // a field shown under each row: why the automation put it there
   // rows that are lines for How to work: the field holding the line, whose How to work, and the
   // heading they go under; the first choice keeps a line
   howToWork?: { line: string; for: 'me' | 'everyone'; heading: string }
 }
 
-// Who puts the rows to the person: a schedule's run, or a plugin's agent in its chat with them.
+// Who puts the rows to the person: an automation's run, or a plugin's agent in its chat with them.
 export type ReviewBy =
-  | { schedule: string; module: string; run: string }
+  | { automation: string; module: string; run: string }
   | { agent: string; turn: string; module: string; user: string }
 
 export interface ReviewView {
@@ -73,8 +73,8 @@ export class Reviews {
         tool: REVIEW,
         input: { ...input, table: t.id, rows, choices: input.choices } satisfies ReviewInput,
       },
-      ...('schedule' in by
-        ? { actor: { kind: 'schedule', id: by.schedule }, run: by.run, user: this.owner }
+      ...('automation' in by
+        ? { actor: { kind: 'automation', id: by.automation }, run: by.run, user: this.owner }
         : { actor: { kind: 'alpha', id: by.agent }, turn: by.turn, user: by.user }),
       module: by.module,
     })

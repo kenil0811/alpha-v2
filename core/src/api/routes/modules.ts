@@ -2,10 +2,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { skillsOf } from '../../engine/context.ts'
+import { agentName, automations, shownAutomations, whenWords } from '../../modules/automations.ts'
 import { installedKits, unseenChanges } from '../../modules/kits/index.ts'
 import { deleteModule } from '../../modules/remove.ts'
 import { moduleNetwork } from '../../modules/runs/index.ts'
-import { agentName, schedules, shownSchedules, whenWords } from '../../modules/schedules.ts'
 import { scriptsOf } from '../../modules/scripts.ts'
 import { pageAnswer, pageDocument, pageRecord, pagesFor, printPage } from '../../pages/pages.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -84,7 +84,7 @@ export function registerModules(ctx: Ctx): void {
       })
       .parse(req.body)
     const m = world.shape.module(id)
-    if (!m) throw new Refused('That module is not there.')
+    if (!m) throw new Refused('That module is not there.', 'gone')
     setBusinessCase(world.shape, m, c, 'person', {
       actor: { kind: 'person', id: user.id },
       user: user.id,
@@ -101,11 +101,11 @@ export function registerModules(ctx: Ctx): void {
     const running = new Set(
       (engine.hands?.runner.runs(200) ?? [])
         .filter((r) => r.state === 'running')
-        .map((r) => r.schedule),
+        .map((r) => r.automation),
     )
     const notes = join(m.dir, 'NOTES.md')
     const everyModule = world.shape.modules()
-    const everySchedule = shownSchedules(world)
+    const everyAutomation = shownAutomations(world)
     const waiting = world.cards.waiting(user.id)
     const openTasks = world.tasks.list({ open: true })
     return {
@@ -121,7 +121,7 @@ export function registerModules(ctx: Ctx): void {
             changes: k.maintainer ? unseenChanges(world, m.id) : 0,
           }
         : null,
-      schedules: shownSchedules(world, m.id).map((a) => ({
+      automations: shownAutomations(world, m.id).map((a) => ({
         id: a.id,
         name: a.name,
         state: a.state,
@@ -134,7 +134,7 @@ export function registerModules(ctx: Ctx): void {
       })),
       sites: moduleNetwork(m).length,
       notes: existsSync(notes) ? readFileSync(notes, 'utf8') : '',
-      scripts: scriptsOf(m.dir, schedules(world, m.id)),
+      scripts: scriptsOf(m.dir, automations(world, m.id)),
       skills: skillsOf(m.dir),
       reads: readsOf(world, m).map((r) => ({
         id: r.module?.id ?? null,
@@ -166,11 +166,11 @@ export function registerModules(ctx: Ctx): void {
                 grew = true
               }
           }
-          const its = everySchedule.filter((a) => a.module !== null && within.has(a.module))
+          const its = everyAutomation.filter((a) => a.module !== null && within.has(a.module))
           return {
             ...c,
             kit: installedKits(world).find((x) => x.module === c.id)?.kit ?? null,
-            schedules: its.filter((a) => a.state === 'on').length,
+            automations: its.filter((a) => a.state === 'on').length,
             running: its.filter((a) => running.has(a.id)).length,
             needs: waiting.filter((x) => x.module && within.has(x.module)).length,
             tasks: openTasks.filter((t) => t.place.module && within.has(t.place.module)).length,
@@ -183,7 +183,7 @@ export function registerModules(ctx: Ctx): void {
   // module's rows, read-only), and the page printed to a PDF with the choices the window had.
   const pageModule = (id: string) => {
     const m = world.shape.module(id)
-    if (!m) throw new Refused('That module is not there.')
+    if (!m) throw new Refused('That module is not there.', 'gone')
     return m
   }
   app.get('/api/modules/:id/pages/:name', async (req) => {

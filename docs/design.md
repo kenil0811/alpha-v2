@@ -15,7 +15,7 @@ The runtime is the same for every firm.
 
 - **Kenil owns what must be reliable:** connectors and shipped kits, with code, tests and versions.
   Nothing for one client lives in this repository; a client's kits and notes live in its own.
-- **The model owns what must be flexible:** the firm's tables, pages, skills, schedules and ad hoc
+- **The model owns what must be flexible:** the firm's tables, pages, skills, automations and ad hoc
   requests. It never builds or patches a connector.
 - **The firm owns its data,** in formats other tools open (`docs/data.md`).
 
@@ -123,7 +123,7 @@ under way.
 | --- | --- |
 | `query`, `search` | Read the world in SQL, and search across it |
 | `write`, `change`, `shape`, `file` | Add, change or remove rows; make or change tables and views; read and place files |
-| `task`, `schedule`, `nothing_to_report` | Keep tasks and standing work; a scheduled run saying it found nothing |
+| `task`, `automation`, `nothing_to_report` | Keep tasks and standing work; a scheduled run saying it found nothing |
 | `ask`, `memory`, `rule` | A question card; an agent's short facts; a sentence filed by its kind: a boundary for the person's Save, or a How to work line kept at once |
 | `list_agents`, `ask_agent`, `answer`, `stop_agent` | Agents working with each other |
 | `connect`, `look`, `keep`, `run`, `guide` | Open a sign-in, see a page, keep a file in a module, run a script, fetch a grammar |
@@ -149,7 +149,7 @@ undone from its line in the chat.
 
 **Where an agent comes from.** Made here, in a conversation; or shipped, in one format (`AGENT.md`
 with its name, title, description and model on top and its instructions below, beside `skills/`,
-`files/` and `schedules/`). Alpha's own ship in `core/agents/` and are kept at every start; the
+`files/` and `automations/`). Alpha's own ship in `core/agents/` and are kept at every start; the
 Module builder is one, and New module opens its conversation. A client's ship in their kit's
 `agents/` (kit API 3). A shipped agent has a lasting key and changes only with its source, its
 instructions too; an update keeps its memories, conversations, its own files, its own How to work
@@ -169,7 +169,7 @@ message naming one agent goes straight to it, and its answer is the reply.
 **Memory** is short facts written during a conversation, read at session start, and shown on the
 agent's page. How-to knowledge is skills, which agents can write for themselves.
 
-## Tasks and schedules
+## Tasks and automations
 
 **A task** is one piece of work: a title, a state, a place it concerns, what it touches, an owner,
 a due day, a reminder and a repeat. Given to an agent, it runs in its own thread with up to 4 at
@@ -177,26 +177,26 @@ once per agent, and the rest wait in To do. The thread ending well makes it Done
 failure makes it Waiting, with Run again. A due day alone is information. A task can be told to
 start later, and each copy of a repeat given to an agent starts on its own day.
 
-**A schedule** is a file, `schedules/<name>.md`, whose front matter says when, what it runs and
+**An automation** is a file, `automations/<name>.md`, whose front matter says when, what it runs and
 what it may touch, and whose body is its brief. It sits where what starts it says (the definitions,
-27 Nov). The work starts a module's schedule (a time the work needs, a row changing, a document
+27 Nov). The work starts a module's automation (a time the work needs, a row changing, a document
 filed), which outlives any agent; one that wakes an agent names it (`wakes: <agent key>` in a kit,
 or picked on Setup), else the Chief of staff. A person asking an agent for something on a clock,
-for themselves, makes a routine: a schedule in that agent's folder with the person who asked, shown
+for themselves, makes a routine: an automation in that agent's folder with the person who asked, shown
 on its page. A kit's agent ships clock routines only (`pnpm kit check`), and an agent made here,
 deleted, passes its routines to the Chief of staff, still for who asked. When
 is an hour, a day, a weekday, a named day, a week, a pattern, a table changing, or a document filed.
 The scheduler ticks once a minute, and a background job that fails says so: a journal line each
-time and a card on Home after two in a row, or at once for a backup. One run of a schedule happens at a time, a missed run becomes
-one run, and a schedule with 24 runs in a day stops until the next.
+time and a card on Home after two in a row, or at once for a backup. One run of an automation happens at a time, a missed run becomes
+one run, and an automation with 24 runs in a day stops until the next.
 
-**What a run does.** A module's script runs in the sandbox under the walls of its file. A schedule
+**What a run does.** A module's script runs in the sandbox under the walls of its file. An automation
 that wakes an agent first runs its check, when it has one: a script that returns no wake, or wake
 with what it found. A check only looks, and costs nothing. A wake opens a task in a fresh thread,
 told what to do, what was found, how late it is and what it reported last. It reports on the
 task's page, on Home and in a notice, never in the agent's chat, though the agent knows what it
 reported. A run with nothing worth telling closes silently, and a run cannot make or change
-schedules. A run still open holds the next, and they become one.
+automations. A run still open holds the next, and they become one.
 
 ## Cards, rules and walls
 
@@ -212,12 +212,12 @@ through once when the model makes it again, so a yes outlives a turn and a resta
 one of three sides: Never (refused before it runs, naming the line), Ask first (a card in its words,
 even where no gate would ask; never for a plain read) or May (no card where a gate would ask). It
 holds for everyone, or only where it names a place: a module, an agent, one person's asks, one
-schedule. It covers a call in parts code can match: what it does, through what, to whom, which
-sites, tables and fields, and whether Alpha does it on its own (a schedule's run, its script, the
+automation. It covers a call in parts code can match: what it does, through what, to whom, which
+sites, tables and fields, and whether Alpha does it on its own (an automation's run, its script, the
 task it woke and any task that one handed on; never the person's own asks). It never names a row's
 values: that is a rule of the module. Every switched-on line covering a call is read wherever it is
 set, and the most careful wins. A call is in the module of its row or table (a send, of the rows
-holding its recipients), else its schedule's, else its draft's, else the modules its turn read or
+holding its recipients), else its automation's, else its draft's, else the modules its turn read or
 wrote, else the page it was asked from. A boundary is approved by the person on its Save card or
 noticed by Alpha; only the person approves one, and a line switched off is kept, to switch on
 again. Always on a card is an approved May for exactly one kind of thing, offered after three
@@ -251,7 +251,7 @@ the term a line sets and which its value, and the model fits a line such as "We 
 term is one the table knows and the value suits its field (`world/text-terms.ts`). Setup shows one
 Rules part, the kit's headings inside it, checks and terms alike. A line no check can hold is
 judged by Alpha itself on each row, unless its kit names one of its agents (`judged_by`): just
-before the module's schedule runs its script, only the row and line pairs that changed, rows a
+before the module's automation runs its script, only the row and line pairs that changed, rows a
 check of code's already failed under the same heading left out, packed into calls by a token
 budget in `config/limits.yaml` (never by a count), each verdict kept with its why in
 `text_judgements` for the script to read with `alpha.rows.judged(line, row)`
@@ -276,7 +276,7 @@ card, and a link it wrote itself to any other site is a card, since what is in a
 that site. A yes puts the site on its list.
 
 **Walls** include the sandbox's paths and network, read-only SQL, the journal refusing change,
-secrets never in the world, the builder's walls in `engine/tools/walls.ts`, and what a schedule's
+secrets never in the world, the builder's walls in `engine/tools/walls.ts`, and what an automation's
 file lets it touch. The window shows a refusal beside what was pressed.
 
 ## Connectors
@@ -377,8 +377,8 @@ the person's account instead: Outlook with two more read permissions, Google wit
 ## Modules and kits
 
 A module is a folder kept as a git repository: `module.yaml` with its business case, tables, views
-and sites, then `NOTES.md`, `pages/`, `scripts/`, `skills/`, `schedules/` and `files/`. A script is
-its code (`scripts/<name>/`, with what it reads beside it), which a schedule or the run tool runs; a
+and sites, then `NOTES.md`, `pages/`, `scripts/`, `skills/`, `automations/` and `files/`. A script is
+its code (`scripts/<name>/`, with what it reads beside it), which an automation or the run tool runs; a
 skill is only ever a how-to the model follows (`skills/<name>/SKILL.md`), for a module or an agent
 (the definitions, 27 Nov), and `pnpm kit check` and the keep tool refuse code in one. A module
 names the other modules whose tables its scripts read (`uses` in `module.yaml`: a kit's by the
@@ -407,7 +407,7 @@ tool, ask the model once, keep rows in its own kit's module, answer routes under
 its kit carries (that agent's alone), start a conversation with that agent for a person, and put
 lines for How to work to the person on a card, written as theirs only on their Keep (rules P2).
 Its screens (`plugins/<name>/window/`) show only while the core says it is on (`/api/me`). Switched
-off after use, what it made stays, and its agents and schedules are hidden and stop until it is on
+off after use, what it made stays, and its agents and automations are hidden and stop until it is on
 again (`kits.plugin`, migration 5). On a server, `pnpm server plugins <address> interviews` (the
 server's `alpha plugins`) writes the line and restarts that Alpha.
 
@@ -445,7 +445,7 @@ modules are theirs, kept by Alpha like the look. Settings groups its parts under
 Intelligence, Rules and Data, one part at a time. Rules read as sentences, and a file belongs to the
 modules whose rows it sits on. A table holding places can be a map, its tiles from OpenFreeMap,
 which learns the area in view and nothing of the rows. Tables are one
-grid with saved lists, shown as pills that say what each holds, and a row, task or schedule opens
+grid with saved lists, shown as pills that say what each holds, and a row, task or automation opens
 beside the page. Screens explain themselves through ⓘ, never sentences, in plain words. Rules for
 all of it are in `docs/ui-rules.md`, held by `window/src/look.test.ts` where code can hold them. The
 Mac app is WebKit, so what is seen there is the proof, not a Chromium pane.

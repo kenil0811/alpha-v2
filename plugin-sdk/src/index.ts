@@ -22,7 +22,7 @@ export interface Catalogue {
   }[]
   connectors: { name: string; title: string; connected: boolean }[]
   agents: { name: string; title: string }[]
-  schedules: { name: string; module: string | null; on: boolean }[]
+  automations: { name: string; module: string | null; on: boolean }[]
 }
 
 // Someone the person deals with, by the world's own counts of meetings and messages.

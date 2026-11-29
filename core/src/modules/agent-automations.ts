@@ -1,4 +1,4 @@
-// An agent's own schedules: a file each in its folder, with a small check beside it when the job
+// An agent's own automations: a file each in its folder, with a small check beside it when the job
 // is watching something. Made by the agent's tool or on its page. Each change is a commit in the
 // agent's folder, so Undo works, and the journal says who made it.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,21 +9,21 @@ import { stringify } from 'yaml'
 import { Refused } from '../world/kinds.ts'
 import type { WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
-import { commitAll } from './git.ts'
-import type { ScheduleRunner } from './runs/index.ts'
-import { checkAnswer, NOT_AN_ANSWER } from './runs/wake.ts'
 import {
+  type Automation,
+  agentAutomations,
   agentName,
-  agentSchedules,
   nextRun,
-  readSchedule,
-  type Schedule,
-  syncAgentSchedules,
+  readAutomation,
+  syncAgentAutomations,
   whenWords,
-} from './schedules.ts'
+} from './automations.ts'
+import { commitAll } from './git.ts'
+import type { AutomationRunner } from './runs/index.ts'
+import { checkAnswer, NOT_AN_ANSWER } from './runs/wake.ts'
 import { refuseShipped } from './shipped.ts'
 
-export interface ScheduleDef {
+export interface AutomationDef {
   name?: string | undefined
   when?: Trigger | undefined
   what?: string | undefined
@@ -34,7 +34,7 @@ const slugOf = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'schedule'
+    .replace(/^-|-$/g, '') || 'automation'
 
 const scriptOf = (slug: string) => `checks/${slug}/check.js`
 
@@ -60,7 +60,7 @@ function refuseWhen(world: World, when: Trigger): void {
 // The check kept in its own box and tried once: one that does not work is not kept.
 async function keepCheck(
   world: World,
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   agent: string,
   slug: string,
   name: string,
@@ -111,7 +111,7 @@ async function saved(
   ctx: WriteCtx,
 ): Promise<void> {
   const commit = await commitAll(world.agents.dirOf(agent), message)
-  syncAgentSchedules(world, agent, ctx.user ?? null)
+  syncAgentAutomations(world, agent, ctx.user ?? null)
   world.line({
     actor: ctx.actor,
     kind: 'agent_changed',
@@ -122,39 +122,39 @@ async function saved(
   })
 }
 
-export async function makeSchedule(
+export async function makeAutomation(
   world: World,
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   agent: string,
-  def: ScheduleDef,
+  def: AutomationDef,
   ctx: WriteCtx,
 ): Promise<{ name: string; when: string; next: string | null; check?: unknown }> {
   refuseShipped(world, world.agents.get(agent))
   const name = def.name?.trim()
   const what = def.what?.trim()
   if (!name || !def.when || !what)
-    throw new Refused('A schedule needs a name, when it runs and what to do.')
+    throw new Refused('An automation needs a name, when it runs and what to do.')
   refuseWhen(world, def.when)
-  const mine = agentSchedules(world, agent)
+  const mine = agentAutomations(world, agent)
   if (mine.some((a) => a.name.toLowerCase() === name.toLowerCase()))
-    throw new Refused(`${agentName(world, agent)} already has a schedule called ${name}.`)
+    throw new Refused(`${agentName(world, agent)} already has an automation called ${name}.`)
   let slug = slugOf(name)
-  for (let n = 2; mine.some((a) => a.file === `schedules/${slug}.md`); n++)
+  for (let n = 2; mine.some((a) => a.file === `automations/${slug}.md`); n++)
     slug = `${slugOf(name)}-${n}`
   const tried = def.check
     ? await keepCheck(world, runner, agent, slug, name, def.check, ctx)
     : undefined
   const dir = world.agents.dirOf(agent)
-  mkdirSync(join(dir, 'schedules'), { recursive: true })
-  const rel = `schedules/${slug}.md`
+  mkdirSync(join(dir, 'automations'), { recursive: true })
+  const rel = `automations/${slug}.md`
   writeFileSync(join(dir, rel), fileText(name, def.when, what, def.check ? scriptOf(slug) : null))
   const when = whenWords(def.when)
   await saved(
     world,
     agent,
     rel,
-    `Made the schedule ${name}`,
-    `Made a schedule for ${agentName(world, agent)}: ${name}, ${when}.`,
+    `Made the automation ${name}`,
+    `Made an automation for ${agentName(world, agent)}: ${name}, ${when}.`,
     ctx,
   )
   return {
@@ -165,22 +165,22 @@ export async function makeSchedule(
   }
 }
 
-export async function changeSchedule(
+export async function changeAutomation(
   world: World,
-  runner: ScheduleRunner,
-  s: Schedule,
-  def: ScheduleDef,
+  runner: AutomationRunner,
+  s: Automation,
+  def: AutomationDef,
   ctx: WriteCtx,
 ): Promise<{ name: string; when: string; check?: unknown }> {
   const agent = s.agent as string
   refuseShipped(world, world.agents.get(agent))
   const dir = world.agents.dirOf(agent)
-  const was = readSchedule(join(dir, s.file))
+  const was = readAutomation(join(dir, s.file))
   if (def.when) refuseWhen(world, def.when)
   const name = def.name?.trim() || was.name
   const when = def.when ?? (was.trigger as Trigger | Trigger[])
   const what = def.what?.trim() || was.brief
-  const slug = s.file.replace(/^schedules\/|\.md$/g, '')
+  const slug = s.file.replace(/^automations\/|\.md$/g, '')
   const tried = def.check
     ? await keepCheck(world, runner, agent, slug, name, def.check, ctx)
     : undefined
@@ -191,26 +191,26 @@ export async function changeSchedule(
     world,
     agent,
     s.file,
-    `Changed the schedule ${name}`,
-    `Changed ${agentName(world, agent)}'s schedule ${name}: ${whenWords(when)}.`,
+    `Changed the automation ${name}`,
+    `Changed ${agentName(world, agent)}'s automation ${name}: ${whenWords(when)}.`,
     ctx,
   )
   return { name, when: whenWords(when), ...(tried !== undefined ? { check: tried } : {}) }
 }
 
-export async function removeSchedule(world: World, s: Schedule, ctx: WriteCtx): Promise<void> {
+export async function removeAutomation(world: World, s: Automation, ctx: WriteCtx): Promise<void> {
   const agent = s.agent as string
   refuseShipped(world, world.agents.get(agent))
   const dir = world.agents.dirOf(agent)
   rmSync(join(dir, s.file), { force: true })
-  const slug = s.file.replace(/^schedules\/|\.md$/g, '')
+  const slug = s.file.replace(/^automations\/|\.md$/g, '')
   rmSync(join(dir, 'checks', slug), { recursive: true, force: true })
   await saved(
     world,
     agent,
     s.file,
-    `Removed the schedule ${s.name}`,
-    `Removed ${agentName(world, agent)}'s schedule ${s.name}.`,
+    `Removed the automation ${s.name}`,
+    `Removed ${agentName(world, agent)}'s automation ${s.name}.`,
     ctx,
   )
 }

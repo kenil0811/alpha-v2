@@ -83,3 +83,16 @@ export function useFailed(): {
   const fail = useCallback((err: unknown) => setFailed(wordsOf(err)), [])
   return { failed, ok, fail }
 }
+
+// A page whose thing the core says is not there any more: said, with the way back to where it was
+// listed (rules R8: the code says gone, not the words).
+export function Gone({ what, back }: { what: string; back: { label: string; href: string } }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 p-6 text-ink-2 text-md">
+      {what} is not there any more.
+      <a href={back.href} className="font-medium text-accent hover:underline">
+        Back to {back.label}
+      </a>
+    </p>
+  )
+}

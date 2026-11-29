@@ -5,11 +5,11 @@
 // The core calls a module's package a kit; a person never reads that word.
 import type {
   AgentView,
+  AutomationView,
   Me,
   ModuleFileView,
   ModuleView,
   RuleView,
-  ScheduleView,
 } from '@alpha/core/api'
 import { CalendarClock, ChevronRight, FileText, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -27,6 +27,7 @@ import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
+import { Confirm } from './ui/dialog.tsx'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
 import { Select } from './ui/field.tsx'
@@ -69,7 +70,7 @@ export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => vo
             </List>
           </Part>
         )}
-        <Schedules m={m} onChange={onChange} />
+        <Automations m={m} onChange={onChange} />
         <Tables m={m} />
         <Files m={m} />
         <a
@@ -90,10 +91,10 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
   useEffect(() => {
     api.get<Me>('/api/me').then(setMe, () => undefined)
   }, [])
-  const on = m.schedules.filter((a) => a.state === 'on').length
+  const on = m.automations.filter((a) => a.state === 'on').length
   const about = [
     m.kit || m.tables.length || !m.modules.length ? originWords(m.kit) : '',
-    m.schedules.length ? `${on} automation${on === 1 ? '' : 's'} on` : '',
+    m.automations.length ? `${on} automation${on === 1 ? '' : 's'} on` : '',
     m.modules.length ? `${m.modules.length} module${m.modules.length === 1 ? '' : 's'} inside` : '',
     m.sites ? `reads ${m.sites} site${m.sites === 1 ? '' : 's'}` : '',
   ]
@@ -196,12 +197,12 @@ function KitAgents({ m }: { m: ModuleView }) {
 }
 
 // The module's automations, listed only when it has some; Add opens a row to write one in,
-// whose words go to Alpha, where schedules are made, saying it is this module's.
-function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
+// whose words go to Alpha, where automations are made, saying it is this module's.
+function Automations({ m, onChange }: { m: ModuleView; onChange: () => void }) {
   const agents = useAgents(0)
   const [adding, setAdding] = useState(false)
   const keep = async (words: string) => {
-    await api.post('/api/say', { words, about: { kind: 'schedule', module: m.id } })
+    await api.post('/api/say', { words, about: { kind: 'automation', module: m.id } })
     notify({ words: 'Sent to Alpha: the automation shows here once it is made.' })
   }
   return (
@@ -209,8 +210,8 @@ function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
       title="Automations"
       action={
         <>
-          {m.schedules.length > 1 && (
-            <AllSchedules moduleId={m.id} schedules={m.schedules} onChange={onChange} />
+          {m.automations.length > 1 && (
+            <AllAutomations moduleId={m.id} automations={m.automations} onChange={onChange} />
           )}
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus className="size-3.5" />
@@ -219,10 +220,10 @@ function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
         </>
       }
     >
-      {(m.schedules.length > 0 || adding) && (
+      {(m.automations.length > 0 || adding) && (
         <List>
-          {m.schedules.map((a) => (
-            <OneSchedule key={a.id} a={a} agents={agents} onChange={onChange} />
+          {m.automations.map((a) => (
+            <OneAutomation key={a.id} a={a} agents={agents} onChange={onChange} />
           ))}
           {adding && (
             <NewLine
@@ -237,81 +238,96 @@ function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
   )
 }
 
-export function OneSchedule({
+export function OneAutomation({
   a,
   agents,
   onChange,
 }: {
-  a: ScheduleView
+  a: AutomationView
   agents: AgentView[]
   onChange: () => void
 }) {
   const { busy, problem, act } = useAct(onChange)
+  // who it wakes changes every run from then on: asked first (ui-rules M2)
+  const [picked, setPicked] = useState<AgentView | null>(null)
   return (
-    <Row
-      lead={<CalendarClock className="size-4 text-ink-3" />}
-      title={
-        <a href={`#/schedule/${a.id}`} className="hover:underline">
-          {a.name}
-        </a>
-      }
-      sub={`${a.state === 'on' ? 'Runs' : 'Would run'} ${a.when} · last ran ${when(a.lastRunAt)}${
-        a.needs ? ` · ${a.needs}` : ''
-      }`}
-      actions={
-        <>
-          <Refusal words={problem} />
-          {a.running && <Pill tone="accent">Running</Pill>}
-          {a.wakes && (
-            <Select
-              value={a.wakes.id}
-              aria-label={`Who ${a.name} wakes`}
-              disabled={busy}
-              onChange={(e) =>
-                act(() => api.post(`/api/schedules/${a.id}/agent`, { agent: e.target.value }))
-              }
+    <>
+      <Row
+        lead={<CalendarClock className="size-4 text-ink-3" />}
+        title={
+          <a href={`#/automation/${a.id}`} className="hover:underline">
+            {a.name}
+          </a>
+        }
+        sub={`${a.state === 'on' ? 'Runs' : 'Would run'} ${a.when} · last ran ${when(a.lastRunAt)}${
+          a.needs ? ` · ${a.needs}` : ''
+        }`}
+        actions={
+          <>
+            <Refusal words={problem} />
+            {a.running && <Pill tone="accent">Running</Pill>}
+            {a.wakes && (
+              <Select
+                value={a.wakes.id}
+                aria-label={`The agent ${a.name} runs with`}
+                disabled={busy}
+                onChange={(e) => setPicked(agents.find((x) => x.id === e.target.value) ?? null)}
+              >
+                {agents.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy || a.running}
+              onClick={() => act(() => api.post(`/api/automations/${a.id}/run`))}
             >
-              {agents.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </Select>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || a.running}
-            onClick={() => act(() => api.post(`/api/schedules/${a.id}/run`))}
-          >
-            Run now
-          </Button>
-          <Switch
-            checked={a.state === 'on'}
-            disabled={busy}
-            label={a.name}
-            onChange={(on) =>
-              act(() => api.post(`/api/schedules/${a.id}`, { state: on ? 'on' : 'paused' }))
-            }
-          />
-        </>
-      }
-    />
+              Run now
+            </Button>
+            <Switch
+              checked={a.state === 'on'}
+              disabled={busy}
+              label={a.name}
+              onChange={(on) =>
+                act(() => api.post(`/api/automations/${a.id}`, { state: on ? 'on' : 'paused' }))
+              }
+            />
+          </>
+        }
+      />
+      {picked && a.wakes && (
+        <Confirm
+          open
+          title={`Run with ${picked.name} instead?`}
+          yes="Change"
+          done={{ words: `${a.name} now runs with ${picked.name}.` }}
+          busy={busy}
+          onClose={() => setPicked(null)}
+          onYes={() => act(() => api.post(`/api/automations/${a.id}/agent`, { agent: picked.id }))}
+        >
+          {a.name} runs with {picked.name} every time from now on, in place of {a.wakes.name}.
+        </Confirm>
+      )}
+    </>
   )
 }
 
-// Every schedule of a module on at once, or all paused once they are all on.
-function AllSchedules({
+// Every automation of a module on at once, or all paused once they are all on.
+function AllAutomations({
   moduleId,
-  schedules,
+  automations,
   onChange,
 }: {
   moduleId: string
-  schedules: ScheduleView[]
+  automations: AutomationView[]
   onChange: () => void
 }) {
   const { busy, problem, act } = useAct(onChange)
-  const allOn = schedules.every((a) => a.state === 'on')
+  const allOn = automations.every((a) => a.state === 'on')
   return (
     <>
       <Refusal words={problem} />
@@ -320,7 +336,7 @@ function AllSchedules({
         disabled={busy}
         onClick={() =>
           act(() =>
-            api.post(`/api/modules/${moduleId}/schedules`, { state: allOn ? 'paused' : 'on' }),
+            api.post(`/api/modules/${moduleId}/automations`, { state: allOn ? 'paused' : 'on' }),
           )
         }
       >

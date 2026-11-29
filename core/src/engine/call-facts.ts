@@ -1,17 +1,17 @@
-// What a call of Alpha's is, for the boundaries (gate.ts): the schedule whose run it serves, the
+// What a call of Alpha's is, for the boundaries (gate.ts): the automation whose run it serves, the
 // fields it writes, the rows a send is about, and a change as its card asks it and a yes covers it.
 import { findField, type Table } from '../world/shape/index.ts'
 import { taskOfTurn } from '../world/tasks/types.ts'
 import type { World } from '../world/world.ts'
 
-// The schedule whose run a turn serves: its task's, or the task above it's, up to the one a
-// schedule woke.
-export function scheduleOf(world: World, turn: string | null | undefined): string | null {
+// The automation whose run a turn serves: its task's, or the task above it's, up to the one a
+// automation woke.
+export function automationOf(world: World, turn: string | null | undefined): string | null {
   let id = taskOfTurn(turn)
   for (let hop = 0; id && hop < 8; hop++) {
     const t = world.tasks.get(id)
     if (!t) return null
-    if (t.schedule) return t.schedule
+    if (t.automation) return t.automation
     id = t.parent
   }
   return null

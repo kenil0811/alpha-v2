@@ -1,7 +1,8 @@
-// Acting on many rows: the ticked rows' bar (set a field on all of them, delete them, untick),
+// Acting on many rows: the ticked rows' bar (set a field on all of them, duplicate them, hide them
+// from this list, save them as a list of their own, delete them, untick),
 // and a paste waiting for the person's yes.
 import type { FieldView, RowView } from '@alpha/core/api'
-import { ClipboardPaste } from 'lucide-react'
+import { ClipboardPaste, CopyPlus, EyeOff } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { askForNew } from '../ask.ts'
 import { Button } from '../ui/button.tsx'
@@ -14,6 +15,7 @@ import { useTableName } from './context.ts'
 import type { PastePlan } from './Grid.tsx'
 import { useGoes } from './goes.ts'
 import { TagPicker } from './Tags.tsx'
+import { NameForm } from './ViewTabs.tsx'
 import { canType, isTags, readValue, rowsGone } from './values.ts'
 
 export function TickedBar({
@@ -23,6 +25,9 @@ export function TickedBar({
   onSet,
   onRemove,
   onClear,
+  onDuplicate,
+  onHide,
+  onSaveList,
   fixed,
 }: {
   tableId: string
@@ -31,10 +36,15 @@ export function TickedBar({
   onSet: (field: FieldView, value: unknown) => Promise<boolean>
   onRemove: () => Promise<boolean>
   onClear: () => void
+  onDuplicate?: ((rows: RowView[]) => Promise<boolean>) | undefined // none: copied on their own pages
+  onHide: () => void // out of this list: its Save keeps it so (T3)
+  onSaveList: (name: string) => void // a new list keeping exactly these rows (T1's Save as new list)
   fixed?: string | undefined // why these rows cannot be deleted here (a mirror's, rules D8)
 }) {
   const [setting, setSetting] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const listAnchor = useRef<HTMLButtonElement>(null)
   const goes = useGoes(tableId, removing ? rows.map((r) => r.id) : null)
   const setAnchor = useRef<HTMLButtonElement>(null)
   const n = rows.length
@@ -67,6 +77,50 @@ export function TickedBar({
       >
         Set
       </Button>
+      {onDuplicate && (
+        <Button
+          size="sm"
+          variant="ghost"
+          data-tip="Each ticked row becomes a new row"
+          onClick={() => void onDuplicate(rows).then((ok) => ok && onClear())}
+        >
+          <CopyPlus className="size-3.5" />
+          Duplicate {n === 1 ? 'the row' : `${n} rows`}
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        data-tip="Take them out of this list; Save keeps it so"
+        onClick={() => {
+          onHide()
+          onClear()
+        }}
+      >
+        <EyeOff className="size-3.5" />
+        Hide
+      </Button>
+      <Button
+        ref={listAnchor}
+        size="sm"
+        variant="ghost"
+        aria-expanded={naming}
+        data-tip="A new list that keeps exactly these rows"
+        onClick={() => setNaming(true)}
+      >
+        Save as a list
+      </Button>
+      <Popover anchor={listAnchor} open={naming} onClose={() => setNaming(false)}>
+        <NameForm
+          start=""
+          label="Save"
+          onSave={(name) => {
+            setNaming(false)
+            onSaveList(name)
+            onClear()
+          }}
+        />
+      </Popover>
       <span data-tip={fixed}>
         <Button size="sm" variant="ghost" disabled={!!fixed} onClick={() => setRemoving(true)}>
           Delete
@@ -85,7 +139,7 @@ export function TickedBar({
       <Confirm
         open={removing}
         title={`Delete ${n === 1 ? 'this row' : `these ${n} rows`}?`}
-        yes={`Delete ${n === 1 ? 'it' : 'them'}`}
+        yes="Delete"
         done={rowsGone(n)}
         onYes={onRemove}
         onClose={() => setRemoving(false)}

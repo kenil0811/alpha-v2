@@ -1,13 +1,13 @@
 // Boundaries: one store of what Alpha never does, asks the person before, or may do without
 // asking (the rules doc, 27 Nov; step 1's plan, 28 Nov). Each is approved by the person or noticed
 // by Alpha; each holds for everyone, or only where it names a place: a module, an agent, one
-// person's asks, one schedule. It covers a call in parts code matches: what it does (read, change,
+// person's asks, one automation. It covers a call in parts code matches: what it does (read, change,
 // remove, send, reach a site, sign in), through which tool, to which addresses, which sites,
 // tables and fields, and whether Alpha does it on its own. Only the person makes one approved (a
 // wall). The gates read every switched-on line covering a call before it runs (gates.ts), and the
 // most careful wins: Never, then Ask first, then May. A line switched off is kept, and can be
 // switched on again. Standing permissions are approved May lines that cover exactly one
-// schedule's one kind of thing: one is granted only on a card that offered Always, and a card
+// automation's one kind of thing: one is granted only on a card that offered Always, and a card
 // offers Always only after three unchanged yeses in a row for exactly that.
 import { CHIEF, CHIEF_CARD } from './agents/index.ts'
 import {
@@ -51,7 +51,7 @@ interface RuleRow {
   module_id: string | null
   agent: string | null
   user_id: string | null
-  schedule_id: string | null
+  automation_id: string | null
   covers: string
   source: string
   made_by: string
@@ -73,7 +73,7 @@ const toRule = (r: RuleRow): Rule => ({
   module: r.module_id,
   agent: r.agent,
   user: r.user_id,
-  schedule: r.schedule_id,
+  automation: r.automation_id,
   covers: parse<Covers>(r.covers, { does: [] }),
   source: parse(r.source, {}),
   madeBy: r.made_by,
@@ -89,7 +89,7 @@ const coveredOf = (r: Rule): Covered | null =>
   r.covers.always
     ? {
         action: r.covers.always.action,
-        schedule: r.covers.always.schedule ?? null,
+        automation: r.covers.always.automation ?? null,
         module: r.module,
         place: r.covers.always.place,
       }
@@ -134,8 +134,8 @@ export class Rules {
       throw new Refused('That agent is not there.')
     if (s.user && !one(this.db, 'SELECT 1 FROM users WHERE id = ?', s.user))
       throw new Refused('That person is not here.')
-    if (s.schedule && !one(this.db, 'SELECT 1 FROM schedules WHERE id = ?', s.schedule))
-      throw new Refused('That schedule is not there.')
+    if (s.automation && !one(this.db, 'SELECT 1 FROM automations WHERE id = ?', s.automation))
+      throw new Refused('That automation is not there.')
     for (const t of s.covers.tables ?? [])
       if (!this.shape.table(t)) throw new Refused('That table is not there.')
     const low = (xs: string[] | undefined): string[] =>
@@ -177,7 +177,7 @@ export class Rules {
       module: s.module ?? null,
       agent: s.agent ?? null,
       user: s.user ?? null,
-      schedule: s.schedule ?? null,
+      automation: s.automation ?? null,
       covers: out,
       said: s.said ?? null,
     }
@@ -222,7 +222,7 @@ export class Rules {
   }
 
   // The approved lines that hold for a person's turns, grouped for the model: everyone's, each
-  // module's, each agent's and schedule's own, and this person's own.
+  // module's, each agent's and automation's own, and this person's own.
   inForce(where: { user?: string | null } = {}): {
     everyone: string[]
     modules: { module: string; lines: string[] }[]
@@ -242,7 +242,7 @@ export class Rules {
       const words = this.describe(r)
       if (r.user) out.mine.push(words)
       else if (r.agent) add(agents, this.words.agentName(r.agent), words)
-      else if (r.schedule) add(agents, this.words.scheduleName(r.schedule), words)
+      else if (r.automation) add(agents, this.words.automationName(r.automation), words)
       else if (r.module) {
         const name = this.shape.module(r.module)?.name
         if (name) add(modules, name, words)
@@ -265,7 +265,7 @@ export class Rules {
     const id = newId('rule')
     run(
       this.db,
-      `INSERT INTO rules (id, words, said, side, kind, module_id, agent, user_id, schedule_id, covers,
+      `INSERT INTO rules (id, words, said, side, kind, module_id, agent, user_id, automation_id, covers,
          source, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       words,
@@ -275,7 +275,7 @@ export class Rules {
       s.module,
       s.agent,
       s.user,
-      s.schedule,
+      s.automation,
       json(s.covers),
       json(source),
       `${ctx.actor.kind}${ctx.actor.id ? `:${ctx.actor.id}` : ''}`,
@@ -394,23 +394,23 @@ export class Rules {
     })
   }
 
-  // A module, a schedule or an agent removed: its own lines go with it, a schedule's standing
+  // A module, an automation or an agent removed: its own lines go with it, an automation's standing
   // permissions too; the journal keeps them.
   removeScoped(
-    where: { module?: string; schedule?: { id: string; name: string }; agent?: string },
+    where: { module?: string; automation?: { id: string; name: string }; agent?: string },
     ctx: WriteCtx,
   ): number {
     const rules = this.list().filter(
       (r) =>
         (where.module && r.module === where.module) ||
-        (where.schedule &&
-          (r.schedule === where.schedule.id ||
-            r.covers.always?.schedule?.toLowerCase() === where.schedule.name.toLowerCase())) ||
+        (where.automation &&
+          (r.automation === where.automation.id ||
+            r.covers.always?.automation?.toLowerCase() === where.automation.name.toLowerCase())) ||
         (where.agent && r.agent === where.agent),
     )
     // an agent's own How to work lines go with it too
     if (where.agent) run(this.db, "DELETE FROM rules WHERE type = 'how' AND agent = ?", where.agent)
-    const of = where.module ? 'its module' : where.schedule ? 'its schedule' : 'its agent'
+    const of = where.module ? 'its module' : where.automation ? 'its automation' : 'its agent'
     for (const r of rules) {
       run(this.db, 'DELETE FROM rules WHERE id = ?', r.id)
       append(this.db, {
@@ -487,10 +487,10 @@ export class Rules {
           module: c.module,
           agent: null,
           user: null,
-          schedule: null,
+          automation: null,
           covers: {
             does: [c.action === 'send_email' || c.action === 'act_on_site' ? 'send' : 'change'],
-            always: { action: c.action, place: c.place, schedule: c.schedule },
+            always: { action: c.action, place: c.place, automation: c.automation },
           },
           said: null,
         },

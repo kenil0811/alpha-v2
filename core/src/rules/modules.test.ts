@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { keepDefaults } from '../modules/defaults.ts'
 import { checkSigned, install } from '../modules/kits/index.ts'
 import { api } from '../modules/runs/api.ts'
-import type { ScheduleRunner } from '../modules/runs/runner.ts'
+import type { AutomationRunner } from '../modules/runs/runner.ts'
 import { all } from '../world/db.ts'
 import { setReads } from '../world/reads.ts'
 import type { Act } from './doors.ts'
@@ -268,11 +268,11 @@ rule(
   },
 )
 
-// The scripts' API the Counter schedule is given, its walls from its file (touches: [Orders]).
+// The scripts' API the Counter automation is given, its walls from its file (touches: [Orders]).
 function counter(w: RuleWorld) {
   const bakery = w.world.shape.module('Bakery')
   if (!bakery) throw new Error('The rule world has no Bakery.')
-  const runner = { world: w.world } as unknown as ScheduleRunner
+  const runner = { world: w.world } as unknown as AutomationRunner
   const walls = {
     kind: 'file' as const,
     touches: new Set(['orders']),
@@ -287,14 +287,14 @@ const landsOrder = async (w: RuleWorld, table: string, values: Record<string, un
 
 rule('M5', 'kit code finds tables and fields by their lasting key', {
   cases: {
-    'a schedule’s script still lands in its table after the person renames it': async (w) => {
+    'an automation’s script still lands in its table after the person renames it': async (w) => {
       await drive(w, 'window: a table’s about, name, fields, tab').renameTable(
         'Orders',
         'Purchases',
       )
       return (await landsOrder(w, 'Orders', { Item: 'Flour' })) && w.rows('Purchases') === 1
     },
-    'a schedule’s script still lands a field after the person has it renamed': async (w) => {
+    'an automation’s script still lands a field after the person has it renamed': async (w) => {
       await drive(w, 'alpha: shape').renameField('Orders', 'Item', 'Product')
       return (
         (await landsOrder(w, 'Orders', { Item: 'Flour' })) &&

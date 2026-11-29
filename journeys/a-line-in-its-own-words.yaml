@@ -7,7 +7,7 @@ why: >
   becomes the price check: the bid at $45,000 stops fitting and the one at $30,000 still fits. A
   made-up kit (journeys/fixtures/kits/bids).
 steps:
-  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+  - kit: { from: journeys/fixtures/kits/bids, automations: on }
     checks:
       - errors: 0
   - rules_text: { table: Bid criteria, line: '50,000', to: 'Bids cost no more than 40k usd' }

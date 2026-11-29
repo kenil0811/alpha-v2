@@ -25,7 +25,7 @@ export const Journey = z.object({
       to: z.string().optional(), // say it to this agent, in its own conversation
       named: z.array(z.string()).optional(), // the agents picked with @ in the message
 
-      // the first waiting card answered; a schedule's draft can be sent with Always when offered; on
+      // the first waiting card answered; an automation's draft can be sent with Always when offered; on
       // its own page, through the window's routes
       answer: z
         .object({
@@ -55,13 +55,13 @@ export const Journey = z.object({
       // the customer's own step done: a file of this name in the journey's own
       // folder ({tmp}, the account a made-up connector is connected to)
       customer_does: z.string().optional(),
-      // Run now on an agent's schedule, as the person presses it: its first, or the one named
+      // Run now on an agent's automation, as the person presses it: its first, or the one named
       run_now: z.object({ agent: z.string(), name: z.string().optional() }).optional(),
       // Try again on a connection waiting for the customer, by its connector
       try_again: z.string().optional(),
       // a table renamed as the person renames it, by double-clicking its name
       rename: z.object({ table: z.string(), to: z.string() }).optional(),
-      // Read now, as the person presses it on a connection, by its connector
+      // Sync, as the person presses it on a connection, by its connector
       read_now: z.string().optional(),
       // Ask before agents and scripts open a new website, in Permissions, through the window's route
       ask_before_sites: z.boolean().optional(),
@@ -83,11 +83,11 @@ export const Journey = z.object({
         .optional(),
       // a boundary switched off or on from its line, as the person does, by a pattern of its words
       switch: z.object({ line: z.string(), on: z.boolean() }).optional(),
-      // a kit installed from a folder, its schedules on when the journey says so (all, or those named)
+      // a kit installed from a folder, its automations on when the journey says so (all, or those named)
       kit: z
         .object({
           from: z.string(),
-          schedules: z.union([z.enum(['on', 'paused']), z.array(z.string())]).default('paused'),
+          automations: z.union([z.enum(['on', 'paused']), z.array(z.string())]).default('paused'),
           signed: z.boolean().optional(), // from a pack signed with a key the journey makes (M1)
           update: z.boolean().optional(), // a newer version of a kit already installed
         })
@@ -107,7 +107,7 @@ export const Journey = z.object({
           browsing: z.boolean().optional(),
         })
         .optional(),
-      // the scheduler's tick: schedules whose time or change has come run now, or so many days on
+      // the scheduler's tick: automations whose time or change has come run now, or so many days on
       due: z.union([z.boolean(), z.object({ days: z.number() })]).optional(),
       // a button on a plugin's screen pressed, or the screen read, through its own routes
       plugin: PluginPress.optional(),
@@ -119,7 +119,7 @@ export const Journey = z.object({
       accounts: AccountPress.optional(),
       // someone added to this Alpha by the owner, to join through their own story
       member: MemberAdd.optional(),
-      // every waiting card of a schedule's rows decided: each row not yet decided takes this choice
+      // every waiting card of an automation's rows decided: each row not yet decided takes this choice
       review: z.object({ choice: z.string(), words: z.string().optional() }).optional(),
       // Revert from Activity, as the person: the newest run or turn that wrote rows, or revert
       revert: z.enum(['last_run', 'last_turn', 'last_revert']).optional(),

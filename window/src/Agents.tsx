@@ -4,9 +4,9 @@
 import type { AgentDetail, AgentView, MemoryView, Stream } from '@alpha/core/api'
 import { Bot, Check, MessageSquare } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { AgentAutomations } from './AgentAutomations.tsx'
 import { AgentInstructions } from './AgentInstructions.tsx'
-import { AgentSchedules } from './AgentSchedules.tsx'
-import { api, Problem } from './api.ts'
+import { api, isGone, Problem } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { useLayout } from './layout.ts'
 import { shownScreens } from './plugin/screens.ts'
@@ -15,7 +15,7 @@ import { MODEL_NAMES } from './Usage.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
-import { Failed, useFailed } from './ui/failed.tsx'
+import { Failed, Gone, useFailed } from './ui/failed.tsx'
 import { Info } from './ui/info.tsx'
 import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
@@ -229,7 +229,7 @@ export function AgentPage({
         setA(d)
         onName(d.name)
       }),
-      (e) => (e instanceof Problem ? setA(null) : fail(e)),
+      (e) => (isGone(e) ? setA(null) : fail(e)),
     )
   }, [id, onName, ok, fail])
   useEffect(() => {
@@ -240,7 +240,8 @@ export function AgentPage({
   const { busy, problem, act } = useAct(load)
   if (a === undefined)
     return failed ? <Failed className="p-6" words={failed} onRetry={load} /> : <Waiting />
-  if (a === null) return <p className="p-6 text-ink-2">This agent is not there any more.</p>
+  if (a === null)
+    return <Gone what="This agent" back={{ label: 'Agents', href: '#/conversation' }} />
   return (
     <Record kind={a.chief ? 'Runs the team' : `Agent · ${a.title}`}>
       {/* its ⋮ beside its name, as a module's and a row's are */}
@@ -284,7 +285,7 @@ export function AgentPage({
       </div>
       {!a.chief && <AgentInstructions a={a} version={version} onChange={load} />}
       <Memories id={a.id} memories={a.memories} onChange={load} />
-      <AgentSchedules
+      <AgentAutomations
         agent={a.id}
         routines={a.routines}
         wokenBy={a.wokenBy}
@@ -434,11 +435,9 @@ function Memories({
           </>
         )}
         remove={{
-          title: 'Delete this memory?',
-          yes: 'Delete',
           done: 'The memory is deleted.',
-          what: (m) => `“${m.text}” goes from the agent’s memory.`,
           run: (m) => api.post(`/api/memories/${m.id}/remove`).then(onChange),
+          undo: (m) => void api.post(`/api/memories/${m.id}/back`).then(onChange),
         }}
       />
       <Refusal words={problem} />

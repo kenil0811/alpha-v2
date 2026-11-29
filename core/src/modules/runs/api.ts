@@ -5,33 +5,33 @@ import { dayOf, dayOfWhen } from '../../world/day.ts'
 import { all } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import { type Field, findField, type Table } from '../../world/shape/index.ts'
+import { automations, nextRun, shownAutomations } from '../automations.ts'
 import { type JudgeSpec, judge } from '../judging.ts'
-import { nextRun, schedules, shownSchedules } from '../schedules.ts'
 import { verdictOf } from './judge-lines.ts'
-import type { ScheduleRunner } from './runner.ts'
+import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunPlace } from './types.ts'
 import { connectorsOf, type Walls } from './walls.ts'
 
 // Whose sign-ins a run reads with: the person it runs for, else the module's owner, else the firm's.
-const readerFor = (runner: ScheduleRunner, who: RunFor) => who.user ?? runner.owner ?? FIRM
+const readerFor = (runner: AutomationRunner, who: RunFor) => who.user ?? runner.owner ?? FIRM
 
 export function api(
-  runner: ScheduleRunner,
+  runner: AutomationRunner,
   module: RunPlace,
   label: string,
   runId: string,
   who: RunFor,
-  scheduleId: string | null,
+  automationId: string | null,
   walls: Walls | null = null,
 ) {
-  const actor = { kind: 'schedule' as const, id: label }
-  // what the run's asks spend is the run's, under its schedule and module
+  const actor = { kind: 'automation' as const, id: label }
+  // what the run's asks spend is the run's, under its automation and module
   const spending =
     (ask: Ask): Ask =>
     async (prompt, schema) => {
       const out = await ask(prompt, schema)
       runner.world.spend.add(
-        { kind: 'run', run: runId, module: module.id, schedule: label },
+        { kind: 'run', run: runId, module: module.id, automation: label },
         out.uses ?? [],
       )
       return out
@@ -96,7 +96,7 @@ export function api(
     return name
   }
   // the firm's boundaries hold on a script's writes as on any call (rules K1, K2): its run is on
-  // its own, in its table's module, with its schedule. A Never refuses the write; an Ask first puts
+  // its own, in its table's module, with its automation. A Never refuses the write; an Ask first puts
   // it on a card, and the run goes again on the person's yes.
   const bounded = (t: Table, keys: string[]): void => {
     const fields = [
@@ -125,7 +125,7 @@ export function api(
       module: t.module.id,
       table: t.id,
       fields: fields.map((f) => f.id),
-      schedule: scheduleId,
+      automation: automationId,
       onItsOwn: true,
       run: runId,
     }
@@ -198,7 +198,7 @@ export function api(
       return runner.world.records.land(
         t.id,
         items,
-        { connector: `schedule:${label}`, account: module.name },
+        { connector: `automation:${label}`, account: module.name },
         ctx,
       )
     },
@@ -308,7 +308,7 @@ export function api(
           rows: Array.isArray(p.rows) ? p.rows.map(String) : [],
           note: p.note ? String(p.note) : null,
         },
-        { schedule: label, module: module.id as string, run: runId },
+        { automation: label, module: module.id as string, run: runId },
       )
       runner.notify()
       return { card: card.id }
@@ -321,7 +321,7 @@ export function api(
       const t = about ? tableOf(about.table) : null
       const out = await runner.drafts.propose(
         {
-          schedule: label,
+          automation: label,
           module: module.id as string,
           kind: String(p.kind ?? 'email'),
           key: p.key ? String(p.key) : null,
@@ -424,14 +424,14 @@ export function api(
     'browser.open': async (p: Record<string, unknown>) => {
       affecting('browser.open')
       runner.reach(module, String(p.url), runId, who)
-      return runner.browse(module, String(p.url), label, runId, scheduleId, who, () =>
+      return runner.browse(module, String(p.url), label, runId, automationId, who, () =>
         runner.engine().as(readerFor(runner, who)).open(String(p.url)),
       )
     },
     'browser.extract': async (p: Record<string, unknown>) => {
       affecting('browser.extract')
       runner.reach(module, String(p.url), runId, who)
-      return runner.browse(module, String(p.url), label, runId, scheduleId, who, () =>
+      return runner.browse(module, String(p.url), label, runId, automationId, who, () =>
         runner
           .engine()
           .as(readerFor(runner, who))
@@ -477,7 +477,7 @@ export function api(
         actor,
         kind: 'told',
         words: `${label}: ${words}`,
-        data: { schedule: label, ...(rows ? { about: rows } : {}) },
+        data: { automation: label, ...(rows ? { about: rows } : {}) },
         run: runId,
         module: module.id,
         user: who.user ?? runner.owner,
@@ -485,10 +485,10 @@ export function api(
       runner.notify()
       return null
     },
-    // The journal's lines since a moment, for a schedule that notices what was said (Watson).
+    // The journal's lines since a moment, for an automation that notices what was said (Watson).
     'journal.list': async (p: Record<string, unknown>) => {
       const w = runner.world
-      const me = scheduleId ? schedules(w).find((a) => a.id === scheduleId) : undefined
+      const me = automationId ? automations(w).find((a) => a.id === automationId) : undefined
       const since =
         typeof p.since === 'string' && p.since
           ? p.since
@@ -509,7 +509,7 @@ export function api(
           turn: l.turn ?? null,
         }))
     },
-    // What the person's Home shows today, for a schedule that speaks for Alpha (Morning).
+    // What the person's Home shows today, for an automation that speaks for Alpha (Morning).
     'home.today': async () => {
       const w = runner.world
       const now = Date.now()
@@ -531,21 +531,21 @@ export function api(
       const cards = w.cards
         .waiting(runner.owner ?? undefined)
         .map((c) => ({ id: c.id, words: c.words }))
-      const names = new Map(schedules(w).map((a) => [a.id, a.name]))
+      const names = new Map(automations(w).map((a) => [a.id, a.name]))
       const modules = new Map(w.shape.modules().map((m) => [m.id, m.name]))
       const since = new Date(now - 86_400_000).toISOString()
       const changed = runner
         .runs(200)
         .filter((r) => r.startedAt > since && r.state !== 'running' && r.words)
         .map((r) => ({
-          name: r.schedule ? (names.get(r.schedule) ?? 'A try') : 'A try',
+          name: r.automation ? (names.get(r.automation) ?? 'A try') : 'A try',
           words: r.words ?? '',
           state: r.state,
           at: r.endedAt ?? r.startedAt,
         }))
-      // the runs to come, the asking schedule's own left out
-      const coming = shownSchedules(w)
-        .filter((a) => a.state === 'on' && a.id !== scheduleId)
+      // the runs to come, the asking automation's own left out
+      const coming = shownAutomations(w)
+        .filter((a) => a.state === 'on' && a.id !== automationId)
         .flatMap((a) => {
           const next = nextRun(a.trigger, a.lastRunAt, now)
           return next

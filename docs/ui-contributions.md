@@ -54,7 +54,7 @@ for that judgement, not walls.
    Those are core.
 2. **It changes what a press does.** Saving, editing, deleting, sending a draft, answering a card
    (Approve or Decline), permissions and rules, Revert and Bring back, connections and sign-ins,
-   starting or stopping a schedule. Moving or restyling these buttons is Lane 1. Changing what
+   starting or stopping an automation. Moving or restyling these buttons is Lane 1. Changing what
    happens when they are pressed, when it happens, or what gets sent is Lane 2.
 3. **It removes or weakens something that keeps the person safe or told the truth.** The
    confirmation before deleting or sending, a preview of what will happen, a refusal and its
@@ -154,7 +154,7 @@ That is expected: the lab is where ideas are shown working, not code waiting to 
    ```
 2. Build it. You are free here: any folder, any screen, the core too. Still use the shared pieces
    and the tokens, so that what Kenil picks fits the rest of Alpha. Before touching the core's
-   world, its routes or tools, a schedule's scripts, a connector's tables or a plugin, read
+   world, its routes or tools, an automation's scripts, a connector's tables or a plugin, read
    `docs/rules.md`: who may change a module and who owns the data. A new route that writes goes in
    `core/src/rules/doors.ts`, or `pnpm check` fails.
 3. `pnpm format` and `pnpm check`. It still has to pass.

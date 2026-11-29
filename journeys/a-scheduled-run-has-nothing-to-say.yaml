@@ -1,7 +1,7 @@
 name: a-scheduled-run-has-nothing-to-say
 title: 'A scheduled run with nothing to tell stays silent, and one that needs a yes waits for it'
 why: >
-  Agents on a schedule: a run that finds nothing worth telling closes without a notice, and a run
+  Agents on an automation: a run that finds nothing worth telling closes without a notice, and a run
   that needs the person waits on a card in Needs you, then carries on. A made-up firm's agent, on a
   fresh tenant.
 steps:
@@ -11,10 +11,10 @@ steps:
       - errors: 0
   - to: Quiet
     say: >
-      Keep a schedule called Empty check, every day at 8 in the morning. Each time, see whether
+      Keep an automation called Empty check, every day at 8 in the morning. Each time, see whether
       Alpha has a table called Orders. If there is no such table, there is nothing worth telling me.
     checks:
-      - schedule: { agent: Quiet, count: 1 }
+      - automation: { agent: Quiet, count: 1 }
       - errors: 0
   - run_now: { agent: Quiet, name: Empty check }
     checks:
@@ -22,10 +22,10 @@ steps:
       - errors: 0
   - to: Quiet
     say: >
-      Keep a second schedule called Pick a fruit, every day at 9 in the morning. Each time, ask me
+      Keep a second automation called Pick a fruit, every day at 9 in the morning. Each time, ask me
       on a card whether I want apples or pears, then tell me which I picked in one sentence.
     checks:
-      - schedule: { agent: Quiet, count: 2 }
+      - automation: { agent: Quiet, count: 2 }
       - errors: 0
   - run_now: { agent: Quiet, name: Pick a fruit }
     checks:

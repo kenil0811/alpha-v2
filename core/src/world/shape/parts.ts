@@ -1,5 +1,5 @@
 // Where a table sits in its module: a relation can be part of the row it points at (a deal's
-// Financials are part of the deal), and a table can be setup (what the module's schedules read). A
+// Financials are part of the deal), and a table can be setup (what the module's automations read). A
 // module's tabs are its main tables: neither part of another nor setup. No roles, no order to keep,
 // no cap: the place falls out of what the rows are.
 import { CONTACTS } from '@alpha/connector-sdk'
@@ -51,7 +51,7 @@ export function setSetup(shape: Shape, tableId: string, setup: boolean, ctx: Wri
       actor: ctx.actor,
       kind: 'shaped',
       words: setup
-        ? `${table.name} is setup for ${table.module.name}'s schedules now, on its Setup.`
+        ? `${table.name} is setup for ${table.module.name}'s automations now, on its Setup.`
         : `${table.name} is one of ${table.module.name}'s own tables again.`,
       data: { table: table.id, setup },
       user: ctx.user ?? null,

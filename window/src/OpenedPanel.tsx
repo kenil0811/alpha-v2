@@ -1,4 +1,4 @@
-// A task, a run, a person or a row open beside the page, and a schedule, a rule, the rows a figure
+// A task, a run, a person or a row open beside the page, and an automation, a rule, the rows a figure
 // counted and the day: its own page, narrow, in the side panel, with Open page to the page itself at
 // the panel's foot. A link to one of them opens it here, over the centre of the window (never over
 // the assistant); a ⌘-click or Open page goes to the page. A link inside the
@@ -69,7 +69,7 @@ export function OpenedPanel({
       <RowPage id={opened.id} version={version} onPlace={(p) => setName(p?.title ?? '')} />
     ) : opened.kind === 'task' ? (
       <Tasks list="open" id={opened.id} version={version} onName={setName} />
-    ) : opened.kind === 'run' || opened.kind === 'schedule' || opened.kind === 'rule' ? (
+    ) : opened.kind === 'run' || opened.kind === 'automation' || opened.kind === 'rule' ? (
       <ItemPage kind={opened.kind} id={opened.id} version={version} onName={setName} />
     ) : opened.kind === 'file' ? (
       <FileView

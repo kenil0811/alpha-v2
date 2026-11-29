@@ -1,5 +1,5 @@
 // What each use of the model spent: a desk turn's share of its session's running total, nothing
-// counted from before it shipped, and Settings' month by module, schedule and model.
+// counted from before it shipped, and Settings' month by module, automation and model.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -97,7 +97,7 @@ describe('Settings › Usage', () => {
     ]
     world.spend.add({ kind: 'turn', turn: '1' }, opus(0.05))
     world.spend.add({ kind: 'turn', turn: '2', module: m.id }, opus(0.2))
-    world.spend.add({ kind: 'run', run: 'r_1', module: m.id, schedule: 'Waterer' }, opus(0.01))
+    world.spend.add({ kind: 'run', run: 'r_1', module: m.id, automation: 'Waterer' }, opus(0.01))
     const engine = new Engine(world)
     const a = buildServer({ engine, user: world.owner('Kenil'), token, ports: [4700] })
     const u = (await a.inject({ url: '/api/usage', headers: ok })).json() as UsageView
@@ -109,14 +109,14 @@ describe('Settings › Usage', () => {
       ['Garden', 1, 1],
       ['Alpha', 1, 0],
     ])
-    expect(u.by.schedule.map((r) => r.name)).toEqual(['Not a schedule', 'Waterer'])
+    expect(u.by.automation.map((r) => r.name)).toEqual(['Not an automation', 'Waterer'])
     expect(u.by.model.map((r) => r.name)).toEqual(['claude-opus-5-5'])
-    // every split adds up to the total: a schedule's run has no agent but is still counted
+    // every split adds up to the total: an automation's run has no agent but is still counted
     for (const rows of Object.values(u.by)) {
       expect(rows.reduce((s, r) => s + r.tokens, 0)).toBe(u.total.tokens)
       expect(rows.reduce((s, r) => s + (r.usd ?? 0), 0)).toBeCloseTo(0.26)
     }
-    expect(u.by.agent.map((r) => r.name)).toContain('Schedules (no agent)')
+    expect(u.by.agent.map((r) => r.name)).toContain('Automations (no agent)')
     expect(world.spend.of({ turn: '2' })).toBeCloseTo(0.2)
     // no cost per task: spend is not kept per task, so tasks ticked done say nothing of it
     expect(u).not.toHaveProperty('tasksDone')

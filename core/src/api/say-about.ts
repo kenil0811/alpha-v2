@@ -3,7 +3,7 @@
 // one that is not there, and fills config/about.yaml's line with today's names.
 import { z } from 'zod'
 import { config } from '../config.ts'
-import { agentName } from '../modules/schedules.ts'
+import { agentName } from '../modules/automations.ts'
 import { Refused } from '../world/kinds.ts'
 import type { World } from '../world/world.ts'
 import type { SayAbout } from './say-types.ts'
@@ -14,7 +14,7 @@ export const About = z.discriminatedUnion('kind', [
     module: z.string().optional(),
     agent: z.string().optional(),
   }),
-  z.object({ kind: z.literal('schedule'), module: z.string() }),
+  z.object({ kind: z.literal('automation'), module: z.string() }),
   z.object({ kind: z.literal('row'), row: z.string(), card: z.string().optional() }),
   z.object({ kind: z.literal('person'), person: z.string() }),
   z.object({ kind: z.literal('card'), card: z.string() }),
@@ -53,8 +53,8 @@ export function aboutLine(world: World, a: SayAbout): string {
         place: m ? `, module ${m.name}` : agent ? `, agent ${agent}` : '',
       })
     }
-    case 'schedule':
-      return fill(lines.schedule, { module: moduleOf(a.module).name })
+    case 'automation':
+      return fill(lines.automation, { module: moduleOf(a.module).name })
     case 'row': {
       const r = world.records.get(a.row)
       if (!r) throw new Refused('That row is not there.')

@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { World } from '../world/world.ts'
+import { automations } from './automations.ts'
 import { history } from './git.ts'
 import { keep } from './keep.ts'
-import { schedules } from './schedules.ts'
 
 let home: string
 let world: World
@@ -22,23 +22,29 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-const SCHEDULE =
+const AUTOMATION =
   '---\nname: Reader\ntrigger: { every: day, at: "06:30" }\nruns: { script: scripts/read/run.js }\n---\nReads the list each morning.\n'
 
 describe('keep', () => {
-  it('keeps code under scripts/ only: a skill is a how-to, and a schedule runs a script', async () => {
+  it('keeps code under scripts/ only: a skill is a how-to, and an automation runs a script', async () => {
     const m = world.shape.makeModule('Listings', ctx)
     await expect(
       keep(world, m, 'skills/read/run.js', 'export default async () => ({})\n', ctx),
     ).rejects.toThrow(/A skill is a how-to, never code: keep skills\/read\/run.js under scripts\//)
     await expect(
-      keep(world, m, 'schedules/reader.md', SCHEDULE.replace('scripts/read', 'skills/read'), ctx),
+      keep(
+        world,
+        m,
+        'automations/reader.md',
+        AUTOMATION.replace('scripts/read', 'skills/read'),
+        ctx,
+      ),
     ).rejects.toThrow(/Reader runs skills\/read\/run.js; a module's code is kept under scripts\//)
   })
 
-  it('keeps a reader and its schedule as commits, and the schedule is on', async () => {
+  it('keeps a reader and its automation as commits, and the automation is on', async () => {
     const m = world.shape.makeModule('Listings', ctx)
-    await expect(keep(world, m, 'schedules/reader.md', SCHEDULE, ctx)).rejects.toThrow(
+    await expect(keep(world, m, 'automations/reader.md', AUTOMATION, ctx)).rejects.toThrow(
       /scripts\/read\/run.js, which is not kept yet/,
     )
     await keep(
@@ -55,17 +61,17 @@ describe('keep', () => {
       'export default async () => ({ words: "ok" })\n',
       ctx,
     )
-    const said = await keep(world, m, 'schedules/reader.md', SCHEDULE, ctx)
-    expect(said).toBe('Kept schedules/reader.md in Listings; Reader is on, every day at 06:30.')
-    expect(schedules(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'on']])
+    const said = await keep(world, m, 'automations/reader.md', AUTOMATION, ctx)
+    expect(said).toBe('Kept automations/reader.md in Listings; Reader is on, every day at 06:30.')
+    expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'on']])
     expect((await history(m.dir)).map((c) => c.message)).toEqual([
-      'Kept schedules/reader.md',
+      'Kept automations/reader.md',
       'Kept scripts/read/run.js',
       'Kept skills/read/SKILL.md',
     ])
     expect(readFileSync(join(m.dir, 'scripts/read/run.js'), 'utf8')).toContain('words')
-    expect(await keep(world, m, 'schedules/reader.md', undefined, ctx)).toBe(
-      'schedules/reader.md in Listings was already kept as it is.',
+    expect(await keep(world, m, 'automations/reader.md', undefined, ctx)).toBe(
+      'automations/reader.md in Listings was already kept as it is.',
     )
   })
 
@@ -81,7 +87,7 @@ describe('keep', () => {
       /needs front matter/,
     )
     await expect(
-      keep(world, m, 'schedules/bad.md', '---\ntrigger: { every: fortnight }\n---\n', ctx),
+      keep(world, m, 'automations/bad.md', '---\ntrigger: { every: fortnight }\n---\n', ctx),
     ).rejects.toThrow(/is not right/)
   })
 })

@@ -27,10 +27,10 @@ export class Wording {
     return one<{ name: string }>(this.db, 'SELECT name FROM agents WHERE id = ?', id)?.name ?? id
   }
 
-  scheduleName(id: string): string {
+  automationName(id: string): string {
     return (
-      one<{ name: string }>(this.db, 'SELECT name FROM schedules WHERE id = ?', id)?.name ??
-      'a schedule removed since'
+      one<{ name: string }>(this.db, 'SELECT name FROM automations WHERE id = ?', id)?.name ??
+      'an automation removed since'
     )
   }
 
@@ -79,7 +79,7 @@ export class Wording {
       return [plain(verb)]
     })
     const through = c.through?.length ? [plain(' through '), ...orBold(c.through)] : []
-    const placed = !!(s.agent || s.schedule || s.user)
+    const placed = !!(s.agent || s.automation || s.user)
     const where = module
       ? [plain(' in '), bold(module)]
       : placed
@@ -88,10 +88,12 @@ export class Wording {
     const who: Part[] = s.agent
       ? [
           bold(this.agentName(s.agent)),
-          ...(s.schedule ? [plain(', in '), bold(this.scheduleName(s.schedule)), plain(',')] : []),
+          ...(s.automation
+            ? [plain(', in '), bold(this.automationName(s.automation)), plain(',')]
+            : []),
         ]
-      : s.schedule
-        ? [bold(this.scheduleName(s.schedule))]
+      : s.automation
+        ? [bold(this.automationName(s.automation))]
         : [plain('Alpha')]
     const alone = c.onItsOwn ? [plain(' on its own')] : []
     const forWhom = s.user ? [plain(' when it works for '), bold(this.personName(s.user))] : []

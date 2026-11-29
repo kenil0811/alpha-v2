@@ -1,10 +1,10 @@
-// A page for each schedule, run and rule, so each can be linked to, reviewed and shared:
-// #/schedule/<id>, #/run/<id>, #/rule/<id>. Each is built from what the core already serves
+// A page for each automation, run and rule, so each can be linked to, reviewed and shared:
+// #/automation/<id>, #/run/<id>, #/rule/<id>. Each is built from what the core already serves
 // (/api/working, /api/activity, /api/rules) and comes again when the world changes, so a running
 // run's steps arrive as they happen.
-import type { RuleView, RunView, ScheduleView, WorkingModuleView } from '@alpha/core/api'
+import type { AutomationView, RuleView, RunView, WorkingModuleView } from '@alpha/core/api'
 import { type ReactNode, useEffect, useState } from 'react'
-import { AgentSchedulePage } from './AgentSchedules.tsx'
+import { AgentAutomationPage } from './AgentAutomations.tsx'
 import { api } from './api.ts'
 import { RunRow } from './Logs.tsx'
 import { openLink } from './opened.ts'
@@ -12,7 +12,7 @@ import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
-import { Failed, useLoad } from './ui/failed.tsx'
+import { Failed, Gone, useLoad } from './ui/failed.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Pill } from './ui/pill.tsx'
@@ -21,7 +21,7 @@ import { Switch } from './ui/switch.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { Waiting } from './ui/waiting.tsx'
 
-export type ItemKind = 'schedule' | 'run' | 'rule'
+export type ItemKind = 'automation' | 'run' | 'rule'
 
 // The bar holds the way back (the crumb); the page names what the item is, then its title.
 function Page({ kind, title, children }: { kind: string; title: string; children: ReactNode }) {
@@ -47,13 +47,13 @@ function Facts({ lines }: { lines: [string, ReactNode][] }) {
   )
 }
 
-// The module and schedule a run or a schedule belongs to, found among what does work on its own.
-function findSchedule(
+// The module and automation a run or an automation belongs to, found among what does work on its own.
+function findAutomation(
   modules: WorkingModuleView[],
-  pick: (m: WorkingModuleView, a: ScheduleView) => boolean,
+  pick: (m: WorkingModuleView, a: AutomationView) => boolean,
 ) {
   for (const m of modules)
-    for (const a of m.schedules) if (pick(m, a)) return { module: m, schedule: a }
+    for (const a of m.automations) if (pick(m, a)) return { module: m, automation: a }
   return null
 }
 
@@ -70,21 +70,21 @@ export function ItemPage({
 }) {
   const at = (url: string) => (version >= 0 ? url : null)
   const loads = {
-    schedule: useLoad<WorkingModuleView[]>(at('/api/working'), version),
+    automation: useLoad<WorkingModuleView[]>(at('/api/working'), version),
     run: useLoad<RunView[]>(at('/api/activity'), version),
     rule: useLoad<RuleView[]>(at('/api/rules'), version),
   }
-  const working = loads.schedule.data
+  const working = loads.automation.data
   const runs = loads.run.data
   const rules = loads.rule.data
   // what the page is about, found before anything is drawn, so its name reaches the bar
-  const schedule =
-    kind === 'schedule' && working ? findSchedule(working, (_, a) => a.id === id) : null
+  const automation =
+    kind === 'automation' && working ? findAutomation(working, (_, a) => a.id === id) : null
   const run = kind === 'run' ? runs?.find((r) => r.id === id) : undefined
   const rule = kind === 'rule' ? rules?.find((r) => r.id === id) : undefined
-  const name = schedule?.schedule.name ?? run?.name ?? (rule ? 'A rule' : undefined)
-  // a schedule not found among the modules is an agent's, and its own page names it
-  const agents = kind === 'schedule' && !!working && !schedule
+  const name = automation?.automation.name ?? run?.name ?? (rule ? 'A rule' : undefined)
+  // an automation not found among the modules is an agent's, and its own page names it
+  const agents = kind === 'automation' && !!working && !automation
   useEffect(() => {
     if (!agents) onName(name ?? '')
   }, [name, onName, agents])
@@ -96,40 +96,48 @@ export function ItemPage({
       <Loading />
     )
   if (agents) {
-    return <AgentSchedulePage id={id} version={version} onName={onName} />
+    return <AgentAutomationPage id={id} version={version} onName={onName} />
   }
-  if (schedule)
+  if (automation)
     return (
-      <SchedulePage
-        module={schedule.module}
-        schedule={schedule.schedule}
+      <AutomationPage
+        module={automation.module}
+        automation={automation.automation}
         runs={(runs ?? []).filter(
-          (r) => r.moduleId === schedule.module.id && r.name === schedule.schedule.name,
+          (r) => r.moduleId === automation.module.id && r.name === automation.automation.name,
         )}
       />
     )
   if (run) {
     const by = working
-      ? findSchedule(working, (m, a) => m.id === run.moduleId && a.name === run.name)
+      ? findAutomation(working, (m, a) => m.id === run.moduleId && a.name === run.name)
       : null
-    return <RunPage run={run} schedule={by?.schedule ?? null} />
+    return <RunPage run={run} automation={by?.automation ?? null} />
   }
   if (rule) return <RulePage rule={rule} />
-  return <Gone what={{ schedule: 'This automation', run: 'This run', rule: 'This rule' }[kind]} />
+  return (
+    <Gone
+      what={{ automation: 'This automation', run: 'This run', rule: 'This rule' }[kind]}
+      back={
+        {
+          automation: { label: 'Automations', href: '#/settings/automations' },
+          run: { label: 'Logs', href: '#/settings/logs' },
+          rule: { label: 'Boundaries', href: '#/settings/boundaries' },
+        }[kind]
+      }
+    />
+  )
 }
 
 const Loading = () => <Waiting />
-const Gone = ({ what }: { what: string }) => (
-  <p className="p-6 text-ink-2">{what} is not there any more.</p>
-)
 
-function SchedulePage({
+function AutomationPage({
   module: m,
-  schedule: a,
+  automation: a,
   runs,
 }: {
   module: WorkingModuleView
-  schedule: ScheduleView
+  automation: AutomationView
   runs: RunView[]
 }) {
   // what changes comes back through the world's next change, which loads the page again
@@ -143,7 +151,7 @@ function SchedulePage({
           label={a.name}
           disabled={busy}
           onChange={(on) =>
-            act(() => api.post(`/api/schedules/${a.id}`, { state: on ? 'on' : 'paused' }))
+            act(() => api.post(`/api/automations/${a.id}`, { state: on ? 'on' : 'paused' }))
           }
         />
         <span className="text-ink-2 text-md">{a.state === 'on' ? 'On' : 'Paused'}</span>
@@ -151,7 +159,7 @@ function SchedulePage({
           label="Run now"
           at={a.lastRunAt}
           busy={busy || a.running}
-          onClick={() => act(() => api.post(`/api/schedules/${a.id}/run`))}
+          onClick={() => act(() => api.post(`/api/automations/${a.id}/run`))}
         />
         {a.running && <Pill tone="accent">Running</Pill>}
         {a.needs && <Pill tone="warn">{a.needs}</Pill>}
@@ -189,17 +197,17 @@ function SchedulePage({
   )
 }
 
-function RunPage({ run, schedule }: { run: RunView; schedule: ScheduleView | null }) {
+function RunPage({ run, automation }: { run: RunView; automation: AutomationView | null }) {
   return (
     <Page kind="Run" title={run.name}>
       <Facts
         lines={[
-          ...(schedule
+          ...(automation
             ? ([
                 [
                   'Automation',
-                  <a key="a" href={`#/schedule/${schedule.id}`} className="hover:underline">
-                    {schedule.name}
+                  <a key="a" href={`#/automation/${automation.id}`} className="hover:underline">
+                    {automation.name}
                   </a>,
                 ],
               ] as [string, ReactNode][])

@@ -17,7 +17,7 @@ import { callFacts } from '../world/rules.ts'
 import type { Table } from '../world/shape/index.ts'
 import type { User, World } from '../world/world.ts'
 import { judgeStep } from './acting.ts'
-import { changeWords, fieldsOf, rowsTo, sameCall, scheduleOf } from './call-facts.ts'
+import { automationOf, changeWords, fieldsOf, rowsTo, sameCall } from './call-facts.ts'
 import { hostOf, ShownLinks } from './links.ts'
 import type { Decision } from './provider.ts'
 import { EFFECTS, type Hands, type Here, SERVER } from './tools/index.ts'
@@ -25,7 +25,7 @@ import { stepWords } from './words.ts'
 
 export interface CallContext {
   callId: string
-  subagent: string | null // the background schedule making the call, when one is
+  subagent: string | null // the background automation making the call, when one is
 }
 
 export interface GateOptions {
@@ -181,26 +181,26 @@ export class Gatekeeper {
     return { id: null, name, dir: this.world.agents.dirOf(id) }
   }
 
-  // Where a call stands, for the boundaries: who acts, whether on its own (a schedule's run, or
-  // the task it woke, and not the person's own message in it: rules K2), the schedule whose run it
+  // Where a call stands, for the boundaries: who acts, whether on its own (an automation's run, or
+  // the task it woke, and not the person's own message in it: rules K2), the automation whose run it
   // is, and the modules it is in (rules K4): its table's or its rows' (a send's to a row's
-  // address), else its schedule's, else those the turn worked in, else the page asked from.
+  // address), else its automation's, else those the turn worked in, else the page asked from.
   private standing(
     table?: Table,
     rows: string[] = [],
   ): {
     agent: string
     onItsOwn: boolean
-    schedule: string | null
+    automation: string | null
     modules: string[]
   } {
     const cur = this.here.current
-    const schedule = scheduleOf(this.world, cur.turn) ?? scheduleOf(this.world, cur.root)
-    const of = schedule
+    const automation = automationOf(this.world, cur.turn) ?? automationOf(this.world, cur.root)
+    const of = automation
       ? (one<{ module_id: string | null }>(
           this.world.db,
-          'SELECT module_id FROM schedules WHERE id = ?',
-          schedule,
+          'SELECT module_id FROM automations WHERE id = ?',
+          automation,
         )?.module_id ?? null)
       : null
     const worked = [...(this.here.worked ?? [])]
@@ -215,7 +215,7 @@ export class Gatekeeper {
             : cur.from
               ? [cur.from.id]
               : []
-    return { agent: cur.agent ?? CHIEF, onItsOwn: !!schedule && !cur.said, schedule, modules }
+    return { agent: cur.agent ?? CHIEF, onItsOwn: !!automation && !cur.said, automation, modules }
   }
 
   // A Never on the site: it closes the site whatever else would open it.
@@ -358,7 +358,7 @@ export class Gatekeeper {
     const where = this.standing(undefined, rowsTo(this.world, input))
     const tool = this.connectors?.keyOf(toolName) ?? toolName
     const effect = says?.effect
-    // a send to an address nothing has gone to from here is said on the card, as a schedule's
+    // a send to an address nothing has gone to from here is said on the card, as an automation's
     // draft says it
     const to = typeof input.to === 'string' ? input.to.trim() : ''
     const fresh =

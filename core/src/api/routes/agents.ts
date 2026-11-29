@@ -14,8 +14,8 @@ import {
   removeAgent,
   undoAgentChange,
 } from '../../modules/agents.ts'
+import { agentAutomations, shownAutomations } from '../../modules/automations.ts'
 import { moduleNetwork, removeHost } from '../../modules/runs/reach.ts'
-import { agentSchedules, shownSchedules } from '../../modules/schedules.ts'
 import {
   dropFirmInstructions,
   firmInstructions,
@@ -28,7 +28,7 @@ import { Refused } from '../../world/kinds.ts'
 import { STATE_WORDS } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
 import type { AgentDetail, AgentView, MemoryView } from '../types.ts'
-import { scheduleOut } from './schedules.ts'
+import { automationOut } from './automations.ts'
 
 export function registerAgents(ctx: Ctx): void {
   const { app, world, engine, user } = ctx
@@ -43,20 +43,20 @@ export function registerAgents(ctx: Ctx): void {
     from: fromView(world, 'chief'),
   })
   const known = (id: string) => {
-    if (id !== CHIEF && !world.agents.get(id)) throw new Refused('That agent is not there.')
+    if (id !== CHIEF && !world.agents.get(id)) throw new Refused('That agent is not there.', 'gone')
   }
   const tasksOf = (id: string) =>
     world.tasks
       .list({ owner: { kind: 'alpha', id } })
-      // a schedule's finished runs are on the schedule, not here
-      .filter((t) => !t.schedule || t.state === 'doing' || t.state === 'waiting')
+      // an automation's finished runs are on the automation, not here
+      .filter((t) => !t.automation || t.state === 'doing' || t.state === 'waiting')
       .slice(0, 20)
       .map((t) => ({ id: t.id, title: t.title, state: STATE_WORDS[t.state] }))
-  const schedulesOf = (id: string) =>
-    agentSchedules(world, id).map((s) => scheduleOut(world, engine.hands?.runner, s))
-  // the modules' schedules that wake it, each with its module
+  const automationsOf = (id: string) =>
+    agentAutomations(world, id).map((s) => automationOut(world, engine.hands?.runner, s))
+  // the modules' automations that wake it, each with its module
   const wokenBy = (id: string): AgentDetail['wokenBy'] =>
-    shownSchedules(world).flatMap((s) => {
+    shownAutomations(world).flatMap((s) => {
       const m = s.module && s.agent === id ? world.shape.module(s.module) : null
       return m ? [{ id: s.id, name: s.name, module: { id: m.id, name: m.name } }] : []
     })
@@ -140,13 +140,13 @@ export function registerAgents(ctx: Ctx): void {
         files: [],
         memories: memoriesOf(id),
         tasks: tasksOf(id),
-        routines: schedulesOf(id),
+        routines: automationsOf(id),
         wokenBy: wokenBy(id),
         sites: sitesOf(id),
         earlier: null,
       }
     const a = world.agents.get(id)
-    if (!a) throw new Refused('That agent is not there.')
+    if (!a) throw new Refused('That agent is not there.', 'gone')
     const dir = world.agents.dirOf(id)
     const filesDir = join(dir, 'files')
     return {
@@ -162,7 +162,7 @@ export function registerAgents(ctx: Ctx): void {
       files: existsSync(filesDir) ? readdirSync(filesDir) : [],
       memories: memoriesOf(id),
       tasks: tasksOf(id),
-      routines: schedulesOf(id),
+      routines: automationsOf(id),
       wokenBy: wokenBy(id),
       sites: sitesOf(id),
       earlier: firmInstructions(world, id),
@@ -189,7 +189,7 @@ export function registerAgents(ctx: Ctx): void {
       .object({ instructions: z.string().trim().min(1).max(20_000) })
       .parse(req.body)
     const a = world.agents.get(id)
-    if (!a) throw new Refused('That agent is not there.')
+    if (!a) throw new Refused('That agent is not there.', 'gone')
     const from = fromOf(world, a)
     if (from.kind !== 'kit') refuseShipped(world, a, 'instructions')
     const was = instructionsOf(world, id)
@@ -262,6 +262,13 @@ export function registerAgents(ctx: Ctx): void {
   app.post('/api/memories/:id/remove', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     world.memories.forget(id, 'person')
+    live()
+    return { ok: true }
+  })
+  // Undo of that delete, from the notice at the window's foot
+  app.post('/api/memories/:id/back', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    world.memories.back(id)
     live()
     return { ok: true }
   })

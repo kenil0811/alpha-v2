@@ -5,12 +5,12 @@
 export interface UsageRow {
   name: string
   turns: number // desk turns
-  runs: number // schedules' runs
+  runs: number // automations' runs
   tokens: number // in, out and from cache
   usd: number | null // null: some of it has no price
 }
 
-export const SPLITS = ['day', 'model', 'module', 'agent', 'schedule', 'use', 'person'] as const
+export const SPLITS = ['day', 'model', 'module', 'agent', 'automation', 'use', 'person'] as const
 export type UsageSplit = (typeof SPLITS)[number]
 
 // One day's spend in dollars (priced rows only), whole and split each way by key

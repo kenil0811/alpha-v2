@@ -36,10 +36,10 @@ export function originWords(
   return `From ${from.name}, version ${from.version}${by}${unseen}`
 }
 
-const scheduleWords = (m: WorkingModuleView): string => {
-  if (!m.schedules.length) return ''
-  const on = m.schedules.filter((a) => a.state === 'on').length
-  const all = m.schedules.length
+const automationWords = (m: WorkingModuleView): string => {
+  if (!m.automations.length) return ''
+  const on = m.automations.filter((a) => a.state === 'on').length
+  const all = m.automations.length
   return ` · ${all === 1 ? 'one automation' : `${all} automations`}, ${
     on === all ? (on === 1 ? 'on' : 'all on') : on ? `${on} on` : 'paused'
   }`

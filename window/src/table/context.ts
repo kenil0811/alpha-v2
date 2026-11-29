@@ -3,6 +3,12 @@
 // the table's screen and a row's page, read where needed; a kept list has no id here.
 import { createContext, useContext } from 'react'
 
-export const TableName = createContext<{ name: string; id: string | null } | null>(null)
+export const TableName = createContext<{
+  name: string
+  id: string | null
+  // the buttons its automations put on each row (a row trigger), run on the row they are pressed on
+  buttons?: { automation: string; label: string }[] | undefined
+} | null>(null)
 export const useTableName = () => useContext(TableName)?.name ?? null
 export const useTableId = () => useContext(TableName)?.id ?? null
+export const useRowButtons = () => useContext(TableName)?.buttons ?? []

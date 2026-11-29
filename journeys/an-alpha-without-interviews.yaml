@@ -5,7 +5,7 @@ why: >
   the core owns Set up Alpha, so every Alpha has a first run; the interviews plugin adds its
   steps, What I learned, A few questions and Off your plate, only where alpha.yaml names it. One that does not,
   here with no plugins line at all, has the story without them, and loads none of the plugin: no
-  Interviewer, no schedule or check, no Your work module, no route, no Home row, nothing in its
+  Interviewer, no automation or check, no Your work module, no route, no Home row, nothing in its
   name in the journal (rules P1).
 steps:
   - plugin: { name: interviews, get: home }

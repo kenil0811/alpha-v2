@@ -269,7 +269,20 @@ export class ConnectorService {
         landIn(this.world, c)
         return this.world.connections.get(conn.id) as Connection
       }
-      throw err instanceof Problem ? new Refused(err.message) : err
+      // the kind of problem goes with its words, for the window to act on: a connector macOS
+      // asked about and the person said no to opens System Settings at its pane
+      if (!(err instanceof Problem)) throw err
+      const code =
+        err.kind === 'sign_in' && c.manifest.system
+          ? 'system_settings'
+          : err.kind === 'gone' ||
+              err.kind === 'sign_in' ||
+              err.kind === 'blocked' ||
+              err.kind === 'busy' ||
+              err.kind === 'waiting'
+            ? err.kind
+            : undefined
+      throw new Refused(err.message, code)
     }
     landIn(this.world, c)
     void this.sync(conn.id)
@@ -514,7 +527,7 @@ export class ConnectorService {
     return readThrough(this, this.world, id, read, input, asker)
   }
 
-  // A connector's tool run by the core itself, on the person's yes already given (a schedule's draft
+  // A connector's tool run by the core itself, on the person's yes already given (an automation's draft
   // sent from its card): the gate is behind it, so it runs as asked. No connector named: the
   // person's mail, whichever connected connector sends.
   async runTool(
@@ -541,7 +554,7 @@ export class ConnectorService {
   }
 
   // What a rule calls the tool (gmail.send; a rule through gmail covers all of Gmail's), as an
-  // schedule's draft names its send: never the gate's key, which a rule's words never hold.
+  // automation's draft names its send: never the gate's key, which a rule's words never hold.
   ruleName(name: string): string | undefined {
     const t = this.toolOf(name)
     return t ? `${t.c.manifest.name}.${t.tool}` : undefined

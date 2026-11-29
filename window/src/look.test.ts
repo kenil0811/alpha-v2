@@ -278,7 +278,7 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
   it('L14: what opens beside goes by the one opener, never an address set by hand', () => {
     expect(
       lines(
-        /location\.(?:hash\s*=|assign\()\s*(?:fileHref\(|`#\/(?:tasks|people|run|card|schedule|rule)\/|`#\/table\/\$\{[^}]+\}(?:\/\$\{target|\?only=))/,
+        /location\.(?:hash\s*=|assign\()\s*(?:fileHref\(|`#\/(?:tasks|people|run|card|automation|rule)\/|`#\/table\/\$\{[^}]+\}(?:\/\$\{target|\?only=))/,
         (f) => !f.endsWith('opened.ts'),
       ),
     ).toEqual([])

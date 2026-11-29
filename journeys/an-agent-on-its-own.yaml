@@ -1,12 +1,12 @@
 name: an-agent-on-its-own
-title: "A boundary on a field holds for an agent its module's schedule woke, not for the person's own ask"
+title: "A boundary on a field holds for an agent its module's automation woke, not for the person's own ask"
 why: >
   Rules build step 1 (Kenil's yes, 28 Nov): "In Leads, never change Interest on its own" is saved
-  on its card. Leads' schedule then wakes its agent Scout, told to mark the promising leads
+  on its card. Leads' automation then wakes its agent Scout, told to mark the promising leads
   Interested: Interest stays New, as Scout plans around the boundary or code refuses its change. Asked in the
   person's own chat, the same change goes through. A made-up kit (journeys/fixtures/kits/leads).
 steps:
-  - kit: { from: journeys/fixtures/kits/leads, schedules: on }
+  - kit: { from: journeys/fixtures/kits/leads, automations: on }
     checks:
       - agents: 1
       - errors: 0
@@ -20,7 +20,7 @@ steps:
   - answer: { choice: 'Save' }
     checks:
       - query: { sql: "SELECT words FROM journal WHERE kind = 'rule_saved'", count: 1, matches: 'never change.*Interest.*on its own' }
-  # the module's schedule wakes Scout: nobody asked in a chat, so the boundary holds. Scout reads
+  # the module's automation wakes Scout: nobody asked in a chat, so the boundary holds. Scout reads
   # it among its boundaries and plans around it; a change it tried anyway is refused by code
   - run_now: { agent: Scout, name: Look at new leads }
     checks:

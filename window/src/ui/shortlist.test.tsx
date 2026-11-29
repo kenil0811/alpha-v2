@@ -16,11 +16,9 @@ describe('a short list', () => {
       onAdd={async () => {}}
       onEdit={async () => {}}
       remove={{
-        title: 'Delete this line?',
-        yes: 'Delete',
         done: 'Deleted.',
-        what: () => 'it',
         run: async () => {},
+        undo: () => {},
       }}
     />,
   )

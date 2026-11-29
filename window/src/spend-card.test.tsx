@@ -18,7 +18,7 @@ const u = {
     model: [row('claude-opus-5-5', 0.3)],
     module: [row('Alpha', 0.3)],
     agent: [row('Chief of staff', 0.3)],
-    schedule: [row('Not a schedule', 0.3)],
+    automation: [row('Not an automation', 0.3)],
     use: [row('Chat turns', 0.3)],
     person: [row('Kenil', 0.3)],
   },

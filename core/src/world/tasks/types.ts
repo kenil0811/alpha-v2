@@ -68,8 +68,8 @@ export interface Task {
   placedWhy: string | null
   refs: Ref[]
   madeBy: string
-  run: string | null // the run it serves (schedules on tasks)
-  schedule: string | null // the schedule this task is one run of
+  run: string | null // the run it serves (automations on tasks)
+  automation: string | null // the automation this task is one run of
   opening: string | null // what such a run starts with, in place of the task's own words
   startsAt: string | null // when an agent given it begins; none is at once
   createdAt: string
@@ -120,7 +120,7 @@ export interface TaskRow {
   placed_why: string | null
   made_by: string
   run_id: string | null
-  schedule_id: string | null
+  automation_id: string | null
   opening: string | null
   starts_at: string | null
   created_at: string

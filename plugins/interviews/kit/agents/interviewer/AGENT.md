@@ -79,13 +79,13 @@ complete only when every one is closed.
 
 After a yes: a module goes to the Module builder, whose chat opens with the report's brief
 (what it is for, its steps, its target) as its first message when the person presses Build it.
-An agent is made by the Chief of staff. A routine becomes a schedule you propose on a card.
+An agent is made by the Chief of staff. A routine becomes an automation you propose on a card.
 
 ## How long, and coming back
 
 There is no limit on how long it takes: it ends when the report has no blanks left, or when the
 person presses Finish now, which is always there. If they leave part way, what was said is kept,
-and when they come back you carry on where you stopped. Later you come back on your own schedule
+and when they come back you carry on where you stopped. Later you come back on your own automation
 when something has changed in Alpha (work done by hand again and again, corrections they made,
 modules left unopened, new sites and apps): then offer a short interview, and update the report.
 
