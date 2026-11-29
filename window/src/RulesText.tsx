@@ -1,11 +1,10 @@
-// A module's rules as text and its settings as sentences, first on its Setup (step 3's plan, 28
-// Nov). Rules: the person's lines under the kit's headings; under each, how Alpha read it into a
-// check (or that Alpha judges it on its own) and what the module's script last found. A
-// double-click changes a line, + adds one under a heading, and ✓ keeps it as it is read, showing
-// it is working until it is back. Settings: the kit's sentence with each value in place, a click
-// to change one. A kit's newer wording of a line the firm changed waits under it, marked new: ✓
-// takes it in the line's place, ✕ keeps the firm's (step 4, call 5). Every change says so at the
-// foot, with Undo.
+// A module's rules as text, one Rules part first on its Setup (step 3's plan, 28 Nov; its terms
+// folded in as lines, 29 Nov): the person's lines under the kit's headings, its checks and its
+// terms alike; under each, how Alpha read it (a check, a term's value, or that Alpha judges it on
+// its own) and what the module's script last found. A double-click changes a line, + adds one
+// under a heading, and ✓ keeps it as it is read, showing it is working until it is back. A kit's
+// newer wording of a line the firm changed waits under it, marked new: ✓ takes it in the line's
+// place, ✕ keeps the firm's (step 4, call 5). Every change says so at the foot, with Undo.
 import type { TextLineView, TextTableView } from '@alpha/core/api'
 import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -23,7 +22,7 @@ import { Pill } from './ui/pill.tsx'
 import { MenuItem } from './ui/popover.tsx'
 import { SaveCancel, YesNo } from './ui/yes-no.tsx'
 
-export function RulesAndSettings({ module, version }: { module: string; version: number }) {
+export function Rules({ module, version }: { module: string; version: number }) {
   const [tables, setTables] = useState<TextTableView[]>([])
   const load = useCallback(() => {
     api
@@ -33,22 +32,23 @@ export function RulesAndSettings({ module, version }: { module: string; version:
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
+  if (!tables.length) return null
   return (
-    <>
-      {tables.map((t) =>
-        t.kind === 'rules' ? (
-          <RulesPart key={t.id} t={t} onChange={load} />
-        ) : (
-          <SettingsPart key={t.id} t={t} onChange={load} />
-        ),
-      )}
-    </>
+    <Part
+      title="Rules"
+      about="The module's rules and terms, in your words. Alpha reads each into what the module's scripts check or use."
+    >
+      {tables.map((t) => (
+        <TableLines key={t.id} t={t} onChange={load} />
+      ))}
+    </Part>
   )
 }
 
 type Editing = { key: string | null; under: string; words: string; was: string | null }
 
-function RulesPart({ t, onChange }: { t: TextTableView; onChange: () => void }) {
+// One table's lines, under its headings, inside the Rules part.
+function TableLines({ t, onChange }: { t: TextTableView; onChange: () => void }) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const { busy, problem, act } = useAct(onChange)
   const close = () => setEditing(null)
@@ -90,7 +90,7 @@ function RulesPart({ t, onChange }: { t: TextTableView; onChange: () => void }) 
     </span>
   )
   return (
-    <Part title={t.name} about={t.about ?? `The rules of ${t.name}, in your words.`}>
+    <>
       <Refusal words={problem} />
       {t.headings.map((h) => (
         <section key={h.under} className="flex flex-col gap-1">
@@ -125,7 +125,7 @@ function RulesPart({ t, onChange }: { t: TextTableView; onChange: () => void }) 
           </List>
         </section>
       ))}
-    </Part>
+    </>
   )
 }
 
@@ -162,7 +162,11 @@ function Line({
       sub={
         <>
           {l.read ? (
-            [l.reading, l.found ?? 'not measured yet', l.whose === 'assumed' ? 'assumed' : null]
+            [
+              l.reading,
+              l.measured ? (l.found ?? 'not measured yet') : null,
+              l.whose === 'assumed' ? 'assumed' : null,
+            ]
               .filter(Boolean)
               .join(' · ')
           ) : (
@@ -249,69 +253,5 @@ function Offered({ t, l, onChange }: { t: TextTableView; l: TextLineView; onChan
       />
       <Refusal words={problem} />
     </span>
-  )
-}
-
-// The kit's sentence, each value in place: a click changes one, kept at once with Undo.
-function SettingsPart({ t, onChange }: { t: TextTableView; onChange: () => void }) {
-  const [editing, setEditing] = useState<{ key: string; value: string; was: unknown } | null>(null)
-  const { busy, problem, act } = useAct(onChange)
-  const typed = (v: string) => (v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : v)
-  const close = () => setEditing(null)
-  const keep = (e: { key: string; value: string; was: unknown }) =>
-    act(async () => {
-      await api.post(`/api/text/${t.id}/setting`, { key: e.key, value: typed(e.value) })
-      close()
-      notify({
-        words: 'Changed.',
-        undo: () =>
-          void api.post(`/api/text/${t.id}/setting`, { key: e.key, value: e.was }).then(onChange),
-      })
-    })
-  return (
-    <Part
-      title={t.name}
-      about={t.about ?? `${t.name}, as one sentence; click a value to change it.`}
-    >
-      <Refusal words={problem} />
-      <p className="text-ink text-md leading-relaxed">
-        {(t.sentence ?? []).map((p, i) =>
-          p.key ? (
-            editing?.key === p.key ? (
-              <span key={p.key} className="inline-flex items-center gap-1">
-                <Field
-                  autoFocus
-                  aria-label={`Change ${p.key}`}
-                  value={editing.value}
-                  disabled={busy}
-                  className="w-24 text-md"
-                  onChange={(x) => setEditing({ ...editing, value: x.target.value })}
-                  onKeyDown={(x) => {
-                    if (x.key === 'Enter') void keep(editing)
-                    if (x.key === 'Escape') close()
-                  }}
-                />
-                <SaveCancel busy={busy} onSave={() => void keep(editing)} onCancel={close} />
-              </span>
-            ) : (
-              <button
-                key={p.key}
-                type="button"
-                data-tip="Click to change it"
-                className="rounded-sm font-medium text-accent hover:bg-hover"
-                onClick={() =>
-                  setEditing({ key: p.key as string, value: String(p.value ?? ''), was: p.value })
-                }
-              >
-                {p.value ?? '…'}
-              </button>
-            )
-          ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the sentence's words, in order
-            <span key={i}>{p.text}</span>
-          ),
-        )}
-      </p>
-    </Part>
   )
 }

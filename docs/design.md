@@ -244,8 +244,12 @@ own reading of each in setup.yaml, checked by code at install; on an update, a l
 changed takes the kit's new words, and one it changed stays, the kit's new wording offered beside it,
 marked new, for ✓ or ✕ (`world/text-kit.ts`; step 4). No effect is shown before a change is kept
 (Kenil, 28 Nov: the rules doc's call 10 dropped). Agents change the text only, on a card saying how it reads (the rule tool, kind
-module_rule); the row tools refuse its reading fields. A table of settings shows as one sentence
-naming its rows by key, its values changed in place.
+module_rule); the row tools refuse its reading fields. A module's terms are lines among its rules
+too (Kenil, 29 Nov: no sentence of settings): a table of terms says in its text which field holds
+the term a line sets and which its value, and the model fits a line such as "We charge a fee of
+2%" to one of the terms the module's script reads (`config/fitting-terms.md`), code checking the
+term is one the table knows and the value suits its field (`world/text-terms.ts`). Setup shows one
+Rules part, the kit's headings inside it, checks and terms alike.
 
 **A kit's own lines** (kit API 4; step 4, 28 Nov): `rules.yaml` beside `module.yaml`, and one in an
 agent's folder, ships the kit's boundaries (Never and Ask first only: a May stays the firm's to

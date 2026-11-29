@@ -40,5 +40,5 @@ A script is plain JavaScript run in a sandbox with no network, handed one object
 
 - `boundaries`: `side` (`never` or `ask`; a May is the firm's to give), `does` (read, change, remove, send, reach, sign_in), and what narrows it: `through`, `to_inside`, `to_outside`, `to`, `sites`, `tables` and `fields` (the kit's own, by name), `on_its_own`.
 - `how`: How to work lines, `words` Alpha follows in that place.
-- A table written as text ships its lines in `setup.yaml` (`line`, `under`, and the kit's reading in `values`): one the firm never changed is replaced on update; one it changed stays, with the kit's new wording offered beside it.
+- A table written as text ships its lines in `setup.yaml` (`line`, `under`, and the kit's reading in `values`): one the firm never changed is replaced on update; one it changed stays, with the kit's new wording offered beside it. Its lines are checks of another table (`measures`, `field`, `test`, `value`) or terms the module uses (`sets: { term, value }`: 'We charge a fee of 2%' sets Fee to 2).
 - A call with an effect goes through a gate before it leaves the world; a call that is going away keeps working for two minor releases and is said once in Logs.

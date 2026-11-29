@@ -386,6 +386,21 @@
               "value": {
                 "type": "string"
               },
+              "sets": {
+                "type": "object",
+                "properties": {
+                  "term": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "term",
+                  "value"
+                ]
+              },
               "judge": {
                 "type": "string"
               },
@@ -400,28 +415,7 @@
               }
             },
             "required": [
-              "heading",
-              "headings",
-              "measures",
-              "field",
-              "test",
-              "value"
-            ]
-          },
-          "sentence": {
-            "type": "object",
-            "properties": {
-              "words": {
-                "type": "string",
-                "minLength": 1
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "words",
-              "value"
+              "headings"
             ]
           },
           "people": {

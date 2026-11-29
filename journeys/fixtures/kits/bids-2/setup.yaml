@@ -8,8 +8,14 @@ Bid criteria:
     under: A bid fits when
     values: { Measures: Region, Test: Is one of, Value: "Ohio, Texas" }
 Bid terms:
-  - { key: fee, values: { Term: Fee, Value: 2 } }
-  - { key: deposit, values: { Term: Deposit, Value: 10 } }
+  - key: fee
+    line: "We charge a fee of 2%"
+    under: Terms
+    values: { Term: Fee, Value: 2 }
+  - key: deposit
+    line: "We take a deposit of 10%"
+    under: Terms
+    values: { Term: Deposit, Value: 10 }
 Bids:
   - { key: harbor, values: { Name: Harbor Mill, Price: { amount: 45000, currency: USD }, Region: Ohio } }
   - { key: oak, values: { Name: Oak Lane, Price: { amount: 30000, currency: USD }, Region: Texas } }

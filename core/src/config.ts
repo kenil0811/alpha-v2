@@ -211,6 +211,8 @@ export const config = {
       .replaceAll('{firm}', a.firm),
   // how the model fits a line of a module's rules written as text to the check its script runs
   fitting: (dir?: string) => load('fitting.md', (t) => t.trim(), dir),
+  // how the model fits a line that sets one of a module's terms (29 Nov: terms are rules lines)
+  fittingTerms: (dir?: string) => load('fitting-terms.md', (t) => t.trim(), dir),
   // what the Chief of staff reads when a person rewrites a boundary on its line: the boundary
   // their words mean, on a Save card that takes the old one's place
   rewording: (a: { id: string; was: string; words: string }, dir?: string) =>

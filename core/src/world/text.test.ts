@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { install, update } from '../modules/kits/index.ts'
 import type { Table } from './shape/index.ts'
-import { checkReading, readLine, sentenceParts, textSpecOf } from './text.ts'
+import { checkReading, readLine, textSpecOf } from './text.ts'
 import { settleOffer } from './text-kit.ts'
 import { World } from './world.ts'
 
@@ -97,14 +97,14 @@ describe('a line of rules', () => {
 
   it('no check holds is saved at once as one Alpha judges on its own', async () => {
     const m = model({ judge: true, why: 'No field of Bids holds a distance.' })
-    const out = await readLine(world, criteria, 'Nice to have', 'Prefer bids near Chicago', m.ask)
+    const out = await readLine(world, criteria, FITS, 'Prefer bids near Chicago', m.ask)
     expect(out).toEqual({
       reading: { field: 'Bids', test: 'Alpha judges', value: 'Prefer bids near Chicago' },
     })
     const l = world.text.save(
       world,
       criteria,
-      { under: 'Nice to have', words: 'Prefer bids near Chicago' },
+      { under: FITS, words: 'Prefer bids near Chicago' },
       out,
       person,
     )
@@ -256,16 +256,59 @@ describe('a kit’s lines on its update', () => {
   })
 })
 
-describe('a sentence of settings', () => {
-  it('shows its words with each row’s value in place', () => {
+describe('a line of terms', () => {
+  it('the kit ships is landed as its row of terms, the term and its value', () => {
     const terms = world.shape.table('Bid terms') as Table
-    expect(sentenceParts(world, terms)).toEqual([
-      { text: 'We charge a fee of ' },
-      { key: 'fee', value: 2, kind: 'number' },
-      { text: '% and take a deposit of ' },
-      { key: 'deposit', value: 10, kind: 'number' },
-      { text: '%.' },
+    expect(world.text.list(terms.id).map((l) => [l.words, l.reading])).toEqual([
+      ['We charge a fee of 2%', { field: 'Fee', test: 'Sets', value: '2' }],
+      ['We take a deposit of 10%', { field: 'Deposit', test: 'Sets', value: '10' }],
     ])
+    expect(world.records.list(terms.id).map((r) => [r.values.term, r.values.value])).toEqual([
+      ['Fee', 2],
+      ['Deposit', 10],
+    ])
+  })
+
+  it('is fitted by the model to a term the script reads; one no term holds stays unread', async () => {
+    const terms = world.shape.table('Bid terms') as Table
+    const [fee] = world.text.list(terms.id)
+    const m = model({ field: 'fee', value: '3 percent' })
+    const out = await readLine(
+      world,
+      terms,
+      'Terms',
+      'Our fee is now three percent',
+      m.ask,
+      fee?.key ?? null,
+    )
+    expect(out.reading).toEqual({ field: 'Fee', test: 'Sets', value: '3' })
+    expect(m.prompts[0]).toContain('Fee, Deposit')
+    const stretched = model(
+      { field: 'Commission', value: '5' },
+      { field: 'Commission', value: '5' },
+    )
+    const no = await readLine(world, terms, 'Terms', 'We take a 5% commission', stretched.ask)
+    expect(stretched.prompts[1]).toMatch(/has no term Commission/)
+    expect(no.reading).toBeUndefined()
+    expect(no.why).toMatch(/sets none of Bid terms/)
+    // a term another line sets is that line's to change
+    const twice = await readLine(
+      world,
+      terms,
+      'Terms',
+      'We charge 4% as our fee',
+      model({ field: 'Fee', value: '4' }).ask,
+    )
+    expect(twice.why).toMatch(/Fee is set by “We charge a fee of 2%”/)
+    const same = await readLine(
+      world,
+      terms,
+      'Terms',
+      'We charge 4% as our fee',
+      model({ field: 'Fee', value: '4' }).ask,
+      fee?.key ?? null,
+    )
+    expect(same.reading).toEqual({ field: 'Fee', test: 'Sets', value: '4' })
   })
 })
 

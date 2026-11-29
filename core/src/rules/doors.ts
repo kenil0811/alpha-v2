@@ -394,7 +394,6 @@ export const NOT_DOORS: Record<string, string> = {
     'a line of a table written as text: its row is the reading of the person’s words, on a table no other door writes',
   'POST /api/text/:table/remove': 'a line of a table written as text deleted, its reading with it',
   'POST /api/text/:table/yours': 'a line made the person’s own, its row unchanged',
-  'POST /api/text/:table/setting': 'a setting’s value, the person’s word on its own setup row',
   'POST /api/data/backup': 'a copy of the world; nothing in it changes',
   'POST /api/data/export': 'the person’s data taken out; nothing in it changes',
   'POST /api/say': 'a message to Alpha; what Alpha does goes through its tools, each a door',

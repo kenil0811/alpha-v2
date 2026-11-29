@@ -25,6 +25,7 @@ export const LineChecks = [
       read: z.boolean().optional(),
       count: z.number().optional(),
       offered: z.string().optional(), // the kit's newer wording waiting beside it, a pattern
+      reads: z.string().optional(), // its reading as field, test and value, a pattern ("Fee Sets 3")
     }),
   }),
 ] as const
@@ -87,6 +88,7 @@ interface TextWant {
   read?: boolean | undefined
   count?: number | undefined
   offered?: string | undefined
+  reads?: string | undefined
 }
 
 // A table's lines, as the world keeps them (world/text.ts).
@@ -100,15 +102,23 @@ function textLine(w: TextWant, world: World): Saw {
       : hit.length > 0 &&
         (w.read === undefined || hit.every((l) => (l.state === 'read') === w.read)) &&
         (w.offered === undefined ||
-          hit.some((l) => !!l.offered && new RegExp(w.offered as string, 'i').test(l.offered)))
+          hit.some((l) => !!l.offered && new RegExp(w.offered as string, 'i').test(l.offered))) &&
+        (w.reads === undefined ||
+          hit.some(
+            (l) =>
+              !!l.reading &&
+              new RegExp(w.reads as string, 'i').test(
+                `${l.reading.field} ${l.reading.test} ${l.reading.value}`,
+              ),
+          ))
   return {
-    check: `${w.count !== undefined ? `${w.count} ` : 'a '}line of ${w.table} matching /${w.matches}/${w.read === undefined ? '' : w.read ? ', read into a check' : ', not read'}${w.offered ? `, its kit offering /${w.offered}/` : ''}`,
+    check: `${w.count !== undefined ? `${w.count} ` : 'a '}line of ${w.table} matching /${w.matches}/${w.read === undefined ? '' : w.read ? ', read into a check' : ', not read'}${w.offered ? `, its kit offering /${w.offered}/` : ''}${w.reads ? `, reading /${w.reads}/` : ''}`,
     ok,
     saw:
       lines
         .map(
           (l) =>
-            `${l.words} (${l.state}${l.why ? `: ${l.why}` : ''}${l.offered ? `; offered “${l.offered}”` : ''})`,
+            `${l.words} (${l.state}${l.why ? `: ${l.why}` : ''}${l.reading ? `: ${l.reading.field} ${l.reading.test} ${l.reading.value}` : ''}${l.offered ? `; offered “${l.offered}”` : ''})`,
         )
         .join(' | ') || 'none',
   }

@@ -1,18 +1,21 @@
 // A module's rules as text (the rules doc, calls 8 to 10; step 3's plan, 28 Nov). A kit marks a
 // setup table as text in its module.yaml: the person writes lines under the kit's headings, and
-// each line is read into one row of the table, which is only Alpha's reading of it. The model fits
-// every line, having read the module's script that runs the check; code only guards the fit, and
-// one that fails is asked once more, then judged by Alpha on its own where the kit lets it (Kenil,
-// 28 Nov: text can be anything). A setup table of settings shows as one sentence naming its rows.
+// each line is read into one row of the table, which is only Alpha's reading of it. A line either
+// is a check the module's script runs on another table's rows, or sets one of the module's terms
+// (text-terms.ts; 29 Nov: terms are rules lines, never a sentence of their own). The model fits
+// every line, having read the module's script; code only guards the fit, and one that fails is
+// asked once more, then judged by Alpha on its own where the kit lets it (Kenil, 28 Nov: text can
+// be anything).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { keysIn, TESTS, type TextSpec } from '@alpha/kit-sdk'
+import { TESTS, type TextSpec } from '@alpha/kit-sdk'
 import { config } from '../config.ts'
 import type { Card } from './cards.ts'
 import { all, type Db, json, now, one, parse as parseJson, run } from './db.ts'
 import { append } from './journal.ts'
 import { Refused } from './kinds.ts'
 import type { Table, WriteCtx } from './shape/index.ts'
+import { readTerm, termRow } from './text-terms.ts'
 import type { World } from './world.ts'
 
 export type { TextSpec }
@@ -75,10 +78,6 @@ const toLine = (r: LineRow): TextLine => ({
 
 // How a table is written as text, when it is.
 export const textSpecOf = (t: Table): TextSpec | null => t.written?.text ?? null
-
-// The sentence a table of settings shows as, when it is one.
-export const sentenceOf = (t: Table): { words: string; value: string } | null =>
-  t.written?.sentence ?? null
 
 const lower = (s: string) => s.trim().toLowerCase()
 // An amount or a number as a person writes it: $50,000, 50,000 usd, USD 50k, 1.5m, 33%. Read into
@@ -229,7 +228,7 @@ export class TextLines {
     if (out.reading)
       world.records.land(
         t.id,
-        [{ key: `text:${key}`, values: rowOf(spec, line.under, words, out.reading) }],
+        [{ key: `text:${key}`, values: rowOf(t, spec, line.under, words, out.reading) }],
         { connector: 'text', account: t.module.name },
         ctx,
       )
@@ -315,13 +314,21 @@ export class TextLines {
   }
 }
 
-// The row a reading is: the heading's choice, the measured field, the test, the value, the words.
-function rowOf(spec: TextSpec, under: string, words: string, r: Reading): Record<string, unknown> {
+// The row a reading is: the heading's choice, the measured field, the test, the value, the words;
+// or, for a line of terms, which term it sets and to what.
+function rowOf(
+  t: Table,
+  spec: TextSpec,
+  under: string,
+  words: string,
+  r: Reading,
+): Record<string, unknown> {
+  if (spec.sets) return termRow(t, spec, words, r)
   return {
-    [spec.heading]: spec.headings[under],
-    [spec.field]: r.field,
-    [spec.test]: r.test,
-    [spec.value]: r.value,
+    ...(spec.heading ? { [spec.heading]: spec.headings[under] } : {}),
+    [spec.field as string]: r.field,
+    [spec.test as string]: r.test,
+    [spec.value as string]: r.value,
     ...(spec.words ? { [spec.words]: words } : {}),
   }
 }
@@ -371,17 +378,19 @@ export async function readLine(
   under: string,
   words: string,
   ask: Ask | null,
+  key: string | null = null, // the line it changes, if any
 ): Promise<Outcome> {
   const spec = textSpecOf(t)
   if (!spec) throw new Refused(`${t.name} is not written as text.`)
-  const measured = world.shape.ownTable(t.module.id, spec.measures)
+  if (spec.sets) return readTerm(world, t, under, words, ask, scriptsReading(t), key)
+  const measured = world.shape.ownTable(t.module.id, spec.measures as string)
   if (!measured) throw new Refused(`${t.name} measures ${spec.measures}, which is not there.`)
   const tests = (t.fields.find((f) => f.name === spec.test)?.choices ?? [...TESTS]).filter(
     (x) => x !== spec.judge,
   )
   const judged = (why: string): Outcome =>
     spec.judge
-      ? { reading: { field: spec.measures, test: spec.judge, value: words.trim() } }
+      ? { reading: { field: spec.measures as string, test: spec.judge, value: words.trim() } }
       : { why }
   if (!ask) return judged(`Alpha could not read it as a check of ${measured.name}.`)
   const fields = measured.fields
@@ -428,26 +437,4 @@ export function keepFromCard(world: World, card: Card, ctx: WriteCtx): void {
   const t = i ? world.shape.table(i.table) : undefined
   if (!i || !t) throw new Refused('The table that line was for is not there.')
   world.text.save(world, t, { key: i.key ?? null, under: i.under, words: i.words }, i.out, ctx)
-}
-
-// A sentence's parts: its words, and each {key}'s value from the row of that key.
-export function sentenceParts(
-  world: World,
-  t: Table,
-): { text?: string; key?: string; value?: unknown; kind?: string }[] | null {
-  const s = sentenceOf(t)
-  if (!s) return null
-  const f = t.fields.find((x) => x.name === s.value)
-  const out: { text?: string; key?: string; value?: unknown; kind?: string }[] = []
-  let rest = s.words
-  for (const key of keysIn(s.words)) {
-    const at = rest.indexOf(`{${key}}`)
-    if (at > 0) out.push({ text: rest.slice(0, at) })
-    const row = world.records.byKey(t.id, `setup:${key}`)
-    const value = row && f ? world.records.get(row)?.record.values[f.slug] : null
-    out.push({ key, value: value ?? null, kind: f?.kind ?? 'text' })
-    rest = rest.slice(at + key.length + 2)
-  }
-  if (rest) out.push({ text: rest })
-  return out
 }

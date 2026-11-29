@@ -6,11 +6,13 @@
 import { TESTS, type TextSpec } from '@alpha/kit-sdk'
 import type { Table, WriteCtx } from './shape/index.ts'
 import { checkReading, type Outcome, readLine, tidy } from './text.ts'
+import { checkTerm, SETS, tidyTerm } from './text-terms.ts'
 import type { World } from './world.ts'
 
 type Ask = Parameters<typeof readLine>[4]
 
-// The kit's own reading of a line, checked by code: what it holds, or none.
+// The kit's own reading of a line, checked by code: what it holds, or none. A line of terms reads
+// as the term it sets and its value; a check, as the measured field, the test and the value.
 function kitReading(
   world: World,
   t: Table,
@@ -18,21 +20,28 @@ function kitReading(
   words: string,
   values: Record<string, unknown>,
 ): Outcome | null {
-  const measured = world.shape.ownTable(t.module.id, spec.measures)
+  if (spec.sets) {
+    const { term, value } = spec.sets
+    const given =
+      values[term] && values[value] !== undefined
+        ? { field: String(values[term]), test: SETS, value: String(values[value]) }
+        : null
+    // the kit names its own terms: only the value is checked
+    const why = given ? checkTerm(world, given, t, spec.sets, true) : 'The kit gives no reading.'
+    return given && !why ? { reading: tidyTerm(world, given, t, spec.sets) } : { why: why ?? '' }
+  }
+  const measured = world.shape.ownTable(t.module.id, spec.measures as string)
   if (!measured) return null
   const tests = t.fields.find((f) => f.name === spec.test)?.choices ?? [...TESTS]
+  const [f, test, v] = [spec.field as string, spec.test as string, spec.value as string]
   const given =
-    values[spec.field] && values[spec.test] && values[spec.value] !== undefined
-      ? {
-          field: String(values[spec.field]),
-          test: String(values[spec.test]),
-          value: String(values[spec.value]),
-        }
+    values[f] && values[test] && values[v] !== undefined
+      ? { field: String(values[f]), test: String(values[test]), value: String(values[v]) }
       : null
   const why = given ? checkReading(given, measured, spec, tests) : 'The kit gives no reading.'
   if (given && !why) return { reading: tidy(given) }
   return spec.judge
-    ? { reading: { field: spec.measures, test: spec.judge, value: words.trim() } }
+    ? { reading: { field: measured.name, test: spec.judge, value: words.trim() } }
     : { why: why ?? 'Not read yet.' }
 }
 
@@ -102,7 +111,7 @@ export async function settleOffer(
     const out =
       own?.reading && own.reading.test !== spec.judge
         ? own
-        : await readLine(world, t, l.under, words, ask)
+        : await readLine(world, t, l.under, words, ask, key)
     world.text.save(world, t, { key, under: l.under, words, kitWords: words }, out, ctx)
   }
   world.text.settle(key, words)

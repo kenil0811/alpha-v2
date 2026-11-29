@@ -212,7 +212,6 @@ export function writeManifest(shape: Shape, m: Module): void {
       ...(t.documents ? { documents: t.documents } : {}),
       ...(t.people ? { people: t.people } : {}),
       ...(t.written?.text ? { text: t.written.text } : {}),
-      ...(t.written?.sentence ? { sentence: t.written.sentence } : {}),
       ...viewsOf(shape, t),
     })),
     network: Array.isArray(kept.network) ? kept.network : [],

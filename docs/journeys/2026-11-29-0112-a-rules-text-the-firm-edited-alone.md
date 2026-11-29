@@ -1,4 +1,4 @@
-# Journey a-rules-text-the-firm-edited: 2026-11-28 23:32
+# Journey a-rules-text-the-firm-edited: 2026-11-29 01:12
 
 A kit's update brings its new rules lines in, and offers its new wording beside a line the firm changed
 
@@ -14,16 +14,16 @@ Took 0.1 s.
 
 ## 2. Wrote “Price is at most $40,000” in Bid criteria: Price, at most $40,000
 
-Took 4.1 s.
+Took 3.4 s.
 
-- pass: a line of Bid criteria matching /40,000/, read into a check (saw Price is at most $40,000 (read))
+- pass: a line of Bid criteria matching /40,000/, read into a check (saw Price is at most $40,000 (read: Price At most $40,000))
 
 ## 3. Updated to the kit journeys/fixtures/kits/bids-2, its schedules on
 
 Took 0.0 s.
 
-- pass: a line of Bid criteria matching /Region is one of/, read into a check (saw Price is at most $40,000 (read; offered “Price is at most $60,000”) | Region is one of Ohio or Texas (read))
-- pass: a line of Bid criteria matching /at most \$40,000/, read into a check, its kit offering /60,000/ (saw Price is at most $40,000 (read; offered “Price is at most $60,000”) | Region is one of Ohio or Texas (read))
+- pass: a line of Bid criteria matching /Region is one of/, read into a check (saw Price is at most $40,000 (read: Price At most $40,000; offered “Price is at most $60,000”) | Region is one of Ohio or Texas (read: Region Is one of Ohio, Texas))
+- pass: a line of Bid criteria matching /at most \$40,000/, read into a check, its kit offering /60,000/ (saw Price is at most $40,000 (read: Price At most $40,000; offered “Price is at most $60,000”) | Region is one of Ohio or Texas (read: Region Is one of Ohio, Texas))
 
 ## 4. The scheduler's tick: Measure the bids: 1 fit, 3 do not, 0 can't tell.
 
@@ -33,7 +33,7 @@ Took 0.2 s.
 - pass: Fit of Oak Lane in Bids is Fits (saw "Fits")
 - pass: errors: 0 (saw 0)
 
-The journal verifies, rows included: 30 lines.
+The journal verifies, rows included: 32 lines.
 
 ## The world after
 
@@ -49,7 +49,7 @@ Bid criteria: Line (text), Need (choice), Measures (text), Test (choice), Value 
 - line "Price is at most $40,000" [looked_up], need "Must have" [looked_up], measures "Price" [looked_up], test "At most" [looked_up], value "$40,000" [looked_up], last_measure "2 pass, 2 fail, 0 can't tell" [computed]
 - line "Region is one of Ohio or Texas" [looked_up], need "Must have" [looked_up], measures "Region" [looked_up], test "Is one of" [looked_up], value "Ohio, Texas" [looked_up], last_measure "3 pass, 1 fail, 0 can't tell" [computed]
 
-Bid terms: Term (text), Value (number)
+Bid terms: Line (text), Term (text), Value (number)
 
-- term "Fee" [looked_up], value 2 [looked_up]
-- term "Deposit" [looked_up], value 10 [looked_up]
+- line "We charge a fee of 2%" [looked_up], term "Fee" [looked_up], value 2 [looked_up]
+- line "We take a deposit of 10%" [looked_up], term "Deposit" [looked_up], value 10 [looked_up]

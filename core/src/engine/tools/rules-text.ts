@@ -39,7 +39,14 @@ export async function proposeLine(
   if (!words) throw new Refused('A module rule needs its words.')
   const was = a.replaces ? world.text.get(a.replaces) : undefined
   if (a.replaces && was?.table !== table.id) throw new Refused('The line it changes is not there.')
-  const out = await readLine(world, table, under, words, hands?.runner.ask ?? null)
+  const out = await readLine(
+    world,
+    table,
+    under,
+    words,
+    hands?.runner.ask ?? null,
+    was?.key ?? null,
+  )
   const detail = !out.reading
     ? `Alpha can't hold it as a check: ${out.why}`
     : out.reading.test === spec.judge

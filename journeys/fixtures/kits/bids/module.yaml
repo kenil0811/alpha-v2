@@ -1,5 +1,5 @@
 # A made-up kit for the rules-as-text journeys (rules build step 3): bids measured against criteria
-# the person writes as lines, and a sentence of terms. Never a client's.
+# the person writes as lines, and its terms as lines too. Never a client's.
 name: Bids
 version: 0.1.0
 api: 3
@@ -21,7 +21,7 @@ tables:
     about: What a bid is measured against, one line each, written by the person.
     text:
       heading: Need
-      headings: { A bid fits when: Must have, Nice to have: Nice to have }
+      headings: { A bid fits when: Must have }
       measures: Bids
       field: Measures
       test: Test
@@ -32,15 +32,19 @@ tables:
       leads: Fit
     fields:
       - { name: Line, kind: text, about: The line as the person wrote it. }
-      - { name: Need, kind: choice, choices: [Must have, Nice to have], about: A Must have decides a bid's Fit. }
+      - { name: Need, kind: choice, choices: [Must have], about: A line under A bid fits when decides a bid's Fit. }
       - { name: Measures, kind: text, about: The field of Bids it measures. }
       - { name: Test, kind: choice, choices: [At most, At least, Is one of, Is not one of, Mentions, Does not mention, Alpha judges], about: How it measures. }
       - { name: Value, kind: text, about: What it measures against. }
       - { name: Last measure, kind: text, about: What the last measure found of it. }
   - name: Bid terms
     setup: true
-    about: The buyer's terms, one sentence.
-    sentence: { words: "We charge a fee of {fee}% and take a deposit of {deposit}%.", value: Value }
+    about: The buyer's terms, one line each, written by the person.
+    text:
+      headings: { Terms: Terms }
+      sets: { term: Term, value: Value }
+      words: Line
     fields:
-      - { name: Term, kind: text }
-      - { name: Value, kind: number }
+      - { name: Line, kind: text, about: The line as the person wrote it. }
+      - { name: Term, kind: text, about: "Which of the buyer's terms the line sets, Fee or Deposit." }
+      - { name: Value, kind: number, about: What the term is, as a share of the bid in percent. }

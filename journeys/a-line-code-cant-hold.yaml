@@ -9,7 +9,7 @@ steps:
   - kit: { from: journeys/fixtures/kits/bids, schedules: on }
     checks:
       - errors: 0
-  - rules_text: { table: Bid criteria, under: Nice to have, to: 'Prefer bids near Chicago' }
+  - rules_text: { table: Bid criteria, under: A bid fits when, to: 'Prefer bids near Chicago' }
     checks:
       - text_line: { table: Bid criteria, matches: 'Chicago', read: true }
       - rows_in: { table: Bid criteria, count: 2 }

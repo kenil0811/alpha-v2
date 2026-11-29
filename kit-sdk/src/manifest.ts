@@ -51,25 +51,34 @@ const Field = z.object({
   about: z.string().optional(), // one sentence on what the field means (the semantic layer)
 })
 
-// How a setup table is written as text: the choice field its headings set, each heading's words
-// with the value it sets, the table its checks measure, and the fields a reading fills: the
-// measured field's name, the test (a choice field whose choices include the tests code knows:
-// At most, At least, Is one of, Is not one of, Mentions, Does not mention) and the value; judge is
-// the test's choice for a line Alpha judges from a row's own words; words shows the line; found is
-// what the measuring script last found of it; leads is the measured table's field an effect leads
-// with.
-export const TextSpec = z.object({
-  heading: z.string(),
-  headings: z.record(z.string(), z.string()),
-  measures: z.string(),
-  field: z.string(),
-  test: z.string(),
-  value: z.string(),
-  judge: z.string().optional(),
-  words: z.string().optional(),
-  found: z.string().optional(),
-  leads: z.string().optional(),
-})
+// How a setup table is written as text. Its lines either measure a table or set terms (29 Nov:
+// a module's settings are lines among its rules, never a sentence of their own). headings: each
+// heading's words, with the value it sets in heading (a choice field), when there is one. A table
+// that measures names the table its checks measure and the fields a reading fills: the measured
+// field's name, the test (a choice field whose choices include the tests code knows: At most, At
+// least, Is one of, Is not one of, Mentions, Does not mention) and the value; judge is the test's
+// choice for a line Alpha judges from a row's own words; found is what the measuring script last
+// found of it; leads is the measured table's field an effect leads with. A table of terms names in
+// sets the field holding which term a line sets (Fee) and the field holding its value (2). words
+// shows the line.
+export const TextSpec = z
+  .object({
+    heading: z.string().optional(),
+    headings: z.record(z.string(), z.string()),
+    measures: z.string().optional(),
+    field: z.string().optional(),
+    test: z.string().optional(),
+    value: z.string().optional(),
+    sets: z.object({ term: z.string(), value: z.string() }).optional(),
+    judge: z.string().optional(),
+    words: z.string().optional(),
+    found: z.string().optional(),
+    leads: z.string().optional(),
+  })
+  .refine((s) => !!s.sets !== !!(s.measures && s.field && s.test && s.value), {
+    message:
+      'A table written as text either measures a table (measures, field, test, value) or sets terms (sets).',
+  })
 
 export const Manifest = z.object({
   name: z.string().min(1),
@@ -149,9 +158,6 @@ export const Manifest = z.object({
         // a setup table written as text (step 3, 28 Nov): the person writes lines under the kit's
         // headings, each read into one row; the rows are only Alpha's reading of them
         text: TextSpec.optional(),
-        // a setup table of settings shown as one sentence naming its rows by key: "We assume a
-        // deposit of {deposit}%"; value is the field each {key} shows and changes
-        sentence: z.object({ words: z.string().min(1), value: z.string() }).optional(),
         // how its rows name people, by its fields' names (world/shape.ts PeopleMap)
         people: z
           .union([

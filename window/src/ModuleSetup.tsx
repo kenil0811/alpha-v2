@@ -20,7 +20,7 @@ import { HowToWork } from './HowToWork.tsx'
 import { ModuleCase } from './ModuleCase.tsx'
 import { originWords, when } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
-import { RulesAndSettings } from './RulesText.tsx'
+import { Rules } from './RulesText.tsx'
 import { TableTab } from './TableTab.tsx'
 import { KINDS } from './table/KindPicker.tsx'
 import { dayWords } from './time.ts'
@@ -47,7 +47,7 @@ export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => vo
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-7 px-7 py-6">
-        <RulesAndSettings module={m.id} version={version} />
+        <Rules module={m.id} version={version} />
         <Boundaries
           version={version}
           shows={(r) => r.module === m.id}

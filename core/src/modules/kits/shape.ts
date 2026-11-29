@@ -181,16 +181,8 @@ export function shapeTables(
       world.shape.setTab(t.id, true, ctx)
     // the word that lets Alpha add a row, as the kit's version says it now
     world.shape.setAddedOn(t.id, spec.added_on ?? null)
-    // how it is written, as text or as a sentence (step 3)
-    world.shape.setWritten(
-      t.id,
-      spec.text || spec.sentence
-        ? {
-            ...(spec.text ? { text: spec.text } : {}),
-            ...(spec.sentence ? { sentence: spec.sentence } : {}),
-          }
-        : null,
-    )
+    // how it is written, as text (step 3; its terms too, 29 Nov)
+    world.shape.setWritten(t.id, spec.text ? { text: spec.text } : null)
     // what each means, as the kit says it; a sentence the person wrote stands (describe says so)
     if (spec.about) world.shape.describe({ table: t.id }, spec.about, 'kit', ctx)
     for (const f of spec.fields) {
@@ -295,8 +287,12 @@ export function landSetup(
       if (row.line && row.under) {
         const key = `${t.id}:${row.key}` // a line's key is its table's own
         const spec = texts[tableName]
-        if (spec)
+        if (spec) {
           kitLine(world, t, spec, key, row.under, row.line, row.values, !!row.suggested, ctx)
+          // a row the kit shipped before as a plain setup row is a line now: its row holds it
+          const was = world.records.byKey(t.id, `setup:${row.key}`)
+          if (was) world.records.remove(t.id, [was], { ...ctx, anyway: true })
+        }
         landed++
         continue
       }

@@ -1,23 +1,16 @@
-// A module's rules as text and its settings as sentences, as a module's Setup shows them (step 3's
-// plan, 28 Nov): the lines under the kit's headings, each with how Alpha read it and what it last
-// found; a line kept as it is read (one code can't hold, Alpha judges on its own); a line deleted
-// or made the person's own;
-// a kit's newer wording beside a line the firm changed, taken or dismissed (step 4);
-// a sentence with its values in place, one changed at once. Everyone signed in may change
-// them for now (the rules doc, call 14).
+// A module's rules as text, as its one Rules part on Setup shows them (step 3's plan, 28 Nov): the
+// lines under the kit's headings, each with how Alpha read it and what it last found; a line kept
+// as it is read (one code can't hold, Alpha judges on its own); a line deleted or made the person's
+// own; a kit's newer wording beside a line the firm changed, taken or dismissed (step 4). Its terms
+// are lines among them (29 Nov). Everyone signed in may change them for now (the rules doc, call
+// 14).
 import { z } from 'zod'
 import { Refused } from '../../world/kinds.ts'
 import { kitOf } from '../../world/kit-lines.ts'
 import type { Table } from '../../world/shape/index.ts'
-import {
-  type Outcome,
-  readLine,
-  sentenceOf,
-  sentenceParts,
-  type TextLine,
-  textSpecOf,
-} from '../../world/text.ts'
+import { type Outcome, readLine, type TextLine, textSpecOf } from '../../world/text.ts'
 import { settleOffer } from '../../world/text-kit.ts'
+import { SETS } from '../../world/text-terms.ts'
 import type { Ctx } from '../ctx.ts'
 import type { TextLineView, TextTableView } from '../types.ts'
 
@@ -60,54 +53,37 @@ export function registerText(ctx: Ctx): void {
       ? null
       : l.reading.test === specOf(t).judge
         ? 'Alpha judges this on its own, from each row’s own words'
-        : `${l.reading.field}, ${l.reading.test.toLowerCase()} ${l.reading.value}`,
+        : l.reading.test === SETS
+          ? `${l.reading.field}: ${l.reading.value}`
+          : `${l.reading.field}, ${l.reading.test.toLowerCase()} ${l.reading.value}`,
+    measured: !!specOf(t).found && l.reading?.test !== SETS,
     found: foundOf(t, l),
     offered: l.offered,
     kit: l.kitWords !== null ? kitOf(world.db, { module: t.module.id, key: l.key }) : null,
   })
-  const read = async (t: Table, under: string, words: string): Promise<Outcome> =>
-    readLine(world, t, under, words, runner()?.ask ?? null)
-  // A module's tables written as text or as a sentence, for its Setup.
+  const read = async (t: Table, under: string, words: string, key: string | null) =>
+    readLine(world, t, under, words, runner()?.ask ?? null, key)
+  // A module's tables written as text, for its one Rules part on Setup: each table's lines under
+  // the kit's headings, then under any heading a line still holds that the kit no longer has.
   app.get('/api/modules/:id/texts', async (req): Promise<TextTableView[]> => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     return world.shape.tables(id).flatMap((t): TextTableView[] => {
       const s = textSpecOf(t)
-      if (s)
-        return [
-          {
-            id: t.id,
-            name: t.name,
-            about: t.about ?? null,
-            kind: 'rules',
-            judge: !!s.judge,
-            headings: Object.keys(s.headings).map((under) => ({
-              under,
-              lines: world.text
-                .list(t.id)
-                .filter((l) => l.under === under)
-                .map((l) => lineOut(t, l)),
-            })),
-            sentence: null,
-          },
-        ]
-      const parts = sentenceOf(t) ? sentenceParts(world, t) : null
-      return parts
-        ? [
-            {
-              id: t.id,
-              name: t.name,
-              about: t.about ?? null,
-              kind: 'settings',
-              judge: false,
-              headings: [],
-              sentence: parts.map((p) => ({
-                text: p.text ?? null,
-                key: p.key ?? null,
-                value: p.value === undefined ? null : (p.value as string | number | null),
-              })),
-            },
-          ]
-        : []
+      if (!s) return []
+      const lines = world.text.list(t.id)
+      const heads = [...new Set([...Object.keys(s.headings), ...lines.map((l) => l.under)])]
+      return [
+        {
+          id: t.id,
+          name: t.name,
+          about: t.about ?? null,
+          judge: !!s.judge,
+          headings: heads.map((under) => ({
+            under,
+            lines: lines.filter((l) => l.under === under).map((l) => lineOut(t, l)),
+          })),
+        },
+      ]
     })
   })
 
@@ -120,7 +96,7 @@ export function registerText(ctx: Ctx): void {
     const out: Outcome =
       was && was.words === b.words.trim() && was.reading && was.reading.test !== specOf(t).judge
         ? { reading: was.reading }
-        : await read(t, b.under, b.words)
+        : await read(t, b.under, b.words, b.key ?? null)
     const l = world.text.save(
       world,
       t,
@@ -154,30 +130,6 @@ export function registerText(ctx: Ctx): void {
     tableOf(z.object({ table: z.string() }).parse(req.params).table)
     const { key } = z.object({ key: z.string() }).parse(req.body)
     world.text.yours(key, asPerson)
-    live()
-    return { ok: true }
-  })
-
-  // A sentence's value, changed at once as the person's own.
-  const Setting = z.object({ key: z.string(), value: z.union([z.number(), z.string()]) })
-  const settingOf = (t: Table, key: string) => {
-    const s = sentenceOf(t)
-    const row = world.records.byKey(t.id, `setup:${key}`)
-    if (!s || !row) throw new Refused(`${t.name} has no setting ${key}.`)
-    return { s, row }
-  }
-  app.post('/api/text/:table/setting', async (req) => {
-    const t = tableOf(z.object({ table: z.string() }).parse(req.params).table)
-    const b = Setting.parse(req.body)
-    const { s, row } = settingOf(t, b.key)
-    world.records.change(
-      t.id,
-      [{ id: row, values: { [s.value]: b.value }, provenance: { kind: 'stated' } }],
-      {
-        ...asPerson,
-        byHand: { words: `Set ${b.key} to ${b.value} in ${t.name}` },
-      },
-    )
     live()
     return { ok: true }
   })

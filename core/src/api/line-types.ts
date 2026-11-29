@@ -68,19 +68,18 @@ export interface TextLineView {
   read: boolean
   why: string | null
   reading: string | null
+  measured: boolean // a check a script measures and says what it found; a term is not
   found: string | null
   offered: string | null // the kit's newer wording of a line the firm changed, marked new beside it
   kit: string | null // the kit whose line it is, by name
 }
 
-// A module's setup table as its Setup shows it: rules as lines under the kit's headings, or
-// settings as one sentence with its values in place.
+// A module's setup table written as text, as its one Rules part on Setup shows it: its lines under
+// the kit's headings, its checks and its terms alike.
 export interface TextTableView {
   id: string
   name: string
   about: string | null
-  kind: 'rules' | 'settings'
   judge: boolean // a line code can't hold may be judged from a row's own words instead
   headings: { under: string; lines: TextLineView[] }[]
-  sentence: { text: string | null; key: string | null; value: string | number | null }[] | null
 }

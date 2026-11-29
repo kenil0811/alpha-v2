@@ -85,7 +85,7 @@ export interface Table {
   tab: boolean // kept as a tab of its module wherever it sits, by the person or its kit
   startView: StartView | null // how its kit says it first opens, until the person picks a view
   addedOn: string | null // Alpha adds a row only once the person has answered this on a card
-  // a setup table written as text or as a sentence, as its kit says (world/text.ts)
+  // a setup table written as text, as its kit says (world/text.ts)
   written?: Written | null
   fields: Field[]
   documents: string[] | null // the kinds of document its rows take, as its kit names them
@@ -256,8 +256,7 @@ export function actorName(a: Actor): string {
   return a.id ? `${a.kind}:${a.id}` : a.kind
 }
 
-// How a setup table is written, as its kit says: as text, or as one sentence (step 3).
+// How a setup table is written, as its kit says: as text, its checks or its terms (step 3).
 export interface Written {
   text?: TextSpec
-  sentence?: { words: string; value: string }
 }

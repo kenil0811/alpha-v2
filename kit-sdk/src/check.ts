@@ -201,9 +201,6 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
               `setup.yaml's line ${r.key} in ${table} is under ${r.under ?? 'no heading'}; its headings are ${Object.keys(t.text.headings).join(', ')}.`,
             )
         }
-        for (const k of keysIn(t?.sentence?.words ?? ''))
-          if (!rows.some((r) => r.key === k))
-            problems.push(`${table}'s sentence names {${k}}, a row setup.yaml does not give it.`)
       }
   }
   // a page that belongs to a table's records names one of the kit's own tables
@@ -288,12 +285,8 @@ function codeIn(root: string, at: string): string[] {
     .map((f) => `${at}/${f}`)
 }
 
-// The rows a sentence names, as {key}.
-export const keysIn = (words: string): string[] =>
-  [...words.matchAll(/\{([\w-]+)\}/g)].map((x) => x[1] as string)
-
-// A table written as text or as a sentence names what is there: its fields, the choices its
-// headings set, the table its checks measure and the tests code knows.
+// A table written as text names what is there: its fields, the choices its headings set, the
+// table its checks measure and the tests code knows, or the fields its terms are set in.
 export const TESTS = [
   'At most',
   'At least',
@@ -306,16 +299,25 @@ function textProblems(m: KitManifest, t: KitManifest['tables'][number]): string[
   const out: string[] = []
   const field = (name: string | undefined, of = t) =>
     name ? of.fields.find((f) => f.name === name) : undefined
-  if ((t.text || t.sentence) && !t.setup)
-    out.push(`${t.name} is written as text or a sentence, so it is a setup table (setup: true).`)
+  if (t.text && !t.setup)
+    out.push(`${t.name} is written as text, so it is a setup table (setup: true).`)
   const x = t.text
-  if (x) {
+  if (x?.sets) {
+    for (const f of [x.sets.term, x.sets.value, x.words])
+      if (f && !field(f)) out.push(`${t.name} has no field ${f} for its terms.`)
+    const value = field(x.sets.value)
+    if (value && !['number', 'money', 'percent', 'text', 'date'].includes(value.kind))
+      out.push(`${t.name}'s ${x.sets.value} is a ${value.kind}, which no term's value is.`)
+  }
+  if (x?.heading) {
     const heading = field(x.heading)
     if (heading?.kind !== 'choice')
       out.push(`${t.name}'s text heading ${x.heading} is not a choice field.`)
     for (const v of Object.values(x.headings))
       if (heading && !(heading.choices ?? []).includes(v))
         out.push(`${t.name}'s heading sets ${x.heading} to ${v}, which is not one of its choices.`)
+  }
+  if (x?.measures) {
     const measured = m.tables.find((y) => y.name === x.measures)
     if (!measured)
       out.push(`${t.name}'s checks measure ${x.measures}, which the kit has no table called.`)
@@ -332,7 +334,5 @@ function textProblems(m: KitManifest, t: KitManifest['tables'][number]): string[
     if (x.leads && measured && !field(x.leads, measured))
       out.push(`${x.measures} has no field ${x.leads} for an effect to lead with.`)
   }
-  if (t.sentence && !field(t.sentence.value))
-    out.push(`${t.name} has no field ${t.sentence.value} for its sentence's values.`)
   return out
 }

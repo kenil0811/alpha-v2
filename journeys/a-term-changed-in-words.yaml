@@ -1,0 +1,24 @@
+name: a-term-changed-in-words
+title: "A term is a line among the rules: changed in words, it is read into the term's value"
+why: >
+  Kenil's word (29 Nov): a module's terms fold into its rules, one line each, never a sentence of
+  their own. "We charge a fee of 2%" changed to "Our fee is three percent now" is fitted by the model
+  to the term the script reads, Fee, set to 3. A line that sets none of the terms stays unread and
+  says why, and so does a second line setting Fee: a term is set by one line. A made-up kit
+  (journeys/fixtures/kits/bids).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids }
+    checks:
+      - text_line: { table: Bid terms, matches: 'fee of 2%', read: true, reads: 'Fee Sets 2$' }
+      - errors: 0
+  - rules_text: { table: Bid terms, line: 'fee of 2%', to: 'Our fee is three percent now' }
+    checks:
+      - text_line: { table: Bid terms, matches: 'three percent', read: true, reads: 'Fee Sets 3$' }
+  - rules_text: { table: Bid terms, under: Terms, to: 'We pay brokers within 30 days of closing' }
+    checks:
+      - text_line: { table: Bid terms, matches: '30 days', read: false }
+  - rules_text: { table: Bid terms, under: Terms, to: 'We charge a 4% fee on every bid' }
+    checks:
+      - text_line: { table: Bid terms, matches: '4% fee', read: false }
+      - text_line: { table: Bid terms, matches: 'three percent', read: true, reads: 'Fee Sets 3$' }
+      - errors: 0
