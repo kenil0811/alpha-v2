@@ -404,6 +404,9 @@
               "judge": {
                 "type": "string"
               },
+              "judged_by": {
+                "type": "string"
+              },
               "words": {
                 "type": "string"
               },

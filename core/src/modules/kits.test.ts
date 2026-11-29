@@ -483,6 +483,36 @@ describe('updating a kit', () => {
     expect(kept?.config.sorts[0]?.dir).toBe('desc')
   })
 
+  it('replaces a setup row a script only computed on, as nobody changed it', async () => {
+    const kits = join(import.meta.dirname, '..', '..', '..', 'journeys', 'fixtures', 'kits')
+    await install(world, join(kits, 'bids'), ctx)
+    const bids = world.shape.table('Bids')?.id as string
+    const harbor = () => world.records.list(bids).find((r) => r.values.name === 'Harbor Mill')
+    // the module's script works out its Fit: a script's figure, never the person's change
+    world.records.change(
+      bids,
+      [
+        {
+          id: harbor()?.id as string,
+          values: { Fit: 'Fits' },
+          provenance: { kind: 'computed', source: { formula: 'Measure the bids' } },
+        },
+      ],
+      { actor: { kind: 'system' } },
+    )
+    const next = join(home, 'bids-next')
+    cpSync(join(kits, 'bids-2'), next, { recursive: true })
+    writeFileSync(
+      join(next, 'setup.yaml'),
+      readFileSync(join(next, 'setup.yaml'), 'utf8').replace(
+        'trading since 1984',
+        'trading since 1980',
+      ),
+    )
+    await update(world, 'Bids', next, ctx)
+    expect(harbor()?.values.note).toBe('Family firm, trading since 1980')
+  })
+
   it('replaces what nobody changed, keeps what the person changed, and deletes nothing', async () => {
     const m = await install(world, KIT, ctx)
     // the person changes a skill's words and one supplier

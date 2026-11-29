@@ -238,6 +238,8 @@ const runner = new ScheduleRunner(world, browserEngine, {
   ask,
   judge: (prompt, schema) =>
     claudeCode.ask(config.judging(), prompt, schema, config.models().asks.judging),
+  judgeLines: (prompt, schema) =>
+    claudeCode.ask(config.judgingLines(), prompt, schema, config.models().asks.judging),
   notify: () => started?.events.emit('event', { type: 'lines', user: user.id }),
 })
 // Files that come by mail, proposed for filing on a card each.

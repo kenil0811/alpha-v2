@@ -17,7 +17,7 @@ Bid terms:
     under: Terms
     values: { Term: Deposit, Value: 10 }
 Bids:
-  - { key: harbor, values: { Name: Harbor Mill, Price: { amount: 45000, currency: USD }, Region: Ohio } }
-  - { key: oak, values: { Name: Oak Lane, Price: { amount: 30000, currency: USD }, Region: Texas } }
-  - { key: pine, values: { Name: Pine Row, Price: { amount: 35000, currency: USD }, Region: Florida } }
-  - { key: elm, values: { Name: Elm Court, Price: { amount: 60000, currency: USD }, Region: Texas } }
+  - { key: harbor, values: { Name: Harbor Mill, Price: { amount: 45000, currency: USD }, Region: Ohio, Note: "Family firm, trading since 1984" } }
+  - { key: oak, values: { Name: Oak Lane, Price: { amount: 30000, currency: USD }, Region: Texas, Note: "Started last year by two friends" } }
+  - { key: pine, values: { Name: Pine Row, Price: { amount: 35000, currency: USD }, Region: Florida, Note: "Family owned for three generations" } }
+  - { key: elm, values: { Name: Elm Court, Price: { amount: 60000, currency: USD }, Region: Texas, Note: "A new franchise" } }

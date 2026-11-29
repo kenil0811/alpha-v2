@@ -2,7 +2,7 @@
 # the person writes as lines, and its terms as lines too. Never a client's.
 name: Bids
 version: 0.1.0
-api: 3
+api: 4
 business_case:
   for: A buyer weighing bids on small jobs.
   keeps: The bids that came in, and how each measures against the buyer's criteria.
@@ -14,6 +14,7 @@ tables:
       - { name: Name, kind: text, about: Who bid. }
       - { name: Price, kind: money, about: What the bid asks. }
       - { name: Region, kind: choice, choices: [Ohio, Texas, Florida], about: Where the work is. }
+      - { name: Note, kind: text, about: What is known about the bidder, in a line. }
       - { name: Fit, kind: choice, choices: [Fits, "Can't tell", Does not fit], tones: { Fits: good, "Can't tell": warn, Does not fit: bad }, about: How it measures against the criteria. }
       - { name: Why, kind: text, about: What failed, or what is missing. }
   - name: Bid criteria

@@ -7,6 +7,7 @@ import { Refused } from '../../world/kinds.ts'
 import { type Field, findField, type Table } from '../../world/shape/index.ts'
 import { type JudgeSpec, judge } from '../judging.ts'
 import { nextRun, schedules, shownSchedules } from '../schedules.ts'
+import { verdictOf } from './judge-lines.ts'
 import type { ScheduleRunner } from './runner.ts'
 import type { RunFor, RunPlace } from './types.ts'
 import { connectorsOf, type Walls } from './walls.ts'
@@ -344,6 +345,9 @@ export function api(
       if (!d) throw new Refused('That document is not filed, or not read yet.')
       return runner.world.files.chunks(d.id).map((c) => ({ ...c.position, words: c.words }))
     },
+    // what Alpha judged of a row against a line it judges on its own (judge-lines.ts)
+    'rows.judged': async (p: Record<string, unknown>) =>
+      verdictOf(runner.world, String(p.line), String(p.row)),
     'rows.compute': async (p: Record<string, unknown>) => {
       const t = writable(tableOf(p.table))
       // what the person said stands: a script computes only the rest

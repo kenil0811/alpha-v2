@@ -249,7 +249,13 @@ too (Kenil, 29 Nov: no sentence of settings): a table of terms says in its text 
 the term a line sets and which its value, and the model fits a line such as "We charge a fee of
 2%" to one of the terms the module's script reads (`config/fitting-terms.md`), code checking the
 term is one the table knows and the value suits its field (`world/text-terms.ts`). Setup shows one
-Rules part, the kit's headings inside it, checks and terms alike.
+Rules part, the kit's headings inside it, checks and terms alike. A line no check can hold is
+judged by Alpha itself on each row, unless its kit names one of its agents (`judged_by`): just
+before the module's schedule runs its script, only the row and line pairs that changed, rows a
+check of code's already failed under the same heading left out, packed into calls by a token
+budget in `config/limits.yaml` (never by a count), each verdict kept with its why in
+`text_judgements` for the script to read with `alpha.rows.judged(line, row)`
+(`modules/runs/judge-lines.ts`, `config/judging-lines.md`; Kenil, 29 Nov).
 
 **A kit's own lines** (kit API 4; step 4, 28 Nov): `rules.yaml` beside `module.yaml`, and one in an
 agent's folder, ships the kit's boundaries (Never and Ask first only: a May stays the firm's to

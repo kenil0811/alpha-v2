@@ -2,6 +2,7 @@
 // a row; its steps are journal lines carrying its id; it reaches the person's stream only as a
 // card. The runner's pieces are the files beside this one: the walls, what a script may reach,
 // the `alpha` it is handed, what is due.
+
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
@@ -19,6 +20,7 @@ import { type Runs, type Schedule, type ScheduleFile, schedules } from '../sched
 import { inScripts } from '../scripts.ts'
 import * as apiOf from './api.ts'
 import * as dueOf from './due.ts'
+import { judgeLines } from './judge-lines.ts'
 import * as reachOf from './reach.ts'
 import {
   type ConnectionReads,
@@ -42,6 +44,7 @@ export class ScheduleRunner {
   owner: string | null
   ask: Ask
   judgeAsk: Ask
+  linesAsk: Ask // the model judging a module's judged lines on its rows (judge-lines.ts)
   tokens = new Map<string, number>() // a run's model tokens, while it runs
   budgetSaid = new Map<string, number>() // when a schedule's runs budget was last said
   // the schedules' own lane: the minute tick starts the due runs and goes on; while they
@@ -63,6 +66,7 @@ export class ScheduleRunner {
       owner?: string | null
       ask?: Ask // the model reading a document
       judge?: Ask // the model sorting items into the person's groups
+      judgeLines?: Ask // the model judging rows against the lines Alpha judges
     } = {},
   ) {
     this.world = world
@@ -71,6 +75,7 @@ export class ScheduleRunner {
     this.owner = options.owner ?? null
     this.ask = options.ask ?? askModel(world.paths.dir)
     this.judgeAsk = options.judge ?? options.ask ?? askModel(world.paths.dir, 'judging')
+    this.linesAsk = options.judgeLines ?? askModel(world.paths.dir, 'judgingLines')
     this.reviews = new Reviews(world, this.owner)
     this.endOrphans()
   }
@@ -360,6 +365,21 @@ export class ScheduleRunner {
     // what became of its drafts since its last run
     const decided =
       this.drafts?.outcomes(schedule.name, module.id as string, schedule.lastRunAt) ?? []
+    // the lines Alpha judges, judged first where anything changed, for the script to read; a
+    // judging that fails is said, and the script runs on with the verdicts it has
+    if (module.id)
+      await judgeLines(this.world, module.id, this.linesAsk, {
+        actor: { kind: 'schedule', id: schedule.name },
+        user: who?.user ?? null,
+      }).catch((err) =>
+        this.world.line({
+          actor: { kind: 'schedule', id: schedule.name },
+          kind: 'judging_failed',
+          words: `Alpha could not judge ${module.name}'s judged lines: ${err instanceof Error ? err.message : String(err)}`,
+          data: { module: module.id },
+          user: who?.user ?? null,
+        }),
+      )
     return this.runScript(
       module,
       runs.script,

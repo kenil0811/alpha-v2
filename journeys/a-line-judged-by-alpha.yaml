@@ -1,0 +1,27 @@
+name: a-line-judged-by-alpha
+title: "A line no check can hold is judged by Alpha on each bid, and only again when something changes"
+why: >
+  Kenil's word (29 Nov): "alpha should judge if no agent is". "Prefer family firms with a long
+  trading history" has no field to measure, so Alpha judges it on each bid from the bid's own words
+  before the module's script runs: the old family firms fit, the one started last year does not,
+  saying why, and the bid already over the price is not sent. With nothing changed, the next run
+  judges nothing again. A made-up kit (journeys/fixtures/kits/bids).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+    checks:
+      - errors: 0
+  - rules_text: { table: Bid criteria, under: A bid fits when, to: 'Prefer family firms with a long trading history' }
+    checks:
+      - text_line: { table: Bid criteria, matches: 'family firms', read: true, reads: 'Alpha judges' }
+  - due: true
+    checks:
+      - field: { table: Bids, row: Harbor Mill, field: Fit, equals: Fits }
+      - field: { table: Bids, row: Pine Row, field: Fit, equals: Fits }
+      - field: { table: Bids, row: Oak Lane, field: Fit, equals: Does not fit }
+      - field: { table: Bids, row: Elm Court, field: Fit, equals: Does not fit }
+      - query: { sql: "SELECT why FROM bids WHERE name = 'Oak Lane'", count: 1, matches: 'family firms' }
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'lines_judged'", count: 1, matches: 'Judged 3 rows' }
+  - due: { days: 1 }
+    checks:
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'lines_judged'", count: 1 }
+      - errors: 0

@@ -240,7 +240,12 @@ export async function update(
           'SELECT installed_hash FROM kit_rows WHERE record_id = ?',
           recordId,
         )
-        return !!installed && installed.installed_hash === currentRowHash(world, recordId)
+        if (!installed) return false
+        if (installed.installed_hash === currentRowHash(world, recordId)) return true
+        // what a script worked out on a kit's row never makes it the person's: it stays the
+        // kit's to replace while no value on it is one the person stated (29 Nov)
+        const got = world.records.get(recordId)
+        return !!got && !Object.values(got.record.provenance).some((p) => p.kind === 'stated')
       },
       textsOf(manifest),
     )

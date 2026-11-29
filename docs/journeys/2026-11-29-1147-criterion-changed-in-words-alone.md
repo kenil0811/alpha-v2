@@ -1,9 +1,9 @@
-# Journey criterion-changed-in-words: 2026-11-29 01:12
+# Journey criterion-changed-in-words: 2026-11-29 11:47
 
 A criterion changed in words: read into its check at once, and the right bids stop fitting
 
 Fresh tenant, model claude-opus-5-5, on Claude Code, Alpha's prompt alone.
-**Passed** in 4 s, $0.00.
+**Passed** in 6 s, $0.00.
 
 
 ## 1. Installed the kit journeys/fixtures/kits/bids, its schedules on
@@ -22,7 +22,7 @@ Took 0.2 s.
 
 ## 3. Wrote “Price is at most $40,000” in Bid criteria: Price, at most $40,000
 
-Took 3.4 s.
+Took 5.3 s.
 
 - pass: a line of Bid criteria matching /at most \$40,000/, read into a check (saw Price is at most $40,000 (read: Price At most $40,000))
 
@@ -38,12 +38,12 @@ The journal verifies, rows included: 33 lines.
 
 ## The world after
 
-Bids: Name (text), Price (money), Region (choice), Fit (choice), Why (text)
+Bids: Name (text), Price (money), Region (choice), Note (text), Fit (choice), Why (text)
 
-- name "Harbor Mill" [looked_up], price {"amount":45000,"currency":"USD"} [looked_up], region "Ohio" [looked_up], fit "Does not fit" [computed], why "Fails: Price is at most $40,000" [computed]
-- name "Oak Lane" [looked_up], price {"amount":30000,"currency":"USD"} [looked_up], region "Texas" [looked_up], fit "Fits" [computed], why "Passes every Must have." [computed]
-- name "Pine Row" [looked_up], price {"amount":35000,"currency":"USD"} [looked_up], region "Florida" [looked_up], fit "Fits" [computed], why "Passes every Must have." [computed]
-- name "Elm Court" [looked_up], price {"amount":60000,"currency":"USD"} [looked_up], region "Texas" [looked_up], fit "Does not fit" [computed], why "Fails: Price is at most $40,000" [computed]
+- name "Harbor Mill" [looked_up], price {"amount":45000,"currency":"USD"} [looked_up], region "Ohio" [looked_up], note "Family firm, trading since 1984" [looked_up], fit "Does not fit" [computed], why "Fails: Price is at most $40,000" [computed]
+- name "Oak Lane" [looked_up], price {"amount":30000,"currency":"USD"} [looked_up], region "Texas" [looked_up], note "Started last year by two friends" [looked_up], fit "Fits" [computed], why "Passes every Must have." [computed]
+- name "Pine Row" [looked_up], price {"amount":35000,"currency":"USD"} [looked_up], region "Florida" [looked_up], note "Family owned for three generations" [looked_up], fit "Fits" [computed], why "Passes every Must have." [computed]
+- name "Elm Court" [looked_up], price {"amount":60000,"currency":"USD"} [looked_up], region "Texas" [looked_up], note "A new franchise" [looked_up], fit "Does not fit" [computed], why "Fails: Price is at most $40,000" [computed]
 
 Bid criteria: Line (text), Need (choice), Measures (text), Test (choice), Value (text), Last measure (text)
 

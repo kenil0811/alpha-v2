@@ -97,6 +97,17 @@ export const CALLS: Call[] = [
     since: 1,
   },
   {
+    name: 'rows.judged',
+    signature: 'alpha.rows.judged(line, row)',
+    params: ['line', 'row'],
+    args: z.looseObject({ line: z.string(), row: z.string() }),
+    answer: '{ verdict, why }: yes, no or null when it could not tell or is not judged yet',
+    words:
+      'what Alpha judged of a row against a line it judges on its own (the line by its row id in the table written as text), judged just before the schedule ran',
+    effect: null,
+    since: 4,
+  },
+  {
     name: 'documents.list',
     signature: 'alpha.documents.list()',
     params: [],

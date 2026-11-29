@@ -302,6 +302,7 @@ export class TextLines {
     const l = this.get(key)
     if (!l) throw new Refused('That line is not there.')
     run(this.db, 'DELETE FROM text_lines WHERE key = ?', key)
+    run(this.db, 'DELETE FROM text_judgements WHERE line_key = ?', key)
     const row = world.records.byKey(l.table, `text:${key}`)
     if (row) world.records.remove(l.table, [row], { ...ctx, anyway: true })
     append(this.db, {

@@ -142,7 +142,14 @@ export function takeOut(
           id,
         )
     records.unindex(id)
-    for (const side of ['versions', 'provenance', 'row_files', 'kit_rows', 'turned_down'])
+    for (const side of [
+      'versions',
+      'provenance',
+      'row_files',
+      'kit_rows',
+      'turned_down',
+      'text_judgements',
+    ])
       run(records.db, `DELETE FROM ${side} WHERE record_id = ?`, id)
     run(records.db, `DELETE FROM ${quote(table.slug)} WHERE id = ?`, id)
     run(records.db, 'DELETE FROM records WHERE id = ?', id)

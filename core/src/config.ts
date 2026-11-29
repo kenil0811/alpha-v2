@@ -35,6 +35,7 @@ const Limits = z.object({
   messages_after_compaction: z.number().int().min(0),
   search_hits: z.number().int().positive(),
   hint_lines: z.number().int().positive(),
+  judging_tokens: z.number().int().positive(), // the most row text one call of Alpha's judging takes
   changed_lines: z.number().int().positive(),
   document_page_chunks: z.number().int().positive(),
   journey_step_minutes: z.number().positive(),
@@ -211,6 +212,8 @@ export const config = {
       .replaceAll('{firm}', a.firm),
   // how the model fits a line of a module's rules written as text to the check its script runs
   fitting: (dir?: string) => load('fitting.md', (t) => t.trim(), dir),
+  // how the model judges rows against the lines Alpha judges on its own (29 Nov)
+  judgingLines: (dir?: string) => load('judging-lines.md', (t) => t.trim(), dir),
   // how the model fits a line that sets one of a module's terms (29 Nov: terms are rules lines)
   fittingTerms: (dir?: string) => load('fitting-terms.md', (t) => t.trim(), dir),
   // what the Chief of staff reads when a person rewrites a boundary on its line: the boundary

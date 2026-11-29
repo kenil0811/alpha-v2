@@ -38,12 +38,26 @@ export function removeTable(shape: Shape, tableId: string, ctx: WriteCtx): void 
       ),
     )
     clearPointers(shape, table.id, `(SELECT id FROM records WHERE table_id = ${lit(table.id)})`)
-    for (const side of ['versions', 'provenance', 'row_files', 'kit_rows', 'turned_down'])
+    for (const side of [
+      'versions',
+      'provenance',
+      'row_files',
+      'kit_rows',
+      'turned_down',
+      'text_judgements',
+    ])
       run(
         shape.db,
         `DELETE FROM ${side} WHERE record_id IN (SELECT id FROM records WHERE table_id = ?)`,
         table.id,
       )
+    // a table written as text takes its lines, and what Alpha judged against them, with it
+    run(
+      shape.db,
+      'DELETE FROM text_judgements WHERE line_key IN (SELECT key FROM text_lines WHERE table_id = ?)',
+      table.id,
+    )
+    run(shape.db, 'DELETE FROM text_lines WHERE table_id = ?', table.id)
     run(shape.db, 'DELETE FROM records_fts WHERE table_id = ?', table.id)
     for (const sql of dropTableSql(table.slug, table.fields.map(spec))) shape.db.exec(sql)
     run(shape.db, 'DELETE FROM records WHERE table_id = ?', table.id)

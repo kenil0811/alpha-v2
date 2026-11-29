@@ -376,6 +376,20 @@ CREATE TABLE text_lines (
 );
 CREATE INDEX text_lines_table ON text_lines (table_id, place);
 
+-- What Alpha judged of a row against a line it judges on its own (29 Nov): yes, no or can't tell,
+-- with a short why from the row's own words; kept with a fingerprint of the row and of the line,
+-- so an unchanged pair is never judged twice. Goes with its line or its row.
+CREATE TABLE text_judgements (
+  line_key TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('yes', 'no', 'unknown')),
+  why TEXT,
+  row_hash TEXT NOT NULL,
+  line_hash TEXT NOT NULL,
+  judged_at TEXT NOT NULL,
+  PRIMARY KEY (line_key, record_id)
+);
+
 -- ---- The model ----
 
 -- Each person's session with each agent (the Chief of staff is 'chief').

@@ -57,10 +57,10 @@ const Field = z.object({
 // that measures names the table its checks measure and the fields a reading fills: the measured
 // field's name, the test (a choice field whose choices include the tests code knows: At most, At
 // least, Is one of, Is not one of, Mentions, Does not mention) and the value; judge is the test's
-// choice for a line Alpha judges from a row's own words; found is what the measuring script last
-// found of it; leads is the measured table's field an effect leads with. A table of terms names in
-// sets the field holding which term a line sets (Fee) and the field holding its value (2). words
-// shows the line.
+// choice for a line Alpha judges from a row's own words (or judged_by, one of the kit's agents by
+// key, judges them); found is what the measuring script last found of it; leads is the measured
+// table's field an effect leads with. A table of terms names in sets the field holding which term
+// a line sets (Fee) and the field holding its value (2). words shows the line.
 export const TextSpec = z
   .object({
     heading: z.string().optional(),
@@ -71,6 +71,7 @@ export const TextSpec = z
     value: z.string().optional(),
     sets: z.object({ term: z.string(), value: z.string() }).optional(),
     judge: z.string().optional(),
+    judged_by: z.string().optional(), // one of the kit's agents, by key, that judges its judged lines
     words: z.string().optional(),
     found: z.string().optional(),
     leads: z.string().optional(),

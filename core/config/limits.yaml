@@ -9,6 +9,9 @@ search_hits: 20
 
 # Lines in the matches hint on each message (three).
 hint_lines: 3
+# how much row text one call of Alpha's judging takes, in tokens (about four characters each): rows are
+# packed into calls by size, never by a count (Kenil, 29 Nov)
+judging_tokens: 30000
 
 # Lines of what changed elsewhere since the last turn here, newest first.
 changed_lines: 10
