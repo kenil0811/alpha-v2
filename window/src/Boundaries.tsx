@@ -12,6 +12,7 @@ import type { RuleView, WaitingRuleView } from '@alpha/core/api'
 import { Plus } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
+import { openLink } from './opened.ts'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
@@ -308,7 +309,7 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
                 <MenuItem
                   onClick={() => {
                     close()
-                    location.hash = `#/rule/${r.id}`
+                    openLink(`#/rule/${r.id}`)
                   }}
                 >
                   Details

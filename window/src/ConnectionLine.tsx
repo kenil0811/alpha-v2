@@ -1,5 +1,5 @@
 // One connection, as Connections shows it: a row in the folders' list, or in its connector's card.
-// Its account and state, the computer it runs on, a problem in words when it has one, Read now;
+// Its account and state, the computer it runs on, a problem in words when it has one, Sync;
 // who set it up, where it is kept and what it may reach under Details in its ⋮.
 import type { ConnectionView } from '@alpha/core/api'
 import { CalendarDays, Folder, Info, Plug, Plus, RefreshCw, Unplug, UserRound } from 'lucide-react'
@@ -40,15 +40,15 @@ export interface ConnectionParts {
   where: string | null // the computer it runs on
   problem: ReactNode // its problem in words, one line, or nothing
   body: ReactNode // refused hosts, and its details when asked
-  act: ReactNode // its one act: Read now (on a card, Disconnect), Sign in, Try again, Open System Settings
+  act: ReactNode // its one act: Sync (on a card, Disconnect), Sign in, Try again, Open System Settings
   confirm: ReactNode
 }
 
 export function useConnection(
   k: ConnectionView,
   onChange: () => void,
-  // card: on a card: Disconnect on its line while it works, Read now in its ⋮
-  // words: when it was last read, beside its Read now (a card says it under its name instead)
+  // card: on a card: Disconnect on its line while it works, Sync in its ⋮
+  // words: when it was last read, beside its Sync (a card says it under its name instead)
   // quiet: its notes (what its last read left out, what it may reach) only under Details (a card)
   options: {
     card?: boolean
@@ -126,7 +126,7 @@ export function useConnection(
       // the one switch macOS keeps outside Alpha: System Settings opened at its pane
       <>
         <UpdateNow
-          label="Read now"
+          label="Sync"
           at={k.lastSyncAt}
           busy={busy}
           onClick={read}
@@ -165,7 +165,7 @@ export function useConnection(
       </Button>
     ) : (
       <UpdateNow
-        label="Read now"
+        label="Sync"
         at={k.lastSyncAt}
         busy={busy}
         onClick={read}
@@ -184,7 +184,7 @@ export function useConnection(
               }}
             >
               <RefreshCw className="size-3.5" />
-              Read now
+              Sync
             </MenuItem>
           )}
           <MenuItem

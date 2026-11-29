@@ -180,6 +180,7 @@ export function Settings({
 // Alpha itself: the version running and, where people sign in, who is with Sign out. No Check for
 // updates until an install has a feed to ask.
 function AlphaPart({ me }: { me: Me | null }) {
+  const leaving = useAct()
   const [health, setHealth] = useState<Health | null>(null)
   useEffect(() => {
     api.get<Health>('/api/health').then(setHealth, () => undefined)
@@ -198,9 +199,13 @@ function AlphaPart({ me }: { me: Me | null }) {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  void api.post('/api/session/out').finally(() => window.location.replace('/'))
-                }}
+                busy={leaving.busy}
+                disabled={leaving.busy}
+                onClick={() =>
+                  void leaving
+                    .act(() => api.post('/api/session/out'))
+                    .then(() => window.location.replace('/'))
+                }
               >
                 Sign out
               </Button>

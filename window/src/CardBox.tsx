@@ -6,6 +6,7 @@ import type { CardView } from '@alpha/core/api'
 import { TriangleAlert } from 'lucide-react'
 import { type ReactNode, useContext, useState } from 'react'
 import { api, Problem } from './api.ts'
+import { useCardChat } from './CardChat.tsx'
 import { DraftCard } from './DraftCard.tsx'
 import { FilingCard } from './FilingCard.tsx'
 import { LiveSignIn } from './LiveSignIn.tsx'
@@ -80,18 +81,12 @@ const optionWords = answerWords
 
 // Cards in a list: one being answered stays drawn until it has left (ui/motion.ts), and a card new
 // to the list rises in once.
-export function Cards({
-  cards,
-  onChange,
-}: {
-  cards: readonly CardView[]
-  onChange: (c: CardView) => void
-}) {
+export function Cards({ cards }: { cards: readonly CardView[] }) {
   const shown = useLeaving(cards, (c) => c.id)
   return (
     <Arrivals>
       {shown.map((c) => (
-        <CardBox key={c.id} id={c.id} card={c} onChange={onChange} />
+        <CardBox key={c.id} id={c.id} card={c} />
       ))}
     </Arrivals>
   )
@@ -100,14 +95,12 @@ export function Cards({
 export function CardBox({
   id,
   card,
-  onChange,
   whole = false,
   bare = false,
   pager,
 }: {
   id: string
   card: CardView
-  onChange: (c: CardView) => void
   whole?: boolean // on its own page: shown whole, with no way to itself
   bare?: boolean // inside a card of its own (Needs you): its body only
   pager?: ReactNode // there, the page numbers under it
@@ -118,20 +111,12 @@ export function CardBox({
         bare ? { open: null, whole, bare, pager } : { open: whole ? null : `#/card/${id}`, whole }
       }
     >
-      <CardBody id={id} card={card} onChange={onChange} />
+      <CardBody id={id} card={card} />
     </CardPlace.Provider>
   )
 }
 
-function CardBody({
-  id,
-  card,
-  onChange,
-}: {
-  id: string
-  card: CardView
-  onChange: (c: CardView) => void
-}) {
+function CardBody({ id, card }: { id: string; card: CardView }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // its window open: true in Chrome on this Mac, or the name of the person's computer it is on
@@ -140,10 +125,10 @@ function CardBody({
   const [always, setAlways] = useState(false)
   const [watching, setWatching] = useState(false)
   const { box, shown, decide } = useDecide(card.id)
-  if (card.filing) return <FilingCard card={card} filing={card.filing} />
-  if (card.draft) return <DraftCard card={card} draft={card.draft} />
-  if (card.match) return <MatchCard card={card} match={card.match} />
-  if (card.review) return <ReviewCard card={card} review={card.review} />
+  // the chat icon on every card: their own words, in a box in the card itself (L20); a question
+  // takes them as its answer
+  const question = card.kind === 'question' && !card.gate
+  const chat = useCardChat(card, question ? (w) => void answer(w) : null, busy)
   const answer = async (a: string, andAlways = false) => {
     // a card that asks you onto an agent's page: its yes opens the page, and handing the page
     // back answers the card
@@ -172,6 +157,10 @@ function CardBody({
       setBusy(false)
     }
   }
+  if (card.filing) return <FilingCard card={card} filing={card.filing} chat={chat} />
+  if (card.draft) return <DraftCard card={card} draft={card.draft} chat={chat} />
+  if (card.match) return <MatchCard card={card} match={card.match} chat={chat} />
+  if (card.review) return <ReviewCard card={card} review={card.review} chat={chat} />
   const restsOn = card.restsOn.length > 0 && (
     <div className="text-ink-3 text-sm">Based on {card.restsOn.join(' and ')}</div>
   )
@@ -182,7 +171,7 @@ function CardBody({
     </div>
   )
   // a question is the one shared piece (its detail is words, in Markdown)
-  if (card.kind === 'question' && !card.gate)
+  if (question)
     return (
       <Decided box={box} shown={shown}>
         <Question
@@ -193,6 +182,7 @@ function CardBody({
           busy={busy}
           problem={problem}
           onAnswer={(a) => void answer(a)}
+          chat={chat}
         >
           {restsOn}
           {cannotUndo}
@@ -257,11 +247,7 @@ function CardBody({
               </Button>
             ))
           )}
-          {card.kind === 'permission' && (
-            <Button variant="ghost" disabled={busy} onClick={() => onChange(card)}>
-              Change something
-            </Button>
-          )}
+          {card.options.length > 0 && chat.icon}
           {card.acting?.always && !always && (
             <Button variant="ghost" disabled={busy} onClick={() => setAlways(true)}>
               Always
@@ -269,6 +255,7 @@ function CardBody({
           )}
           {card.options.length === 0 && <Answer busy={busy} onAnswer={(a) => void answer(a)} />}
         </Actions>
+        {chat.box}
         {watching && card.acting?.watch && (
           <WatchPage
             tab={card.acting.watch}

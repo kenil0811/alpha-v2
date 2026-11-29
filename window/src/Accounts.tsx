@@ -208,7 +208,7 @@ function People() {
       </form>
       {link && (
         <Frame className="flex flex-col gap-1.5">
-          <p className="text-ink-2 text-md">
+          <p data-step className="text-ink-2 text-md">
             Send this to {link.who}. It works once, for seven days, and you will not see it again.
           </p>
           <div className="flex items-center gap-2">

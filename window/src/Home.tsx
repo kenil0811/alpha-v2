@@ -2,19 +2,19 @@
 // Set up Alpha until it is done, today's tasks and the ones just completed, each card only while it
 // has something. The date is in the bar (HomeHead), with no greeting. The modules
 // are in the rail; the conversation has its own place on the right of every screen.
-import type { AgentView, CardView, Stream, TasksView } from '@alpha/core/api'
-import { ArrowUp, CheckCheck, Inbox, ListChecks, Sparkles } from 'lucide-react'
+import type { AgentView, Stream, TasksView } from '@alpha/core/api'
+import { ArrowUp } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { api, Problem } from './api.ts'
 import { CardGrid, type GridCard } from './CardGrid.tsx'
 import { fromWhom, NeedsYou } from './NeedsYou.tsx'
 import { shownScreens } from './plugin/screens.ts'
 import { ReadLine } from './ReadReport.tsx'
-import { StoryCard, stepsDone, useStory } from './story/StoryCard.tsx'
+import { StoryCard, useStory } from './story/StoryCard.tsx'
 import { TaskList } from './TaskLine.tsx'
 import { dateWords } from './time.ts'
+import { useAct } from './ui/act.tsx'
 import { Busy } from './ui/busy.tsx'
-import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Failed } from './ui/failed.tsx'
 import { FOCUS_WITHIN } from './ui/field.tsx'
@@ -58,13 +58,10 @@ export function Home({
     void last
     load()
   }, [load, last])
+  const clearing = useAct(() => load())
 
   const from = fromWhom(stream?.cards ?? [], stream?.attention ?? [], agents)
   const waiting = (stream?.cards.length ?? 0) + (stream?.attention.length ?? 0)
-  const changeCard = (card: CardView) => {
-    setWords(`About “${card.words.replace(/\?$/, '')}”: `)
-    ask.current?.focus()
-  }
 
   // a card shows only when it has something: no empty frames
   const grid: GridCard[] = []
@@ -72,7 +69,7 @@ export function Home({
     grid.push({
       key: 'needs',
       width: '1/2', // wide enough that a question stays within two lines
-      node: <NeedsYou from={from} onChange={changeCard} />,
+      node: <NeedsYou from={from} />,
     })
   // Set up Alpha, until the person finishes it or declines
   if (story?.row)
@@ -112,8 +109,9 @@ export function Home({
           action={
             <button
               type="button"
-              className="text-ink-3 text-xs underline underline-offset-3 hover:text-ink"
-              onClick={() => void api.post('/api/tasks/clear-completed').then(load)}
+              className="text-ink-3 text-xs underline underline-offset-3 hover:text-ink disabled:opacity-50"
+              disabled={clearing.busy}
+              onClick={() => void clearing.act(() => api.post('/api/tasks/clear-completed'))}
             >
               Clear
             </button>

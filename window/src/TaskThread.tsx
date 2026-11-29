@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, listen } from './api.ts'
 import { Conversation } from './Conversation.tsx'
 import { dayWords, toLocalInput } from './time.ts'
+import { Refusal, useAct } from './ui/act.tsx'
 import { Busy } from './ui/busy.tsx'
 import { Button } from './ui/button.tsx'
 import { Field } from './ui/field.tsx'
@@ -108,6 +109,7 @@ export function TaskWork({
       }),
     [id, load],
   )
+  const running = useAct(() => void load())
   if (!task?.agent) return null
   const stuck =
     task.state === 'waiting' && stream && !stream.busy && !stream.cards.some((c) => c.task === id)
@@ -118,9 +120,17 @@ export function TaskWork({
           Back to the task
         </a>
         {stuck && (
-          <Button size="sm" onClick={() => void api.post(`/api/tasks/${id}/run`).then(load)}>
-            Run again
-          </Button>
+          <span className="flex items-center gap-2">
+            <Refusal words={running.problem} />
+            <Button
+              size="sm"
+              busy={running.busy}
+              disabled={running.busy}
+              onClick={() => void running.act(() => api.post(`/api/tasks/${id}/run`))}
+            >
+              Run again
+            </Button>
+          </span>
         )}
       </div>
       <div className="min-h-0 flex-1">

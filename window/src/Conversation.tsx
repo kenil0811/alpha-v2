@@ -4,7 +4,8 @@
 // staff first. What happened otherwise is on Activity.
 import type { AgentView, CardView, Stream } from '@alpha/core/api'
 import { ArrowDown, Check, ChevronRight } from 'lucide-react'
-import { type DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type DragEvent, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { AskLine } from './AskLine.tsx'
 import { api, Problem } from './api.ts'
 import { type AskedAbout, takeAsk } from './ask.ts'
 import { CardBox, Cards } from './CardBox.tsx'
@@ -15,7 +16,6 @@ import { useChatSeen } from './seen.ts'
 import {
   type AgentChange,
   type Answered,
-  type Asked,
   group,
   type Item,
   type Module,
@@ -29,7 +29,7 @@ import { cn } from './ui/cn.ts'
 import { CopyButton } from './ui/copy.tsx'
 import { CorePicture } from './ui/core-file.tsx'
 import { dropped } from './ui/drop-zone.tsx'
-import { StreamedWords, Words } from './ui/words.tsx'
+import { StreamedWords } from './ui/words.tsx'
 import { WatchPage } from './WatchPage.tsx'
 
 const clock = (at: string) => dateWords(at, 'clock')
@@ -107,11 +107,6 @@ export function Conversation({
       }
     }
   }
-  // "Change something" on a card: the box, its tag saying the message is about that card
-  const changeCard = useCallback((card: CardView) => {
-    setAbout({ about: { kind: 'card', card: card.id }, label: card.words.replace(/\?$/, '') })
-    composer.current?.focus()
-  }, [])
 
   let lastDay = ''
   return (
@@ -156,16 +151,12 @@ export function Conversation({
                     working={item.kind === 'alpha' && busyTurn === item.turn}
                     cards={cards}
                     waiting={stream?.waiting ?? NONE}
-                    onChangeCard={changeCard}
                     name={agent?.name ?? 'Chief of staff'}
                   />
                 </div>
               )
             })}
-            <Cards
-              cards={(stream?.asked ?? []).flatMap((id) => cards.get(id) ?? [])}
-              onChange={changeCard}
-            />
+            <Cards cards={(stream?.asked ?? []).flatMap((id) => cards.get(id) ?? [])} />
             {stream?.watch && (
               <div>
                 <Button size="sm" variant="ghost" onClick={() => setWatching(true)}>
@@ -289,14 +280,12 @@ const Entry = memo(function Entry({
   cards,
   waiting,
   name,
-  onChangeCard,
 }: {
   item: Item
   working: boolean
   cards: Map<string, CardView>
   waiting: Stream['waiting']
   name: string
-  onChangeCard: (c: CardView) => void
 }) {
   const live = useLiveTurn(item.kind === 'alpha' ? item.turn : null)
   if (item.kind === 'said')
@@ -313,7 +302,7 @@ const Entry = memo(function Entry({
       <div className="flex flex-col gap-2.25" id={`card-${item.id}`}>
         <Meta module={item.module} at={item.at} name={name} />
         {card ? (
-          <CardBox id={item.id} card={card} onChange={onChangeCard} />
+          <CardBox id={item.id} card={card} />
         ) : item.answered ? (
           <AnsweredLine answered={item.answered} />
         ) : null}
@@ -387,7 +376,7 @@ const Entry = memo(function Entry({
             {card ? (
               // a card shows under the words that explain it: once its turn's message is in
               working ? null : (
-                <CardBox id={id} card={card} onChange={onChangeCard} />
+                <CardBox id={id} card={card} />
               )
             ) : answered ? (
               <AnsweredLine answered={answered} />
@@ -407,75 +396,6 @@ const Entry = memo(function Entry({
     </div>
   )
 })
-
-// One teammate asked: Stop while it works, then its answer and evidence behind a fold.
-function AskLine({ ask, waiting }: { ask: Asked; waiting: Stream['waiting'][number] | undefined }) {
-  const head = waiting ? ask.words : ask.words.replace(/^Asking /, 'Asked ')
-  const said = ask.answer
-  const name = ask.direct ? head.replace(/^Asked /, '') : head
-  const tag = !said
-    ? waiting
-      ? null
-      : 'Stopped'
-    : said.status === 'blocked'
-      ? 'Blocked'
-      : said.status === 'failed'
-        ? 'Failed'
-        : said.status === 'stopped'
-          ? 'Stopped'
-          : null
-  const mark = tag && <span className={tag === 'Failed' ? 'text-bad' : 'text-warn'}>{tag}</span>
-  if (said && ask.direct && !said.evidence && !said.unblock)
-    return (
-      <div className="flex items-center gap-1.5 text-ink-3">
-        <span>{name}</span>
-        {mark}
-      </div>
-    )
-  if (!said)
-    return (
-      <div className="flex items-center gap-1.5 text-ink-3">
-        <span className="min-w-0">
-          {head}
-          {waiting?.doing ? (
-            <Busy className="block">{waiting.doing}</Busy>
-          ) : (
-            waiting && <Busy className="block">Thinking</Busy>
-          )}
-        </span>
-        {mark}
-        {waiting && (
-          <span className="ml-auto shrink-0">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => api.post('/api/stop', { ask: ask.id })}
-            >
-              Stop
-            </Button>
-          </span>
-        )}
-      </div>
-    )
-  return (
-    <details className="group text-ink-3">
-      <summary className="flex cursor-pointer select-none list-none items-center gap-1 hover:text-ink-2">
-        <span className="min-w-0 truncate">{name}</span>
-        {mark}
-        <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
-      </summary>
-      <div className="mt-1.5 ml-2 flex flex-col gap-1.5 border-line border-l pl-3">
-        {!ask.direct && (
-          <div className="text-ink-2">
-            <Words text={said.words} />
-          </div>
-        )}
-        {said.unblock && <div className="text-warn">What would unblock it: {said.unblock}</div>}
-        {said.evidence && <div>{said.evidence}</div>}
-      </div>
-    </details>
-  )
-}
 
 // A change to an agent, in the conversation where it happened, with Undo.
 function Change({ change }: { change: AgentChange }) {

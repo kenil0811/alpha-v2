@@ -14,10 +14,10 @@ import { MenuItem, Popover, useContextMenu } from './ui/popover.tsx'
 import { Renamable } from './ui/rename.tsx'
 import { inBar, NO_TABS, pinTab } from './ui/tab-order.ts'
 
+// a table's name renames from its right-click menu, never a double-click (Kenil, 29 Nov)
 type On = {
   onContextMenu: (e: MouseEvent) => void
   onKeyDown: (e: KeyboardEvent) => void
-  onDoubleClick: () => void
 }
 
 export function TableTab({
@@ -52,10 +52,7 @@ export function TableTab({
     <Renamable name={t.name} rename={(to) => api.post(`/api/tables/${t.id}/name`, { name: to })}>
       {(start) => (
         <>
-          {children({
-            ...menu.on,
-            onDoubleClick: () => start?.(),
-          })}
+          {children(menu.on)}
           <Popover point={menu.point} open={menu.open} onClose={menu.close}>
             <MenuItem
               onClick={() => {

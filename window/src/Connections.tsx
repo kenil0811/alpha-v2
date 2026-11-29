@@ -11,6 +11,7 @@ import { ConnectionInTile, ConnectionLine, useConnection } from './ConnectionLin
 import { ThisComputer } from './SetupPanel.tsx'
 import { SignInApps, signInWith } from './SignInApps.tsx'
 import { Sites } from './Sites.tsx'
+import { useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Field, SecretField } from './ui/field.tsx'
@@ -191,7 +192,7 @@ function ConnectorTile({
 }
 
 // A connector with one account, the usual: its account under its name; Disconnect while it works,
-// else what it needs (Sign in, Try again); Details, Read now and Add another under ⋮.
+// else what it needs (Sign in, Try again); Details, Sync and Add another under ⋮.
 function SoloTile({
   connector: c,
   connection: k,
@@ -299,6 +300,7 @@ export function ConnectForm({
   const system = c.auth === 'system'
   const inBrowser = c.auth === 'browser'
   const asPerson = c.signsInWith ?? null
+  const opening = useAct()
   const [account, setAccount] = useState(
     given ??
       (system
@@ -338,9 +340,8 @@ export function ConnectForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       {system ? (
-        <p className="text-ink-2 text-md">
-          Your Mac will ask whether Alpha may read your {c.title.toLowerCase()}. Alpha only reads
-          it.
+        <p data-step className="text-ink-2 text-md">
+          Your Mac asks next whether Alpha may read your {c.title.toLowerCase()}: say yes there.
         </p>
       ) : inBrowser ? (
         <p className="text-ink-2 text-md">
@@ -395,7 +396,11 @@ export function ConnectForm({
           {c.system && problem.includes('System Settings') && (
             <Button
               size="sm"
-              onClick={() => api.post('/api/setup/settings', { pane: c.system?.pane })}
+              busy={opening.busy}
+              disabled={opening.busy}
+              onClick={() =>
+                void opening.act(() => api.post('/api/setup/settings', { pane: c.system?.pane }))
+              }
             >
               Open System Settings
             </Button>

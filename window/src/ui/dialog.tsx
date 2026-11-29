@@ -3,7 +3,7 @@
 // box for a few words and their buttons, half the window wide for a form (wide), as tall as what
 // it holds. Every pop-up in the window is a Dialog; one that asks before something that can't be
 // undone is a Confirm, always narrow.
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from './button.tsx'
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
@@ -74,7 +74,7 @@ export function Confirm({
   onYes,
   done,
   onClose,
-  busy,
+  busy = false,
   children,
 }: {
   open: boolean
@@ -86,6 +86,8 @@ export function Confirm({
   busy?: boolean
   children?: ReactNode
 }) {
+  // its own press is one act: it turns while the core answers and can't be pressed twice (L43)
+  const [going, setGoing] = useState(false)
   return (
     <Dialog
       open={open}
@@ -94,11 +96,17 @@ export function Confirm({
       actions={
         <Button
           variant="danger"
-          busy={busy}
+          busy={busy || going}
+          disabled={busy || going}
           onClick={async () => {
-            if ((await onYes()) !== true) return
-            notify(done)
-            onClose()
+            setGoing(true)
+            try {
+              if ((await onYes()) !== true) return
+              notify(done)
+              onClose()
+            } finally {
+              setGoing(false)
+            }
           }}
         >
           {yes}

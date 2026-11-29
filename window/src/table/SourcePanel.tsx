@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { askForNew } from '../ask.ts'
 import { fileHref } from '../FileView.tsx'
+import { openLink } from '../opened.ts'
 import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Failed, useFailed } from '../ui/failed.tsx'
@@ -135,7 +136,7 @@ export function SourcePanel({
             </Button>
           )}
           {open && 'file' in open && (
-            <Button size="sm" onClick={() => window.location.assign(fileHref(open))}>
+            <Button size="sm" onClick={(e) => openLink(fileHref(open), e)}>
               <FileText className="size-3.25" />
               {open.cell
                 ? `See it at ${open.cell}`

@@ -276,12 +276,16 @@ export function AgentSchedulePage({
   return (
     <Record kind={`Automation of ${s.agent.name}`}>
       <h1 className="font-serif text-2xl text-ink">{s.name}</h1>
-      <p className="text-ink-2 text-md">
+      <p className="flex items-center gap-1.5 text-ink-2 text-md">
         Runs {s.when}
-        {s.next ? `, next ${dayWords(s.next)}` : ''}.{' '}
-        {s.hasCheck
-          ? 'Checks first, and wakes the agent only when there is something.'
-          : 'Wakes the agent every time.'}
+        {s.next ? `, next ${dayWords(s.next)}` : ''}
+        <Info
+          help={
+            s.hasCheck
+              ? 'It checks first, and wakes the agent only when there is something.'
+              : 'It wakes the agent every time.'
+          }
+        />
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Controls s={s} onChange={load} />

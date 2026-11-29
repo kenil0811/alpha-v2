@@ -4,6 +4,7 @@ import type { SetupView } from '@alpha/core/api'
 import { LoaderCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
+import { useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
 import { notify } from './ui/notice.tsx'
@@ -39,6 +40,7 @@ export function useSetup(): [SetupView | null, () => void, string | null] {
 // Claude's sign-in is the LLM's; each connector is its own card.
 export function ThisComputer() {
   const [view, reload, failed] = useSetup()
+  const preparing = useAct(reload)
   if (!view) return failed ? <Failed words={failed} onRetry={reload} /> : null
   const reader = (of: 'browser' | 'documents', title: string, about: string) => {
     const at = view.readers[of]
@@ -53,7 +55,12 @@ export function ThisComputer() {
           at === 'preparing' ? (
             <LoaderCircle className="size-3.5 animate-spin text-ink-3" />
           ) : at !== 'ready' ? (
-            <Button size="sm" onClick={() => api.post('/api/setup/prepare').then(reload, reload)}>
+            <Button
+              size="sm"
+              busy={preparing.busy}
+              disabled={preparing.busy}
+              onClick={() => void preparing.act(() => api.post('/api/setup/prepare'))}
+            >
               Download
             </Button>
           ) : null

@@ -183,7 +183,6 @@ export function ViewTabs({
           dragging.current = null
         }}
         onClick={() => onPick(v?.id ?? null)}
-        onDoubleClick={() => mine && v && keeps && rename()}
         onContextMenu={
           keeps
             ? (e) => {

@@ -6,7 +6,7 @@
 // a block's All opens it whole, as a tab while it is open. A block that holds nothing shows nowhere.
 
 import type { SayAbout } from '@alpha/core/api'
-import { Pin, PinOff, Sparkles } from 'lucide-react'
+import { MessageSquare, Pin, PinOff } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { askAbout } from './ask.ts'
 import { NO_RECORD, useLayout } from './layout.ts'
@@ -117,7 +117,7 @@ export function RecordPage({
             ]}
           />
           <Button size="sm" onClick={() => askAbout(about, name)}>
-            <Sparkles className="size-3.5" />
+            <MessageSquare className="size-3.5" />
             Ask about this
           </Button>
         </div>

@@ -26,13 +26,19 @@ export const NEVER_SAY: [RegExp, string][] = [
     'nothing: an empty place says nothing (T5)',
   ],
   [/[A-Za-z]'[A-Za-z]/, 'a curly apostrophe (’)'],
+  // step 2 (29 Nov): one word per act, held with its icon in acts.tsx
+  [/\bRead now\b/, 'Sync'],
+  [/^\s*Change something\s*$/, 'the chat icon beside the tick and the cross'],
   [
-    /^(?:To do|Doing|Working on it|Working|Waits for you|Waiting on you|Waiting its turn|Not started|Reported)$/,
+    /^(?:To do|Doing|Working on it|Working|Waits (?:for|on) you|Waiting on you|Waiting its turn|Not started|Reported)$/,
     'In progress, Needs you, Waiting, Done or Failed',
   ],
 ]
 
 // A card's plain answers, as the person reads them: a yes is Approve, a no is Decline.
 export function answerWords(option: string): string {
-  return option === 'Yes' ? 'Approve' : option === 'No' ? 'Decline' : option
+  if (option === 'Yes') return 'Approve'
+  // an answer Alpha wrote as "No" or "Not now" says Decline (W2); the answer sent is its own
+  if (option === 'No' || /^not now$/i.test(option.trim())) return 'Decline'
+  return option
 }

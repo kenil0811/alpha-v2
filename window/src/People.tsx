@@ -10,11 +10,13 @@ import { api, Problem } from './api.ts'
 import { isPast } from './day.ts'
 import { useLayout } from './layout.ts'
 import { moduleTabs, peopleTabs } from './Module.tsx'
+import { openLink } from './opened.ts'
 import { Detail, date, History } from './PersonLines.tsx'
 import { type Block, RecordPage } from './RecordPage.tsx'
 import { TableView } from './TableView.tsx'
 import { FieldsAdded, FieldsAt } from './table/AddFieldForm.tsx'
 import { FieldList } from './table/FieldList.tsx'
+import { Refusal, useAct } from './ui/act.tsx'
 import { Avatar } from './ui/avatar.tsx'
 import { Button } from './ui/button.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
@@ -110,9 +112,8 @@ function PeopleList({
                 key={kind}
                 data={data}
                 kept={{
-                  open: (id) => {
-                    window.location.hash = `#/people/${id}`
-                  },
+                  // a person opens beside the list, by the one opener (L14)
+                  open: (id) => openLink(`#/people/${id}`),
                 }}
               />
             </FieldsAt.Provider>
@@ -142,6 +143,7 @@ function PersonPage({
   const [name, setName] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [mine, setMine] = useState(false)
+  const claiming = useAct()
   // the notes that mention them, under their id or one merged into them
   const [mentions, setMentions] = useState<RowAround['mentions']>([])
   const load = useCallback(() => {
@@ -169,7 +171,7 @@ function PersonPage({
       const v = await api.post<PersonView>(`/api/people/${path}`, body)
       setP(v)
       onName(v.name)
-      if (v.id !== id) window.location.hash = `#/people/${v.id}`
+      if (v.id !== id) window.location.replace(`#/people/${v.id}`)
     } catch (err) {
       setProblem(err instanceof Problem ? err.message : 'That did not go through.')
     }
@@ -473,20 +475,19 @@ function PersonPage({
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={async () => {
-                      try {
+                    busy={claiming.busy}
+                    disabled={claiming.busy}
+                    onClick={() =>
+                      void claiming.act(async () => {
                         await api.post(`/api/people/${p.id}/you`)
                         window.location.hash = '#/people'
-                      } catch (err) {
-                        setProblem(
-                          err instanceof Problem ? err.message : 'That did not go through.',
-                        )
-                      }
-                    }}
+                      })
+                    }
                   >
                     Yes, that’s me
                   </Button>
                   <Cross onClick={() => setMine(false)} />
+                  <Refusal words={claiming.problem} />
                 </>
               ) : (
                 <button

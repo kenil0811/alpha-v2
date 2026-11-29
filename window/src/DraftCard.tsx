@@ -5,13 +5,22 @@ import type { CardView, DraftView } from '@alpha/core/api'
 import { TriangleAlert } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { api, Problem } from './api.ts'
+import type { CardChat } from './CardChat.tsx'
 import { Button } from './ui/button.tsx'
 import { Actions, Card, CardPlace } from './ui/card.tsx'
 import { cn } from './ui/cn.ts'
 import { Decided, useDecide } from './ui/decided.tsx'
 import { Field, FOCUS } from './ui/field.tsx'
 
-export function DraftCard({ card, draft }: { card: CardView; draft: DraftView }) {
+export function DraftCard({
+  card,
+  draft,
+  chat,
+}: {
+  card: CardView
+  draft: DraftView
+  chat: CardChat
+}) {
   const { whole } = useContext(CardPlace)
   const [to, setTo] = useState(draft.message.to)
   const [subject, setSubject] = useState(draft.message.subject)
@@ -171,8 +180,10 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
                 Always
               </Button>
             )}
+            {chat.icon}
           </Actions>
         )}
+        {chat.box}
         {problem && <div className="text-bad text-sm">{problem}</div>}
       </Card>
     </Decided>

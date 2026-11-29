@@ -9,6 +9,7 @@ import { ModelPicker } from './Agents.tsx'
 import { api, Problem } from './api.ts'
 import type { AskedAbout } from './ask.ts'
 import type { Module } from './stream.ts'
+import { useAct } from './ui/act.tsx'
 import { Busy } from './ui/busy.tsx'
 import { IconButton } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
@@ -66,6 +67,7 @@ export function Composer({
   // "@" picks teammates; the picks travel with the message as ids
   const [query, setQuery] = useState<string | null>(null)
   const [pick, setPick] = useState(0)
+  const stopping = useAct()
   const listId = useId()
   const [picked, setPicked] = useState<AgentView[]>([])
   const shown =
@@ -254,8 +256,11 @@ export function Composer({
             type="button"
             aria-label="Stop"
             data-tip="Stop"
+            disabled={stopping.busy}
             onClick={() =>
-              void api.post('/api/stop', task ? { task } : { agent: agent?.id ?? 'chief' })
+              void stopping.act(() =>
+                api.post('/api/stop', task ? { task } : { agent: agent?.id ?? 'chief' }),
+              )
             }
             className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-ink"
           >

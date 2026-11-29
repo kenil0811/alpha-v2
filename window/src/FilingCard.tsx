@@ -6,6 +6,7 @@ import type { CardView, FilingView, FoundRow } from '@alpha/core/api'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { api, Problem } from './api.ts'
+import type { CardChat } from './CardChat.tsx'
 import { openLink } from './opened.ts'
 import { dateWords } from './time.ts'
 import { Button } from './ui/button.tsx'
@@ -22,7 +23,15 @@ const SURE: Record<FilingView['sure'], string> = {
 
 const REASONS = ['Not ours', 'Already have it', 'Not a document to keep']
 
-export function FilingCard({ card, filing }: { card: CardView; filing: FilingView }) {
+export function FilingCard({
+  card,
+  filing,
+  chat,
+}: {
+  card: CardView
+  filing: FilingView
+  chat: CardChat
+}) {
   const first = filing.places.find((p) => p.table === filing.table) ?? filing.places[0]
   const [table, setTable] = useState(first?.table ?? '')
   const place = filing.places.find((p) => p.table === table)
@@ -260,8 +269,10 @@ export function FilingCard({ card, filing }: { card: CardView; filing: FilingVie
                 Always
               </Button>
             )}
+            {chat.icon}
           </Actions>
         )}
+        {chat.box}
         {problem && <div className="text-bad text-sm">{problem}</div>}
       </Card>
     </Decided>

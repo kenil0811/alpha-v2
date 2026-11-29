@@ -1,6 +1,6 @@
-// The signal dot: one bullet for what a place holds. Pulsing, it needs the person now; filled, it
-// waits for their yes; hollow, it is there to read; green, it is running as it should. Its words
-// show on hover.
+// The signal dot: one bullet for what a place holds, its colour meaning one thing everywhere
+// (ui-rules S9): yellow needs the person (pulsing now, filled when it waits for their yes), green
+// runs as it should, hollow is there to read. Its words show on hover and are read aloud.
 import { cn } from './cn.ts'
 
 export type Signal = 'now' | 'yes' | 'read' | 'running'
@@ -32,7 +32,7 @@ export function Dot({ s, tip, className }: { s: Signal; tip?: string; className?
         className={cn(
           'relative rounded-full',
           s === 'now' && 'bg-warn',
-          s === 'yes' && 'bg-accent',
+          s === 'yes' && 'bg-warn',
           s === 'read' && 'border border-ink-3',
           s === 'running' && 'bg-good',
         )}

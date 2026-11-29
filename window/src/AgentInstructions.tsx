@@ -54,12 +54,11 @@ function Earlier({ a, onChange }: { a: AgentDetail; onChange: () => void }) {
       <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 text-ink-3 text-sm hover:text-ink [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-3.5 transition-transform group-open/e:rotate-90" />
         Your instructions from before
+        <Info
+          help={`Kept beside ${a.from.name}’s since its update took them back. The Chief of staff is keeping your changes as ${a.name}’s How to work; delete these once you are happy.`}
+        />
       </summary>
       <div className="flex flex-col gap-1.5 pl-5">
-        <p className="text-ink-3 text-sm">
-          Kept beside {a.from.name}’s since its update took them back. The Chief of staff is keeping
-          your changes as {a.name}’s How to work; delete these once you are happy.
-        </p>
         <div className="text-ink-2 text-md">
           <Words text={a.earlier ?? ''} />
         </div>

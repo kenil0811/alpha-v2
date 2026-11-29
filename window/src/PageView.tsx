@@ -14,6 +14,7 @@ import { Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem, wordsOf } from './api.ts'
+import { openLink } from './opened.ts'
 import { EditCell } from './table/EditCell.tsx'
 import { SourcePanel } from './table/SourcePanel.tsx'
 import { canEdit, NUMERIC, show, whyFixed } from './table/values.ts'
@@ -84,14 +85,17 @@ export function editOf(
   return { at: 'here', field, row }
 }
 
+// a row, or the rows a figure counted, open by the one opener (L14), as a link to them would
 function openTarget(m: ModuleView, target: Target) {
   const t = tableOf(m, target)
   if (!t) return
   if (target.row)
-    window.location.hash = `#/table/${t.id}/${target.row}${target.field ? `?field=${encodeURIComponent(target.field)}` : ''}`
+    openLink(
+      `#/table/${t.id}/${target.row}${target.field ? `?field=${encodeURIComponent(target.field)}` : ''}`,
+    )
   else if (Array.isArray(target.rows))
-    window.location.hash = `#/table/${t.id}?only=${target.rows.map(encodeURIComponent).join(',')}`
-  else window.location.hash = `#/table/${t.id}`
+    openLink(`#/table/${t.id}?only=${target.rows.map(encodeURIComponent).join(',')}`)
+  else openLink(`#/table/${t.id}`)
 }
 
 export function PageView({

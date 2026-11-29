@@ -1,16 +1,17 @@
-// A name changed where it shows: a table's in the bar, a module's in the rail. A double-click
-// edits it in place, the tick and the cross beside the box (L20); Enter and leaving the box keep
-// the change, Escape puts it back, as a short list's entry does (editStep, R8). A name the core
+// A name changed where it shows: a table's on its tab, a module's in the rail, the workspace's. Rename
+// on its right-click menu edits it in place, never a double-click (Kenil, 29 Nov: a double-click
+// edits a value, not a name); the tick and the cross sit beside the box (L20); Enter and leaving
+// the box keep the change, Escape puts it back, as a short list's entry does (editStep, R8). A name the core
 // refuses (one another has, one naming a period) stays in the box with the core's words under it;
 // leaving the box then puts the name back.
+import { PencilLine } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { wordsOf } from '../api.ts'
 import { cn } from './cn.ts'
 import { Field } from './field.tsx'
+import { MenuItem, Popover, useContextMenu } from './popover.tsx'
 import { type Edit, editStep } from './shortlist.tsx'
 import { SaveCancel } from './yes-no.tsx'
-
-export const RENAME_TIP = 'Double-click to rename'
 
 type Step = Parameters<typeof editStep>[1]
 
@@ -73,7 +74,8 @@ export function Renamable({
   )
 }
 
-// A page's own title, renamed where it shows by a double-click: a row's page, a task's.
+// A page's own title, a row's or a task's: its words are a value, so a double-click edits it in
+// place, and Rename on its right-click menu does the same.
 export function PageTitle({
   name,
   rename,
@@ -83,22 +85,38 @@ export function PageTitle({
   rename: ((to: string) => Promise<unknown>) | null
   className?: string // its size where it shows
 }) {
+  const menu = useContextMenu()
   return (
     <h1 className={cn('min-w-0 font-serif text-ink', className)}>
       <Renamable name={name} rename={rename} className="w-full">
         {(start) =>
           start ? (
-            <button
-              type="button"
-              className="block max-w-full rounded-sm text-left"
-              onDoubleClick={start}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === 'F2') start()
-              }}
-              data-tip={RENAME_TIP}
-            >
-              {name}
-            </button>
+            <>
+              <button
+                type="button"
+                className="block max-w-full rounded-sm text-left"
+                onDoubleClick={start}
+                onContextMenu={menu.on.onContextMenu}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'F2') start()
+                  else menu.on.onKeyDown(e)
+                }}
+                data-tip="Double-click to change it"
+              >
+                {name}
+              </button>
+              <Popover point={menu.point} open={menu.open} onClose={menu.close}>
+                <MenuItem
+                  onClick={() => {
+                    menu.close()
+                    start()
+                  }}
+                >
+                  <PencilLine className="size-3.5 text-ink-3" />
+                  Rename
+                </MenuItem>
+              </Popover>
+            </>
           ) : (
             <span className="block">{name}</span>
           )

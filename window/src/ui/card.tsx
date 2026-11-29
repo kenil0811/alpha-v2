@@ -6,6 +6,7 @@ import { createContext, type ReactNode, useContext } from 'react'
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
 import { Label } from './pill.tsx'
+import { StateDot } from './state-card.tsx'
 
 // Where a card shows: in a list, with the address of its own page; or on that page, whole. Bare:
 // inside a card of its own (Home's Needs you), its body with ↗ to its own page at its top right
@@ -40,9 +41,8 @@ export function Card({
       <div className="flex items-center gap-2 border-line border-b bg-sunk px-3.5 py-2">
         <Label className="text-ink-2">{label}</Label>
         {waits && (
-          <span className="ml-auto flex items-center gap-1.5 font-medium text-sm text-warn">
-            <span className="size-1.5 rounded-full bg-warn" />
-            {waits}
+          <span className="ml-auto flex items-center">
+            <StateDot state="warn" says={waits} />
           </span>
         )}
         {open && <OwnPage href={open} className={waits ? '' : 'ml-auto'} />}

@@ -1,7 +1,8 @@
 // A question put to the person, one piece wherever Alpha asks (the window's pieces are shared,
 // never made again per screen): a card's question and onboarding's alike. What is asked, its
 // detail in words, what it rests on, then its choices or a box for the answer in the person's own
-// words.
+// words. On a card the person's own words go by the chat icon after the choices, its box opening
+// in the card, as on every card (L20); onboarding's question, with no chat, keeps the box under them.
 import { type ReactNode, useState } from 'react'
 import { answerWords } from '../vocabulary.ts'
 import { Button } from './button.tsx'
@@ -21,6 +22,7 @@ export function Question({
   busy,
   problem,
   onAnswer,
+  chat,
   children,
 }: {
   words: string
@@ -32,6 +34,7 @@ export function Question({
   busy: boolean
   problem?: string | null | undefined
   onAnswer: (answer: string) => void
+  chat?: { icon: ReactNode; box: ReactNode } | undefined // a card's own words (CardChat.tsx)
   children?: ReactNode // what it rests on, what cannot be undone
 }) {
   return (
@@ -66,9 +69,11 @@ export function Question({
           ))
         )}
         {options.length === 0 && <Answer busy={busy} onAnswer={onAnswer} />}
+        {options.length > 0 && chat?.icon}
       </Actions>
+      {options.length > 0 && chat?.box}
       {/* the person's own words always do, besides the offered ones */}
-      {options.length > 0 && (
+      {options.length > 0 && !chat && (
         <Answer busy={busy} onAnswer={onAnswer} placeholder="Or answer in your own words" />
       )}
       {problem && <div className="text-bad text-sm">{problem}</div>}
@@ -81,10 +86,12 @@ export function Answer({
   busy,
   onAnswer,
   placeholder = 'Your answer',
+  autoFocus,
 }: {
   busy: boolean
   onAnswer: (answer: string) => void
   placeholder?: string
+  autoFocus?: boolean // opened by a press: the box takes the keyboard at once
 }) {
   const [typed, setTyped] = useState('')
   return (
@@ -96,6 +103,7 @@ export function Answer({
       }}
     >
       <Field
+        autoFocus={autoFocus}
         className="flex-1"
         value={typed}
         onChange={(e) => setTyped(e.target.value)}

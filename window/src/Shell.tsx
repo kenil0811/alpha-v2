@@ -226,7 +226,6 @@ function ModuleItem({
                 icon={<ModuleIcon name={m.name} className="size-4" />}
                 label={m.name}
                 current={here === m.id}
-                onDoubleClick={start}
                 extra={
                   <>
                     {signal && <Dot s={signal} />}
@@ -374,12 +373,7 @@ function Strip({
             e.tip ?? e.label,
             e.m ? top === e.id : !!e.on,
             e.icon,
-            e.dot && (
-              <span
-                className="absolute top-1 right-1 size-2 rounded-full bg-accent"
-                aria-hidden="true"
-              />
-            ),
+            e.dot && <Dot s="yes" className="absolute top-1 right-1" />,
           ),
         )}
         <button

@@ -22,7 +22,6 @@ export function Nav({
   current,
   extra,
   small,
-  onDoubleClick,
 }: {
   href: string
   icon: ReactNode
@@ -30,14 +29,12 @@ export function Nav({
   current: boolean
   extra?: ReactNode
   small?: boolean
-  onDoubleClick?: (() => void) | undefined
 }) {
   return (
     <button
       type="button"
       data-href={href}
       onClick={(e) => openLink(href, e)}
-      onDoubleClick={onDoubleClick}
       aria-current={current ? 'page' : undefined}
       className={cn(
         'group relative flex w-full shrink-0 items-center gap-2.25 rounded-md px-2 text-left text-md text-rail-ink-2 transition-colors hover:bg-rail-hover hover:text-rail-ink',

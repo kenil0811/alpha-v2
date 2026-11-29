@@ -9,7 +9,16 @@ import type {
   SiteView,
   TileConnection,
 } from '@alpha/core/api'
-import { CalendarDays, Check, ExternalLink, FileUp, Laptop, LayoutGrid, Mail } from 'lucide-react'
+import {
+  CalendarDays,
+  Check,
+  ExternalLink,
+  FileUp,
+  Laptop,
+  LayoutGrid,
+  Mail,
+  RefreshCw,
+} from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { AccountList, Excluded, useAccounts } from '../AccountLines.tsx'
 import { api } from '../api.ts'
@@ -300,7 +309,8 @@ function AppsTile({
         disabled={busy}
         onClick={() => void act(() => api.post(`/api/connections/${id}/sync`))}
       >
-        Read now
+        <RefreshCw className="size-3.5" />
+        Sync
       </Button>
     ) : t.apps.length ? null : (
       <Pill tone="faint">None found yet</Pill>

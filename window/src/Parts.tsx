@@ -2,6 +2,7 @@
 // light and dark before a screen uses it: the shots take this page too.
 import { Bot, Mail } from 'lucide-react'
 import { useState } from 'react'
+import { ActList } from './acts.tsx'
 import { Preview } from './CardBox.tsx'
 import { RUN_STATE } from './runState.ts'
 import { MOD } from './time.ts'
@@ -20,7 +21,7 @@ import { SideItem, SideList } from './ui/side-list.tsx'
 import { SidePanel } from './ui/side-panel.tsx'
 import { Switch } from './ui/switch.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
-import { type Answer, YesNo } from './ui/yes-no.tsx'
+import { type Answer, Chat, YesNo } from './ui/yes-no.tsx'
 
 // a field's choices, as the parts page shows them
 const CHOICES = {
@@ -54,7 +55,7 @@ export function Parts() {
             about="Plain, primary, soft, ghost, warn; two sizes; an icon button. Each tints under the pointer."
           >
             <div className="flex flex-wrap items-center gap-2">
-              <Button>Read now</Button>
+              <Button>Sync</Button>
               <Button variant="primary">Send</Button>
               <Button variant="soft">Open page</Button>
               <Button variant="ghost">Decline</Button>
@@ -79,7 +80,7 @@ export function Parts() {
             <div className="flex flex-wrap items-center gap-2">
               <Pill>Paused</Pill>
               <Pill tone="good">Done</Pill>
-              <Pill tone="warn">Waits on you</Pill>
+              <Pill tone="warn">Needs you</Pill>
               <Pill tone="bad">{RUN_STATE.failed[0]}</Pill>
               <Pill tone="accent">You said</Pill>
               <Pill tone="faint">No model</Pill>
@@ -87,6 +88,12 @@ export function Parts() {
               <Label>Goes outside Alpha</Label>
               <Kbd>{MOD}K</Kbd>
             </div>
+          </Section>
+          <Section
+            title="Acts"
+            about="Every act with its one word and its one icon; an always-worded one never shows as an icon alone."
+          >
+            <ActList />
           </Section>
           <Section title="Controls">
             <div className="flex flex-wrap items-center gap-3">
@@ -120,7 +127,7 @@ export function Parts() {
                 actions={
                   <>
                     <Pill tone="good">Connected</Pill>
-                    <Button size="sm">Read now</Button>
+                    <Button size="sm">Sync</Button>
                   </>
                 }
               />
@@ -147,7 +154,7 @@ export function Parts() {
               <Actions>
                 <Button variant="primary">Send</Button>
                 <Button>Decline</Button>
-                <Button variant="ghost">Change something</Button>
+                <Chat onClick={() => undefined} />
               </Actions>
             </Card>
           </Section>
@@ -204,11 +211,11 @@ export function Parts() {
             </div>
           </Section>
           <Section
-            title="Read now, Run now"
+            title="Sync, Run now"
             about="When it last happened just before the button; the full time on hover."
           >
             <UpdateNow
-              label="Read now"
+              label="Sync"
               at={new Date(Date.now() - 12 * 60_000).toISOString()}
               busy={false}
               onClick={() => undefined}

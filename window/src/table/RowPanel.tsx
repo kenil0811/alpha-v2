@@ -9,6 +9,7 @@ import { FileText, Plus, Unlink } from 'lucide-react'
 import { type DragEvent, useEffect, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { fileHref } from '../FileView.tsx'
+import { openLink } from '../opened.ts'
 import { RecordPages } from '../RecordPages.tsx'
 import { TaskList } from '../TaskLine.tsx'
 import { NewTask } from '../Tasks.tsx'
@@ -298,7 +299,7 @@ export function RowBody({
                       type="button"
                       className="min-w-0 flex-1 truncate text-left text-md text-ink hover:underline"
                       {...cutTip(f.name)}
-                      onClick={() => window.location.assign(fileHref({ file: f.hash }))}
+                      onClick={(e) => openLink(fileHref({ file: f.hash }), e)}
                     >
                       {f.name}
                     </button>

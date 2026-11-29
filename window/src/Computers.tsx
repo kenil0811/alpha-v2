@@ -109,7 +109,7 @@ export function Install({
               <Button size="sm">Open in Alpha Bridge</Button>
             </a>
           </span>
-          <p className="mt-1">
+          <p data-step className="mt-1">
             Or copy this link and choose Pair with the link I copied in Alpha Bridge’s menu. It
             works once, for 15 minutes, and you will not see it again.
           </p>

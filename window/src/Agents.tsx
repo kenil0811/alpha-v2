@@ -21,6 +21,7 @@ import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
 import { DeleteItem, MenuItem, Popover } from './ui/popover.tsx'
 import { ShortList } from './ui/shortlist.tsx'
+import { StateDot } from './ui/state-card.tsx'
 import { Waiting } from './ui/waiting.tsx'
 
 export const CHIEF = 'chief'
@@ -49,6 +50,7 @@ function inOrder(all: AgentView[]): AgentView[] {
 
 // The model an agent runs on, by its name: the owner changes it here.
 export function ModelPicker({ agent }: { agent: Pick<AgentView, 'id' | 'model'> }) {
+  const choosing = useAct()
   const [choices, setChoices] = useState<{ models: string[]; canChange: boolean } | null>(null)
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -67,6 +69,8 @@ export function ModelPicker({ agent }: { agent: Pick<AgentView, 'id' | 'model'> 
         aria-haspopup="menu"
         aria-label={`Model: ${name}`}
         aria-expanded={open}
+        aria-busy={choosing.busy || undefined}
+        disabled={choosing.busy}
         onClick={() => setOpen((o) => !o)}
         className="rounded-md px-1.5 py-0.5 text-ink-3 text-sm hover:bg-hover hover:text-ink"
       >
@@ -82,7 +86,7 @@ export function ModelPicker({ agent }: { agent: Pick<AgentView, 'id' | 'model'> 
             key={m}
             onClick={() => {
               setOpen(false)
-              void api.post(`/api/agents/${agent.id}/model`, { model: m })
+              void choosing.act(() => api.post(`/api/agents/${agent.id}/model`, { model: m }))
             }}
           >
             {m === agent.model && <Check className="size-3.5 text-ink-3" />}
@@ -90,6 +94,7 @@ export function ModelPicker({ agent }: { agent: Pick<AgentView, 'id' | 'model'> 
           </MenuItem>
         ))}
       </Popover>
+      <Refusal words={choosing.problem} />
     </>
   )
 }
@@ -151,7 +156,7 @@ function AgentMark({ id, stream }: { id: string; stream: Stream | null }) {
         <span className="sr-only"> waiting for you</span>
       </Pill>
     )
-  if (stream?.failed.includes(id)) return <Pill tone="bad">Failed</Pill>
+  if (stream?.failed.includes(id)) return <StateDot state="bad" says="Failed" />
   return null
 }
 

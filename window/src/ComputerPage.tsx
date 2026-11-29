@@ -120,7 +120,9 @@ export function ComputerPage({
       </div>
       <Refusal words={problem} />
       {asked && (
-        <p className="text-ink-2 text-md">Pick the folder on {c.name}: its picker is open there.</p>
+        <p data-step className="text-ink-2 text-md">
+          Pick the folder on {c.name}: its picker is open there.
+        </p>
       )}
       <Section
         title="What it lends"

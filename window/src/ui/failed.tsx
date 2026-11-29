@@ -1,6 +1,7 @@
 // A load that failed: said in its place as Failed, with the core's words when it gave some, and
 // Retry; never shown as an empty place, which would say there is nothing (ui-rules T5). An empty
 // place says nothing at all. Every part that loads says a failure with this, most through useLoad.
+import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from '../api.ts'
 import { Button } from './button.tsx'
@@ -23,6 +24,7 @@ export function Failed({
       <span className="font-medium text-bad">Failed</span>
       {words && <span className="text-ink-2">{words}</span>}
       <Button size="sm" variant="ghost" onClick={onRetry}>
+        <RefreshCw className="size-3.5" />
         Retry
       </Button>
     </p>

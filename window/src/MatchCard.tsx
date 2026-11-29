@@ -5,6 +5,7 @@
 import type { CardView, MatchView, SideView } from '@alpha/core/api'
 import { useState } from 'react'
 import { api, Problem } from './api.ts'
+import type { CardChat } from './CardChat.tsx'
 import { dateWords } from './time.ts'
 import { Button } from './ui/button.tsx'
 import { Actions, Card } from './ui/card.tsx'
@@ -45,7 +46,15 @@ const DECIDED: Record<string, string> = {
   withdrawn: 'Settled another way',
 }
 
-export function MatchCard({ card, match }: { card: CardView; match: MatchView }) {
+export function MatchCard({
+  card,
+  match,
+  chat,
+}: {
+  card: CardView
+  match: MatchView
+  chat: CardChat
+}) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const act = async (path: string, body?: unknown) => {
@@ -94,6 +103,7 @@ export function MatchCard({ card, match }: { card: CardView; match: MatchView })
                 disabled={busy}
                 onChange={(a) => act(`/api/people/pairs/${p.id}`, { merge: a === 'yes' })}
               />
+              {chat.icon}
             </Actions>
           </div>
         ))}
@@ -107,6 +117,7 @@ export function MatchCard({ card, match }: { card: CardView; match: MatchView })
           ))}
         </div>
       )}
+      {chat.box}
       {problem && <p className="text-bad text-sm">{problem}</p>}
     </Card>
   )

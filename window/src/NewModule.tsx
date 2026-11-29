@@ -5,7 +5,7 @@
 // Send brings a file in (kept the way any file is), named to the builder by its id; a module sent
 // as a file (.alphakit) installs, or updates, instead.
 import type { TaskLineView, TasksView } from '@alpha/core/api'
-import { ArrowUp, Upload } from 'lucide-react'
+import { Send, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AgentPage, CHIEF } from './Agents.tsx'
 import { api, Problem } from './api.ts'
@@ -164,7 +164,7 @@ export function NewModule({
               }}
             />
             <Button variant="primary" disabled={!words.trim()} onClick={() => void build()}>
-              <ArrowUp className="size-4" />
+              <Send className="size-4" />
               Send
             </Button>
           </div>

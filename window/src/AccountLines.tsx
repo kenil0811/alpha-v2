@@ -19,6 +19,7 @@ import { Info } from './ui/info.tsx'
 import { More } from './ui/more.tsx'
 import { DeleteItem } from './ui/popover.tsx'
 import { Segmented } from './ui/segmented.tsx'
+import { type State, StateDot } from './ui/state-card.tsx'
 
 // The lines and what was left out, read again while they are shown.
 export function useAccounts(mine: boolean): { view: AccountsView | null; load: () => void } {
@@ -80,11 +81,12 @@ export function AccountList({
   )
 }
 
-const DOT: Record<AccountLine['state'], string> = {
-  connected: 'bg-good',
-  reading: 'bg-good animate-pulse motion-reduce:animate-none',
-  off: 'border border-ink-3',
-  failed: 'bg-warn',
+// a line's state as the window's one mark (S9): green reads as it should, yellow needs you, grey off
+const MARK: Record<AccountLine['state'], [State, string]> = {
+  connected: ['good', 'Connected'],
+  reading: ['good', 'Reading'],
+  off: ['off', 'Disconnected'],
+  failed: ['warn', 'Needs you'],
 }
 
 function Line({
@@ -120,7 +122,7 @@ function Line({
   return (
     <li className="group flex flex-col gap-2 border-hair border-t py-1.5 first:border-t-0">
       <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-md">
-        <span className={cn('size-2 shrink-0 rounded-full', DOT[l.state])} aria-hidden />
+        <StateDot state={MARK[l.state][0]} says={MARK[l.state][1]} />
         <span className="min-w-0 truncate text-ink">{l.account}</span>
         <Info help={help} />
         <span className="flex min-w-0 flex-1 items-center gap-1 truncate text-ink-3 text-sm">

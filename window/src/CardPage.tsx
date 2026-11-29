@@ -4,7 +4,6 @@
 import type { CardView } from '@alpha/core/api'
 import { useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
-import { askAbout } from './ask.ts'
 import { CardBox } from './CardBox.tsx'
 import { answerWords } from './vocabulary.ts'
 
@@ -31,13 +30,7 @@ export function CardPage({ id, version }: { id: string; version: number }) {
         ) : !card ? (
           <p className="text-ink-3">Loading…</p>
         ) : card.state === 'waiting' ? (
-          <CardBox
-            id={id}
-            card={card}
-            whole
-            // Change something asks Alpha about it, as from Home
-            onChange={(c) => askAbout({ kind: 'card', card: c.id }, c.words.replace(/\?$/, ''))}
-          />
+          <CardBox id={id} card={card} whole />
         ) : (
           <div className="flex flex-col gap-1.5">
             <div className="font-medium text-ink text-lg">{card.words}</div>

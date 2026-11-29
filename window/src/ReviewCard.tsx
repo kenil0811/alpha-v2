@@ -8,13 +8,22 @@ import type { CardView, ReviewView } from '@alpha/core/api'
 import { MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
 import { api, Problem } from './api.ts'
+import type { CardChat } from './CardChat.tsx'
 import { Pages } from './table/FootBar.tsx'
 import { Button } from './ui/button.tsx'
 import { Card } from './ui/card.tsx'
 import { Field } from './ui/field.tsx'
 import { Cross, YesNo } from './ui/yes-no.tsx'
 
-export function ReviewCard({ card, review }: { card: CardView; review: ReviewView }) {
+export function ReviewCard({
+  card,
+  review,
+  chat,
+}: {
+  card: CardView
+  review: ReviewView
+  chat: CardChat
+}) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
@@ -74,6 +83,7 @@ export function ReviewCard({ card, review }: { card: CardView; review: ReviewVie
             {say(first)}: all {review.open}
           </Button>
         )}
+        <span className="ml-auto">{chat.icon}</span>
       </div>
       <div className="overflow-hidden rounded-md border border-line">
         {shown.map((r) =>
@@ -168,6 +178,7 @@ export function ReviewCard({ card, review }: { card: CardView; review: ReviewVie
           <Pages at={at} pages={pages} onPage={setPage} />
         </div>
       )}
+      {chat.box}
       {problem && <p className="text-bad text-sm">{problem}</p>}
     </Card>
   )

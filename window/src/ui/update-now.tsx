@@ -1,4 +1,4 @@
-// Read now and Run now, one part, keeping those words: when it last happened just before the
+// Sync and Run now, one part, keeping those words: when it last happened just before the
 // button ("Updated 12 min ago"), the full date and time on hover, busy while it runs. Times are the
 // person's own day (W7).
 import { RefreshCw } from 'lucide-react'
@@ -26,7 +26,7 @@ export function UpdateNow({
   disabled,
   words = true,
 }: {
-  label: string // Read now, Run now
+  label: string // Sync, Run now
   at: string | null | undefined
   busy: boolean
   onClick: () => void

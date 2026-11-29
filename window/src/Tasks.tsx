@@ -7,6 +7,7 @@ import type { KeptTable, TaskLineView, TaskView } from '@alpha/core/api'
 import { CircleDot } from 'lucide-react'
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api, Problem } from './api.ts'
+import { openLink } from './opened.ts'
 import { Record } from './Record.tsx'
 import { TableView } from './TableView.tsx'
 import { RepeatField, WhenField } from './TaskFields.tsx'
@@ -105,9 +106,8 @@ function TaskLists({ list, setup, version }: { list: List; setup: boolean; versi
               sel: l.value === list,
             }))}
             kept={{
-              open: (id) => {
-                window.location.hash = `#/tasks/${id}`
-              },
+              // a task opens beside the list, by the one opener (L14)
+              open: (id) => openLink(`#/tasks/${id}`),
               onNew: () => setAdding(true),
             }}
           />

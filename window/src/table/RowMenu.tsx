@@ -13,7 +13,7 @@ import {
   History,
   Link,
   PanelRightOpen,
-  Pencil,
+  PencilLine,
 } from 'lucide-react'
 import { DeleteItem, MenuItem, MenuLine } from '../ui/popover.tsx'
 import { canType, show } from './values.ts'
@@ -69,7 +69,7 @@ export function RowMenu({
       {f && (
         <>
           <MenuItem reason={fixed} hint="Enter" onClick={then(onEdit)}>
-            <Pencil className="size-3.5 text-ink-3" />
+            <PencilLine className="size-3.5 text-ink-3" />
             Edit
           </MenuItem>
           <MenuItem

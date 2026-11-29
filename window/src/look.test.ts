@@ -6,6 +6,7 @@ import { join, relative } from 'node:path'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { ACTS } from './acts.tsx'
 import { IconButton } from './ui/button.tsx'
 import { NEVER_SAY } from './vocabulary.ts'
 
@@ -251,6 +252,116 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
 
   it('S8: heights in dvh, never vh', () => {
     expect(lines(/\d+vh\b|(?<![\w-])(?:min-|max-)?h-screen\b/)).toEqual([])
+  })
+
+  it('L43: a press calls the core through useAct, so it shows it is working and goes once', () => {
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const text = readFileSync(file, 'utf8')
+      for (const m of text.matchAll(/onClick=\{/g)) {
+        // the handler, to the brace that closes it
+        let depth = 1
+        let i = (m.index ?? 0) + m[0].length
+        while (depth > 0 && i < text.length) {
+          if (text[i] === '{') depth++
+          else if (text[i] === '}') depth--
+          i++
+        }
+        const body = text.slice(m.index, i)
+        if (/\bapi\.(?:post|get|upload)\(/.test(body) && !/\bact\(/.test(body))
+          found.push(`${relative(SRC, file)}:${text.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    expect(found).toEqual([])
+  })
+
+  it('L14: what opens beside goes by the one opener, never an address set by hand', () => {
+    expect(
+      lines(
+        /location\.(?:hash\s*=|assign\()\s*(?:fileHref\(|`#\/(?:tasks|people|run|card|schedule|rule)\/|`#\/table\/\$\{[^}]+\}(?:\/\$\{target|\?only=))/,
+        (f) => !f.endsWith('opened.ts'),
+      ),
+    ).toEqual([])
+  })
+
+  it('L51: an act wears its one icon beside its word', () => {
+    const icon = new Map(ACTS.map((a) => [a.word, a.icon]))
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const text = readFileSync(file, 'utf8')
+      for (const m of text.matchAll(
+        /<([A-Z][A-Za-z0-9]+) className="[^"]*"\s*\/>\s*([A-Z][A-Za-z ]+?)\s*<\//g,
+      )) {
+        const want = icon.get(m[2] ?? '')
+        if (want !== undefined && want !== m[1])
+          found.push(
+            `${relative(SRC, file)}:${text.slice(0, m.index).split('\n').length}: ${m[2]} wears ${m[1]}, not ${want}`,
+          )
+      }
+    }
+    expect(found).toEqual([])
+  })
+
+  it('L51: an act that leaves the firm or can’t be undone shows its word, never an icon alone', () => {
+    const worded = ACTS.filter((a) => a.worded).map((a) => a.word)
+    const alone = new RegExp(`(?:aria-label|\\blabel)="(?:${worded.join('|')})"`)
+    // the composer's Send keeps a message in Alpha: it leaves nothing
+    expect(lines(alone, (f) => !/(?:Composer|Home)\.tsx$/.test(f))).toEqual([])
+  })
+
+  it('L15: an icon leads its words; only ▾, ›, ✓ and ↗ trail them', () => {
+    const trail = /^(?:Chevron(?:Down|Right|Up|Left|sUpDown)|Check|ArrowUpRight|ExternalLink)$/
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const text = readFileSync(file, 'utf8')
+      for (const m of text.matchAll(
+        />\s*([A-Za-z][A-Za-z’'.,: ]{0,59}|\{[^{}=()]{1,60}\})\s*<([A-Z][A-Za-z0-9]+) className="[^"]*\bsize-[^"]*"\s*\/>\s*<\//g,
+      ))
+        if (!trail.test(m[2] ?? ''))
+          found.push(`${relative(SRC, file)}:${text.slice(0, m.index).split('\n').length}`)
+    }
+    expect(found).toEqual([])
+  })
+
+  it('L20: a card talks it over with the chat icon, never a worded Change something', () => {
+    expect(lines(/^\s*Change something\s*$|>Change something</)).toEqual([])
+  })
+
+  it('S9: a status mark is the shared one, its words in its tip; none drawn by hand', () => {
+    expect(
+      lines(
+        /rounded-full[^'"`]*\bbg-(?:good|warn|bad)(?![\w-])|\bbg-(?:good|warn|bad)(?![\w-])[^'"`]*rounded-full/,
+        (f) => !relative(SRC, f).startsWith('ui/'),
+      ),
+    ).toEqual([])
+  })
+
+  it('R10: a screen explains itself in its ⓘ; a sentence on it is a step to take now', () => {
+    // chat, cards, Set up Alpha's steps and the shared parts say things in sentences by design
+    const allowed =
+      /^(?:Conversation|Composer|CardBox|CardPage|\w*Card|NeedsYou|TaskThread|Assistant|Parts|SignIn|Join)\.tsx$|^story\/|^ui\//
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const at = relative(SRC, file)
+      if (allowed.test(at)) continue
+      const text = readFileSync(file, 'utf8')
+      for (const m of text.matchAll(/<p\b([^>]*)>((?:[^<{]|\{[^{}]*\})*?)<\/p>/g)) {
+        if (/\bdata-step\b/.test(m[1] ?? '')) continue
+        const words = (m[2] ?? '').replace(/\{[^{}]*\}/g, ' ').match(/[A-Za-z’']+/g) ?? []
+        // eight words or more, the number Kenil set (29 Nov)
+        if (words.length >= 8) found.push(`${at}:${text.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    expect(found).toEqual([])
+  })
+
+  it('S4: a name renames from its right-click menu, never a double-click', () => {
+    const names = ['Shell.tsx', 'RailEntries.tsx', 'Workspace.tsx', 'TableTab.tsx']
+    expect(
+      [...names, 'table/ViewTabs.tsx', 'ModuleMenu.tsx'].filter((f) =>
+        read(f).includes('onDoubleClick'),
+      ),
+    ).toEqual([])
   })
 
   it('H3: no Find box in the header; ⌘K still finds', () => {

@@ -1,7 +1,7 @@
-// Read now on a table a connection fills: in its ⋮ menu, one press reads every connection that
+// Sync on a table a connection fills: in its ⋮ menu, one press reads every connection that
 // fills it and can be read now (Mail: Gmail and Outlook); one waiting on a sign-in or the customer
 // stays greyed with its reason (W3). Under the table, a line says what reads into it and when it
-// last did. Each connection's own Read now stays in Settings › Connections.
+// last did. Each connection's own Sync stays in Settings › Connections.
 import type { ReadByView } from '@alpha/core/api'
 import { RefreshCw } from 'lucide-react'
 import { api } from '../api.ts'
@@ -17,7 +17,7 @@ export function titles(by: ReadByView[]): string {
     : (names[0] ?? '')
 }
 
-// When it was last read, in the words every Read now and Run now uses: "12 min ago", the time
+// When it was last read, in the words every Sync and Run now uses: "12 min ago", the time
 // today, else the day and time, in the person's own day (W7).
 export function lastRead(by: ReadByView[], now: Date = new Date()): string | null {
   const at = by
@@ -59,13 +59,13 @@ export function ReadNowItems({
         }
       >
         <RefreshCw className="size-3.5 text-ink-3" />
-        Read now
+        Sync
       </MenuItem>
       {can.length > 0 &&
         waiting.map((r) => (
           <MenuItem key={r.connection} reason={r.reason ?? undefined} onClick={() => undefined}>
             <span className="w-3.5 shrink-0" />
-            Read now from {r.title}
+            Sync from {r.title}
           </MenuItem>
         ))}
       {problem && <p className="max-w-64 px-2.5 py-1.5 text-sm text-warn">{problem}</p>}

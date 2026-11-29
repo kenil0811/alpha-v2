@@ -59,7 +59,7 @@ export function fromWhom(cards: CardView[], signIns: SignIn[], agents: AgentView
 
 const many = (f: From) => f.cards.length + f.signIns.length
 
-export function NeedsYou({ from, onChange }: { from: From[]; onChange: (c: CardView) => void }) {
+export function NeedsYou({ from }: { from: From[] }) {
   const [chosen, setChosen] = useState<string | null>(null)
   const [at, setAt] = useState(0)
   const pick = from.find((f) => f.key === chosen) ?? from[0]
@@ -110,7 +110,7 @@ export function NeedsYou({ from, onChange }: { from: From[]; onChange: (c: CardV
       }
     >
       {card ? (
-        <CardBox key={card.id} id={card.id} card={card} onChange={onChange} bare pager={pager} />
+        <CardBox key={card.id} id={card.id} card={card} bare pager={pager} />
       ) : (
         signIn && (
           <>

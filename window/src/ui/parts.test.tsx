@@ -1,6 +1,8 @@
+import * as lucide from 'lucide-react'
 import type { ReactElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { ACTS, ActList } from '../acts.tsx'
 import { Avatar } from './avatar.tsx'
 import { CodeLine } from './code-line.tsx'
 import { Confirm } from './dialog.tsx'
@@ -8,6 +10,14 @@ import { Section } from './section.tsx'
 import { isYesNo, YesNo } from './yes-no.tsx'
 
 describe('the shared parts', () => {
+  it('shows every act with its word on the parts page', () => {
+    const html = renderToString(<ActList />)
+    for (const a of ACTS) expect(html).toContain(`>${a.word}<`)
+    // each act's icon is the lucide icon it names
+    for (const a of ACTS)
+      if (a.icon) expect(a.Icon).toBe((lucide as unknown as Record<string, unknown>)[a.icon])
+  })
+
   it('puts a section’s explanation behind an ⓘ, never as a line under its title', () => {
     const html = renderToString(
       <Section title="Connections" about="Your accounts, read by Alpha.">

@@ -2,7 +2,7 @@
 // pointer and names itself in the window's tooltip, just under the icon (Approve, Decline, or the
 // screen's own words); the one picked fills in green or red. Every place a person says yes or no
 // to one thing (a line Alpha learned, a guess, a proposal) uses this, never two worded buttons.
-import { Check, Loader2, X } from 'lucide-react'
+import { Check, Loader2, MessageSquare, X } from 'lucide-react'
 import { cn } from './cn.ts'
 
 export type Answer = 'yes' | 'no' | null
@@ -140,6 +140,34 @@ export function Cross({
       className="press swell grid size-7 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-3 hover:border-bad hover:bg-bad-soft hover:text-bad disabled:pointer-events-none disabled:opacity-50"
     >
       <X className="size-3.5" />
+    </button>
+  )
+}
+
+// The third answer to a card, beside the tick and the cross: the person's own words, in a box that
+// opens in the card itself (CardChat.tsx). It replaces a worded Change something (ui-rules L20).
+export function Chat({
+  label = 'In your own words',
+  open,
+  onClick,
+  disabled,
+}: {
+  label?: string
+  open?: boolean
+  onClick: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={open}
+      data-tip={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="press swell grid size-7 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-3 hover:border-accent-line hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-50"
+    >
+      <MessageSquare className="size-3.5" />
     </button>
   )
 }

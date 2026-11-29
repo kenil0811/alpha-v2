@@ -2,13 +2,14 @@
 // its name. It opens a menu: Rename and Change picture, the owner's (one name and picture for the
 // whole Alpha), and Sign out where people sign in. Set up Alpha is a card on Home. Out of Shell.tsx, which holds the rail itself.
 import type { Me, Workspace as WorkspaceData } from '@alpha/core/api'
-import { Image, LogOut, Pencil } from 'lucide-react'
+import { Image, LogOut, PencilLine } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api.ts'
+import { useAct } from './ui/act.tsx'
 import { CoreImage } from './ui/core-file.tsx'
 import { Field } from './ui/field.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
-import { RENAME_TIP, Renamable } from './ui/rename.tsx'
+import { Renamable } from './ui/rename.tsx'
 
 export interface WorkspaceHere {
   workspace: WorkspaceData
@@ -86,6 +87,7 @@ export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean
   const file = useRef<HTMLInputElement>(null)
   const [showing, setShowing] = useState(false)
   const [open, setOpen] = useState(false)
+  const leaving = useAct()
   const [renaming, setRenaming] = useState<string | null>(null)
   const close = () => {
     setOpen(false)
@@ -98,7 +100,8 @@ export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean
         () => undefined,
       )
   }
-  const logOut = () => void api.post('/api/session/out').finally(() => window.location.replace('/'))
+  const logOut = () =>
+    void leaving.act(() => api.post('/api/session/out')).then(() => window.location.replace('/'))
   const initial = (name.trim()[0] ?? 'A').toUpperCase()
   const toMenu = () => setOpen((o) => !o)
   return (
@@ -110,14 +113,7 @@ export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean
         ref={pic}
         type="button"
         aria-label="Workspace picture"
-        data-tip={owner ? 'Click to see it, double-click to change it' : undefined}
         onClick={() => (workspace.picture && !tileOnly ? setShowing(true) : toMenu())}
-        onDoubleClick={() => {
-          if (!owner) return
-          setShowing(false)
-          setOpen(false)
-          file.current?.click()
-        }}
         className="relative grid size-6.5 shrink-0 place-items-center overflow-hidden rounded-md bg-accent font-semibold text-accent-ink text-md leading-none"
       >
         {workspace.picture ? (
@@ -136,12 +132,7 @@ export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean
             aria-label={label}
             aria-haspopup="menu"
             aria-expanded={open}
-            data-tip={start ? RENAME_TIP : undefined}
             onClick={toMenu}
-            onDoubleClick={() => {
-              setOpen(false)
-              start?.()
-            }}
             className="min-w-0 flex-1 text-left"
           >
             <span className={tileOnly ? 'sr-only' : 'block truncate font-semibold text-md'}>
@@ -173,7 +164,7 @@ export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean
         {renaming === null ? (
           <>
             <MenuItem reason={owner ? undefined : OWNERS} onClick={() => setRenaming(label)}>
-              <Pencil className="size-3.5 text-ink-3" />
+              <PencilLine className="size-3.5 text-ink-3" />
               Rename
             </MenuItem>
             <MenuItem
