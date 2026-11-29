@@ -10,8 +10,8 @@ import {
   Button,
   type ChapterProps,
   Check,
-  ChevronRight,
   Field,
+  FoldMark,
   go,
   IconButton,
   Info,
@@ -357,9 +357,7 @@ function FlowRow({
         onClick={() => setOpen((o) => !o)}
         className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-3 text-left hover:bg-hover"
       >
-        <ChevronRight
-          className={`size-3.5 shrink-0 text-ink-3 transition-transform ${open ? 'rotate-90' : ''}`}
-        />
+        <FoldMark open={open} className="text-ink-3" />
         <span className="min-w-0 flex-1 truncate font-medium text-ink text-md">{w.name}</span>
         {/* on a phone its hours and state go under its name, so the name is never cut */}
         <span className="flex w-full items-center gap-3 pl-6.5 sm:w-auto sm:pl-0">

@@ -141,16 +141,18 @@ export function Parts() {
             </List>
           </Section>
           <Section title="A card">
-            <Card label="Goes outside Alpha" waits="Needs you">
-              <div className="font-medium text-ink text-lg">Send the reply to the broker?</div>
+            <Card
+              label="Goes outside Alpha"
+              waits="Needs you"
+              title="Send the reply to the broker?"
+              restsOn={['your message: “ask the broker for the CIM”']}
+              cannotUndo="An email can’t be taken back once it goes."
+            >
               <Preview
                 detail={
                   'To: broker@example.com\nSubject: The CIM\n\nThanks, please send the CIM once the NDA is signed.'
                 }
               />
-              <div className="text-ink-3 text-sm">
-                Based on your message: “ask the broker for the CIM”
-              </div>
               <Actions>
                 <Button variant="primary">Send</Button>
                 <Button>Decline</Button>

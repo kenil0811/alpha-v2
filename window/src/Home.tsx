@@ -18,7 +18,11 @@ import { Busy } from './ui/busy.tsx'
 import { cn } from './ui/cn.ts'
 import { Failed } from './ui/failed.tsx'
 import { FOCUS_WITHIN } from './ui/field.tsx'
+import { Fold } from './ui/fold.tsx'
 import { Group } from './ui/groups.tsx'
+
+// what a card on Home shows before the rest folds inside it
+const FIRST = 5
 
 // The date, at the left of Home's bar: no greeting.
 export function HomeHead() {
@@ -84,6 +88,7 @@ export function Home({
       width: '1/4',
       node: (
         <Group
+          flush
           title="Today’s tasks"
           action={
             <a
@@ -94,8 +99,23 @@ export function Home({
             </a>
           }
         >
-          {failed && <Failed onRetry={load} />}
-          {tasks && tasks.lines.length > 0 && <TaskList lines={tasks.lines} onChange={load} />}
+          {failed && (
+            <div className="p-4">
+              <Failed onRetry={load} />
+            </div>
+          )}
+          {/* a card informs: its first five, the rest opening inside it (G1) */}
+          {tasks && tasks.lines.length > 0 && (
+            <TaskList bare lines={tasks.lines.slice(0, FIRST)} onChange={load} />
+          )}
+          {tasks && tasks.lines.length > FIRST && (
+            <Fold
+              className="border-hair border-t px-4 py-2 text-sm"
+              summary={`${tasks.lines.length - FIRST} more`}
+            >
+              <TaskList bare lines={tasks.lines.slice(FIRST)} onChange={load} />
+            </Fold>
+          )}
         </Group>
       ),
     })
@@ -105,6 +125,7 @@ export function Home({
       width: '1/4',
       node: (
         <Group
+          flush
           title="Recently completed tasks"
           action={
             <button
@@ -117,7 +138,7 @@ export function Home({
             </button>
           }
         >
-          <TaskList lines={finished.lines} onChange={load} />
+          <TaskList bare lines={finished.lines} onChange={load} />
         </Group>
       ),
     })

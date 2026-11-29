@@ -9,10 +9,10 @@ import { MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
 import { api, Problem } from './api.ts'
 import type { CardChat } from './CardChat.tsx'
-import { Pages } from './table/FootBar.tsx'
 import { Button } from './ui/button.tsx'
 import { Card } from './ui/card.tsx'
 import { Field } from './ui/field.tsx'
+import { Pages } from './ui/pages.tsx'
 import { Cross, YesNo } from './ui/yes-no.tsx'
 
 export function ReviewCard({
@@ -72,8 +72,16 @@ export function ReviewCard({
       setEditing(null)
     })
   return (
-    <Card label="For you to decide" waits="Needs you">
-      <div className="font-medium text-ink text-lg">{card.words}</div>
+    <Card
+      label="For you to decide"
+      waits="Needs you"
+      title={card.words}
+      help={card.help}
+      restsOn={card.restsOn}
+      cannotUndo={card.cannotUndo}
+      chat={chat.box}
+      problem={problem}
+    >
       <div className="flex flex-wrap items-center gap-2 text-ink-3 text-sm">
         <span>
           {review.open} of {review.rows.length} to decide
@@ -178,8 +186,6 @@ export function ReviewCard({
           <Pages at={at} pages={pages} onPage={setPage} />
         </div>
       )}
-      {chat.box}
-      {problem && <p className="text-bad text-sm">{problem}</p>}
     </Card>
   )
 }

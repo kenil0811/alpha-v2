@@ -2,13 +2,14 @@
 // PDF's page with that piece's box marked, or a text with that line marked. The file itself is a
 // download away.
 import type { FileView as FileData } from '@alpha/core/api'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
-import { Button, IconButton } from './ui/button.tsx'
+import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { CoreImage, saveCoreFile } from './ui/core-file.tsx'
 import { cutTip } from './ui/cut-tip.ts'
+import { Pages } from './ui/pages.tsx'
 
 export interface FilePlace {
   hash: string
@@ -75,7 +76,7 @@ export function FileView({ place, onName }: { place: FilePlace; onName: (n: stri
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {data.kind === 'sheet' && <Sheet data={data} place={place} />}
-        {data.kind === 'pdf' && <Pages data={data} place={place} />}
+        {data.kind === 'pdf' && <PdfPages data={data} place={place} />}
         {data.kind === 'text' && <Lines data={data} line={place.line} />}
         {data.kind === 'reading' && <p className="p-6 text-ink-3">Reading this file…</p>}
         {data.kind === 'kept' && (
@@ -166,7 +167,7 @@ function Sheet({ data, place }: { data: FileData; place: FilePlace }) {
   )
 }
 
-function Pages({ data, place }: { data: FileData; place: FilePlace }) {
+function PdfPages({ data, place }: { data: FileData; place: FilePlace }) {
   const pages = data.pages ?? 1
   const [page, setPage] = useState(place.page ?? 1)
   useEffect(() => setPage(place.page ?? 1), [place.page])
@@ -192,18 +193,8 @@ function Pages({ data, place }: { data: FileData; place: FilePlace }) {
       : null
   return (
     <div className="mx-auto flex max-w-page flex-col items-center gap-3 px-6 py-4">
-      <div className="flex items-center gap-2 text-ink-3 text-sm">
-        <IconButton label="The page before" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          <ChevronLeft className="size-3.5" />
-        </IconButton>
-        Page {page} of {pages}
-        <IconButton
-          label="The next page"
-          disabled={page >= pages}
-          onClick={() => setPage(page + 1)}
-        >
-          <ChevronRight className="size-3.5" />
-        </IconButton>
+      <div className="text-ink-3 text-sm">
+        <Pages at={page - 1} pages={pages} onPage={(n) => setPage(n + 1)} />
       </div>
       <div className="relative w-full border border-line bg-surface shadow-sm">
         <CoreImage

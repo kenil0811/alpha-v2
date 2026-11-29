@@ -1,5 +1,7 @@
-// A titled group on Home and beside the conversation, its lines, and what it says when empty.
+// A card on Home: the one card's head (its name, a line under it, its count and its act) over its
+// lines (L31), and what it says when empty. Home's grid gives it the frame.
 import type { ReactNode } from 'react'
+import { CardHead } from './card.tsx'
 import { cn } from './cn.ts'
 
 export function Group({
@@ -7,8 +9,10 @@ export function Group({
   sub,
   count,
   action,
+  flush = false,
   children,
 }: {
+  flush?: boolean // its lines edge to edge under the head, as a list in a card is (L31)
   title: string
   sub?: string | undefined
   count?: number | undefined
@@ -16,22 +20,24 @@ export function Group({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-0.5">
-        <div className="flex items-center gap-2">
-          {/* sentence case at 12px, as every small label */}
-          <h2 className="font-semibold text-ink-2 text-sm">{title}</h2>
-          {!!count && (
-            <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-warn-soft px-1.5 font-semibold text-warn text-xs">
-              {count}
-            </span>
-          )}
-          <span className="flex-1" />
-          {action}
-        </div>
-        {sub && <span className="text-ink-3 text-xs">{sub}</span>}
-      </div>
-      {children}
+    <section aria-label={title} className="flex flex-col">
+      <CardHead
+        label={title}
+        sub={sub}
+        marks={
+          (!!count || action) && (
+            <>
+              {!!count && (
+                <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-warn-soft px-1.5 font-semibold text-warn text-xs">
+                  {count}
+                </span>
+              )}
+              {action}
+            </>
+          )
+        }
+      />
+      <div className={flush ? 'flex flex-col' : 'flex flex-col gap-2.5 p-4'}>{children}</div>
     </section>
   )
 }

@@ -2,7 +2,6 @@
 // before Send it; Not now asks why, from a few reasons the automation sees on its next run. After three
 // unchanged sends of its kind the card offers Always, confirmed in a second step here.
 import type { CardView, DraftView } from '@alpha/core/api'
-import { TriangleAlert } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { api, Problem } from './api.ts'
 import type { CardChat } from './CardChat.tsx'
@@ -52,23 +51,33 @@ export function DraftCard({
 
   return (
     <Decided box={box} shown={shown}>
-      <Card label="Goes outside Alpha" waits="Needs you">
-        <div className="font-medium text-ink text-lg">{card.words}</div>
-        <div className="text-ink-3 text-sm">
-          {draft.automation}’s {draft.kind}
-          {draft.about && (
-            <>
-              {' for '}
-              <a
-                className="text-ink-2 hover:underline"
-                href={`#/table/${draft.about.table}?only=${draft.about.row}`}
-              >
-                {draft.about.name}
-              </a>
-            </>
-          )}
-          {draft.note ? ` · ${draft.note}` : ''}
-        </div>
+      <Card
+        label="Goes outside Alpha"
+        waits="Needs you"
+        title={card.words}
+        help={card.help}
+        sub={
+          <>
+            {draft.automation}’s {draft.kind}
+            {draft.about && (
+              <>
+                {' for '}
+                <a
+                  className="text-ink-2 hover:underline"
+                  href={`#/table/${draft.about.table}?only=${draft.about.row}`}
+                >
+                  {draft.about.name}
+                </a>
+              </>
+            )}
+            {draft.note ? ` · ${draft.note}` : ''}
+          </>
+        }
+        restsOn={card.restsOn}
+        cannotUndo={card.cannotUndo}
+        chat={chat.box}
+        problem={problem}
+      >
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-ink-3 text-sm">
             <span className="w-14 shrink-0">To</span>
@@ -106,12 +115,6 @@ export function DraftCard({
             onChange={(e) => setBody(e.target.value)}
           />
         </div>
-        {card.cannotUndo && (
-          <div className="flex items-center gap-1.5 text-sm text-warn">
-            <TriangleAlert className="size-3.5 shrink-0" />
-            {card.cannotUndo}
-          </div>
-        )}
         {always && draft.always ? (
           <div className="flex flex-col gap-2 rounded-md border border-accent-line bg-accent-soft/40 p-3">
             <div className="text-ink text-md">{draft.always}?</div>
@@ -183,8 +186,6 @@ export function DraftCard({
             {chat.icon}
           </Actions>
         )}
-        {chat.box}
-        {problem && <div className="text-bad text-sm">{problem}</div>}
       </Card>
     </Decided>
   )

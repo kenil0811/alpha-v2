@@ -202,10 +202,19 @@ export function TaskLine({
   )
 }
 
-export function TaskList({ lines, onChange }: { lines: TaskLineView[]; onChange: () => void }) {
+// The lines in their frame, or bare inside a card, edge to edge under its head (L31).
+export function TaskList({
+  lines,
+  onChange,
+  bare = false,
+}: {
+  lines: TaskLineView[]
+  onChange: () => void
+  bare?: boolean
+}) {
   const shown = useLeaving(lines, (t) => t.id)
   return (
-    <div className={`${FRAME} overflow-hidden`}>
+    <div className={bare ? 'overflow-hidden' : `${FRAME} overflow-hidden`}>
       <Arrivals>
         {shown.map((t) => (
           <TaskLine key={t.id} t={t} onChange={onChange} />

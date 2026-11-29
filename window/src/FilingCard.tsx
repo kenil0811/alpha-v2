@@ -73,12 +73,17 @@ export function FilingCard({
 
   return (
     <Decided box={box} shown={shown}>
-      <Card label="A file from your mail" waits="Needs you">
-        <div className="font-medium text-ink text-lg">{card.words}</div>
-        <div className="text-ink-3 text-sm">
-          From {filing.from}: “{filing.subject}”
-          {filing.date ? `, ${dateWords(filing.date, 'day')}` : ''}
-        </div>
+      <Card
+        label="A file from your mail"
+        waits="Needs you"
+        title={card.words}
+        help={card.help}
+        sub={`From ${filing.from}: “${filing.subject}”${filing.date ? `, ${dateWords(filing.date, 'day')}` : ''}`}
+        restsOn={card.restsOn}
+        cannotUndo={card.cannotUndo}
+        chat={chat.box}
+        problem={problem}
+      >
         <div className="flex gap-3">
           {pdf && (
             <button
@@ -272,8 +277,6 @@ export function FilingCard({
             {chat.icon}
           </Actions>
         )}
-        {chat.box}
-        {problem && <div className="text-bad text-sm">{problem}</div>}
       </Card>
     </Decided>
   )

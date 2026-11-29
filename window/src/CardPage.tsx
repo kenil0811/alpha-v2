@@ -4,7 +4,8 @@
 import type { CardView } from '@alpha/core/api'
 import { useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
-import { CardBox } from './CardBox.tsx'
+import { CardBox, GATE } from './CardBox.tsx'
+import { Card } from './ui/card.tsx'
 import { answerWords } from './vocabulary.ts'
 
 export function CardPage({ id, version }: { id: string; version: number }) {
@@ -32,12 +33,16 @@ export function CardPage({ id, version }: { id: string; version: number }) {
         ) : card.state === 'waiting' ? (
           <CardBox id={id} card={card} whole />
         ) : (
-          <div className="flex flex-col gap-1.5">
-            <div className="font-medium text-ink text-lg">{card.words}</div>
+          // answered, it is the same card, saying with what (R9)
+          <Card
+            label={card.gate ? (GATE[card.gate] ?? 'Needs you') : 'A question'}
+            title={card.words}
+            restsOn={card.restsOn}
+          >
             <p className="text-ink-3">
               {card.answer ? `Answered: ${answerWords(card.answer)}.` : 'No longer waits for you.'}
             </p>
-          </div>
+          </Card>
         )}
       </div>
     </div>

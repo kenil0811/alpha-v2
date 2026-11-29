@@ -71,12 +71,22 @@ export function MatchCard({
   const open = match.pairs.filter((p) => p.state === 'proposed')
   const done = match.pairs.filter((p) => p.state !== 'proposed')
   return (
-    <Card label="Maybe the same" waits="Needs you">
-      <div className="font-medium text-ink text-lg">{card.words}</div>
-      <div className="flex items-center gap-1.5 text-ink-3 text-sm">
-        {open.length} {open.length === 1 ? 'pair' : 'pairs'} to decide
-        <Info help="Alpha never merges on a guess; a merge can be undone on the person’s page." />
-      </div>
+    <Card
+      label="Maybe the same"
+      waits="Needs you"
+      title={card.words}
+      help={card.help}
+      sub={
+        <span className="flex items-center gap-1.5">
+          {open.length} {open.length === 1 ? 'pair' : 'pairs'} to decide
+          <Info help="Alpha never merges on a guess; a merge can be undone on the person’s page." />
+        </span>
+      }
+      restsOn={card.restsOn}
+      cannotUndo={card.cannotUndo}
+      chat={chat.box}
+      problem={problem}
+    >
       {match.samePlace > 1 && (
         <div>
           <Button size="sm" disabled={busy} onClick={() => act(`/api/cards/${card.id}/merge-same`)}>
@@ -117,8 +127,6 @@ export function MatchCard({
           ))}
         </div>
       )}
-      {chat.box}
-      {problem && <p className="text-bad text-sm">{problem}</p>}
     </Card>
   )
 }

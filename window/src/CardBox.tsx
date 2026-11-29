@@ -3,7 +3,6 @@
 // shows: the stream, Home, and its own page (#/card/<id>), where a long
 // letter shows whole. Out of Conversation.tsx so that screen only shrinks (the window file wall).
 import type { CardView } from '@alpha/core/api'
-import { TriangleAlert } from 'lucide-react'
 import { type ReactNode, useContext, useState } from 'react'
 import { api, Problem } from './api.ts'
 import { useCardChat } from './CardChat.tsx'
@@ -161,15 +160,6 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
   if (card.draft) return <DraftCard card={card} draft={card.draft} chat={chat} />
   if (card.match) return <MatchCard card={card} match={card.match} chat={chat} />
   if (card.review) return <ReviewCard card={card} review={card.review} chat={chat} />
-  const restsOn = card.restsOn.length > 0 && (
-    <div className="text-ink-3 text-sm">Based on {card.restsOn.join(' and ')}</div>
-  )
-  const cannotUndo = card.cannotUndo && (
-    <div className="flex items-center gap-1.5 text-sm text-warn">
-      <TriangleAlert className="size-3.5 shrink-0" />
-      {card.cannotUndo}
-    </div>
-  )
   // a question is the one shared piece (its detail is words, in Markdown)
   if (question)
     return (
@@ -183,16 +173,23 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
           problem={problem}
           onAnswer={(a) => void answer(a)}
           chat={chat}
-        >
-          {restsOn}
-          {cannotUndo}
-        </Question>
+          restsOn={card.restsOn}
+          cannotUndo={card.cannotUndo}
+        />
       </Decided>
     )
   return (
     <Decided box={box} shown={shown}>
-      <Card label={card.gate ? (GATE[card.gate] ?? 'Needs you') : 'A question'} waits="Needs you">
-        <div className="font-medium text-ink text-lg">{card.words}</div>
+      <Card
+        label={card.gate ? (GATE[card.gate] ?? 'Needs you') : 'A question'}
+        waits="Needs you"
+        title={card.words}
+        help={card.help}
+        restsOn={card.restsOn}
+        cannotUndo={card.cannotUndo}
+        chat={chat.box}
+        problem={problem}
+      >
         {/* a step in the browser: the page as it is, the element it is about outlined */}
         {card.acting?.picture && (
           <CorePicture
@@ -204,8 +201,6 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
         )}
         {/* a gate's detail is what would go, as it would go */}
         {card.detail && <Preview detail={card.detail} />}
-        {restsOn}
-        {cannotUndo}
         {always && card.acting?.always && (
           <div className="flex flex-col gap-2 rounded-md border border-accent-line bg-accent-soft/40 p-3">
             <div className="text-ink text-md">{card.acting.always}?</div>
@@ -255,7 +250,6 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
           )}
           {card.options.length === 0 && <Answer busy={busy} onAnswer={(a) => void answer(a)} />}
         </Actions>
-        {chat.box}
         {watching && card.acting?.watch && (
           <WatchPage
             tab={card.acting.watch}
@@ -275,7 +269,6 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
               : `${card.site} is open in Google Chrome on this computer. Sign in there, then quit that Chrome with ⌘Q; Alpha then reads it again.`}
           </div>
         )}
-        {problem && <div className="text-bad text-sm">{problem}</div>}
       </Card>
     </Decided>
   )

@@ -25,7 +25,9 @@
 //
 // <meta name="alpha-look" content="document"> draws the page as a document, in the window's width
 // and theme: small section labels, soft tiles and bare tables; printed on white.
-//   a chart series may be {kind: 'bar'|'line', axis: 'right'} to mix bars and a line on two axes
+//   a chart series may be {kind: 'bar'|'line', axis: 'right'} to mix bars and a line on two axes;
+//   a chart's stacked: true stacks its bars; its from and how (a series may have its own how) say
+//   where its values come from and how they were worked out, in every value's tip with its date
 //
 // A value is a number, words, a date ('2026-10-20') or money ({amount, currency}); `tone` is
 // good, warn or bad; `open` is what the window opens on a click: {table, rows: [ids]} or
@@ -48,7 +50,17 @@
     'Nov',
     'Dec',
   ]
-  const SERIES = ['--accent', '--ink-3', '--warn', '--good', '--bad']
+  // the window's series (ui/chart.tsx): never a status's colour (G3)
+  const SERIES = [
+    '--opt-1',
+    '--opt-2',
+    '--opt-3',
+    '--opt-4',
+    '--opt-5',
+    '--opt-6',
+    '--opt-7',
+    '--opt-8',
+  ]
   const TONES = new Set(['good', 'warn', 'bad'])
 
   function el(tag, attrs = {}, children = []) {
@@ -303,6 +315,24 @@
     }))
     if (!rows.length || !series.length)
       return titled(c.title, c.note, el('p', { class: 'ak-empty', text: 'Nothing to draw yet.' }))
+    // bars stacked into one column a row, when the chart says so (G7)
+    const stacked = !!c.stacked && series.filter((s) => s.kind === 'bar').length > 1
+    // a value's one tip (G6): the value, its series, where it comes from, how, and as of when
+    const asOf = new Date().toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+    const tipOf = (r, s, v, ax) =>
+      [
+        `${isDate(r[c.x]) ? day(r[c.x]) : r[c.x]}: ${ax.label(v)}`,
+        series.length > 1 ? String(s.label ?? s.field) : null,
+        c.from ? `From ${c.from}` : null,
+        s.how ?? c.how ?? null,
+        `As of ${asOf}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
     const legend =
       series.length > 1
         ? el(
@@ -328,6 +358,14 @@
             max = Math.max(max, v)
             min = Math.min(min, v)
           }
+        }
+      // stacked bars reach as high as their sum
+      if (stacked)
+        for (const r of rows) {
+          const sum = list
+            .filter((s) => s.kind === 'bar')
+            .reduce((a, s) => a + Math.max(0, num(r[s.field]) || 0), 0)
+          max = Math.max(max, sum)
         }
       if (withTarget && c.target?.value != null) max = Math.max(max, Number(c.target.value))
       const scale = nice(Math.max(max, -min, 0))
@@ -414,15 +452,18 @@
         }),
       )
     }
-    const bw = anyBar ? Math.max(2, ((iw / n) * 0.62) / bars.length) : 0
+    const bw = anyBar ? Math.max(2, ((iw / n) * 0.62) / (stacked ? 1 : bars.length)) : 0
+    const under = rows.map(() => 0) // stacked: how high a row's column already reaches
     bars.forEach((s, bi) => {
       const ax = s.right && R ? R : L
       rows.forEach((r, i) => {
         const v = num(r[s.field])
         if (Number.isNaN(v)) return
-        const x = px(i) - (bw * bars.length) / 2 + bi * bw
-        const y0 = py(0, ax)
-        const y = py(v, ax)
+        const x = stacked ? px(i) - bw / 2 : px(i) - (bw * bars.length) / 2 + bi * bw
+        const base = stacked ? under[i] : 0
+        if (stacked) under[i] += Math.max(0, v)
+        const y0 = py(base, ax)
+        const y = py(base + v, ax)
         const past = c.current != null && String(r[c.x]) !== String(c.current)
         g.append(
           svg(
@@ -435,7 +476,7 @@
               rx: 1.5,
               style: `fill: ${s.colour}${past ? '; fill-opacity: 0.32' : ''}`,
             },
-            [svg('title', { text: `${r[c.x]}: ${ax.label(v)}` })],
+            [svg('title', { text: tipOf(r, s, v, ax) })],
           ),
         )
       })
@@ -466,7 +507,7 @@
           if (Number.isNaN(v)) return
           g.append(
             svg('circle', { cx: px(i), cy: py(v, ax), r: 2, style: `fill: ${s.colour}` }, [
-              svg('title', { text: `${r[c.x]}: ${ax.label(v)}` }),
+              svg('title', { text: tipOf(r, s, v, ax) }),
             ]),
           )
         })

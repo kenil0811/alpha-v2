@@ -7,10 +7,10 @@ import { type ReactNode, useState } from 'react'
 import { api } from './api.ts'
 import { CardBox } from './CardBox.tsx'
 import { signInWith } from './SignInApps.tsx'
-import { Pages } from './table/FootBar.tsx'
 import { Avatar } from './ui/avatar.tsx'
 import { cn } from './ui/cn.ts'
 import { Group, Line } from './ui/groups.tsx'
+import { Pages } from './ui/pages.tsx'
 
 type SignIn = Stream['attention'][number]
 

@@ -5,7 +5,7 @@
 // status lines. Its rows are in RailEntries.tsx. It folds to a strip of icons. In Alpha's own Mac
 // window its top row leaves room for the window buttons.
 import type { Layout, ModuleSummary } from '@alpha/core/api'
-import { ChevronDown, ChevronRight, PanelLeft, Plus, SlidersHorizontal } from 'lucide-react'
+import { PanelLeft, Plus, SlidersHorizontal } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { api } from './api.ts'
 import { HiddenMenu, type Hiding, ModuleMenu } from './ModuleMenu.tsx'
@@ -20,6 +20,7 @@ import { BarMiddle, InBar } from './ui/bar-slot.tsx'
 import { cn } from './ui/cn.ts'
 import { Dot, type Signal, strongest } from './ui/dot.tsx'
 import { Edge, Opening, SIDE_MIN, STRIP, stripItem } from './ui/edge.tsx'
+import { FoldMark } from './ui/fold.tsx'
 import { Popover, useContextMenu } from './ui/popover.tsx'
 import { Renamable } from './ui/rename.tsx'
 import { SlideWidth } from './ui/slide.tsx'
@@ -258,11 +259,7 @@ function ModuleItem({
                     onClick={() => onFold(m.id)}
                     className="grid size-6 shrink-0 place-items-center rounded-md text-rail-ink-3 hover:text-rail-ink"
                   >
-                    {open ? (
-                      <ChevronDown className="size-3.25" />
-                    ) : (
-                      <ChevronRight className="size-3.25" />
-                    )}
+                    <FoldMark open={open} className="size-3.25" />
                   </button>
                 ) : null}
               </span>

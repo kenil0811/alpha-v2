@@ -3,7 +3,6 @@
 // whose instructions the firm had changed before, those earlier instructions folded beside the
 // kit's until the person removes them (call 7).
 import type { AgentDetail } from '@alpha/core/api'
-import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { CHIEF } from './Agents.tsx'
 import { api } from './api.ts'
@@ -13,6 +12,7 @@ import { Refusal, useAct } from './ui/act.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
 import { FOCUS } from './ui/field.tsx'
+import { Fold } from './ui/fold.tsx'
 import { Info } from './ui/info.tsx'
 import { More } from './ui/more.tsx'
 import { DeleteItem } from './ui/popover.tsx'
@@ -50,14 +50,17 @@ function Earlier({ a, onChange }: { a: AgentDetail; onChange: () => void }) {
   const [asking, setAsking] = useState(false)
   const { busy, problem, act } = useAct(onChange)
   return (
-    <details className="group/e flex flex-col">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 text-ink-3 text-sm hover:text-ink [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-3.5 transition-transform group-open/e:rotate-90" />
-        Your instructions from before
-        <Info
-          help={`Kept beside ${a.from.name}’s since its update took them back. The Chief of staff is keeping your changes as ${a.name}’s How to work; delete these once you are happy.`}
-        />
-      </summary>
+    <Fold
+      className="py-1 text-sm"
+      summary={
+        <>
+          Your instructions from before
+          <Info
+            help={`Kept beside ${a.from.name}’s since its update took them back. The Chief of staff is keeping your changes as ${a.name}’s How to work; delete these once you are happy.`}
+          />
+        </>
+      }
+    >
       <div className="flex flex-col gap-1.5 pl-5">
         <div className="text-ink-2 text-md">
           <Words text={a.earlier ?? ''} />
@@ -92,7 +95,7 @@ function Earlier({ a, onChange }: { a: AgentDetail; onChange: () => void }) {
       >
         {a.name} keeps {a.from.name}’s instructions and its own How to work; these go.
       </Confirm>
-    </details>
+    </Fold>
   )
 }
 

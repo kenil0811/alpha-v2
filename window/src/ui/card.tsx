@@ -1,10 +1,14 @@
-// The card shell: a sunk head that names what it is (a gate, a question) and what it waits on,
-// then its body. Cards sit in the stream; the shell is the same for every kind. In a list a card
-// has a way to its own page, where it shows whole.
-import { ArrowUpRight } from 'lucide-react'
+// The one card (L31): the frame, a head that names what it is with its marks at the right, then
+// its body in fixed places: what it says (and its ⓘ), where it comes from, what it rests on, what
+// can't be undone, its own parts (the detail, its choices, its answers), the box the chat icon
+// opens, and a refusal. Waiting cards, Home's cards and a module page's cards (kit.css) all wear
+// it; in a list a waiting card has a way to its own page, where it shows whole.
+import { ArrowUpRight, TriangleAlert } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
+import { Refusal } from './act.tsx'
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
+import { Info } from './info.tsx'
 import { Label } from './pill.tsx'
 import { StateDot } from './state-card.tsx'
 
@@ -18,36 +22,97 @@ export const CardPlace = createContext<{
   pager?: ReactNode
 }>({ open: null, whole: false })
 
+// The head every card wears: its name, a line under it when there is one, and its marks at the
+// right (a count, a state, an act, ↗), over a hairline.
+export function CardHead({
+  label,
+  sub,
+  marks,
+}: {
+  label: string
+  sub?: string | undefined
+  marks?: ReactNode
+}) {
+  return (
+    <div className="flex min-h-10 items-center gap-2 border-hair border-b px-4 py-2">
+      <span className="flex min-w-0 flex-col">
+        <Label className="text-ink-2">{label}</Label>
+        {sub && <span className="text-ink-3 text-xs">{sub}</span>}
+      </span>
+      {marks && <span className="ml-auto flex shrink-0 items-center gap-2">{marks}</span>}
+    </div>
+  )
+}
+
 export function Card({
   label,
   waits,
+  title,
+  help,
+  sub,
+  restsOn = [],
+  cannotUndo,
+  chat,
+  problem,
   children,
 }: {
   label: string
   waits?: string
-  children: ReactNode
+  title?: ReactNode // what it says
+  help?: string | null | undefined // its ⓘ beside what it says (R10)
+  sub?: ReactNode // where it comes from, under what it says
+  restsOn?: string[] | undefined // what it rests on, in words
+  cannotUndo?: string | null | undefined
+  chat?: ReactNode // the box the chat icon opens, in the card (L20)
+  problem?: string | null | undefined
+  children?: ReactNode // its own parts: the detail, its choices, its answers
 }) {
   const { open, bare, pager } = useContext(CardPlace)
+  const body = (
+    <>
+      {title && (
+        <div className="flex items-start gap-2 font-medium text-ink text-lg">
+          <span className="min-w-0">{title}</span>
+          {help && <Info help={help} />}
+        </div>
+      )}
+      {sub && <div className="text-ink-3 text-sm">{sub}</div>}
+      {restsOn.length > 0 && (
+        <div className="text-ink-3 text-sm">Based on {restsOn.join(' and ')}</div>
+      )}
+      {cannotUndo && (
+        <div className="flex items-center gap-1.5 text-sm text-warn">
+          <TriangleAlert className="size-3.5 shrink-0" />
+          {cannotUndo}
+        </div>
+      )}
+      {children}
+      {chat}
+      <Refusal words={problem ?? null} />
+    </>
+  )
   if (bare)
     return (
       <div className={cn('relative flex flex-col gap-3', open && 'pr-7')}>
         {open && <OwnPage href={open} className="absolute top-0 right-0" />}
-        {children}
+        {body}
         {pager}
       </div>
     )
   return (
     <div className={`${FRAME} overflow-hidden shadow-pop`}>
-      <div className="flex items-center gap-2 border-line border-b bg-sunk px-3.5 py-2">
-        <Label className="text-ink-2">{label}</Label>
-        {waits && (
-          <span className="ml-auto flex items-center">
-            <StateDot state="warn" says={waits} />
-          </span>
-        )}
-        {open && <OwnPage href={open} className={waits ? '' : 'ml-auto'} />}
-      </div>
-      <div className="flex flex-col gap-3 p-3.5">{children}</div>
+      <CardHead
+        label={label}
+        marks={
+          (waits || open) && (
+            <>
+              {waits && <StateDot state="warn" says={waits} />}
+              {open && <OwnPage href={open} />}
+            </>
+          )
+        }
+      />
+      <div className="flex flex-col gap-3 p-4">{body}</div>
     </div>
   )
 }

@@ -5,7 +5,7 @@
 // that is off or asks something. Apps left out of what Alpha Bridge found wait under Excluded, at
 // the foot, to be brought back.
 import type { AccountLine, AccountsView, ConnectorsView, ConnectorView } from '@alpha/core/api'
-import { Check, ChevronRight, ExternalLink, Plus } from 'lucide-react'
+import { Check, ExternalLink, Plus } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { ConnectForm } from './Connections.tsx'
@@ -15,6 +15,7 @@ import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { CodeLine } from './ui/code-line.tsx'
 import { Confirm } from './ui/dialog.tsx'
+import { Fold } from './ui/fold.tsx'
 import { Info } from './ui/info.tsx'
 import { More } from './ui/more.tsx'
 import { DeleteItem } from './ui/popover.tsx'
@@ -397,11 +398,7 @@ export function Excluded({ apps, onChange }: { apps: string[]; onChange: () => v
   const { busy, problem, act } = useAct(onChange)
   if (!apps.length) return null
   return (
-    <details className="group/x flex flex-col">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 text-ink-3 text-sm hover:text-ink [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-3.5 transition-transform group-open/x:rotate-90" />
-        Excluded · {apps.length}
-      </summary>
+    <Fold className="py-1 text-sm" summary={`Excluded · ${apps.length}`}>
       <ul className="flex flex-col pl-5">
         {apps.map((name) => (
           <li
@@ -421,6 +418,6 @@ export function Excluded({ apps, onChange }: { apps: string[]; onChange: () => v
         ))}
       </ul>
       <Refusal words={problem} />
-    </details>
+    </Fold>
   )
 }

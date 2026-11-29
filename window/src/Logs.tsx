@@ -5,7 +5,7 @@
 // changed nothing fold into one line per name and day. A running one can be stopped; one that
 // wrote rows has Revert behind its ⋮, a removal Bring back, both said first in the one pop-up.
 import type { RunView, UndoView } from '@alpha/core/api'
-import { ChevronRight, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
 import { RUN_STATE } from './runState.ts'
@@ -16,6 +16,7 @@ import { cn } from './ui/cn.ts'
 import { Cut, Cuts } from './ui/cut.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
+import { FoldMark } from './ui/fold.tsx'
 import { List } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
@@ -185,11 +186,7 @@ export function RunRow({
               </span>
             )}
             {r.state !== 'ok' && <Pill tone={tone}>{state}</Pill>}
-            {r.steps.length > 0 && (
-              <ChevronRight
-                className={cn('size-3.5 text-ink-3 transition-transform', open && 'rotate-90')}
-              />
-            )}
+            {r.steps.length > 0 && <FoldMark open={open} className="text-ink-3" />}
           </span>
           {words && r.state !== 'running' && (
             <span

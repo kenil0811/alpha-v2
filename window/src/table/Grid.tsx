@@ -6,16 +6,7 @@
 // value down; + at the end adds a field.
 import type { FieldView, RowView, ViewConfig } from '@alpha/core/api'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronRight,
-  EllipsisVertical,
-  Filter,
-  ListChecks,
-  Plus,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, EllipsisVertical, Filter } from 'lucide-react'
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -31,10 +22,8 @@ import {
 import { api } from '../api.ts'
 import { cn } from '../ui/cn.ts'
 import { Confirm } from '../ui/dialog.tsx'
-import { Dot } from '../ui/dot.tsx'
-import { Choice } from '../ui/pill.tsx'
+import { FoldMark } from '../ui/fold.tsx'
 import { Popover, useContextMenu } from '../ui/popover.tsx'
-import { tipNow } from '../ui/tooltip.tsx'
 import { AddField, AddFieldForm } from './AddFieldForm.tsx'
 import { useRoomBelow } from './below.tsx'
 import { Cell } from './Cell.tsx'
@@ -45,25 +34,17 @@ import { cycleSort, setWidth } from './edits.ts'
 import { type Group, groupRows, TOTAL_WORDS, tintOf, toneOf, total, widthOf } from './engine.ts'
 import { type Grey, GreyChoice, isGrey } from './GreyChoice.tsx'
 import { useGoes } from './goes.ts'
-import { type LayoutNow, runOn, type Spill, wordsWidth } from './layout.ts'
-import { useShapeFixed } from './Mirror.tsx'
+import { type LayoutNow, runOn, wordsWidth } from './layout.ts'
 import { RowMenu } from './RowMenu.tsx'
-import { TagChips } from './Tags.tsx'
 import {
   canEdit,
   canType,
-  EMPTY_CELL,
-  EMPTY_WORDS,
-  INK,
   isTags,
-  KIND_WORDS,
-  MARK,
   NUMERIC,
   readValue,
   rowCount,
   rowsGone,
   show,
-  TINT,
   whyFixed,
 } from './values.ts'
 
@@ -856,11 +837,7 @@ function GroupRow({
               onClick={onFold}
               className="flex h-9 w-full items-center gap-1.5 px-2 text-left font-medium text-ink"
             >
-              {folded ? (
-                <ChevronRight className="size-3.5" />
-              ) : (
-                <ChevronDown className="size-3.5" />
-              )}
+              <FoldMark open={!folded} />
               <span className="truncate">{group.label}</span>
               <span className="font-normal text-ink-3 text-sm tabular-nums">
                 {group.rows.length}

@@ -41,6 +41,8 @@ const LOOK = [
   '--warn-soft',
   '--bad',
   '--bad-soft',
+  // a chart's series (G3)
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `--opt-${i}`),
 ]
 
 function look() {

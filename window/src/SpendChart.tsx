@@ -71,12 +71,19 @@ export function SpendChart({ u, names }: { u: UsageView; names: Record<string, s
       title="Spend"
       parts={split === 'day' ? [] : parts}
       fmt={usd}
+      source={{
+        from: 'Settings › Usage, this month',
+        how: u.atApiPrices
+          ? 'Each reply’s and run’s cost, at API prices'
+          : 'Each reply’s and run’s cost',
+        at: new Date(),
+      }}
       columns={s.days.map((d) => ({
         at: String(Number(d.day.slice(8))),
         tip: `${Number(d.day.slice(8))}: ${usd(d.parts.reduce((a, [, v]) => a + v, 0))}`,
         values: d.parts.map(([, v]) => v),
       }))}
-      {...(split === 'day' && { looks: ['columns', 'table'] as const })}
+      {...(split === 'day' && { looks: ['columns', 'running', 'lines', 'table'] as const })}
       table={{
         head: [SPLITS.find(([v]) => v === split)?.[1] ?? '', 'Replies', 'Runs', 'Tokens', 'Cost'],
         rows: rows.map((r) => ({

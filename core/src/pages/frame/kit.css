@@ -19,6 +19,14 @@
   --warn-soft: #f7eedf;
   --bad: #ad3d36;
   --bad-soft: #f8e6e4;
+  --opt-1: #2f5f8a;
+  --opt-2: #4b4fa8;
+  --opt-3: #6a4a9c;
+  --opt-4: #4f5e6c;
+  --opt-5: #9a3a6b;
+  --opt-6: #21676a;
+  --opt-7: #8a3f9a;
+  --opt-8: #66553f;
   --tile: var(--sunk);
   color-scheme: light;
 }
@@ -77,18 +85,22 @@ body {
   gap: 10px;
   min-width: 0;
 }
+/* the window's one card (ui/card.tsx, L31): its corner and 16px inside, its name in the head
+   over a hairline, as every card in the window wears it */
 .ak-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: 12px;
+  padding: 16px;
   min-width: 0;
 }
 .ak-title {
-  margin: 0 0 10px;
-  font-size: 14px;
+  margin: -16px -16px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--ink-2);
 }
 .ak-text {
   margin: 0;
@@ -539,10 +551,9 @@ td.ak-tone-bad {
   padding: 12px 14px;
 }
 .ak-doc .ak-sheet .ak-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
-  margin-bottom: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  border-bottom: 0;
 }
 .ak-doc .ak-sheet .ak-stats {
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

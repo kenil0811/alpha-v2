@@ -1,12 +1,12 @@
 // One teammate asked, in the conversation: Stop while it works, then its answer and evidence behind
 // a fold. Out of Conversation.tsx, which holds the stream itself.
 import type { Stream } from '@alpha/core/api'
-import { ChevronRight } from 'lucide-react'
 import { api } from './api.ts'
 import type { Asked } from './stream.ts'
 import { useAct } from './ui/act.tsx'
 import { Busy } from './ui/busy.tsx'
 import { Button } from './ui/button.tsx'
+import { Fold } from './ui/fold.tsx'
 import { Words } from './ui/words.tsx'
 
 export function AskLine({
@@ -67,12 +67,14 @@ export function AskLine({
       </div>
     )
   return (
-    <details className="group text-ink-3">
-      <summary className="flex cursor-pointer select-none list-none items-center gap-1 hover:text-ink-2">
-        <span className="min-w-0 truncate">{name}</span>
-        {mark}
-        <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
-      </summary>
+    <Fold
+      summary={
+        <>
+          <span className="min-w-0 truncate">{name}</span>
+          {mark}
+        </>
+      }
+    >
       <div className="mt-1.5 ml-2 flex flex-col gap-1.5 border-line border-l pl-3">
         {!ask.direct && (
           <div className="text-ink-2">
@@ -82,6 +84,6 @@ export function AskLine({
         {said.unblock && <div className="text-warn">What would unblock it: {said.unblock}</div>}
         {said.evidence && <div>{said.evidence}</div>}
       </div>
-    </details>
+    </Fold>
   )
 }

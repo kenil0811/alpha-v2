@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageNumbers } from './FootBar.tsx'
+import { pageNumbers } from '../ui/pages.tsx'
 
 describe('page numbers', () => {
   it('shows the first, the last and the ones beside this one, a gap for the rest', () => {

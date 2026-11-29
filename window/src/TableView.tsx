@@ -24,7 +24,7 @@ import { rowActions, useCardMenu } from './table/CardMenu.tsx'
 import { TableName } from './table/context.ts'
 import { setRule } from './table/edits.ts'
 import { columns, complete, differs, viewRows } from './table/engine.ts'
-import { FootBar, Pages } from './table/FootBar.tsx'
+import { FootBar } from './table/FootBar.tsx'
 import { Grid, type PastePlan } from './table/Grid.tsx'
 import { KindPicker } from './table/KindPicker.tsx'
 import { layoutOf } from './table/layout.ts'
@@ -47,6 +47,7 @@ import { blankFor, drawnAs, useCoreView, useKept, useWorkingList, viewOf } from 
 import { cn } from './ui/cn.ts'
 import { FOCUS_WITHIN, Select } from './ui/field.tsx'
 import { FRAME } from './ui/frame.tsx'
+import { Pages } from './ui/pages.tsx'
 import { Roll } from './ui/roll.tsx'
 
 export function TableView({
@@ -341,46 +342,42 @@ export function TableView({
                 </>
               }
               right={
-                <>
-                  <More
-                    tableId={data.id}
-                    fields={fields}
-                    shown={shown}
-                    config={config}
-                    layout={layout}
-                    adding={!kept || !!fieldsAt}
-                    onConfig={setConfig}
-                    readBy={data.readBy}
-                    mirror={data.mirror}
-                    tab={
-                      summary && (summary.place === 'part' || summary.place === 'setup')
-                        ? summary.tab
-                        : null
-                    }
-                    onTab={(tab) => write(() => api.post(`/api/tables/${data.id}/tab`, { tab }))}
-                    onCopy={() =>
-                      navigator.clipboard?.writeText(
-                        [
-                          shown.map((f) => f.name),
-                          ...rows.map((r) =>
-                            shown.map((f) => show(f, r.values[f.slug], data.names)),
-                          ),
-                        ]
-                          .map((line) => line.map((t) => t.replace(/[\t\n]/g, ' ')).join('\t'))
-                          .join('\n'),
-                      )
-                    }
-                    onExport={(as) =>
-                      write(() =>
-                        api.download(
-                          `/api/tables/${data.id}/export`,
-                          { rows: rows.map((r) => r.id), fields: shown.map((f) => f.id), as },
-                          `${data.name}.${as}`,
-                        ),
-                      )
-                    }
-                  />
-                </>
+                <More
+                  tableId={data.id}
+                  fields={fields}
+                  shown={shown}
+                  config={config}
+                  layout={layout}
+                  adding={!kept || !!fieldsAt}
+                  onConfig={setConfig}
+                  readBy={data.readBy}
+                  mirror={data.mirror}
+                  tab={
+                    summary && (summary.place === 'part' || summary.place === 'setup')
+                      ? summary.tab
+                      : null
+                  }
+                  onTab={(tab) => write(() => api.post(`/api/tables/${data.id}/tab`, { tab }))}
+                  onCopy={() =>
+                    navigator.clipboard?.writeText(
+                      [
+                        shown.map((f) => f.name),
+                        ...rows.map((r) => shown.map((f) => show(f, r.values[f.slug], data.names))),
+                      ]
+                        .map((line) => line.map((t) => t.replace(/[\t\n]/g, ' ')).join('\t'))
+                        .join('\n'),
+                    )
+                  }
+                  onExport={(as) =>
+                    write(() =>
+                      api.download(
+                        `/api/tables/${data.id}/export`,
+                        { rows: rows.map((r) => r.id), fields: shown.map((f) => f.id), as },
+                        `${data.name}.${as}`,
+                      ),
+                    )
+                  }
+                />
               }
               links={lists}
               views={views}
@@ -522,38 +519,36 @@ export function TableView({
                 }
               />
             ) : (
-              <>
-                <Grid
-                  tableId={data.id}
-                  rows={paged}
-                  counted={rows}
-                  allRows={data.rows}
-                  fields={fields}
-                  shown={shown}
-                  config={config}
-                  names={data.names}
-                  tasks={taskCounts}
-                  panelRow={opened ?? picked?.row ?? null}
-                  openRow={openRow ?? null}
-                  ticked={ticked}
-                  readOnly={!!kept && !own?.editable.length}
-                  onSource={(p) => {
-                    if (kept) return
-                    setPicked(p)
-                    setOpened(null)
-                  }}
-                  onConfig={setConfig}
-                  onTick={setTicked}
-                  onEdit={edit}
-                  onOpen={openRowPanel}
-                  loading={loading}
-                  rowAction={kept?.rowAction}
-                  onDuplicate={duplicate}
-                  onRemove={remove}
-                  layout={layout}
-                  onPaste={setPasting}
-                />
-              </>
+              <Grid
+                tableId={data.id}
+                rows={paged}
+                counted={rows}
+                allRows={data.rows}
+                fields={fields}
+                shown={shown}
+                config={config}
+                names={data.names}
+                tasks={taskCounts}
+                panelRow={opened ?? picked?.row ?? null}
+                openRow={openRow ?? null}
+                ticked={ticked}
+                readOnly={!!kept && !own?.editable.length}
+                onSource={(p) => {
+                  if (kept) return
+                  setPicked(p)
+                  setOpened(null)
+                }}
+                onConfig={setConfig}
+                onTick={setTicked}
+                onEdit={edit}
+                onOpen={openRowPanel}
+                loading={loading}
+                rowAction={kept?.rowAction}
+                onDuplicate={duplicate}
+                onRemove={remove}
+                layout={layout}
+                onPaste={setPasting}
+              />
             )}
             <FootBar
               onNew={config.kind === 'form' ? null : onNew}

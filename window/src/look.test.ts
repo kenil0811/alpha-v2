@@ -354,6 +354,59 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
     expect(found).toEqual([])
   })
 
+  it('L53: one fold: no <details>, turned › or swapped chevrons outside ui/fold.tsx', () => {
+    const own = (f: string) => relative(SRC, f) !== join('ui', 'fold.tsx')
+    expect(lines(/<details\b|(?<![\w-])rotate-90(?![\w-])|group-open/, own)).toEqual([])
+    const found: string[] = []
+    for (const file of sources(SRC).filter(own)) {
+      const text = readFileSync(file, 'utf8')
+      for (const m of text.matchAll(
+        /\?\s*\(?\s*<Chevron(?:Down|Right)\b[^<]{0,80}\/>\s*\)?\s*:\s*\(?\s*<Chevron(?:Down|Right)\b/g,
+      ))
+        found.push(`${relative(SRC, file)}:${text.slice(0, m.index).split('\n').length}`)
+    }
+    expect(found).toEqual([])
+  })
+
+  it('L54: one pager: only it steps left and right through a set (time steps by its own)', () => {
+    const time = new Set(['ui/pages.tsx', 'ui/date-field.tsx', 'table/views/CalendarView.tsx'])
+    const found = sources(SRC)
+      .filter((f) => !time.has(relative(SRC, f).split('\\').join('/')))
+      .filter((f) => {
+        const text = readFileSync(f, 'utf8')
+        return /\bChevronLeft\b/.test(text) && /\bChevronRight\b/.test(text)
+      })
+      .map((f) => relative(SRC, f))
+    expect(found).toEqual([])
+  })
+
+  it('L31: every kind of waiting card draws through the one card, rests-on and all', () => {
+    const kinds = [
+      'CardBox.tsx',
+      'FilingCard.tsx',
+      'DraftCard.tsx',
+      'MatchCard.tsx',
+      'ReviewCard.tsx',
+    ]
+    const found = kinds.filter((k) => {
+      const text = readFileSync(join(SRC, k), 'utf8')
+      return !/<Card\b/.test(text) || !/restsOn=\{card\.restsOn\}/.test(text)
+    })
+    expect(found).toEqual([])
+    // what a card says is the card's own place, never drawn by hand beside it
+    expect(lines(/text-lg">\{card\.words\}/)).toEqual([])
+  })
+
+  it('L19: a chart series never wears a status colour, and its tip is the one tooltip', () => {
+    const series = readFileSync(join(SRC, 'ui', 'chart.tsx'), 'utf8')
+    expect(series).not.toMatch(/--(?:good|warn|bad)\b|\bbg-(?:good|warn|bad)\b|<title>/)
+    const kit = readFileSync(
+      join(SRC, '..', '..', 'core', 'src', 'pages', 'frame', 'kit.js'),
+      'utf8',
+    )
+    expect(/const SERIES = \[([^\]]*)\]/.exec(kit)?.[1] ?? '').not.toMatch(/good|warn|bad/)
+  })
+
   it('L20: a card talks it over with the chat icon, never a worded Change something', () => {
     expect(lines(/^\s*Change something\s*$|>Change something</)).toEqual([])
   })

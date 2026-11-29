@@ -9,6 +9,7 @@ import { api, wordsOf } from './api.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { CodeLine } from './ui/code-line.tsx'
+import { Fold } from './ui/fold.tsx'
 import { Frame } from './ui/frame.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
 import { Pill, type Tone } from './ui/pill.tsx'
@@ -63,13 +64,9 @@ export function Computers({ version }: { version: number }) {
 // The way to pair or lend by hand, folded under its plain step (U5): opened only by whoever needs it.
 function ByHand({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <details className="group/h mt-1">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-ink-3 text-sm hover:text-ink [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-3.5 transition-transform group-open/h:rotate-90" />
-        {label}
-      </summary>
-      <div className="mt-1.5 flex flex-col gap-1.5">{children}</div>
-    </details>
+    <Fold className="mt-1 text-sm" summary={label}>
+      <div className="mt-1.5 flex flex-col gap-1.5 text-ink-2">{children}</div>
+    </Fold>
   )
 }
 

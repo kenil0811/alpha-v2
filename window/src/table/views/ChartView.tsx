@@ -1,9 +1,11 @@
 // The chart: a bar for each of the view's groups (a choice in its order), or for each month of its
-// date, as long as the rows it holds or the sum of a number, drawn with the window's one chart
-// pieces (ui/chart.tsx). A bar's click shows those rows in the table.
+// date, as long as the rows it holds or the sum of a number, in the one chart card (ui/chart-card):
+// Show as draws the same numbers as a donut or a table, and by month as columns, the running total
+// or a line too (G5). A bar's click shows those rows in the table; every value's tip says where it
+// comes from and how it was worked out (G6).
 import type { FieldView, RowView } from '@alpha/core/api'
-import { Bars } from '../../ui/chart.tsx'
-import { Frame } from '../../ui/frame.tsx'
+import { ChartCard } from '../../ui/chart-card.tsx'
+import { useTableName } from '../context.ts'
 import { groupRows, numberOf } from '../engine.ts'
 import { money } from '../values.ts'
 
@@ -22,6 +24,7 @@ export function ChartView({
   names: Record<string, string>
   onBar: (field: FieldView, key: string) => void
 }) {
+  const table = useTableName()
   const axis = group ?? by
   // a view writes no words over its rows (T5): with nothing to go by, an empty chart
   if (!axis) return <div className="min-h-0 flex-1" />
@@ -49,26 +52,41 @@ export function ChartView({
     currency ? money(n, currency, true) : Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1)
   const values = all.map((g) => amountOf(g.rows))
   const sum = values.reduce((a, b) => a + b, 0)
+  const parts = all.map((g, i) => ({ label: g.label, value: values[i] ?? 0 }))
+  const overTime = axis.kind === 'date'
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <Frame className="max-w-stream">
-        <div className="mb-4 flex items-baseline gap-3">
-          <h2 className="font-medium font-serif text-ink text-xl">
-            {measure ? `${measure.name} by ${axis.name}` : `Rows by ${axis.name}`}
-          </h2>
-          <span className="text-ink-3 text-sm">
-            {measure ? `${words(sum)} in all` : `${sum} row${sum === 1 ? '' : 's'}`}
-          </span>
-        </div>
-        <Bars
-          parts={all.map((g, i) => ({ label: g.label, value: values[i] ?? 0 }))}
+      <div className="max-w-stream">
+        <ChartCard
+          title={measure ? `${measure.name} by ${axis.name}` : `Rows by ${axis.name}`}
+          sub={measure ? `${words(sum)} in all` : `${sum} row${sum === 1 ? '' : 's'}`}
+          parts={parts}
           fmt={words}
+          source={{
+            from: table ? `the ${table} table` : 'this table',
+            how: measure ? `The sum of ${measure.name} over its rows` : 'A count of its rows',
+            at: new Date(),
+          }}
           onPick={(i) => onBar(axis, all[i]?.key ?? '')}
           pickTip="Show these rows in the table"
           // a choice's bars wear its choices' colours; months and others the accent
           colours={axis.kind === 'choice' ? 'parts' : 'accent'}
+          looks={
+            overTime ? ['bars', 'columns', 'running', 'lines', 'table'] : ['bars', 'donut', 'table']
+          }
+          {...(overTime && {
+            columns: parts.map((p) => ({
+              at: p.label,
+              tip: `${p.label}: ${words(p.value)}`,
+              values: [p.value],
+            })),
+          })}
+          table={{
+            head: [axis.name, measure ? measure.name : 'Rows'],
+            rows: parts.map((p) => ({ key: p.label, cells: [p.label, words(p.value)] })),
+          }}
         />
-      </Frame>
+      </div>
     </div>
   )
 }

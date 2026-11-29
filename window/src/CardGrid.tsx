@@ -6,7 +6,7 @@
 import type { CardWidth } from '@alpha/core/api'
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react'
 import { useLayout } from './layout.ts'
-import { Frame } from './ui/frame.tsx'
+import { FRAME } from './ui/frame.tsx'
 
 const WIDTHS: CardWidth[] = ['1/4', '1/3', '1/2', '1'] // narrowest first
 const span = (w: CardWidth) => 48 / Number(w.split('/')[1] ?? 1)
@@ -44,7 +44,7 @@ export function CardGrid({ cards }: { cards: GridCard[] }) {
             style={{ '--span': span(w) } as CSSProperties}
             className="group/card relative col-span-4 min-w-0 px-3 @3xl:[grid-column:span_var(--span)/span_var(--span)]"
           >
-            <Frame>{c.node}</Frame>
+            <div className={FRAME}>{c.node}</div>
             <button
               type="button"
               aria-label="Width (← →)"

@@ -3,7 +3,7 @@
 // cards inline; the composer at the foot. One conversation per person and agent, the Chief of
 // staff first. What happened otherwise is on Activity.
 import type { AgentView, CardView, Stream } from '@alpha/core/api'
-import { ArrowDown, Check, ChevronRight } from 'lucide-react'
+import { ArrowDown, Check } from 'lucide-react'
 import { type DragEvent, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { AskLine } from './AskLine.tsx'
 import { api, Problem } from './api.ts'
@@ -29,6 +29,7 @@ import { cn } from './ui/cn.ts'
 import { CopyButton } from './ui/copy.tsx'
 import { CorePicture } from './ui/core-file.tsx'
 import { dropped } from './ui/drop-zone.tsx'
+import { Fold } from './ui/fold.tsx'
 import { StreamedWords } from './ui/words.tsx'
 import { WatchPage } from './WatchPage.tsx'
 
@@ -503,17 +504,19 @@ function Steps({ steps, active }: { steps: Step[]; active: boolean }) {
   // a step that failed on the way and was got past is in the list, not on the line
   const failed = steps.at(-1)?.ok === false
   return (
-    <details className="group text-ink-3">
-      <summary className="inline-flex max-w-full cursor-pointer select-none list-none items-center gap-1 hover:text-ink-2">
-        <span className="truncate">{summaryOf(steps)}</span>
-        {failed && <span className="text-bad">Failed</span>}
-        <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
-      </summary>
+    <Fold
+      summary={
+        <>
+          <span className="truncate">{summaryOf(steps)}</span>
+          {failed && <span className="text-bad">Failed</span>}
+        </>
+      }
+    >
       <div className="mt-2 overflow-hidden rounded-lg border border-hair">
         {steps.map((s) => (
           <StepRow key={s.id} step={s} />
         ))}
       </div>
-    </details>
+    </Fold>
   )
 }

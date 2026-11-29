@@ -1,13 +1,14 @@
 // The form: one row at a time, every field the person can type in, stepping through the view's
 // rows; or a new row. Saving makes each changed value the person's word.
 import type { FieldView, RowView } from '@alpha/core/api'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { askForNew } from '../../ask.ts'
-import { Button, IconButton } from '../../ui/button.tsx'
+import { Button } from '../../ui/button.tsx'
 import { Field } from '../../ui/field.tsx'
 import { Foot } from '../../ui/foot.tsx'
 import { FRAME } from '../../ui/frame.tsx'
+import { Pages } from '../../ui/pages.tsx'
 import { ChoiceSelect } from '../ChoiceSelect.tsx'
 import { TagPicker } from '../Tags.tsx'
 import { canType, isTags, readValue, show, titleOf, typedOf } from '../values.ts'
@@ -63,22 +64,10 @@ export function FormView({
           <h2 className="min-w-0 flex-1 truncate font-medium font-serif text-ink text-xl">
             {adding ? 'A new row' : row ? titleOf(fields, row) : ''}
           </h2>
-          {!adding && rows.length > 0 && (
-            <>
-              <span className="text-ink-3 text-sm tabular-nums">
-                {Math.min(at, rows.length - 1) + 1} of {rows.length}
-              </span>
-              <IconButton label="The row before" disabled={at <= 0} onClick={() => setAt(at - 1)}>
-                <ChevronLeft className="size-4" />
-              </IconButton>
-              <IconButton
-                label="The row after"
-                disabled={at >= rows.length - 1}
-                onClick={() => setAt(at + 1)}
-              >
-                <ChevronRight className="size-4" />
-              </IconButton>
-            </>
+          {!adding && rows.length > 1 && (
+            <span className="text-ink-3 text-sm">
+              <Pages at={Math.min(at, rows.length - 1)} pages={rows.length} onPage={setAt} />
+            </span>
           )}
           <Button size="sm" variant="ghost" onClick={() => setAdding(!adding)}>
             {adding ? (

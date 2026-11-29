@@ -8,7 +8,6 @@ import { answerWords } from '../vocabulary.ts'
 import { Button } from './button.tsx'
 import { Actions, Card } from './card.tsx'
 import { Field } from './field.tsx'
-import { Info } from './info.tsx'
 import { Words } from './words.tsx'
 import { isYesNo, YesNo } from './yes-no.tsx'
 
@@ -23,6 +22,8 @@ export function Question({
   problem,
   onAnswer,
   chat,
+  restsOn,
+  cannotUndo,
   children,
 }: {
   words: string
@@ -35,14 +36,21 @@ export function Question({
   problem?: string | null | undefined
   onAnswer: (answer: string) => void
   chat?: { icon: ReactNode; box: ReactNode } | undefined // a card's own words (CardChat.tsx)
-  children?: ReactNode // what it rests on, what cannot be undone
+  restsOn?: string[] | undefined // what it rests on, in words
+  cannotUndo?: string | null | undefined
+  children?: ReactNode
 }) {
   return (
-    <Card label={label} waits={waits}>
-      <div className="flex items-start gap-2 font-medium text-ink text-lg">
-        <span className="min-w-0">{words}</span>
-        {help && <Info help={help} />}
-      </div>
+    <Card
+      label={label}
+      waits={waits}
+      title={words}
+      help={help}
+      restsOn={restsOn}
+      cannotUndo={cannotUndo}
+      chat={options.length > 0 ? chat?.box : undefined}
+      problem={problem}
+    >
       {detail && (
         <div className="rounded-md border border-hair bg-canvas px-3 py-2.5 text-ink text-md">
           <Words text={detail} />
@@ -71,12 +79,10 @@ export function Question({
         {options.length === 0 && <Answer busy={busy} onAnswer={onAnswer} />}
         {options.length > 0 && chat?.icon}
       </Actions>
-      {options.length > 0 && chat?.box}
       {/* the person's own words always do, besides the offered ones */}
       {options.length > 0 && !chat && (
         <Answer busy={busy} onAnswer={onAnswer} placeholder="Or answer in your own words" />
       )}
-      {problem && <div className="text-bad text-sm">{problem}</div>}
     </Card>
   )
 }
