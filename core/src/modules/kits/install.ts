@@ -10,6 +10,7 @@ import type { World } from '../../world/world.ts'
 import { commitAll } from '../git.ts'
 import { syncSchedules } from '../schedules.ts'
 import { keepShippedAgents, refuseClashes } from '../shipped.ts'
+import { takeKitLines } from './lines.ts'
 import { checked, readKit, sha } from './read.ts'
 import { currentRowHash, landSetup, placeModule, shapeTables, shapeViews } from './shape.ts'
 
@@ -104,6 +105,8 @@ export async function install(
     { id: module.id, label: kitName, on: !!manifest.core },
     ctx,
   )
+  // its own lines, now that its agents are here to hold theirs (kit API 4)
+  takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
   // its schedules again, now that the agents they name to wake are here
   syncSchedules(world, world.shape.module(module.id) as Module, 'paused')
   return module
@@ -116,6 +119,7 @@ export interface UpdateReport {
   removed: string[] // what the kit shipped before and no longer does, unchanged here
   rowsLanded: number
   rowsKept: number
+  tasks: string[] // given to the Chief of staff: a kit agent's earlier instructions to keep (call 7)
 }
 
 export async function update(
@@ -161,6 +165,7 @@ export async function update(
       removed: [],
       rowsLanded: 0,
       rowsKept: 0,
+      tasks: [],
     }
     for (const f of files) {
       const target = join(module.dir, f)
@@ -286,9 +291,12 @@ export async function update(
   await keepShippedAgents(
     world,
     agents,
-    { id: module.id, label: kitName, on: !!manifest.core },
+    { id: module.id, label: kitName, on: !!manifest.core, api: manifest.api as number },
     ctx,
+    report.tasks,
   )
+  // its own lines by their keys: the firm's untouched, one switched off kept off (kit API 4)
+  takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
   syncSchedules(world, world.shape.module(module.id) as Module, 'paused')
   return report
 }

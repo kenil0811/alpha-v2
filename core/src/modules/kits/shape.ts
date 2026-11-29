@@ -5,7 +5,8 @@ import { isPersonsOwn, Refused } from '../../world/kinds.ts'
 import { setPer } from '../../world/records/fold.ts'
 import type { FieldInput, Module, PeopleMap, Table, WriteCtx } from '../../world/shape/index.ts'
 import { placeOf } from '../../world/shape/parts.ts'
-import { kitLine, type TextSpec } from '../../world/text.ts'
+import type { TextSpec } from '../../world/text.ts'
+import { kitLine } from '../../world/text-kit.ts'
 import { hashOf, resolveConfig } from '../../world/views.ts'
 import type { World } from '../../world/world.ts'
 import { rowHash } from './read.ts'
@@ -294,7 +295,7 @@ export function landSetup(
       if (row.line && row.under) {
         const key = `${t.id}:${row.key}` // a line's key is its table's own
         const spec = texts[tableName]
-        if (spec && !world.text.get(key))
+        if (spec)
           kitLine(world, t, spec, key, row.under, row.line, row.values, !!row.suggested, ctx)
         landed++
         continue

@@ -165,7 +165,7 @@ export function Board({
                     onChange={(e) => move(r.id, e.target.value)}
                     adds={{
                       what: 'choice',
-                      send: (w) => askForNew('choice', `${by.name} in ${data.name}`, w),
+                      send: (w) => askForNew({ table: data.name, field: by.name }, w),
                     }}
                   >
                     {choice === '' && <option value="">Move to</option>}

@@ -53,20 +53,26 @@ export function startLayer(
   extra: string[] = [], // what plugins add: the person's facts one keeps
 ): string {
   const parts: string[] = ['# Alpha: where things stand']
-  const how = world.how.list()
+  // the lines switched on: one switched off is kept, and not followed
+  const how = world.how.list().filter((l) => !l.offAt)
   const words = (ls: typeof how) =>
     ls.map((l) => `- ${l.words}${l.heading ? ` (${l.heading})` : ''}`).join('\n')
-  const everyone = how.filter((l) => !l.user && !l.module)
+  const everyone = how.filter((l) => !l.user && !l.module && !l.agent)
   const mine = how.filter((l) => l.user === userId)
   const inModules = [...new Set(how.flatMap((l) => (l.module ? [l.module] : [])))]
-  if (everyone.length || mine.length || inModules.length) {
+  const ofAgents = [...new Set(how.flatMap((l) => (l.agent ? [l.agent] : [])))]
+  if (everyone.length || mine.length || inModules.length || ofAgents.length) {
     parts.push(
-      "## How to work\nHow the person wants things done; nothing holds these but you, so follow them, the narrower one where two disagree (a module's over everyone's, the person's own over all), and say which you followed.",
+      "## How to work\nHow the person wants things done; nothing holds these but you, so follow them, the narrower one where two disagree (a module's over everyone's, an agent's own over its module's, the person's own over all), and say which you followed.",
     )
     if (everyone.length) parts.push(`For everyone:\n${words(everyone)}`)
     for (const m of inModules)
       parts.push(
         `In ${world.shape.module(m)?.name ?? 'a module'}:\n${words(how.filter((l) => l.module === m))}`,
+      )
+    for (const a of ofAgents)
+      parts.push(
+        `${world.agents.get(a)?.name ?? 'An agent'}'s own:\n${words(how.filter((l) => l.agent === a))}`,
       )
     if (mine.length) parts.push(`For this person:\n${words(mine)}`)
   }

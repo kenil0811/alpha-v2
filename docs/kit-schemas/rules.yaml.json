@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "boundaries": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "never",
+              "ask"
+            ]
+          },
+          "does": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "change",
+                "remove",
+                "send",
+                "reach",
+                "sign_in"
+              ]
+            }
+          },
+          "through": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "to_inside": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "to_outside": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "on_its_own": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "side",
+          "does"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "how": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "key",
+          "words"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

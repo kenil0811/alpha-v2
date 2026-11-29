@@ -6,7 +6,7 @@ import type { AgentView, CardView, Stream } from '@alpha/core/api'
 import { ArrowDown, Check, ChevronRight } from 'lucide-react'
 import { type DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, Problem } from './api.ts'
-import { takeAsk } from './ask.ts'
+import { type AskedAbout, takeAsk } from './ask.ts'
 import { CardBox, Cards } from './CardBox.tsx'
 import { Composer } from './Composer.tsx'
 import { useFollow } from './follow.ts'
@@ -71,12 +71,13 @@ export function Conversation({
   const [words, setWords] = useState('')
   const composer = useRef<HTMLTextAreaElement>(null)
   useChatSeen(task ? null : (agent?.id ?? 'chief'), stream)
-  // words another screen started the assistant with
+  // what another screen opened the assistant on: a tag above the box, the box left to the person
+  const [about, setAbout] = useState<AskedAbout | null>(null)
   useEffect(() => {
     const take = () => {
-      const w = takeAsk()
-      if (!w) return
-      setWords((d) => (d.trim() ? `${d.trimEnd()}\n${w}` : w)) // a draft stays
+      const a = takeAsk()
+      if (!a) return
+      setAbout(a) // a draft stays as it was
       composer.current?.focus()
     }
     take()
@@ -106,9 +107,9 @@ export function Conversation({
       }
     }
   }
-  // "Change something" on a card: the composer, started with the card's words
+  // "Change something" on a card: the box, its tag saying the message is about that card
   const changeCard = useCallback((card: CardView) => {
-    setWords(`About “${card.words.replace(/\?$/, '')}”: `)
+    setAbout({ about: { kind: 'card', card: card.id }, label: card.words.replace(/\?$/, '') })
     composer.current?.focus()
   }, [])
 
@@ -213,6 +214,8 @@ export function Conversation({
           <Composer
             words={words}
             setWords={setWords}
+            about={about}
+            onAbout={setAbout}
             area={composer}
             onProblem={setProblem}
             from={from}

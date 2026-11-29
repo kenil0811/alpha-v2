@@ -231,6 +231,7 @@ export function RowPage({
       <RecordPage
         scope={view.table.id}
         name={view.title}
+        about={{ kind: 'row', row: view.row.id }}
         title={
           <PageTitle
             name={view.title}

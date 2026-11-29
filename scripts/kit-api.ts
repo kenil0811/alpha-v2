@@ -1,8 +1,8 @@
-// Writes docs/kit-api.md and the JSON schemas of module.yaml and a schedule's front matter from
+// Writes docs/kit-api.md and the JSON schemas of module.yaml, rules.yaml and a schedule's front matter from
 // the kit API (kit-sdk); a test keeps them the same as the code.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { Manifest, reference, ScheduleFront } from '@alpha/kit-sdk'
+import { KitRules, Manifest, reference, ScheduleFront } from '@alpha/kit-sdk'
 import { z } from 'zod'
 
 const docs = join(import.meta.dirname, '..', 'docs')
@@ -15,5 +15,9 @@ writeFileSync(
 writeFileSync(
   join(docs, 'kit-schemas', 'schedule.json'),
   `${JSON.stringify(z.toJSONSchema(ScheduleFront, { io: 'input' }), null, 2)}\n`,
+)
+writeFileSync(
+  join(docs, 'kit-schemas', 'rules.yaml.json'),
+  `${JSON.stringify(z.toJSONSchema(KitRules, { io: 'input' }), null, 2)}\n`,
 )
 console.log('docs/kit-api.md and docs/kit-schemas written')

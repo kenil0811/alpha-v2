@@ -537,6 +537,7 @@ describe('updating a kit', () => {
       removed: ['scripts/read/run.js'],
       rowsLanded: 1,
       rowsKept: 1,
+      tasks: [],
     })
     expect(existsSync(join(m.dir, 'scripts/read/run.js'))).toBe(false)
     expect(readFileSync(join(m.dir, 'skills/count/SKILL.md'), 'utf8')).toContain('My words.')

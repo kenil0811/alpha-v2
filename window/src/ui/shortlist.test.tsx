@@ -13,7 +13,7 @@ describe('a short list', () => {
       keyOf={(i) => i.k}
       wordsOf={(i) => i.words}
       addLabel="Add an instruction"
-      onAdd={() => {}}
+      onAdd={async () => {}}
       onEdit={async () => {}}
       remove={{
         title: 'Forget this?',

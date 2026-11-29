@@ -16,7 +16,13 @@ import {
 } from '../../modules/agents.ts'
 import { moduleNetwork, removeHost } from '../../modules/runs/reach.ts'
 import { agentSchedules, shownSchedules } from '../../modules/schedules.ts'
-import { fromView, refuseShipped } from '../../modules/shipped.ts'
+import {
+  dropFirmInstructions,
+  firmInstructions,
+  fromOf,
+  fromView,
+  refuseShipped,
+} from '../../modules/shipped.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
 import { STATE_WORDS } from '../../world/tasks/index.ts'
@@ -137,6 +143,7 @@ export function registerAgents(ctx: Ctx): void {
         routines: schedulesOf(id),
         wokenBy: wokenBy(id),
         sites: sitesOf(id),
+        earlier: null,
       }
     const a = world.agents.get(id)
     if (!a) throw new Refused('That agent is not there.')
@@ -158,14 +165,24 @@ export function registerAgents(ctx: Ctx): void {
       routines: schedulesOf(id),
       wokenBy: wokenBy(id),
       sites: sitesOf(id),
+      earlier: firmInstructions(world, id),
     }
+  })
+
+  // A kit agent's earlier instructions, kept beside its kit's, removed on the person's word.
+  app.post('/api/agents/:id/earlier/remove', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    await dropFirmInstructions(world, id, person())
+    live()
+    return { ok: true }
   })
 
   // A person's own edit of an agent's instructions is a proposal to the Chief of staff, never
   // written as typed: it fits it in with its own tool, or asks with a card where it conflicts. The
   // person's words alone are their message; the Chief of staff also reads what it is for
   // (config/proposing.md). Alpha's own agents change only with Alpha (G1), so theirs are refused
-  // here, before anything is sent; a kit agent's are the firm's to change.
+  // here, before anything is sent; a kit agent's stay its kit's, and what the person changed
+  // becomes that agent's own How to work (config/proposing-kit.md; rules build step 4, call 6).
   app.post('/api/agents/:id/propose', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { instructions } = z
@@ -173,12 +190,18 @@ export function registerAgents(ctx: Ctx): void {
       .parse(req.body)
     const a = world.agents.get(id)
     if (!a) throw new Refused('That agent is not there.')
-    refuseShipped(world, a, 'instructions')
-    const read = config.proposing({
-      name: a.name,
-      was: instructionsOf(world, id),
-      proposed: instructions,
-    })
+    const from = fromOf(world, a)
+    if (from.kind !== 'kit') refuseShipped(world, a, 'instructions')
+    const was = instructionsOf(world, id)
+    const read =
+      from.kind === 'kit'
+        ? config.proposingKit({
+            name: a.name,
+            kit: from.name ?? from.label,
+            was,
+            proposed: instructions,
+          })
+        : config.proposing({ name: a.name, was, proposed: instructions })
     return { turn: engine.say(user, instructions, null, CHIEF, [], read) }
   })
 

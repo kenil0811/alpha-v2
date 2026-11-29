@@ -81,6 +81,8 @@ export const Journey = z.object({
           to: z.string(),
         })
         .optional(),
+      // a boundary switched off or on from its line, as the person does, by a pattern of its words
+      switch: z.object({ line: z.string(), on: z.boolean() }).optional(),
       // a kit installed from a folder, its schedules on when the journey says so (all, or those named)
       kit: z
         .object({

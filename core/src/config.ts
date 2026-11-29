@@ -128,6 +128,16 @@ const Never = z.object({
 
 const cache = new Map<string, { mtime: number; value: unknown }>()
 
+const About = z.object({
+  boundary: z.string(),
+  schedule: z.string(),
+  row: z.string(),
+  person: z.string(),
+  card: z.string(),
+  files: z.string(),
+  choice: z.string(),
+})
+
 function load<T>(name: string, read: (text: string) => T, dir = DIR): T {
   const file = join(dir, name)
   const mtime = statSync(file).mtimeMs
@@ -153,6 +163,8 @@ export const config = {
   people: (dir?: string) => load('people.yaml', yamlOf(People, 'people.yaml'), dir),
   words: (dir?: string) => load('words.yaml', yamlOf(Words, 'words.yaml'), dir),
   sites: (dir?: string) => load('sites.yaml', yamlOf(Sites, 'sites.yaml'), dir),
+  // what Alpha adds behind the person's words, by what they wrote them about (api/say-types.ts)
+  about: (dir?: string) => load('about.yaml', yamlOf(About, 'about.yaml'), dir),
   apps: (dir?: string) => load('apps.yaml', yamlOf(Apps, 'apps.yaml'), dir),
   never: (dir?: string) => load('never.yaml', yamlOf(Never, 'never.yaml'), dir).kinds,
   systemPrompt: (person: string, dir?: string) =>
@@ -178,6 +190,25 @@ export const config = {
       .replaceAll('{name}', a.name)
       .replaceAll('{was}', a.was || '(none yet)')
       .replaceAll('{proposed}', a.proposed),
+  // a kit agent's instructions edited by hand: they are the kit's, so the firm's change becomes
+  // that agent's own How to work (rules build step 4, call 6)
+  proposingKit: (a: { name: string; kit: string; was: string; proposed: string }, dir?: string) =>
+    load('proposing-kit.md', (t) => t.trim(), dir)
+      .replaceAll('{name}', a.name)
+      .replaceAll('{kit}', a.kit)
+      .replaceAll('{was}', a.was || '(none yet)')
+      .replaceAll('{proposed}', a.proposed),
+  // a kit agent's instructions the firm had changed, handed back to its kit on its first update to
+  // kit API 4: the Chief of staff's task, to keep the firm's changes as How to work (call 7)
+  handingBack: (
+    a: { name: string; kit: string; firm: string; kitInstructions: string },
+    dir?: string,
+  ) =>
+    load('handing-back.md', (t) => t.trim(), dir)
+      .replaceAll('{name}', a.name)
+      .replaceAll('{kit}', a.kit)
+      .replaceAll('{kit_instructions}', a.kitInstructions)
+      .replaceAll('{firm}', a.firm),
   // how the model fits a line of a module's rules written as text to the check its script runs
   fitting: (dir?: string) => load('fitting.md', (t) => t.trim(), dir),
   // what the Chief of staff reads when a person rewrites a boundary on its line: the boundary

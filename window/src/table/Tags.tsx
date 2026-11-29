@@ -78,7 +78,7 @@ export function TagPicker({
           <AddNew
             adds={{
               what: 'choice',
-              send: (w) => askForNew('choice', `${field.name} in ${table}`, w),
+              send: (w) => askForNew({ table: table, field: field.name }, w),
             }}
             onDone={() => setWords('')}
           />

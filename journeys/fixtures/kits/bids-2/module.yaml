@@ -1,0 +1,46 @@
+# A made-up kit for the rules-as-text journeys (rules build step 3): bids measured against criteria
+# the person writes as lines, and a sentence of terms. Never a client's.
+name: Bids
+version: 0.2.0
+api: 4
+business_case:
+  for: A buyer weighing bids on small jobs.
+  keeps: The bids that came in, and how each measures against the buyer's criteria.
+  decides: Which bids to take up.
+tables:
+  - name: Bids
+    about: One bid on a job.
+    fields:
+      - { name: Name, kind: text, about: Who bid. }
+      - { name: Price, kind: money, about: What the bid asks. }
+      - { name: Region, kind: choice, choices: [Ohio, Texas, Florida], about: Where the work is. }
+      - { name: Fit, kind: choice, choices: [Fits, "Can't tell", Does not fit], tones: { Fits: good, "Can't tell": warn, Does not fit: bad }, about: How it measures against the criteria. }
+      - { name: Why, kind: text, about: What failed, or what is missing. }
+  - name: Bid criteria
+    setup: true
+    about: What a bid is measured against, one line each, written by the person.
+    text:
+      heading: Need
+      headings: { A bid fits when: Must have, Nice to have: Nice to have }
+      measures: Bids
+      field: Measures
+      test: Test
+      value: Value
+      judge: Alpha judges
+      words: Line
+      found: Last measure
+      leads: Fit
+    fields:
+      - { name: Line, kind: text, about: The line as the person wrote it. }
+      - { name: Need, kind: choice, choices: [Must have, Nice to have], about: A Must have decides a bid's Fit. }
+      - { name: Measures, kind: text, about: The field of Bids it measures. }
+      - { name: Test, kind: choice, choices: [At most, At least, Is one of, Is not one of, Mentions, Does not mention, Alpha judges], about: How it measures. }
+      - { name: Value, kind: text, about: What it measures against. }
+      - { name: Last measure, kind: text, about: What the last measure found of it. }
+  - name: Bid terms
+    setup: true
+    about: The buyer's terms, one sentence.
+    sentence: { words: "We charge a fee of {fee}% and take a deposit of {deposit}%.", value: Value }
+    fields:
+      - { name: Term, kind: text }
+      - { name: Value, kind: number }

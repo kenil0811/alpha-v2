@@ -35,6 +35,7 @@ import {
 import { all, type Db, json, newId, now, one, parse, run, tx } from './db.ts'
 import { append } from './journal.ts'
 import { Refused } from './kinds.ts'
+import { refuseKitSwitch } from './kit-lines.ts'
 import { replaced } from './rule-edits.ts'
 import type { Shape, WriteCtx } from './shape/index.ts'
 import { Wording } from './wording.ts'
@@ -59,6 +60,8 @@ interface RuleRow {
   last_used_at: string | null
   off_at: string | null
   off_by: string | null
+  kit_module: string | null
+  kit_key: string | null
 }
 
 const toRule = (r: RuleRow): Rule => ({
@@ -79,6 +82,7 @@ const toRule = (r: RuleRow): Rule => ({
   lastUsedAt: r.last_used_at,
   offAt: r.off_at,
   offBy: r.off_by,
+  kit: r.kit_module && r.kit_key ? { module: r.kit_module, key: r.kit_key } : null,
 })
 
 const coveredOf = (r: Rule): Covered | null =>
@@ -350,6 +354,7 @@ export class Rules {
       const r = this.get(id)
       if (!r) throw new Refused('That boundary is not there.')
       if (!r.offAt === on) return r
+      refuseKitSwitch(this.db, r.kit, on)
       run(
         this.db,
         'UPDATE rules SET off_at = ?, off_by = ? WHERE id = ?',
@@ -403,6 +408,8 @@ export class Rules {
             r.covers.always?.schedule?.toLowerCase() === where.schedule.name.toLowerCase())) ||
         (where.agent && r.agent === where.agent),
     )
+    // an agent's own How to work lines go with it too
+    if (where.agent) run(this.db, "DELETE FROM rules WHERE type = 'how' AND agent = ?", where.agent)
     const of = where.module ? 'its module' : where.schedule ? 'its schedule' : 'its agent'
     for (const r of rules) {
       run(this.db, 'DELETE FROM rules WHERE id = ?', r.id)

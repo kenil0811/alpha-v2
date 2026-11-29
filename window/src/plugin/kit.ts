@@ -11,7 +11,7 @@ import type { Next } from '../story/next.ts'
 export { Check, ChevronRight, LoaderCircle, Pencil, Sparkles, X } from 'lucide-react'
 export { wordsOf } from '../api.ts'
 
-export { startAsk } from '../ask.ts'
+export { askAbout, showAsk } from '../ask.ts'
 // a module built from what the person asked, by the Module builder, as New module does
 export { askFor, giveBuilder as startBuild } from '../NewModule.tsx'
 export type { Next } from '../story/next.ts'

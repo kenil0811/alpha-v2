@@ -107,7 +107,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
     tool(
       'rule',
       [
-        'What the person says from now on, filed by its kind. kind boundary (the default): what Alpha may or may not do (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it; anything about sending, changing, removing, reading, opening a site or signing in is a boundary. kind how_to_work: how they want things done (a tone, a format, a habit: “write dates as 3 Dec”, “key insights are three bullets”), kept at once in their words, which you then follow; for_me for this person’s own, module for one module’s, neither for everyone.',
+        'What the person says from now on, filed by its kind. kind boundary (the default): what Alpha may or may not do (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it; anything about sending, changing, removing, reading, opening a site or signing in is a boundary. kind how_to_work: how they want things done (a tone, a format, a habit: “write dates as 3 Dec”, “key insights are three bullets”), kept at once in their words, which you then follow; for_me for this person’s own, module for one module’s, agent for one agent’s own (what the firm wants of a kit’s agent, whose instructions are its kit’s), none for everyone.',
         'After it, say in one line what it became and where it is kept (Settings › Boundaries, or the module’s Setup).',
         'For a boundary, side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in a schedule’s run or the task it woke, never what the person asks in their chat.',
         'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), schedule (that schedule, by name); none: everyone. words: the person’s own words asking for it.',
@@ -144,15 +144,22 @@ export function deskTools(t: Tooling): ToolEntry[] {
           if (a.kind === 'how_to_work') {
             const words = a.words?.trim()
             if (!words) throw new Refused('A How to work line needs its words.')
-            const place = module
-              ? { module: module.id }
-              : { user: a.for_me ? here.current.user.id : null }
+            const agent = a.agent ? agentByName(world, a.agent) : null
+            const place =
+              agent && agent !== CHIEF
+                ? { agent }
+                : module
+                  ? { module: module.id }
+                  : { user: a.for_me ? here.current.user.id : null }
             world.how.keep(words, place, ctx())
-            const where = module
-              ? `in ${module.name}, on its Setup`
-              : a.for_me
-                ? 'for this person, in Settings › Boundaries'
-                : 'for everyone, in Settings › Boundaries'
+            const where =
+              'agent' in place
+                ? `as ${a.agent}'s own, under its instructions on its page`
+                : module
+                  ? `in ${module.name}, on its Setup`
+                  : a.for_me
+                    ? 'for this person, in Settings › Boundaries'
+                    : 'for everyone, in Settings › Boundaries'
             return ok(`Kept as How to work ${where}: “${words}”. Follow it from now on.`)
           }
           if (!a.side || !a.does?.length)

@@ -7,6 +7,7 @@ import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
 import { taskOfTurn } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
+import { About, aboutLine } from '../say-about.ts'
 import type { Stream, StreamLine } from '../types.ts'
 
 // What the stream shows: the person's sentences, Alpha's replies, the steps and what they made.
@@ -155,15 +156,18 @@ export function registerStream(ctx: Ctx): void {
   })
 
   app.post('/api/say', async (req) => {
-    const { words, from, agent, named, task } = z
+    const { words, from, agent, named, task, about } = z
       .object({
         words: z.string().trim().min(1),
         from: z.string().optional(),
         agent: z.string().optional(),
         named: z.array(z.string()).max(32).default([]),
         task: z.string().optional(), // written on a task's own page
+        about: About.optional(), // what it is about, read behind the words (say-about.ts)
       })
       .parse(req.body)
+    // the person's words are the message; what they are about the model reads after them
+    const read = about ? `${words}\n\n${aboutLine(world, about)}` : words
     if (task) return { turn: engine.tasks.say(user, task, words) }
     const m = from ? world.shape.module(from) : undefined
     if (agent && agent !== CHIEF && !world.agents.get(agent))
@@ -175,6 +179,7 @@ export function registerStream(ctx: Ctx): void {
         m ? { id: m.id, name: m.name } : null,
         agent ?? CHIEF,
         named.filter((n) => n === CHIEF || !!world.agents.get(n)),
+        read,
       ),
     }
   })

@@ -142,7 +142,7 @@ function SetForm({
           aria-label="The value to set"
           adds={
             table
-              ? { what: 'choice', send: (w) => askForNew('choice', `${field.name} in ${table}`, w) }
+              ? { what: 'choice', send: (w) => askForNew({ table: table, field: field.name }, w) }
               : undefined
           }
         >

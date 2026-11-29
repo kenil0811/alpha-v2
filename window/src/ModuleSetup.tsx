@@ -15,7 +15,6 @@ import { CalendarClock, ChevronRight, FileText, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem } from './api.ts'
-import { startAsk } from './ask.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { HowToWork } from './HowToWork.tsx'
 import { ModuleCase } from './ModuleCase.tsx'
@@ -31,6 +30,8 @@ import { cn } from './ui/cn.ts'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Select } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
+import { NewLine } from './ui/new-line.tsx'
+import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
 import { Pill } from './ui/pill.tsx'
 import { SIDE_WORDS } from './ui/sides.ts'
@@ -50,15 +51,11 @@ export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => vo
         <Boundaries
           version={version}
           shows={(r) => r.module === m.id}
-          newWith={`In ${m.name}, from now on, `}
+          place={{ module: m.id }}
           about={`What Alpha never does, asks you before, or may do without asking in ${m.name}, held in code on every call; one about its rows holds wherever it is asked from.`}
           forEveryone
         />
-        <HowToWork
-          version={version}
-          module={{ id: m.id, name: m.name }}
-          addWith={`In ${m.name}, from now on, `}
-        />
+        <HowToWork version={version} module={{ id: m.id, name: m.name }} />
         {m.skills.length > 0 && (
           <Part
             title="Skills"
@@ -197,10 +194,15 @@ function KitAgents({ m }: { m: ModuleView }) {
   )
 }
 
-// The module's schedules, listed only when it has some; Add schedule starts the sentence with
-// Alpha, where schedules are made.
+// The module's schedules, listed only when it has some; Add schedule opens a row to write one in,
+// whose words go to Alpha, where schedules are made, saying it is this module's.
 function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
   const agents = useAgents(0)
+  const [adding, setAdding] = useState(false)
+  const keep = async (words: string) => {
+    await api.post('/api/say', { words, about: { kind: 'schedule', module: m.id } })
+    notify({ words: 'Sent to Alpha: the schedule shows here once it is made.' })
+  }
   return (
     <Part
       title="Schedules"
@@ -209,18 +211,25 @@ function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
           {m.schedules.length > 1 && (
             <AllSchedules moduleId={m.id} schedules={m.schedules} onChange={onChange} />
           )}
-          <Button size="sm" onClick={() => startAsk(`In ${m.name}, every `)}>
+          <Button size="sm" onClick={() => setAdding(true)}>
             <Plus className="size-3.5" />
             Add schedule
           </Button>
         </>
       }
     >
-      {m.schedules.length > 0 && (
+      {(m.schedules.length > 0 || adding) && (
         <List>
           {m.schedules.map((a) => (
             <OneSchedule key={a.id} a={a} agents={agents} onChange={onChange} />
           ))}
+          {adding && (
+            <NewLine
+              label="When it runs and what it does"
+              onKeep={keep}
+              onClose={() => setAdding(false)}
+            />
+          )}
         </List>
       )}
     </Part>
@@ -398,8 +407,18 @@ function Files({ m }: { m: ModuleView }) {
         (k) => kept.push(k.name),
         () => setProblem(`${f.name} did not go in.`),
       )
+    // the drop is the ask: their names go to Alpha, which reads they are for this module's rows
+    if (kept.length)
+      await api
+        .post('/api/say', {
+          words: kept.join(', '),
+          about: { kind: 'files', module: m.id, files: kept },
+        })
+        .then(
+          () => notify({ words: `Sent to Alpha: it puts them on ${m.name}'s rows.` }),
+          () => setProblem('Alpha did not get them.'),
+        )
     setBusy(false)
-    if (kept.length) startAsk(`Put ${kept.join(', ')} on the right rows in ${m.name}`)
   }
   return (
     <Part title="Files" about={`The files on ${m.name}'s rows. Drop one here and Alpha files it.`}>

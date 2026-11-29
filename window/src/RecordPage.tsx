@@ -4,9 +4,11 @@
 // every record of its table (a tab's or a block heading's right-click: Pin to the tabs or Unpin,
 // as the rail's Pin to top). Summary has the properties across the width, then each block's start;
 // a block's All opens it whole, as a tab while it is open. A block that holds nothing shows nowhere.
+
+import type { SayAbout } from '@alpha/core/api'
 import { Pin, PinOff, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { startAsk } from './ask.ts'
+import { askAbout } from './ask.ts'
 import { NO_RECORD, useLayout } from './layout.ts'
 import { InBar } from './ui/bar-slot.tsx'
 import { Button } from './ui/button.tsx'
@@ -30,6 +32,7 @@ export interface Block {
 export function RecordPage({
   scope,
   name,
+  about,
   mark,
   title,
   under,
@@ -39,6 +42,7 @@ export function RecordPage({
 }: {
   scope: string // whose pins it keeps: the row's table id, or person or company
   name: string // its name, for Ask about this
+  about: SayAbout // what Ask about this opens the assistant on: the row, or the person
   mark?: ReactNode
   title: ReactNode
   under?: ReactNode
@@ -112,7 +116,7 @@ export function RecordPage({
               })),
             ]}
           />
-          <Button size="sm" onClick={() => startAsk(`About ${name}: `)}>
+          <Button size="sm" onClick={() => askAbout(about, name)}>
             <Sparkles className="size-3.5" />
             Ask about this
           </Button>

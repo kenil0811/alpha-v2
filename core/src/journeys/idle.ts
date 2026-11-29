@@ -121,3 +121,25 @@ export async function rulesText(
   const l = JSON.parse(kept.body) as { reading?: string | null; why?: string | null }
   return { ok: true, what: `Wrote “${r.to}” in ${r.table}: ${l.reading ?? l.why ?? 'kept'}` }
 }
+
+// A boundary switched off or on from its line, through the window's route, as the person does.
+export async function switchLine(
+  world: World,
+  app: { inject: (o: object) => Promise<{ statusCode: number; body: string }> },
+  headers: Record<string, string>,
+  s: { line: string; on: boolean },
+): Promise<{ ok: boolean; what: string }> {
+  const r = world.rules.list().find((x) => new RegExp(s.line, 'i').test(x.words))
+  if (!r) return { ok: false, what: `**No boundary reads /${s.line}/.**` }
+  const out = await app.inject({
+    method: 'POST',
+    url: `/api/rules/${r.id}/${s.on ? 'on' : 'off'}`,
+    headers,
+  })
+  if (out.statusCode !== 200)
+    return {
+      ok: false,
+      what: `**Switching “${r.words}” answered ${out.statusCode}: ${out.body.slice(0, 200)}**`,
+    }
+  return { ok: true, what: `Switched ${s.on ? 'on' : 'off'}: ${r.words}` }
+}

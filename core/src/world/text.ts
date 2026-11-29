@@ -35,6 +35,9 @@ export interface TextLine {
   why: string | null // why it could not be read
   reading: Reading | null
   place: number
+  kitWords: string | null // a kit's line: the words its kit last shipped
+  offered: string | null // the kit's newer wording, waiting beside a line the firm changed
+  offeredValues: Record<string, unknown> | null // the kit's own reading of it
 }
 
 // A line read, or why it could not be.
@@ -50,6 +53,9 @@ interface LineRow {
   why: string | null
   reading: string | null
   place: number
+  kit_words: string | null
+  offered: string | null
+  offered_values: string | null
 }
 
 const toLine = (r: LineRow): TextLine => ({
@@ -62,6 +68,9 @@ const toLine = (r: LineRow): TextLine => ({
   why: r.why,
   reading: parseJson<Reading | null>(r.reading, null),
   place: r.place,
+  kitWords: r.kit_words,
+  offered: r.offered,
+  offeredValues: parseJson<Record<string, unknown> | null>(r.offered_values, null),
 })
 
 // How a table is written as text, when it is.
@@ -162,7 +171,13 @@ export class TextLines {
   save(
     world: World,
     t: Table,
-    line: { key?: string | null; under: string; words: string; whose?: 'yours' | 'assumed' },
+    line: {
+      key?: string | null
+      under: string
+      words: string
+      whose?: 'yours' | 'assumed'
+      kitWords?: string // the kit's own words, as it ships them
+    },
     out: Outcome,
     ctx: WriteCtx,
     given?: TextSpec, // at a kit's install, before its module.yaml is in its folder
@@ -187,10 +202,11 @@ export class TextLines {
     run(
       this.db,
       `INSERT INTO text_lines (key, table_id, under, words, whose, state, why, reading, place,
-         made_by, made_at, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         made_by, made_at, changed_at, kit_words) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (key) DO UPDATE SET under = excluded.under, words = excluded.words,
          whose = excluded.whose, state = excluded.state, why = excluded.why,
-         reading = excluded.reading, changed_at = excluded.changed_at`,
+         reading = excluded.reading, changed_at = excluded.changed_at,
+         kit_words = coalesce(excluded.kit_words, text_lines.kit_words)`,
       key,
       t.id,
       line.under,
@@ -203,6 +219,7 @@ export class TextLines {
       `${ctx.actor.kind}${ctx.actor.id ? `:${ctx.actor.id}` : ''}`,
       at,
       at,
+      line.kitWords ?? null,
     )
     const changed =
       !was ||
@@ -246,6 +263,27 @@ export class TextLines {
       module: t.module.id,
     })
     return this.get(key) as TextLine
+  }
+
+  // The kit's newer wording of a line the firm changed, waiting beside it, with the kit's reading.
+  offer(key: string, words: string, values: Record<string, unknown>): void {
+    run(
+      this.db,
+      'UPDATE text_lines SET offered = ?, offered_values = ? WHERE key = ?',
+      words,
+      json(values),
+      key,
+    )
+  }
+
+  // The offer taken or dismissed: either way its wording is the kit's last, never offered again.
+  settle(key: string, kitWords: string): void {
+    run(
+      this.db,
+      'UPDATE text_lines SET kit_words = ?, offered = NULL, offered_values = NULL WHERE key = ?',
+      kitWords,
+      key,
+    )
   }
 
   // A line made the person's own: no longer the kit's assumption.
@@ -378,49 +416,8 @@ export async function readLine(
 }
 
 // A reading's value in its plain form: an amount or a number one way, whatever way it was written.
-const tidy = (r: Reading): Reading =>
+export const tidy = (r: Reading): Reading =>
   r.test === 'At most' || r.test === 'At least' ? { ...r, value: amountOf(r.value) ?? r.value } : r
-
-// A line the kit ships with its reading (the kit states how its own line is checked): checked by
-// code and kept; one with no reading, or one that does not hold, is judged where the kit lets it.
-export function kitLine(
-  world: World,
-  t: Table,
-  spec: TextSpec,
-  key: string,
-  under: string,
-  words: string,
-  values: Record<string, unknown>,
-  suggested: boolean,
-  ctx: WriteCtx,
-): void {
-  const measured = world.shape.ownTable(t.module.id, spec.measures)
-  if (!measured) return
-  const tests = t.fields.find((f) => f.name === spec.test)?.choices ?? [...TESTS]
-  const given =
-    values[spec.field] && values[spec.test] && values[spec.value] !== undefined
-      ? {
-          field: String(values[spec.field]),
-          test: String(values[spec.test]),
-          value: String(values[spec.value]),
-        }
-      : null
-  const why = given ? checkReading(given, measured, spec, tests) : 'The kit gives no reading.'
-  const out: Outcome =
-    given && !why
-      ? { reading: tidy(given) }
-      : spec.judge
-        ? { reading: { field: spec.measures, test: spec.judge, value: words.trim() } }
-        : { why: why ?? 'Not read yet.' }
-  world.text.save(
-    world,
-    t,
-    { key, under, words, whose: suggested ? 'assumed' : 'yours' },
-    out,
-    ctx,
-    spec,
-  )
-}
 
 // A line on a card the person answered Keep: kept as the card showed it.
 export const TEXT_LINE = 'text_line'

@@ -81,7 +81,7 @@ export async function deleteModule(
       run(world.db, 'DELETE FROM runs WHERE module_id = ?', m)
       for (const side of ['tombstones', 'kits', 'kit_changes', 'module_files'])
         run(world.db, `DELETE FROM ${side} WHERE module_id = ?`, m)
-      run(world.db, 'DELETE FROM rules WHERE module_id = ?', m)
+      run(world.db, 'DELETE FROM rules WHERE module_id = ? OR kit_module = ?', m, m)
       run(
         world.db,
         'UPDATE tasks SET module_id = NULL, table_id = NULL, record_id = NULL WHERE module_id = ?',

@@ -1,8 +1,10 @@
 // Who may change an agent (docs/rules.md G1, G2): a shipped agent, a kit's (the made-up kit in
 // journeys/fixtures/kits/sourcing) or Alpha's own, tried through every way an agent is changed:
 // the Chief of staff or a person, another agent, the agent itself, a schedule kept for it, Undo in
-// the window, a proposal from the window, and its source's update. A kit agent's instructions are
-// the firm's to change. The ways are listed here; doors.ts lists ways into rows.
+// the window, a proposal from the window, and its source's update. What the firm wants of a kit's
+// agent is its own How to work (rules build step 4, call 6). The ways are listed here; doors.ts
+// lists ways into rows.
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { config } from '../config.ts'
@@ -10,7 +12,14 @@ import { makeSchedule } from '../modules/agent-schedules.ts'
 import { instructionsOf, keepAgent, keepAgentFile, removeAgent } from '../modules/agents.ts'
 import { install, update } from '../modules/kits/index.ts'
 import { ScheduleRunner } from '../modules/runs/runner.ts'
-import { ALPHA, BUILDER_KEY, keepAlphaAgents, kitInstructions } from '../modules/shipped.ts'
+import {
+  ALPHA,
+  BUILDER_KEY,
+  firmInstructions,
+  keepAlphaAgents,
+  kitInstructions,
+  takeInstructions,
+} from '../modules/shipped.ts'
 import { Refused } from '../world/kinds.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
@@ -39,19 +48,26 @@ async function refused(go: () => Promise<unknown>, source: RegExp): Promise<bool
 
 rule(
   'G1',
-  'an agent that shipped changes only with its source, but for a kit agent’s instructions',
+  'an agent that shipped changes only with its source; what the firm wants of a kit’s agent is its own How to work',
   {
     cases: {
-      'the Chief of staff or a person: a kit agent’s instructions change, its title is refused':
+      'the Chief of staff or a person: a kit agent’s instructions and title are refused, its own How to work kept':
         async (w) => {
           const id = await sourcing(w)
-          await keepAgent(w.world, 'Sourcer', { instructions: 'Look in Ohio.' }, person(w), null)
+          const was = instructionsOf(w.world, id)
+          const line = w.world.how.keep('Look in Ohio first.', { agent: id }, person(w))
           return (
-            instructionsOf(w.world, id) === 'Look in Ohio.' &&
+            (await refused(
+              () =>
+                keepAgent(w.world, 'Sourcer', { instructions: 'Look in Ohio.' }, person(w), null),
+              /Sourcing.*How to work/s,
+            )) &&
             (await refused(
               () => keepAgent(w.world, 'Sourcer', { title: 'Finds farms' }, person(w), null),
               /Sourcing/,
-            ))
+            )) &&
+            instructionsOf(w.world, id) === was &&
+            w.world.how.list({ agent: id }).some((l) => l.id === line.id)
           )
         },
       'the agent itself: its instructions, its title and its skills are refused': async (w) => {
@@ -144,41 +160,57 @@ rule(
 
 rule('G2', 'an update keeps what is the firm’s, and a deleted shipped agent stays deleted', {
   cases: {
-    'its memories, its own files and the model picked stay through an update': async (w) => {
-      const id = await sourcing(w)
-      w.world.memories.save({
-        agent: id,
-        user: null,
-        text: 'We never contact firms under 2 million.',
-        essential: true,
-        origin: 'person',
-        saidBy: w.user.id,
-        turn: null,
-      })
-      const model = config.models().agents.at(-1) as string
-      await w.post(`/api/agents/${id}/model`, { model })
-      await keepAgentFile(w.world, 'Sourcer', 'files/leads.md', '# Leads\n', person(w), id)
-      await update(w.world, 'Sourcing', join(KITS, 'sourcing-2'), person(w))
-      const files = (await w.get(`/api/agents/${id}`)).body.files as string[]
-      return (
-        w.world.memories.list(id, w.user.id).some((m) => /2 million/.test(m.text)) &&
-        w.world.agents.get(id)?.model === model &&
-        files.includes('leads.md')
-      )
-    },
-    'instructions the firm changed stay through an update, the kit’s new ones beside them': async (
-      w,
-    ) => {
-      const id = await sourcing(w)
-      await keepAgent(w.world, 'Sourcer', { instructions: 'Look in Ohio.' }, person(w), null)
-      await update(w.world, 'Sourcing', join(KITS, 'sourcing-2'), person(w))
-      const line = w.world.lines({ kinds: ['agent_changed'] }).at(-1)
-      return (
-        instructionsOf(w.world, id) === 'Look in Ohio.' &&
-        /Texas/.test(kitInstructions(w.world, id) ?? '') &&
-        /keeping your own instructions/.test(line?.words ?? '')
-      )
-    },
+    'its memories, its own files, its own How to work and the model picked stay through an update':
+      async (w) => {
+        const id = await sourcing(w)
+        w.world.memories.save({
+          agent: id,
+          user: null,
+          text: 'We never contact firms under 2 million.',
+          essential: true,
+          origin: 'person',
+          saidBy: w.user.id,
+          turn: null,
+        })
+        const model = config.models().agents.at(-1) as string
+        await w.post(`/api/agents/${id}/model`, { model })
+        await keepAgentFile(w.world, 'Sourcer', 'files/leads.md', '# Leads\n', person(w), id)
+        w.world.how.keep('Write to brokers in a short paragraph.', { agent: id }, person(w))
+        await update(w.world, 'Sourcing', join(KITS, 'sourcing-2'), person(w))
+        await update(w.world, 'Sourcing', join(KITS, 'sourcing-3'), person(w))
+        const files = (await w.get(`/api/agents/${id}`)).body.files as string[]
+        return (
+          w.world.memories.list(id, w.user.id).some((m) => /2 million/.test(m.text)) &&
+          w.world.agents.get(id)?.model === model &&
+          files.includes('leads.md') &&
+          w.world.how.list({ agent: id }).some((l) => /short paragraph/.test(l.words)) &&
+          /Florida/.test(instructionsOf(w.world, id))
+        )
+      },
+    'instructions the firm changed before stay on a kit before api 4, and go back to the kit on api 4, the firm’s beside':
+      async (w) => {
+        const id = await sourcing(w)
+        // the firm's own, as they were made before step 4 (G1 of 25 Nov)
+        const agent = w.world.agents.get(id)
+        if (!agent) return false
+        takeInstructions(w.world, agent)
+        writeFileSync(join(w.world.agents.dirOf(id), 'AGENT.md'), 'Look in Ohio.\n')
+        await update(w.world, 'Sourcing', join(KITS, 'sourcing-2'), person(w))
+        const stayed =
+          instructionsOf(w.world, id) === 'Look in Ohio.' &&
+          /Texas/.test(kitInstructions(w.world, id) ?? '')
+        const r = await update(w.world, 'Sourcing', join(KITS, 'sourcing-3'), person(w))
+        const task = r.tasks[0] ? w.world.tasks.get(r.tasks[0]) : undefined
+        return (
+          stayed &&
+          /Florida/.test(instructionsOf(w.world, id)) &&
+          kitInstructions(w.world, id) === null &&
+          firmInstructions(w.world, id) === 'Look in Ohio.' &&
+          task?.owner?.id === 'chief' &&
+          /How to work/.test(task.title) &&
+          /Look in Ohio/.test(task.notes ?? '')
+        )
+      },
     'a kit’s agent the firm deleted does not come back with its update': async (w) => {
       const id = await sourcing(w)
       removeAgent(w.world, id, person(w))

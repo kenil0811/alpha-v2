@@ -5,6 +5,7 @@ import type { Rule, RuleSpec, Side } from './boundary.ts'
 import { type Db, json, now, one, run } from './db.ts'
 import { append } from './journal.ts'
 import { Refused } from './kinds.ts'
+import { refuseKitLine } from './kit-lines.ts'
 import type { WriteCtx } from './shape/index.ts'
 
 const person = (ctx: WriteCtx) => {
@@ -13,6 +14,7 @@ const person = (ctx: WriteCtx) => {
 
 // A rewritten boundary saved over the old one: its id, switch, uses and history stay.
 export function replaced(db: Db, was: Rule, s: RuleSpec, words: string, ctx: WriteCtx): Rule {
+  refuseKitLine(db, was.kit, 'rewrite')
   run(
     db,
     `UPDATE rules SET words = ?, said = ?, side = ?, module_id = ?, agent = ?, user_id = ?,
@@ -48,6 +50,7 @@ export function setSide(
 ): void {
   person(ctx)
   if (r.side === side) return
+  refuseKitLine(db, r.kit, 'rewrite')
   if (side === 'ask' && r.covers.does.every((d) => d === 'read'))
     throw new Refused('Ask first never holds up a plain read: this one only reads.')
   const covers =
@@ -76,6 +79,8 @@ export function removeLine(db: Db, id: string, ctx: WriteCtx): void {
   person(ctx)
   const row = one<Record<string, unknown>>(db, 'SELECT * FROM rules WHERE id = ?', id)
   if (!row) throw new Refused('That line is not there.')
+  if (row.kit_module)
+    refuseKitLine(db, { module: String(row.kit_module), key: String(row.kit_key) }, 'delete')
   run(db, 'DELETE FROM rules WHERE id = ?', id)
   const how = row.type === 'how'
   append(db, {

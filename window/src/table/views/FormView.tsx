@@ -111,7 +111,7 @@ export function FormView({
                   onChange={(e) => setTyped({ ...typed, [f.slug]: e.target.value })}
                   adds={{
                     what: 'choice',
-                    send: (w) => askForNew('choice', `${f.name} in ${table}`, w),
+                    send: (w) => askForNew({ table: table, field: f.name }, w),
                   }}
                 >
                   <option value="" />

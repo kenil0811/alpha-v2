@@ -1,0 +1,12 @@
+# Leads' own lines in 0.3.0: its How to work line reworded, and one more.
+boundaries:
+  - key: interest-alone
+    side: never
+    does: [change]
+    fields: [Interest]
+    on_its_own: true
+how:
+  - key: plain
+    words: Say which leads look promising in plain words, a sentence each.
+  - key: contact
+    words: Name who to write to for each promising lead.

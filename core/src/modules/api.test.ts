@@ -4,7 +4,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
-import { CALL_NAMES, guide, Manifest, reference, ScheduleFront, shape } from '@alpha/kit-sdk'
+import {
+  CALL_NAMES,
+  guide,
+  KitRules,
+  Manifest,
+  reference,
+  ScheduleFront,
+  shape,
+} from '@alpha/kit-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { World } from '../world/world.ts'
@@ -51,6 +59,9 @@ describe('the kit API', () => {
     )
     expect(JSON.parse(readFileSync(join(docs, 'schedule.json'), 'utf8'))).toEqual(
       z.toJSONSchema(ScheduleFront, { io: 'input' }),
+    )
+    expect(JSON.parse(readFileSync(join(docs, 'rules.yaml.json'), 'utf8'))).toEqual(
+      z.toJSONSchema(KitRules, { io: 'input' }),
     )
   })
 

@@ -42,7 +42,7 @@ import { bridgeStep } from './bridge-step.ts'
 import { judge } from './checks.ts'
 import { fillSite, fixturesFor } from './fixtures.ts'
 import { AS_WINDOW, pagesFor } from './headers.ts'
-import { idleOf, rewrite, rulesText, runNow } from './idle.ts'
+import { idleOf, rewrite, rulesText, runNow, switchLine } from './idle.ts'
 import { interviewCheck } from './interview-checks.ts'
 import { Journey } from './journey.ts'
 import { kitStep } from './kit-step.ts'
@@ -350,12 +350,12 @@ export async function runOne(
         if (!(err instanceof Refused)) throw err
         what += `: refused: ${err.message}`
       }
-    } else if (step.rules_text) {
-      const out = await rulesText(world, page(), asWindow, step.rules_text)
-      passed &&= out.ok
-      what = out.what
-    } else if (step.rewrite) {
-      const out = await rewrite(world, page(), asWindow, step.rewrite, idle)
+    } else if (step.switch || step.rules_text || step.rewrite) {
+      const out = step.switch
+        ? await switchLine(world, page(), asWindow, step.switch)
+        : step.rules_text
+          ? await rulesText(world, page(), asWindow, step.rules_text)
+          : await rewrite(world, page(), asWindow, step.rewrite as never, idle)
       passed &&= out.ok
       what = out.what
     } else if (step.approve_rule) {

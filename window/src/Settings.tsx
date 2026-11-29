@@ -5,7 +5,6 @@ import { Plus, SlidersHorizontal } from 'lucide-react'
 import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { AccountsSection } from './Accounts.tsx'
 import { api, Problem, wordsOf } from './api.ts'
-import { startAsk } from './ask.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { ClaudeCode, useSignIn } from './ClaudeSignIn.tsx'
 import { Connections } from './Connections.tsx'
@@ -223,7 +222,7 @@ function BoundariesPart({ version, owner }: { version: number; owner: boolean })
       <Boundaries
         version={version}
         shows={() => true}
-        newWith="From now on, "
+        place={{}}
         about="What Alpha never does, asks you before, or may do without asking, held in code on every call: yours, and what Alpha noticed. The most careful line wins wherever each is set."
         pills
       />

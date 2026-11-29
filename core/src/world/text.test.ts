@@ -5,9 +5,10 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { install } from '../modules/kits/index.ts'
+import { install, update } from '../modules/kits/index.ts'
 import type { Table } from './shape/index.ts'
 import { checkReading, readLine, sentenceParts, textSpecOf } from './text.ts'
+import { settleOffer } from './text-kit.ts'
 import { World } from './world.ts'
 
 const BIDS = join(import.meta.dirname, '..', '..', '..', 'journeys', 'fixtures', 'kits', 'bids')
@@ -173,6 +174,85 @@ describe('a line of rules', () => {
     world.text.remove(world, line?.key as string, person)
     expect(world.text.list(criteria.id)).toEqual([])
     expect(world.records.list(criteria.id)).toEqual([])
+  })
+})
+
+describe('a kit’s lines on its update', () => {
+  const BIDS_2 = join(BIDS, '..', 'bids-2')
+  it('replaces a line the firm never changed, and offers its new wording beside one it did', async () => {
+    const [price] = world.text.list(criteria.id)
+    if (!price) throw new Error('the kit ships its price line')
+    const out = await readLine(
+      world,
+      criteria,
+      FITS,
+      'Price is at most $40,000',
+      model({ field: 'Price', test: 'At most', value: '$40,000' }).ask,
+    )
+    world.text.save(
+      world,
+      criteria,
+      { key: price.key, under: price.under, words: 'Price is at most $40,000' },
+      out,
+      person,
+    )
+    await update(world, 'Bids', BIDS_2, person)
+    const lines = world.text.list(criteria.id)
+    const region = lines.find((l) => /Region/.test(l.words))
+    const mine = world.text.get(price.key)
+    expect(region).toMatchObject({ state: 'read', kitWords: region?.words })
+    expect(region?.reading).toEqual({ field: 'Region', test: 'Is one of', value: 'Ohio, Texas' })
+    expect(mine).toMatchObject({
+      words: 'Price is at most $40,000',
+      offered: 'Price is at most $60,000',
+    })
+    // ✕ keeps the firm's, and the same wording is not offered again
+    await settleOffer(
+      world,
+      criteria,
+      textSpecOf(criteria) as never,
+      price.key,
+      false,
+      null,
+      person,
+    )
+    expect(world.text.get(price.key)).toMatchObject({
+      words: 'Price is at most $40,000',
+      offered: null,
+    })
+    await update(world, 'Bids', BIDS_2, person)
+    expect(world.text.get(price.key)?.offered).toBeNull()
+  })
+
+  it('takes the offered wording in the firm’s line’s place on ✓, by the kit’s own reading', async () => {
+    const [price] = world.text.list(criteria.id)
+    if (!price) throw new Error('the kit ships its price line')
+    const out = await readLine(
+      world,
+      criteria,
+      FITS,
+      'Price under 40k',
+      model({ field: 'Price', test: 'At most', value: '$40,000' }).ask,
+    )
+    world.text.save(
+      world,
+      criteria,
+      { key: price.key, under: price.under, words: 'Price under 40k' },
+      out,
+      person,
+    )
+    await update(world, 'Bids', BIDS_2, person)
+    const taken = await settleOffer(
+      world,
+      criteria,
+      textSpecOf(criteria) as never,
+      price.key,
+      true,
+      null,
+      person,
+    )
+    expect(taken).toMatchObject({ words: 'Price is at most $60,000', offered: null })
+    expect(taken?.reading).toEqual({ field: 'Price', test: 'At most', value: '$60,000' })
   })
 })
 

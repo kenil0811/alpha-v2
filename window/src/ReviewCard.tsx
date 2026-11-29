@@ -53,7 +53,8 @@ export function ReviewCard({ card, review }: { card: CardView; review: ReviewVie
   const tell = (r: { id: string; name: string }, text: string) =>
     send(async () => {
       await api.post('/api/say', {
-        words: `About "${r.name}" (${card.words}): ${text}`,
+        words: text,
+        about: { kind: 'row', row: r.id, card: card.id },
         agent: card.agent,
       })
       if (middle) await api.post(`/api/cards/${card.id}/rows`, { rows: [r.id], value: middle })

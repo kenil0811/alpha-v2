@@ -321,7 +321,8 @@ CREATE INDEX cards_call ON cards (call_key, state);
 -- approved by the person, or noticed and awaiting them; for everyone, or only where it names: a
 -- module, an agent, one person's asks, one schedule (by its id); switched off, it is kept. A How to
 -- work line: how the person wants things done, in their words, for everyone, one person or a
--- module, under a heading when it has one ("About you").
+-- module, under a heading when it has one ("About you"). A kit's line (kit API 4) names the kit's
+-- module and the line's lasting key: an update replaces it by that key, keeping its switch.
 CREATE TABLE rules (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL DEFAULT 'boundary' CHECK (type IN ('boundary', 'how')),
@@ -344,13 +345,18 @@ CREATE TABLE rules (
   uses INTEGER NOT NULL DEFAULT 0,
   last_used_at TEXT,
   off_at TEXT,
-  off_by TEXT
+  off_by TEXT,
+  kit_module TEXT,
+  kit_key TEXT
 );
 CREATE INDEX rules_on ON rules (type, off_at, side);
+CREATE UNIQUE INDEX rules_kit ON rules (kit_module, kit_key) WHERE kit_module IS NOT NULL;
 
 -- A setup table written as text (step 3, 28 Nov): the person's lines, each under one of the kit's
 -- headings and kept by its lasting key; a line read into a check is the setup row of that key.
--- One that could not be read says why, and its row (if it had one) is left as it was.
+-- One that could not be read says why, and its row (if it had one) is left as it was. A kit's
+-- line keeps the words the kit last shipped: a line the firm changed is never overwritten, and the
+-- kit's new wording waits beside it (offered, with the kit's reading of it) until taken or dismissed.
 CREATE TABLE text_lines (
   key TEXT PRIMARY KEY,
   table_id TEXT NOT NULL,
@@ -363,7 +369,10 @@ CREATE TABLE text_lines (
   place INTEGER NOT NULL,
   made_by TEXT NOT NULL,
   made_at TEXT NOT NULL,
-  changed_at TEXT NOT NULL
+  changed_at TEXT NOT NULL,
+  kit_words TEXT,
+  offered TEXT,
+  offered_values TEXT
 );
 CREATE INDEX text_lines_table ON text_lines (table_id, place);
 

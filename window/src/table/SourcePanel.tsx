@@ -250,7 +250,7 @@ function Correct({
           aria-label={field.name}
           adds={{
             what: 'choice',
-            send: (w) => askForNew('choice', `${field.name} in ${table}`, w),
+            send: (w) => askForNew({ table: table, field: field.name }, w),
           }}
         >
           {field.choices.map((c) => (

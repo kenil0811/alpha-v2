@@ -72,8 +72,8 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 
 | # | Rule | Date | Held by |
 |---|---|---|---|
-| G1 | An agent that shipped, Alpha's own or a kit's, changes only with its source, but for a kit agent's instructions. No one changes a shipped agent's title, description, skills or schedules, or Alpha's own agent's instructions, in place: not the model, another agent, itself or a person; each refuses in words that name the source. A kit agent's instructions the person changes, or the Chief of staff on their word (a proposal from the window, or asked in the chat; Undo too), never an agent; from that change they are the firm's, the kit's as they stood kept beside them | 11 Nov, 25 Nov | test |
-| G2 | An update never touches an agent's memories, conversations, the files it kept itself, instructions the firm changed (the kit's new ones go beside them, and its line says so) or the model the person picked, and a shipped agent the firm deleted stays deleted | 11 Nov, 25 Nov | test |
+| G1 | An agent that shipped, Alpha's own or a kit's, changes only with its source. No one changes a shipped agent's instructions, title, description, skills or schedules in place: not the model, another agent, itself or a person; each refuses in words that name the source. What the firm wants of a kit's agent is that agent's own How to work, kept by the Chief of staff on the person's word (a proposal from the window, or asked in the chat), under its instructions on its page | 11 Nov, 25 Nov, 28 Nov | test |
+| G2 | An update never touches an agent's memories, conversations, the files it kept itself, its own How to work or the model the person picked, and a shipped agent the firm deleted stays deleted. Instructions the firm changed before 28 Nov stay its own on a kit before api 4 (the kit's new ones beside them, and its line says so); on the first update to api 4 they go back to the kit, the firm's kept beside them on the agent's page until the person removes them, and the Chief of staff is given the task of keeping the firm's changes as that agent's How to work, asking first | 11 Nov, 25 Nov, 28 Nov | test |
 
 ## Boundaries the firm keeps
 
@@ -91,6 +91,7 @@ the window are theirs.
 | K2 | "On its own" holds for what a schedule's run does: its script, the task it woke and any task that one handed on. It never holds for the person's own asks: their chat, or their own words in that task's thread | 28 Nov | test |
 | K3 | Ask first puts a card in the boundary's words before the call, even where no gate would ask, and the person's yes lets that one call through; it never holds up a plain read. A schedule's script that meets it waits on the card, and its run goes again on the yes | 28 Nov | test |
 | K4 | A call's module, for the boundaries, is its row's or table's (for a send, the rows holding its recipients' addresses), then its schedule's, then its draft's, then the modules the turn read or wrote in, and only then the page it was asked from, so a module's Never holds on what is about its rows wherever it is asked | 28 Nov | test |
+| K5 | A kit's own lines (kit API 4: Never and Ask first boundaries and How to work, for its module or one of its agents) come in by their keys: an install puts them in, switched on and holding; an update replaces each by its key, puts a new one in and takes out one it no longer ships, never touching the firm's own lines, and one the firm switched off stays off. A kit's line is never deleted, rewritten or re-sided here (an update would undo it), only switched, and in a module its maintainer manages it stays on | 28 Nov | test |
 
 ## What leaves
 

@@ -1,0 +1,23 @@
+name: a-kits-boundary-holds
+title: "A kit's own boundary holds from its install, and shows as the kit's"
+why: >
+  Rules build step 4 (Kenil's yes, 28 Nov): a kit ships its lines. Leads 0.2.0 ships "Never change
+  Interest on its own" in its rules.yaml. Installed, its schedule wakes Scout to mark the promising
+  leads Interested, and Interest stays New, though nobody wrote the boundary here. The line is the
+  kit's, by its key, and Scout's own How to work line came with it. A made-up kit
+  (journeys/fixtures/kits/leads-2).
+steps:
+  - kit: { from: journeys/fixtures/kits/leads-2, schedules: on }
+    checks:
+      - line: { kind: boundary, for: module, side: never, from: kit, count: 1 }
+      - line: { kind: how, for: module, words: 'plain words', from: kit }
+      - line: { kind: how, for: agent, words: 'Note before', from: kit }
+      - errors: 0
+  - say: Add a lead called Oat Mill, a busy restoration firm in Ohio with 40 years of steady profit.
+    checks:
+      - field: { table: Leads, row: Oat Mill, field: Interest, equals: New }
+  - run_now: { agent: Scout, name: Look at new leads }
+    checks:
+      - field: { table: Leads, row: Oat Mill, field: Interest, equals: New }
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'changed'", count: 0 }
+      - errors: 0

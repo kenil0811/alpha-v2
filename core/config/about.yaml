@@ -1,0 +1,19 @@
+# What Alpha adds behind the person's own words when they wrote them in a place that says what they
+# are about (core/src/api/say-types.ts). The person's message is their words as typed; these lines
+# are read by the model alone, after them. {braces} are filled in by code.
+boundary: >-
+  They wrote this as a new boundary on {where}'s Boundaries. Write it with the rule tool (kind
+  boundary{place}) for their Save; if it is not a boundary, say so.
+schedule: >-
+  They wrote this as a new schedule of {module}, on its Setup. Make it with the schedule tool, in
+  {module}.
+row: >-
+  They wrote this about the row {row} in {table} (id {id}){card}.
+person: >-
+  They wrote this about {name} (id {id}), from their page in People.
+card: >-
+  They wrote this about the card “{card}” (id {id}), in place of its choices.
+files: >-
+  They dropped these files on {module}'s Setup, to be put on the right rows of {module}: {files}.
+choice: >-
+  They asked for this as a new choice of {field} in {table}.

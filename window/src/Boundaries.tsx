@@ -5,12 +5,13 @@
 // of staff, which writes the boundary on a Save card for this line); under it what holds it, where
 // it came from and how often it was used; its switch at the right, and ⋮ for Details and Delete.
 // Lines switched off sit at the foot, greyed. One waiting for Save, or noticed by Alpha, shows
-// the tick and the cross instead of the switch. Every change says so at the foot, with Undo.
+// the tick and the cross instead of the switch. A kit's own line says so in its light line and has
+// only its switch, on for good in a managed module (L44). Every change says so at the foot, with
+// Undo.
 import type { RuleView, WaitingRuleView } from '@alpha/core/api'
 import { Plus } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
-import { startAsk } from './ask.ts'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
@@ -18,6 +19,7 @@ import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
 import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
+import { NewLine } from './ui/new-line.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
@@ -25,6 +27,7 @@ import { Renamable } from './ui/rename.tsx'
 import { Segmented } from './ui/segmented.tsx'
 import { SIDE_TONE, SIDE_WORDS } from './ui/sides.ts'
 import { Switch } from './ui/switch.tsx'
+import { tipNow } from './ui/tooltip.tsx'
 import { YesNo } from './ui/yes-no.tsx'
 
 type Side = RuleView['side']
@@ -58,20 +61,26 @@ export function useLines(version: number) {
 export function Boundaries({
   version,
   shows,
-  newWith,
+  place,
   about,
   pills,
   forEveryone,
 }: {
   version: number
   shows: (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'schedule'>) => boolean // this place's lines
-  newWith: string // what New starts the conversation with
+  place: { module?: string; agent?: string } // where New's boundary holds; none: everyone
   about: string
   pills?: boolean // Settings › Boundaries: one Where at a time
   forEveryone?: boolean // a module's or an agent's: "and 3 for everyone ›" at the foot
 }) {
   const { lines, waiting, load } = useLines(version)
   const [where, setWhere] = useState<Where>('all')
+  const [adding, setAdding] = useState(false)
+  // a new boundary, as typed: Alpha writes it on a Save card, and it waits in this list
+  const keep = async (words: string) => {
+    await api.post('/api/say', { words, about: { kind: 'boundary', ...place } })
+    notify({ words: 'Sent to Alpha: the boundary waits here for your Save.' })
+  }
   if (!lines) return null
   const here = lines.filter(shows).filter((r) => where === 'all' || whereOf(r) === where)
   const on = here.filter((r) => !r.offAt)
@@ -84,7 +93,7 @@ export function Boundaries({
       title="Boundaries"
       about={about}
       action={
-        <Button size="sm" onClick={() => startAsk(newWith)}>
+        <Button size="sm" onClick={() => setAdding(true)}>
           <Plus className="size-3.5" />
           New
         </Button>
@@ -100,8 +109,15 @@ export function Boundaries({
             .map((w) => ({ value: w, label: PILL[w] }))}
         />
       )}
-      {(asked.length > 0 || on.length > 0 || off.length > 0) && (
+      {(asked.length > 0 || on.length > 0 || off.length > 0 || adding) && (
         <List>
+          {adding && (
+            <NewLine
+              label="A new boundary, in your words"
+              onKeep={keep}
+              onClose={() => setAdding(false)}
+            />
+          )}
           {asked.map((w) => (
             <Asked key={w.card} w={w} lines={lines} onChange={load} />
           ))}
@@ -161,7 +177,7 @@ function SideWord({ r, onChange }: { r: RuleView; onChange: () => void }) {
         ref={anchor}
         type="button"
         data-tip="Pick Never, Ask first or May"
-        disabled={r.kind === 'inferred' || r.always}
+        disabled={r.kind === 'inferred' || r.always || !!r.kit}
         onClick={() => setOpen((o) => !o)}
         className={cn('shrink-0 font-medium hover:underline disabled:no-underline', tone)}
       >
@@ -203,7 +219,18 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
     notify({ words: 'Sent to the Chief of staff: the new boundary waits here for your Save.' })
   }
   const by = r.madeBy === 'You' ? 'you' : r.madeBy
-  const from = noticed ? 'noticed by Alpha' : r.always ? 'given with Always' : `made by ${by}`
+  const from = r.kit
+    ? `from ${r.kit}`
+    : noticed
+      ? 'noticed by Alpha'
+      : r.always
+        ? 'given with Always'
+        : `made by ${by}`
+  // a kit's own line changes only with its kit: its next update would undo a change made here
+  const fixed = r.kit
+    ? `This line is ${r.kit}'s own: its next update would undo a change. Switch it off and write your own.`
+    : null
+  const stays = !!r.managed && !r.offAt
   const used = r.uses ? `used ${r.uses === 1 ? 'once' : `${r.uses} times`}` : 'not used yet'
   return (
     <Row
@@ -212,7 +239,7 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
       title={
         <span className="flex items-baseline gap-1.5 font-normal">
           <SideWord r={r} onChange={onChange} />
-          <Renamable name={r.words} rename={noticed || r.always ? null : rewrite}>
+          <Renamable name={r.words} rename={noticed || r.always || fixed ? null : rewrite}>
             {(start) =>
               start ? (
                 <button
@@ -227,7 +254,14 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
                   <Sentence parts={r.parts} />
                 </button>
               ) : (
-                <span>
+                <span
+                  {...(fixed
+                    ? {
+                        onDoubleClick: (e: { currentTarget: Element }) =>
+                          tipNow(e.currentTarget, fixed),
+                      }
+                    : {})}
+                >
                   <Sentence parts={r.parts} />
                 </span>
               )
@@ -258,8 +292,14 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
           ) : (
             <Switch
               checked={!r.offAt}
-              disabled={busy}
-              label={r.offAt ? 'Switch on' : 'Switch off'}
+              disabled={busy || stays}
+              label={
+                stays
+                  ? `${r.kit} is managed by ${r.managed}: its own lines stay on`
+                  : r.offAt
+                    ? 'Switch on'
+                    : 'Switch off'
+              }
               onChange={turn}
             />
           )}
@@ -274,15 +314,17 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
                 >
                   Details
                 </MenuItem>
-                <MenuItem
-                  danger
-                  onClick={() => {
-                    close()
-                    setDeleting(true)
-                  }}
-                >
-                  Delete
-                </MenuItem>
+                {!r.kit && (
+                  <MenuItem
+                    danger
+                    onClick={() => {
+                      close()
+                      setDeleting(true)
+                    }}
+                  >
+                    Delete
+                  </MenuItem>
+                )}
               </>
             )}
           </More>

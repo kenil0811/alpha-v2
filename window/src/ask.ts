@@ -1,12 +1,19 @@
-// Start the assistant with words, unsent: the panel opens and the words wait in its composer for
-// the person to finish and send. Kept here until a composer takes them, since a folded panel has
-// none yet.
+// The assistant opened on something: the panel opens with its box empty and a tag above it saying
+// what the person's message will be about (a row, a card); Alpha reads that behind their words,
+// which stay their own (Kenil, 29 Nov: nothing is ever put in the box for them). Kept here until a
+// composer takes it, since a folded panel has none yet.
+import type { SayAbout } from '@alpha/core/api'
 import { api } from './api.ts'
 
-let waiting: string | null = null
+export interface AskedAbout {
+  about: SayAbout
+  label: string // what the tag says: "About Oat Mill"
+}
 
-export function startAsk(words: string) {
-  waiting = words
+let waiting: AskedAbout | null = null
+
+export function askAbout(about: SayAbout, label: string) {
+  waiting = { about, label }
   showAsk()
 }
 
@@ -15,14 +22,14 @@ export function showAsk() {
   window.dispatchEvent(new Event('alpha:ask'))
 }
 
-// Add new… in a dropdown: ask Alpha for one more choice, in words, and show the assistant, where
-// its question or its card follows.
-export async function askForNew(what: string, to: string, words: string) {
-  await api.post('/api/say', { words: `Add a new ${what} to ${to}: ${words}` })
+// Add new… in a dropdown: the person's words go to Alpha as they typed them, Alpha reading that they
+// are a new choice of that field; the assistant shows, where its question or its card follows.
+export async function askForNew(field: { table: string; field: string }, words: string) {
+  await api.post('/api/say', { words, about: { kind: 'choice', ...field } })
   showAsk()
 }
 
-export function takeAsk(): string | null {
+export function takeAsk(): AskedAbout | null {
   const w = waiting
   waiting = null
   return w

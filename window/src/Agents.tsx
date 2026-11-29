@@ -4,6 +4,7 @@
 import type { AgentDetail, AgentView, MemoryView, Stream } from '@alpha/core/api'
 import { Bot, Check, MessageSquare, Plus, Trash2, X } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { AgentInstructions } from './AgentInstructions.tsx'
 import { AgentSchedules } from './AgentSchedules.tsx'
 import { api, wordsOf } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
@@ -13,16 +14,12 @@ import { Record } from './Record.tsx'
 import { MODEL_NAMES } from './Usage.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button, IconButton } from './ui/button.tsx'
-import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
 import { Field } from './ui/field.tsx'
 import { Info } from './ui/info.tsx'
 import { Pill } from './ui/pill.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
-import { tipNow } from './ui/tooltip.tsx'
 import { Waiting } from './ui/waiting.tsx'
-import { Words } from './ui/words.tsx'
-import { SaveCancel } from './ui/yes-no.tsx'
 
 export const CHIEF = 'chief'
 
@@ -264,14 +261,7 @@ export function AgentPage({
         )}
         <Refusal words={problem} />
       </div>
-      {!a.chief && (
-        <Instructions
-          id={a.id}
-          text={a.instructions}
-          locked={a.from.kind === 'alpha' ? a.from.name : null}
-          kit={a.from.kind === 'kit' ? a.from.name : null}
-        />
-      )}
+      {!a.chief && <AgentInstructions a={a} version={version} onChange={load} />}
       <Memories id={a.id} memories={a.memories} onChange={load} />
       <AgentSchedules
         agent={a.id}
@@ -313,7 +303,7 @@ export function AgentPage({
       <Boundaries
         version={version}
         shows={(r) => r.agent === a.id}
-        newWith={`From now on, ${a.name} `}
+        place={{ agent: a.id }}
         about={`What ${a.name} never does, asks you before, or may do without asking, held in code on every call.`}
         forEveryone
       />
@@ -490,109 +480,6 @@ function Memories({
           </li>
         ))}
       </ul>
-    </section>
-  )
-}
-
-// An agent's instructions: a double-click edits them in place, Escape or ✕ leaving them as they
-// were. ✓ never writes them as typed: it sends them to the Chief of staff, which fits them in, or
-// asks with a card where they conflict; the person's message is their own words. A kit agent's
-// are the firm's from that change, its kit's updates leaving them (rules G1, G2). Alpha's own
-// agent's are greyed, and a double-click says why, at the line clicked, as a table's fixed value
-// does.
-function Instructions({
-  id,
-  text,
-  locked,
-  kit,
-}: {
-  id: string
-  text: string
-  locked: string | null // Alpha, whose own agent's instructions change only with it
-  kit: string | null // the kit a kit agent came with
-}) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
-  const { busy, problem, act } = useAct()
-  const { change } = useLayout()
-  // a module's agent: its updates keep the firm's instructions
-  const keeps = kit
-    ? ` Once changed they are yours: ${kit}'s updates keep them, with its own new ones beside them for the Chief of staff to bring in when you ask.`
-    : ''
-  const save = () => {
-    if (draft === null || busy) return
-    if (!draft.trim() || draft.trim() === text.trim()) return setDraft(null)
-    void act(async () => {
-      await api.post(`/api/agents/${id}/propose`, { instructions: draft })
-      setDraft(null)
-      setSent(true)
-    })
-  }
-  return (
-    <section className="flex flex-col gap-1.5">
-      <h2 className="flex items-center gap-1.5 font-medium font-serif text-ink text-xl">
-        Instructions
-        <Info
-          help={
-            locked
-              ? `They change with ${locked}. Add to them through its memory or How to work.`
-              : `Double-click to change them. ✓ sends your change to the Chief of staff, which fits it in, or asks you where it conflicts.${keeps}`
-          }
-        />
-      </h2>
-      {/* where the editor was, so it is in view: what happens now, and the way to watch it */}
-      {sent && draft === null && (
-        <p className="flex flex-wrap items-center gap-x-2 rounded-md bg-accent-soft px-3 py-2 text-ink text-md">
-          Sent to the Chief of staff, which changes them, or asks you where they conflict.
-          <button
-            type="button"
-            className="text-accent underline underline-offset-3"
-            onClick={() => {
-              change({ agent: CHIEF })
-              window.location.hash = '#/conversation'
-            }}
-          >
-            Open its chat
-          </button>
-        </p>
-      )}
-      {draft === null ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: a double-click edits, as a name's does
-        <div
-          className={cn('text-md', locked && 'text-ink-2')}
-          onDoubleClick={(e) => {
-            // why, beside the line clicked: the words may run longer than the screen
-            if (locked)
-              tipNow(
-                (e.target as Element).closest('p, li, h1, h2, h3, h4, pre') ?? e.currentTarget,
-                `They change only with ${locked}.`,
-              )
-            else {
-              setSent(false)
-              setDraft(text)
-            }
-          }}
-        >
-          <Words text={text || 'None yet.'} />
-        </div>
-      ) : (
-        <div className="flex flex-col items-end gap-1.5">
-          <textarea
-            // biome-ignore lint/a11y/noAutofocus: the double-click asked for it
-            autoFocus
-            aria-label="Instructions"
-            value={draft}
-            rows={Math.min(18, Math.max(4, draft.split('\n').length + 1))}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setDraft(null)
-            }}
-            className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-md text-ink outline-none focus:border-accent-line focus:ring-3 focus:ring-accent-soft"
-          />
-          <SaveCancel onSave={save} onCancel={() => setDraft(null)} />
-        </div>
-      )}
-      <Refusal words={problem} />
     </section>
   )
 }

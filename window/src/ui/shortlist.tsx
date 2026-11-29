@@ -1,7 +1,8 @@
 // One control for short lists: Add on the heading, ✕ on an entry when it is hovered (asked first
 // in our own pop-up, R3), and a double-click edits it in place, Enter keeping the change and Escape
-// putting it back, as a saved list is renamed. Where Alpha must understand an entry, Add starts the
-// conversation (M3); the list says how it adds.
+// putting it back, as a saved list is renamed. Add opens a new entry typed in place, kept as typed
+// with ✓ (Kenil, 29 Nov: nothing put in a chat box for the person). An entry that is fixed here (a
+// kit's own line) has neither: a double-click says why, and its own controls stand in their place.
 import { Plus, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
@@ -9,7 +10,9 @@ import { IconButton } from './button.tsx'
 import { Confirm } from './dialog.tsx'
 import { Field } from './field.tsx'
 import { List, Row } from './list.tsx'
+import { NewLine } from './new-line.tsx'
 import { Section } from './section.tsx'
+import { tipNow } from './tooltip.tsx'
 
 export type Edit = { key: string; words: string; was: string } | null
 type Step =
@@ -43,6 +46,9 @@ export function ShortList<T>({
   addLabel,
   onAdd,
   onEdit,
+  fixed,
+  controlsOf,
+  dimmed,
   remove,
 }: {
   title: string
@@ -53,8 +59,11 @@ export function ShortList<T>({
   subOf?: (item: T) => ReactNode
   lead?: (item: T) => ReactNode
   addLabel: string // "Add an instruction": the button's name, read aloud and on hover
-  onAdd: () => void
+  onAdd: (words: string) => Promise<unknown> // a new entry, as typed
   onEdit?: (item: T, words: string) => Promise<unknown> // none: the entry is not edited in place
+  fixed?: (item: T) => string | null // why this entry is not changed or deleted here
+  controlsOf?: (item: T) => ReactNode // its own controls at the row's right (a switch)
+  dimmed?: (item: T) => boolean // greyed: switched off
   remove: {
     title: string
     yes: string
@@ -65,6 +74,7 @@ export function ShortList<T>({
   }
 }) {
   const [edit, setEdit] = useState<Edit>(null)
+  const [adding, setAdding] = useState(false)
   const [asking, setAsking] = useState<string | null>(null)
   const { busy, on, problem, act } = useAct()
   const asked = items?.find((i) => keyOf(i) === asking)
@@ -79,19 +89,21 @@ export function ShortList<T>({
       title={title}
       {...(about ? { about } : {})}
       action={
-        <IconButton label={addLabel} onClick={onAdd}>
+        <IconButton label={addLabel} onClick={() => setAdding(true)}>
           <Plus className="size-4" />
         </IconButton>
       }
     >
-      {items && items.length > 0 && (
+      {((items && items.length > 0) || adding) && (
         <List>
-          {items.map((item) => {
+          {(items ?? []).map((item) => {
             const key = keyOf(item)
             const editing = edit?.key === key
+            const why = fixed?.(item) ?? null
             return (
               <Row
                 key={key}
+                {...(dimmed?.(item) ? { className: 'opacity-60' } : {})}
                 {...(lead ? { lead: lead(item) } : {})}
                 title={
                   editing ? (
@@ -109,12 +121,18 @@ export function ShortList<T>({
                   ) : (
                     <span
                       className="whitespace-normal font-normal"
-                      {...(onEdit
+                      {...(why
                         ? {
-                            'data-tip': 'Double-click to change it',
-                            onDoubleClick: () => step({ type: 'start', key, words: wordsOf(item) }),
+                            onDoubleClick: (e: { currentTarget: Element }) =>
+                              tipNow(e.currentTarget, why),
                           }
-                        : {})}
+                        : onEdit
+                          ? {
+                              'data-tip': 'Double-click to change it',
+                              onDoubleClick: () =>
+                                step({ type: 'start', key, words: wordsOf(item) }),
+                            }
+                          : {})}
                     >
                       {wordsOf(item)}
                     </span>
@@ -124,19 +142,23 @@ export function ShortList<T>({
                 actions={
                   <>
                     {on === key && <Refusal words={problem} />}
-                    <IconButton
-                      label={`Delete “${wordsOf(item)}”`}
-                      disabled={busy}
-                      className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
-                      onClick={() => setAsking(key)}
-                    >
-                      <X className="size-3.5" />
-                    </IconButton>
+                    {controlsOf?.(item)}
+                    {!why && (
+                      <IconButton
+                        label={`Delete “${wordsOf(item)}”`}
+                        disabled={busy}
+                        className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+                        onClick={() => setAsking(key)}
+                      >
+                        <X className="size-3.5" />
+                      </IconButton>
+                    )}
                   </>
                 }
               />
             )
           })}
+          {adding && <NewLine label={addLabel} onKeep={onAdd} onClose={() => setAdding(false)} />}
         </List>
       )}
       <Confirm

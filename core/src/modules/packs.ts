@@ -139,6 +139,7 @@ export async function installPack(
   kitsDir: string,
   ctx: WriteCtx,
   trust: Trust,
+  handed: string[] = [], // the tasks an update gave the Chief of staff, for the caller to start
 ): Promise<string> {
   const { name, version, dir, signed } = unpack(file, kitsDir, trust)
   const m = world.shape.ownModule(name) ?? world.shape.module(name)
@@ -153,6 +154,7 @@ export async function installPack(
     )
   if (m && fromKit) {
     const r = await update(world, name, dir, ctx, { signed })
+    handed.push(...r.tasks)
     return `Updated ${name} to ${version}: ${r.replaced.length + r.added.length} files new or replaced, ${r.kept.length} of your changes kept.`
   }
   await install(world, dir, ctx, { signed })

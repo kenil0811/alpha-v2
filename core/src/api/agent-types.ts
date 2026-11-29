@@ -37,6 +37,8 @@ export interface AgentDetail extends AgentView {
   routines: AgentScheduleView[]
   // the modules' schedules that hand it what they find (Repair a source, in Deal pilot)
   wokenBy: { id: string; name: string; module: { id: string; name: string } }[]
+  // a kit agent's own instructions from before, kept beside its kit's once handed back (step 4)
+  earlier: string | null
   sites: string[] // the sites it opens with no card, shared with its scripts and shell (sites.yaml)
 }
 

@@ -1,10 +1,13 @@
 // The message box at the foot of a conversation (split from Conversation.tsx for its wall): files
-// and a folder on its +, and @ to pick teammates, whose ids travel with the message.
+// and a folder on its +, @ to pick teammates, whose ids travel with the message, and the tag of
+// what it is about when another screen opened it on something (✕ drops it), which Alpha reads
+// behind the person's words.
 import type { AgentView } from '@alpha/core/api'
-import { ArrowUp, Bot, FolderUp, ImageUp, Plus, Square } from 'lucide-react'
+import { ArrowUp, Bot, FolderUp, ImageUp, Plus, Square, X } from 'lucide-react'
 import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { ModelPicker } from './Agents.tsx'
 import { api, Problem } from './api.ts'
+import type { AskedAbout } from './ask.ts'
 import type { Module } from './stream.ts'
 import { Busy } from './ui/busy.tsx'
 import { IconButton } from './ui/button.tsx'
@@ -20,6 +23,8 @@ export function mentionAt(text: string): string | null {
 export function Composer({
   words,
   setWords,
+  about,
+  onAbout,
   area,
   onProblem,
   from,
@@ -30,6 +35,8 @@ export function Composer({
 }: {
   words: string
   setWords: (w: string) => void
+  about: AskedAbout | null
+  onAbout: (a: AskedAbout | null) => void
   area: RefObject<HTMLTextAreaElement | null>
   onProblem: (p: string) => void
   from: Module
@@ -87,15 +94,19 @@ export function Composer({
     // a pick whose name was deleted from the words is no pick
     const named = picked.filter((a) => w.includes(`@${a.name}`)).map((a) => a.id)
     setPicked([])
+    const on = about
+    onAbout(null)
     try {
       await api.post('/api/say', {
         words: w,
+        ...(on ? { about: on.about } : {}),
         ...(from ? { from: from.id } : {}),
         ...(task ? { task } : agent && !agent.chief ? { agent: agent.id } : {}),
         ...(named.length ? { named } : {}),
       })
     } catch (err) {
       setWords(w)
+      onAbout(on)
       onProblem(err instanceof Problem ? err.message : 'That did not reach Alpha.')
     }
   }
@@ -126,6 +137,14 @@ export function Composer({
   }
   return (
     <div className="flex flex-col gap-1.5">
+      {about && (
+        <span className="flex max-w-full items-center gap-1 self-start rounded-md bg-accent-soft py-0.5 pr-0.5 pl-2 text-ink-2 text-sm">
+          <span className="truncate">About {about.label}</span>
+          <IconButton label="Not about this" className="size-5" onClick={() => onAbout(null)}>
+            <X className="size-3" />
+          </IconButton>
+        </span>
+      )}
       <div className="relative flex items-end gap-1.5 rounded-xl border border-line bg-surface px-2 py-1.5 focus-within:border-accent-line">
         {shown.length > 0 && (
           <div

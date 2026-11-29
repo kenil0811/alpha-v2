@@ -403,6 +403,7 @@ function PersonPage({
     <RecordPage
       scope={p.kind}
       name={p.name}
+      about={{ kind: 'person', person: p.id }}
       mark={<Avatar name={p.name} organization={company} big />}
       title={
         naming ? (

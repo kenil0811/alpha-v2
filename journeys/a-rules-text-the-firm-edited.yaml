@@ -1,0 +1,23 @@
+name: a-rules-text-the-firm-edited
+title: "A kit's update brings its new rules lines in, and offers its new wording beside a line the firm changed"
+why: >
+  Rules build step 4 (Kenil's yes, 28 Nov, call 5): the firm changes Bids' price line to $40,000.
+  Bids 0.2.0 ships a region line and a price line of $60,000. The region line comes in, read; the
+  firm's price line stands, with the kit's $60,000 offered beside it, marked new, and the bid at
+  $45,000 still does not fit. A made-up kit (journeys/fixtures/kits/bids, bids-2).
+steps:
+  - kit: { from: journeys/fixtures/kits/bids, schedules: on }
+    checks:
+      - errors: 0
+  - rules_text: { table: Bid criteria, line: '50,000', to: 'Price is at most $40,000' }
+    checks:
+      - text_line: { table: Bid criteria, matches: '40,000', read: true }
+  - kit: { from: journeys/fixtures/kits/bids-2, update: true, schedules: on }
+    checks:
+      - text_line: { table: Bid criteria, matches: 'Region is one of', read: true }
+      - text_line: { table: Bid criteria, matches: 'at most \$40,000', read: true, offered: '60,000' }
+  - due: true
+    checks:
+      - field: { table: Bids, row: Harbor Mill, field: Fit, equals: Does not fit }
+      - field: { table: Bids, row: Oak Lane, field: Fit, equals: Fits }
+      - errors: 0

@@ -9,6 +9,7 @@ import { agentProblems, readAgents } from './agent.ts'
 import { CALLS } from './index.ts'
 import { API_VERSIONS_SERVED } from './kinds.ts'
 import { type KitManifest, Manifest, Setup } from './manifest.ts'
+import { rulesProblems } from './rules.ts'
 import { ScheduleFront, triggersOf } from './schedule.ts'
 
 export interface CheckOptions {
@@ -115,6 +116,8 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     if ((m.api ?? 0) < 3) problems.push('The kit carries agents/, which needs api: 3.')
     problems.push(...agentProblems(join(dir, 'agents'), options.models))
   }
+  // its own lines, from api 4
+  problems.push(...rulesProblems(dir, m.api ?? 0, m.tables))
   for (const u of m.uses)
     if (u.module)
       problems.push(

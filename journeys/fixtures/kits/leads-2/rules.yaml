@@ -1,0 +1,11 @@
+# Leads' own lines (kit API 4): Alpha never changes a lead's Interest on its own, and how Scout
+# and the Chief of staff say which leads look promising.
+boundaries:
+  - key: interest-alone
+    side: never
+    does: [change]
+    fields: [Interest]
+    on_its_own: true
+how:
+  - key: plain
+    words: Say which leads look promising in plain words.

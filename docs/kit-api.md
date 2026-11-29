@@ -1,6 +1,6 @@
 # The kit API
 
-Version 3. Generated from `kit-sdk/src/index.ts` by `pnpm kit-api`; never edited by hand. A kit says which version it was written for with `api: 3` in module.yaml; this core serves 2, 3.
+Version 4. Generated from `kit-sdk/src/index.ts` by `pnpm kit-api`; never edited by hand. A kit says which version it was written for with `api: 4` in module.yaml; this core serves 2, 3, 4.
 
 A script is plain JavaScript run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. `alpha.input` holds what the run was given.
 
@@ -33,4 +33,12 @@ A script is plain JavaScript run in a sandbox with no network, handed one object
 - Trigger kinds: every, cron, changes, filed.
 - Card kinds: permission, question, review, match, suggestion.
 - The sandbox runs Node 26.
+
+## A kit's own lines (api 4)
+
+`rules.yaml` beside `module.yaml` holds the module's lines, and one in an agent's folder (`agents/<key>/rules.yaml`) holds that agent's. Each line has a lasting `key`: an update replaces the kit's lines by key, puts a new one in and takes out one it no longer ships; the firm's own lines are never touched, and a kit's line the firm switched off stays off.
+
+- `boundaries`: `side` (`never` or `ask`; a May is the firm's to give), `does` (read, change, remove, send, reach, sign_in), and what narrows it: `through`, `to_inside`, `to_outside`, `to`, `sites`, `tables` and `fields` (the kit's own, by name), `on_its_own`.
+- `how`: How to work lines, `words` Alpha follows in that place.
+- A table written as text ships its lines in `setup.yaml` (`line`, `under`, and the kit's reading in `values`): one the firm never changed is replaced on update; one it changed stays, with the kit's new wording offered beside it.
 - A call with an effect goes through a gate before it leaves the world; a call that is going away keeps working for two minor releases and is said once in Logs.

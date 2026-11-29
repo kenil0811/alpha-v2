@@ -1,0 +1,10 @@
+# Bids' own lines (kit API 4): Alpha never removes a bid on its own, and how it says which fit.
+boundaries:
+  - key: keep-bids
+    side: never
+    does: [remove]
+    tables: [Bids]
+    on_its_own: true
+how:
+  - key: fit-in-a-line
+    words: Say which bids fit in one line each, naming what failed for the rest.

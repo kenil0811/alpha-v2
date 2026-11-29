@@ -3,7 +3,9 @@
 // check (or that Alpha judges it on its own) and what the module's script last found. A
 // double-click changes a line, + adds one under a heading, and ✓ keeps it as it is read, showing
 // it is working until it is back. Settings: the kit's sentence with each value in place, a click
-// to change one. Every change says so at the foot, with Undo.
+// to change one. A kit's newer wording of a line the firm changed waits under it, marked new: ✓
+// takes it in the line's place, ✕ keeps the firm's (step 4, call 5). Every change says so at the
+// foot, with Undo.
 import type { TextLineView, TextTableView } from '@alpha/core/api'
 import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -17,8 +19,9 @@ import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
+import { Pill } from './ui/pill.tsx'
 import { MenuItem } from './ui/popover.tsx'
-import { SaveCancel } from './ui/yes-no.tsx'
+import { SaveCancel, YesNo } from './ui/yes-no.tsx'
 
 export function RulesAndSettings({ module, version }: { module: string; version: number }) {
   const [tables, setTables] = useState<TextTableView[]>([])
@@ -157,13 +160,16 @@ function Line({
         </button>
       }
       sub={
-        l.read ? (
-          [l.reading, l.found ?? 'not measured yet', l.whose === 'assumed' ? 'assumed' : null]
-            .filter(Boolean)
-            .join(' · ')
-        ) : (
-          <span className="text-warn">Not read into a check: {l.why}</span>
-        )
+        <>
+          {l.read ? (
+            [l.reading, l.found ?? 'not measured yet', l.whose === 'assumed' ? 'assumed' : null]
+              .filter(Boolean)
+              .join(' · ')
+          ) : (
+            <span className="text-warn">Not read into a check: {l.why}</span>
+          )}
+          {l.offered && <Offered t={t} l={l} onChange={onChange} />}
+        </>
       }
       actions={
         <>
@@ -216,6 +222,33 @@ function Line({
         </>
       }
     />
+  )
+}
+
+// The kit's newer wording of a line the firm changed, under it, marked new: ✓ takes it, showing it
+// is working while the line is read, ✕ keeps the firm's; either way it is not offered again.
+function Offered({ t, l, onChange }: { t: TextTableView; l: TextLineView; onChange: () => void }) {
+  const { busy, problem, act } = useAct(onChange)
+  const settle = (take: boolean) =>
+    act(async () => {
+      await api.post(`/api/text/${t.id}/offered`, { key: l.key, take })
+      notify({ words: take ? `Took ${l.kit ?? 'its module'}'s wording.` : 'Kept yours.' })
+    })
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-2 text-ink-2">
+      <Pill tone="accent">New</Pill>
+      <span className="min-w-0 flex-1">
+        {l.kit ?? 'Its module'} now says “{l.offered}”
+      </span>
+      <YesNo
+        value={null}
+        disabled={busy}
+        yes={`Take ${l.kit ?? 'its module'}'s wording`}
+        no="Keep yours"
+        onChange={(a) => void settle(a === 'yes')}
+      />
+      <Refusal words={problem} />
+    </span>
   )
 }
 

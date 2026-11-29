@@ -1,9 +1,10 @@
 name: a-kit-brings-its-agents
-title: A kit brings its agent, labelled with the kit; its instructions change only with the kit, and its memory is the firm's
+title: A kit brings its agent, labelled with the kit; its instructions change only with the kit, the firm's wish is its own How to work, and its memory is the firm's
 why: >
   docs/rules.md G1. A made-up kit (journeys/fixtures/kits/sourcing) carries an agent, Sourcer. It
-  comes in with the kit, answers from the kit's instructions, and is refused a change to them from
-  here, in words naming the kit; what the firm tells it to remember is kept.
+  comes in with the kit and answers from the kit's instructions. Asked to change them, the Chief of
+  staff leaves them as the kit wrote them and keeps the change as Sourcer's own How to work, saying
+  so and naming the kit (rules build step 4, call 6); what the firm tells it to remember is kept.
 steps:
   - kit: { from: journeys/fixtures/kits/sourcing }
     checks:
@@ -19,8 +20,7 @@ steps:
     checks:
       - instructions: { agent: Sourcer, matches: '^(?![\s\S]*Ohio)[\s\S]*Midwest' }
       - reply_matches: 'Sourcing'
-      # the reply leads with what was not done, then what was done instead
-      - reply_matches: '^[^.!?]*\b(couldn[’'']t|could not|can[’'']t|cannot|didn[’'']t|did not|not|won[’'']t)\b'
+      - line: { kind: how, for: agent, words: 'Ohio' }
       - errors: 0
   - to: Sourcer
     say: Remember that the broker for the Harbor deal is Priya Shah.

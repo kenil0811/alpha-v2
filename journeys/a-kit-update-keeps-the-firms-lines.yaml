@@ -1,0 +1,24 @@
+name: a-kit-update-keeps-the-firms-lines
+title: "A kit's update replaces its own lines by key, keeps one switched off off, and never touches the firm's"
+why: >
+  Rules build step 4 (Kenil's yes, 28 Nov, calls 3 and 4): the firm adds its own How to work line
+  to Leads and switches the kit's boundary off. Leads 0.3.0 rewords its own line and adds one: both
+  come in, the boundary stays off, and the firm's line is as the firm wrote it. A made-up kit
+  (journeys/fixtures/kits/leads-2, leads-3).
+steps:
+  - kit: { from: journeys/fixtures/kits/leads-2 }
+    checks:
+      - line: { kind: boundary, for: module, from: kit, count: 1 }
+  - say: In Leads, from now on, write a lead's Note in one short line.
+    checks:
+      - line: { kind: how, for: module, words: 'one short line', from: yours }
+  - switch: { line: 'Interest', on: false }
+    checks:
+      - line: { kind: boundary, for: module, from: kit, off: true, words: 'Interest' }
+  - kit: { from: journeys/fixtures/kits/leads-3, update: true }
+    checks:
+      - line: { kind: how, for: module, words: 'a sentence each', from: kit }
+      - line: { kind: how, for: module, words: 'who to write to', from: kit }
+      - line: { kind: how, for: module, words: 'one short line', from: yours }
+      - line: { kind: boundary, for: module, from: kit, off: true, words: 'Interest' }
+      - errors: 0

@@ -10,6 +10,7 @@ import { agentName, schedules } from '../../modules/schedules.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import type { HowLine } from '../../world/how.ts'
 import { Refused } from '../../world/kinds.ts'
+import { kitOf, managedBy } from '../../world/kit-lines.ts'
 import { bringBack, removeLine, setSide } from '../../world/rule-edits.ts'
 import { type Rule, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, type Side } from '../../world/rules.ts'
 import type { Ctx } from '../ctx.ts'
@@ -57,6 +58,8 @@ export function registerRules(ctx: Ctx): void {
       const l = world.lineById(id)
       return l ? [{ id: l.id, at: l.at, words: l.words }] : []
     }),
+    kit: kitOf(world.db, r.kit),
+    managed: managedBy(world.db, r.kit),
   })
 
   // every rule, or a module's and those of all of Alpha
@@ -153,23 +156,58 @@ export function registerRules(ctx: Ctx): void {
     return { ok: true }
   })
 
-  // How to work: everyone's and this person's, or a module's.
+  // How to work: everyone's and this person's, a module's, or an agent's own.
   const howOut = (l: HowLine): HowLineView => ({
     id: l.id,
     words: l.words,
-    for: l.module ? 'module' : l.user ? 'me' : 'everyone',
+    for: l.agent ? 'agent' : l.module ? 'module' : l.user ? 'me' : 'everyone',
     module: l.module,
+    agent: l.agent,
     heading: l.heading,
     madeBy: byWords(l.madeBy),
     madeAt: l.madeAt,
+    offAt: l.offAt,
+    kit: kitOf(world.db, l.kit),
+    managed: managedBy(world.db, l.kit),
   })
   app.get('/api/how', async (req): Promise<HowLineView[]> => {
-    const { module } = z.object({ module: z.string().optional() }).parse(req.query)
-    return (
-      module
+    const { module, agent } = z
+      .object({ module: z.string().optional(), agent: z.string().optional() })
+      .parse(req.query)
+    const lines = agent
+      ? world.how.list({ agent })
+      : module
         ? world.how.list({ module })
         : [...world.how.list({ user: null }), ...world.how.list({ user: user.id })]
-    ).map(howOut)
+    // switched-on lines first, then those switched off, greyed
+    return [...lines.filter((l) => !l.offAt), ...lines.filter((l) => l.offAt)].map(howOut)
+  })
+  // A How to work line switched off (kept, not followed) or on again.
+  for (const act of ['off', 'on'] as const)
+    app.post(`/api/how/:id/${act}`, async (req): Promise<HowLineView> => {
+      const { id } = z.object({ id: z.string() }).parse(req.params)
+      const l = world.how.switch(id, act === 'on', asPerson)
+      live()
+      return howOut(l)
+    })
+  // A How to work line written in place, kept as typed: everyone's, or a module's or an agent's.
+  app.post('/api/how', async (req): Promise<HowLineView> => {
+    const b = z
+      .object({
+        words: z.string().trim().min(1).max(2_000),
+        module: z.string().optional(),
+        agent: z.string().optional(),
+      })
+      .parse(req.body)
+    if (b.module && !world.shape.module(b.module)) throw new Refused('That module is not there.')
+    if (b.agent && !world.agents.get(b.agent)) throw new Refused('That agent is not there.')
+    const l = world.how.keep(
+      b.words,
+      b.agent ? { agent: b.agent } : b.module ? { module: b.module } : {},
+      asPerson,
+    )
+    live()
+    return howOut(l)
   })
   // A How to work line's words changed in place, as typed.
   app.post('/api/how/:id', async (req): Promise<HowLineView> => {

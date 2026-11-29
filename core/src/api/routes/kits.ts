@@ -155,13 +155,16 @@ export function registerKits(ctx: Ctx): void {
     try {
       const file = join(dir, name.replace(/[^\w.-]/g, '_'))
       writeFileSync(file, req.body as Buffer)
+      const handed: string[] = []
       const words = await installPack(
         world,
         file,
         join(world.paths.dir, '..', '..', 'kits'),
         { actor: person, user: user.id },
         { developer: developer() },
+        handed,
       )
+      for (const t of handed) engine.tasks.give(user, t)
       live()
       return { words }
     } finally {
@@ -182,6 +185,8 @@ export function registerKits(ctx: Ctx): void {
       actor: { kind: 'person', id: user.id },
       user: user.id,
     })
+    // a kit agent's earlier instructions, for the Chief of staff to keep as its How to work
+    for (const t of report.tasks) engine.tasks.give(user, t)
     engine.events.emit('event', { type: 'lines', user: user.id })
     return report
   })

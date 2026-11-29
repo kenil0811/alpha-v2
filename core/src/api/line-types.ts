@@ -21,6 +21,8 @@ export interface RuleView {
   offAt: string | null // switched off, kept; on again clears it
   always: boolean // a standing permission given with Always
   noticedFrom: { id: number; at: string; words: string }[] // the lines Alpha noticed it in
+  kit: string | null // the kit it came with, by name: its own line, switched off but never deleted
+  managed: string | null // who manages its kit's module: its own line then stays on
 }
 
 // A boundary waiting on its Save card: Approve and Decline answer the card itself,
@@ -40,15 +42,20 @@ export interface WaitingRuleView {
   no: string
 }
 
-// A How to work line: the person's words, for everyone, one person or a module.
+// A How to work line: the person's words, for everyone, one person, a module or one agent; or a
+// kit's own, switched off but never changed or deleted here.
 export interface HowLineView {
   id: string
   words: string
-  for: 'everyone' | 'me' | 'module'
+  for: 'everyone' | 'me' | 'module' | 'agent'
   module: string | null
+  agent: string | null
   heading: string | null // a group of its own ("About you")
   madeBy: string
   madeAt: string
+  offAt: string | null
+  kit: string | null
+  managed: string | null
 }
 
 // A line of a setup table written as text (step 3): the person's words, how Alpha read them into a
@@ -62,6 +69,8 @@ export interface TextLineView {
   why: string | null
   reading: string | null
   found: string | null
+  offered: string | null // the kit's newer wording of a line the firm changed, marked new beside it
+  kit: string | null // the kit whose line it is, by name
 }
 
 // A module's setup table as its Setup shows it: rules as lines under the kit's headings, or

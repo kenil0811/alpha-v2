@@ -79,7 +79,7 @@ export function AddRow({
               id={`add-${f.id}`}
               value={values[f.name] ?? ''}
               onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-              adds={{ what: 'choice', send: (w) => askForNew('choice', `${f.name} in ${name}`, w) }}
+              adds={{ what: 'choice', send: (w) => askForNew({ table: name, field: f.name }, w) }}
             >
               <option value="" />
               {f.choices.map((c) => (

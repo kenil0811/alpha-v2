@@ -151,10 +151,15 @@ undone from its line in the chat.
 with its name, title, description and model on top and its instructions below, beside `skills/`,
 `files/` and `schedules/`). Alpha's own ship in `core/agents/` and are kept at every start; the
 Module builder is one, and New module opens its conversation. A client's ship in their kit's
-`agents/` (kit API 3). A shipped agent has a lasting key, changes only with its source, and an
-update keeps its memories, conversations, its own files and the model picked (`docs/rules.md` G1,
-G2); the firm adds to it through memories and How to work. One deleted stays deleted. Removing a
-kit keeps its agents, made here from then on, or deletes them.
+`agents/` (kit API 3). A shipped agent has a lasting key and changes only with its source, its
+instructions too; an update keeps its memories, conversations, its own files, its own How to work
+and the model picked (`docs/rules.md` G1, G2). What the firm wants of a kit's agent is that agent's
+own How to work, under its instructions on its page: a double-click on the instructions sends the
+change to the Chief of staff, which keeps it there (`config/proposing-kit.md`; step 4, 28 Nov).
+Instructions the firm had changed before go back to the kit on its first update to kit API 4, the
+firm's kept beside them until the person deletes them, and the Chief of staff is given the task of
+keeping their changes as How to work, asking first (`config/handing-back.md`). One deleted stays
+deleted. Removing a kit keeps its agents, made here from then on, or deletes them.
 
 **Working together.** An agent asks another with a brief, and gets one answer in a fixed shape.
 One request stops at 8 asks or tasks given, or 4 hops in a chain, then waits for Continue. Alpha
@@ -235,10 +240,23 @@ check in front of it (`config/fitting.md`), since words can be anything (Kenil, 
 guards the fit (the field is there, the test is the kit's and fits it, the value reads), asks once
 more with what failed, and a line no check holds is saved at once as one Alpha judges on its own,
 from each row's own words, where the kit lets it (`world/text.ts`). A kit ships its lines with its
-own reading of each in setup.yaml, checked by code at install. No effect is shown before a change is kept (Kenil, 28 Nov: the rules doc's call
-10 dropped). Agents change the text only, on a card saying how it reads (the rule tool, kind
+own reading of each in setup.yaml, checked by code at install; on an update, a line the firm never
+changed takes the kit's new words, and one it changed stays, the kit's new wording offered beside it,
+marked new, for ✓ or ✕ (`world/text-kit.ts`; step 4). No effect is shown before a change is kept
+(Kenil, 28 Nov: the rules doc's call 10 dropped). Agents change the text only, on a card saying how it reads (the rule tool, kind
 module_rule); the row tools refuse its reading fields. A table of settings shows as one sentence
 naming its rows by key, its values changed in place.
+
+**A kit's own lines** (kit API 4; step 4, 28 Nov): `rules.yaml` beside `module.yaml`, and one in an
+agent's folder, ships the kit's boundaries (Never and Ask first only: a May stays the firm's to
+give) and How to work lines, each by a lasting key, checked by `pnpm kit check` against the kit's
+own tables and fields. Every line knows where it came from: the firm's, noticed by Alpha, or a
+kit's (its module and key, in the lines table). An install puts them in, switched on; an update
+replaces each by its key, puts a new one in and takes out one the kit no longer ships, never
+touching the firm's own, and one the firm switched off stays off. A kit's line is never deleted,
+rewritten or re-sided here, since the next update would undo it: switching it off is how the firm
+drops it, and in a managed module it stays on (`world/kit-lines.ts`, `modules/kits/lines.ts`; rule
+K5). The core serves kit API 2, 3 and 4; a kit before 4 ships no lines.
 
 **The web** (`docs/rules.md` L1): agents and their scripts open any site with no card, and a Never
 closes one. "Ask before agents and scripts open a new website" in Permissions, off on a fresh

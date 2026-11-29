@@ -1,0 +1,22 @@
+name: a-kit-agents-instructions
+title: "A kit agent's instructions stay the kit's, and the firm's additions are its own How to work"
+why: >
+  Rules build step 4 (Kenil's yes, 28 Nov, call 6; the rules doc's call 12): the firm asks for
+  "Write to brokers in a short paragraph" in Scout's instructions. It becomes Scout's own How to
+  work line, and Scout's instructions stay as Leads wrote them. After Leads 0.3.0, the instructions
+  are Leads' new ones, with nothing kept beside, and the firm's line is still Scout's. A made-up
+  kit (journeys/fixtures/kits/leads-2, leads-3).
+steps:
+  - kit: { from: journeys/fixtures/kits/leads-2 }
+    checks:
+      - agents: 1
+  - say: Add to Scout's instructions that it writes to brokers in a short paragraph.
+    checks:
+      - line: { kind: how, for: agent, words: 'short paragraph' }
+      - instructions: { agent: Scout, matches: '^(?![\s\S]*short paragraph)' }
+  - kit: { from: journeys/fixtures/kits/leads-3, update: true }
+    checks:
+      - instructions: { agent: Scout, matches: 'region each one works in' }
+      - instructions: { agent: Scout, matches: '^(?![\s\S]*short paragraph)' }
+      - line: { kind: how, for: agent, words: 'short paragraph' }
+      - errors: 0

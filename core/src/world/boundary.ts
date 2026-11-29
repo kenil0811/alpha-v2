@@ -48,6 +48,14 @@ export interface Rule extends RuleSpec {
   lastUsedAt: string | null
   offAt: string | null // switched off, kept; switched on again clears it
   offBy: string | null
+  kit: KitLine | null // a kit's own line, by the kit's module and the line's lasting key
+}
+
+// Where a kit's line came from: the module its kit made, and the line's key in its rules.yaml
+// (an agent's lines keyed under its folder, agents/<key>:<line>).
+export interface KitLine {
+  module: string
+  key: string
 }
 
 // What a call is, as the boundaries read it.

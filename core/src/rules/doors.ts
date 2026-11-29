@@ -383,7 +383,13 @@ export const NOT_DOORS: Record<string, string> = {
   'tool nothing_to_report': 'a scheduled run saying it found nothing',
   'POST /api/tasks/clear-completed': 'a person’s own view of Home, which is no row or module',
   'POST /api/tasks/:id/run': 'runs a task’s agent again, whose writes go through the gates',
+  'POST /api/how': 'a How to work line written in place, the person’s words as typed',
   'POST /api/how/:id': 'a How to work line, the person’s words',
+  'POST /api/how/:id/*': 'a How to work line switched off (kept, not followed) or on again',
+  'POST /api/text/:table/offered':
+    'a kit’s newer wording of a line taken in its place or dismissed, on the person’s word',
+  'POST /api/agents/:id/earlier/remove':
+    'a kit agent’s earlier instructions removed from beside its kit’s, on the person’s word',
   'POST /api/text/:table/keep':
     'a line of a table written as text: its row is the reading of the person’s words, on a table no other door writes',
   'POST /api/text/:table/remove': 'a line of a table written as text deleted, its reading with it',

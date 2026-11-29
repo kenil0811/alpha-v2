@@ -1,0 +1,17 @@
+Bid criteria:
+  - key: price
+    line: "Price is at most $60,000"
+    under: A bid fits when
+    values: { Measures: Price, Test: At most, Value: "$60,000" }
+  - key: region
+    line: "Region is one of Ohio or Texas"
+    under: A bid fits when
+    values: { Measures: Region, Test: Is one of, Value: "Ohio, Texas" }
+Bid terms:
+  - { key: fee, values: { Term: Fee, Value: 2 } }
+  - { key: deposit, values: { Term: Deposit, Value: 10 } }
+Bids:
+  - { key: harbor, values: { Name: Harbor Mill, Price: { amount: 45000, currency: USD }, Region: Ohio } }
+  - { key: oak, values: { Name: Oak Lane, Price: { amount: 30000, currency: USD }, Region: Texas } }
+  - { key: pine, values: { Name: Pine Row, Price: { amount: 35000, currency: USD }, Region: Florida } }
+  - { key: elm, values: { Name: Elm Court, Price: { amount: 60000, currency: USD }, Region: Texas } }
