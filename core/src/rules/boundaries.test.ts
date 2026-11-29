@@ -5,7 +5,9 @@
 // schedule, then its draft, then what the turn worked in, then the page. Each is tried through the
 // doors Alpha acts by: its tools through the gate, a web address it opens, a schedule's script and
 // a schedule's draft. Nothing calls the model.
+
 import { MemorySecrets } from '@alpha/connector-sdk'
+import { beforeAll } from 'vitest'
 import { loadSet, STANDARD_DIR } from '../connectors/discover.ts'
 import { ConnectorService } from '../connectors/service.ts'
 import { Gatekeeper } from '../engine/gate.ts'
@@ -230,6 +232,17 @@ rule('K3', 'Ask first puts a card in its words, even where no gate asks', {
   },
 })
 
+// The standard connectors, loaded once for the file before its cases: their first load is slow on
+// a cold runner, which ran one case past its time on GitHub (29 Nov).
+let loaded: Promise<Awaited<ReturnType<typeof loadSet>>['connectors']> | null = null
+const standard = () => {
+  loaded ??= loadSet(STANDARD_DIR).then((s) => s.connectors)
+  return loaded
+}
+beforeAll(async () => {
+  await standard()
+}, 60_000)
+
 rule('K4', 'a call’s module comes from its row, then its schedule, then its draft, then the page', {
   cases: {
     'its row: a change of the Bakery’s row asked from another module’s page': async (w) => {
@@ -242,7 +255,7 @@ rule('K4', 'a call’s module comes from its row, then its schedule, then its dr
       line(w, 'never', { does: ['send'] }, { module: bakery(w) })
       const connectors = new ConnectorService(w.world, {
         secrets: new MemorySecrets(),
-        known: (await loadSet(STANDARD_DIR)).connectors,
+        known: await standard(),
       })
       const gate = new Gatekeeper(w.world, w.here, w.user, { connectors })
       const mail = (to: string) =>
