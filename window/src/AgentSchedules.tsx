@@ -4,20 +4,25 @@
 import type { AgentDetail, AgentScheduleView } from '@alpha/core/api'
 import { CalendarClock, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { api } from './api.ts'
+import { api, Problem } from './api.ts'
 import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
+import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
-import { Field, Select } from './ui/field.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
+import { Field, FOCUS, Select } from './ui/field.tsx'
 import { Frame } from './ui/frame.tsx'
 import { Info } from './ui/info.tsx'
 import { List, Row } from './ui/list.tsx'
+import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { Switch } from './ui/switch.tsx'
 import { Waiting } from './ui/waiting.tsx'
 import { Words } from './ui/words.tsx'
+import { SaveCancel } from './ui/yes-no.tsx'
 
 const EVERY: [string, string][] = [
   ['day', 'Every day'],
@@ -90,7 +95,10 @@ function ScheduleForm({
         aria-label="What to do"
         value={what}
         onChange={(e) => setWhat(e.target.value)}
-        className="min-h-20 rounded-md border border-line bg-surface px-2.5 py-1.5 text-ink text-md outline-none focus:border-accent-line"
+        className={cn(
+          'min-h-20 rounded-md border border-line bg-surface px-2.5 py-1.5 text-ink text-md',
+          FOCUS,
+        )}
       />
       {fixed ? (
         <p className="flex items-center gap-1.5 text-ink-3 text-sm">
@@ -113,12 +121,12 @@ function ScheduleForm({
         </div>
       )}
       <div className="flex items-center gap-2">
-        <Button size="sm" disabled={busy || !name.trim() || !what.trim()} onClick={save}>
-          Save
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
+        <SaveCancel
+          busy={busy}
+          ready={!!name.trim() && !!what.trim()}
+          onSave={save}
+          onCancel={onCancel}
+        />
         <Refusal words={problem} />
       </div>
     </Frame>
@@ -142,7 +150,7 @@ function Controls({ s, onChange }: { s: AgentScheduleView; onChange: () => void 
       <Switch
         checked={s.state === 'on'}
         disabled={busy}
-        label={s.state === 'on' ? `Pause ${s.name}` : `Turn on ${s.name}`}
+        label={s.name}
         onChange={(on) =>
           act(() => api.post(`/api/schedules/${s.id}`, { state: on ? 'on' : 'paused' }))
         }
@@ -180,7 +188,7 @@ export function AgentSchedules({
   return (
     <section className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium font-serif text-ink text-xl">Routines</h2>
+        <h2 className="font-medium font-serif text-ink text-xl">Automations</h2>
         {from ? (
           <span className="text-ink-3 text-sm">Change with {from}</span>
         ) : (
@@ -245,23 +253,28 @@ export function AgentSchedulePage({
   onName: (name: string) => void
 }) {
   const [s, setS] = useState<AgentScheduleView | null | undefined>(undefined)
-  const gone = useCallback(() => setS(null), [])
+  // the core's refusal says it is not there; a core not answering is Failed, with Retry
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<AgentScheduleView>(`/api/schedules/${id}`).then((d) => {
-      setS(d)
-      onName(d.name)
-    }, gone)
-  }, [id, onName, gone])
+    api.get<AgentScheduleView>(`/api/schedules/${id}`).then(
+      ok((d: AgentScheduleView) => {
+        setS(d)
+        onName(d.name)
+      }),
+      (e) => (e instanceof Problem ? setS(null) : fail(e)),
+    )
+  }, [id, onName, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
   const [changing, setChanging] = useState(false)
   const [asking, setAsking] = useState(false)
   const { busy, problem, act } = useAct()
-  if (s === undefined) return <Waiting />
-  if (s === null) return <p className="p-6 text-ink-2">This schedule is not there any more.</p>
+  if (s === undefined)
+    return failed ? <Failed className="p-6" words={failed} onRetry={load} /> : <Waiting />
+  if (s === null) return <p className="p-6 text-ink-2">This automation is not there any more.</p>
   return (
-    <Record kind={`Schedule of ${s.agent.name}`}>
+    <Record kind={`Automation of ${s.agent.name}`}>
       <h1 className="font-serif text-2xl text-ink">{s.name}</h1>
       <p className="text-ink-2 text-md">
         Runs {s.when}
@@ -275,9 +288,16 @@ export function AgentSchedulePage({
         <Button size="sm" variant="ghost" onClick={() => setChanging(true)}>
           Change
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
-          Delete
-        </Button>
+        <More label="More for this automation" shown>
+          {(close) => (
+            <DeleteItem
+              onClick={() => {
+                close()
+                setAsking(true)
+              }}
+            />
+          )}
+        </More>
         <Refusal words={problem} />
       </div>
       {changing && (
@@ -325,7 +345,7 @@ export function AgentSchedulePage({
         <Confirm
           open
           title={`Delete ${s.name}?`}
-          yes="Delete it"
+          yes="Delete"
           busy={busy}
           done={{ words: `${s.name} is deleted. What it reported stays.` }}
           onClose={() => setAsking(false)}

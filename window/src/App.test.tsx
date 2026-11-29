@@ -126,7 +126,6 @@ describe('the window', () => {
         here={null}
         name="Kenil"
         waiting={2}
-        onNew={() => undefined}
         tasksDue={0}
         layout={open}
         onLayout={() => undefined}
@@ -140,7 +139,7 @@ describe('the window', () => {
     expect(html).not.toContain('Orders')
     expect(html).not.toContain('Meals')
     expect(html).toContain('>2<')
-    expect(html).toContain('Kenil&#x27;s workspace')
+    expect(html).toContain('Kenil’s workspace')
     expect(html).toContain('New module')
     // Settings at the foot, Intelligence gone
     expect(html).not.toContain('Intelligence')
@@ -159,7 +158,6 @@ describe('the window', () => {
             here={null}
             name="Kenil"
             waiting={0}
-            onNew={() => undefined}
             tasksDue={0}
             layout={open}
             onLayout={() => undefined}
@@ -167,10 +165,10 @@ describe('the window', () => {
         </WorkspaceContext.Provider>,
       )
     // no count on the tile: what waits is on Home
-    expect(rail({})).toContain('aria-label="Kenil&#x27;s workspace"')
+    expect(rail({})).toContain('aria-label="Kenil’s workspace"')
     const named = rail({ workspace: { name: 'Bakery HQ', picture: null } })
     expect(named).toContain('aria-label="Bakery HQ"')
-    expect(named).not.toContain('Kenil&#x27;s workspace')
+    expect(named).not.toContain('Kenil’s workspace')
   })
 
   it('lights New module in the rail on its page, and the page asks what it should do', () => {
@@ -181,7 +179,6 @@ describe('the window', () => {
         here={null}
         name="Kenil"
         waiting={0}
-        onNew={() => undefined}
         tasksDue={0}
         layout={open}
         onLayout={() => undefined}
@@ -231,7 +228,6 @@ describe('the window', () => {
         here={null}
         name="Kenil"
         waiting={0}
-        onNew={() => undefined}
         tasksDue={0}
         layout={{ ...open, folded: ['m_1'] }}
         onLayout={() => undefined}
@@ -246,7 +242,6 @@ describe('the window', () => {
         here="m_2"
         name="Kenil"
         waiting={0}
-        onNew={() => undefined}
         tasksDue={0}
         layout={{ ...open, railFolded: true }}
         onLayout={() => undefined}
@@ -265,7 +260,6 @@ describe('the window', () => {
         here={null}
         name="Kenil"
         waiting={0}
-        onNew={() => undefined}
         tasksDue={0}
         layout={{ ...open, pinned: ['tasks', 'm_1', 'm_gone'] }}
         onLayout={() => undefined}

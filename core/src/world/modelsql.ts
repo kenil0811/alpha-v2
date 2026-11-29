@@ -332,8 +332,8 @@ const PEOPLE_SQL: [string, string][] = [
   [
     'tasks',
     `SELECT k.id, k.title,
-       CASE k.state WHEN 'todo' THEN 'To do' WHEN 'doing' THEN 'In progress' WHEN 'waiting' THEN 'Waiting'
-         WHEN 'done' THEN 'Done' ELSE 'Dropped' END AS state,
+       CASE k.state WHEN 'todo' THEN 'Waiting' WHEN 'doing' THEN 'In progress' WHEN 'waiting' THEN 'Needs you'
+         WHEN 'done' THEN 'Done' ELSE 'Done, dropped' END AS state,
        k.due, k.remind_at, k.repeat, k.priority,
        CASE k.owner_kind WHEN 'alpha' THEN 'Alpha'
          ELSE 'the person' END AS owner,

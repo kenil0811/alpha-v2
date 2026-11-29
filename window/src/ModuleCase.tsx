@@ -9,6 +9,7 @@ import { Refusal } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Field } from './ui/field.tsx'
 import { Info } from './ui/info.tsx'
+import { Cross } from './ui/yes-no.tsx'
 
 const BY = { kit: 'From the module', alpha: 'Assumed by Alpha', person: 'Yours' } as const
 
@@ -83,9 +84,7 @@ export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => voi
             >
               Save as yours
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
+            <Cross onClick={() => setEditing(false)} />
           </div>
         </form>
       ) : (

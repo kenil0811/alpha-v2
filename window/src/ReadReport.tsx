@@ -8,13 +8,17 @@ import type { LiveEvent, ReadReportView, ReadSourceView, ReadTableView } from '@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, listen, wordsOf } from './api.ts'
-import { dayWords } from './time.ts'
+import { dateWords, dayWords } from './time.ts'
+import { Failed } from './ui/failed.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Empty, Section } from './ui/section.tsx'
 import { Waiting } from './ui/waiting.tsx'
 
 // What the core says, fetched now and again at each read event (and each change to the world).
-function useRead<T>(url: string, version: unknown): { data: T | null; problem: string | null } {
+function useRead<T>(
+  url: string,
+  version: unknown,
+): { data: T | null; problem: string | null; retry: () => void } {
   const [data, setData] = useState<T | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
@@ -36,7 +40,7 @@ function useRead<T>(url: string, version: unknown): { data: T | null; problem: s
       (e) => setProblem(wordsOf(e)),
     )
   }, [url, version, tick])
-  return { data, problem }
+  return { data, problem, retry: () => setTick((x) => x + 1) }
 }
 
 export const READ_REPORT = '#/settings/read'
@@ -60,12 +64,7 @@ export function ReadLine({ version }: { version?: unknown }) {
 }
 
 const n = (x: number) => x.toLocaleString()
-const date = (at: string) =>
-  new Date(at).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
-  })
+const date = (at: string) => dateWords(at, 'day')
 
 function TableLine({ t }: { t: ReadTableView }) {
   const made = t.added + t.changed
@@ -119,8 +118,8 @@ function sourceSub(s: ReadSourceView): string {
 }
 
 export function ReadReport({ version }: { version: number }) {
-  const { data: report, problem } = useRead<ReadReportView>('/api/read-report', version)
-  if (!report) return problem ? <p className="text-ink-3">{problem}</p> : <Waiting />
+  const { data: report, problem, retry } = useRead<ReadReportView>('/api/read-report', version)
+  if (!report) return problem ? <Failed words={problem} onRetry={retry} /> : <Waiting />
   return (
     <div className="flex flex-col gap-8">
       <Section
@@ -145,7 +144,7 @@ export function ReadReport({ version }: { version: number }) {
       {report.learned.length > 0 && (
         <Section
           title="Get to know you"
-          about="What each person let Alpha read in Set up Alpha's Get to know you, what they switched off, and what they did with the lines it proposed in What I learned."
+          about="What each person let Alpha read in Set up Alpha’s Get to know you, what they switched off, and what they did with the lines it proposed in What I learned."
         >
           <List>
             {report.learned.map((l) => (

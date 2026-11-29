@@ -11,6 +11,7 @@ import { CodeLine } from './ui/code-line.tsx'
 import { Field, SecretField } from './ui/field.tsx'
 import { Section } from './ui/section.tsx'
 import { STATE_CARDS, StateCard } from './ui/state-card.tsx'
+import { Cross } from './ui/yes-no.tsx'
 
 // A connection's sign-in: the provider's page opens in the person's browser (the core opens it on
 // this Mac; else the window does).
@@ -26,7 +27,7 @@ export function SignInApps({ apps, onChange }: { apps: SignInAppView[]; onChange
   return (
     <Section
       title="Sign-in apps"
-      about="Your organisation’s own app for signing in: set up once, then each person signs in with their own account, and Alpha reaches only what they can."
+      about="Your organization’s own app for signing in: set up once, then each person signs in with their own account, and Alpha reaches only what they can."
     >
       <div className={STATE_CARDS}>
         {apps.map((a) => (
@@ -164,9 +165,7 @@ export function AppSetup({
         <Button type="submit" size="sm" variant="primary" disabled={busy || !ready}>
           {busy ? 'Saving…' : 'Save'}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
+        <Cross onClick={onCancel} />
         <Refusal words={problem} />
       </div>
     </form>

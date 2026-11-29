@@ -16,12 +16,13 @@ import type { World } from '../../world/world.ts'
 import type { AgentScheduleView } from '../agent-types.ts'
 import type { Ctx } from '../ctx.ts'
 
+// how a woken agent's task went, in the one set of state words (the UI review, row 5)
 const HOW_IT_WENT: Record<string, string> = {
-  todo: 'Waiting its turn',
-  doing: 'Working on it',
-  waiting: 'Waiting on you',
-  done: 'Reported',
-  dropped: 'Nothing to report',
+  todo: 'Waiting',
+  doing: 'In progress',
+  waiting: 'Needs you',
+  done: 'Done',
+  dropped: 'Done, nothing to report',
 }
 
 export function scheduleOut(

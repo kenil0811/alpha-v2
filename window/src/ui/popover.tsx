@@ -3,7 +3,7 @@
 // Escape (the innermost one only), or the page scrolling away. Inside, the arrow keys, Home and
 // End move between a menu's lines and a letter jumps to the next line starting with it; → opens a
 // submenu and ← goes back out of it.
-import { ChevronRight, Star } from 'lucide-react'
+import { ChevronRight, Star, Trash2 } from 'lucide-react'
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -47,6 +47,13 @@ export function Popover({
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ top: number; left: number } | null>(null)
+
+  // a panel of menu lines is read aloud as a menu (one that holds its own menu says so itself)
+  useLayoutEffect(() => {
+    const p = panel.current
+    if (open && p && !p.querySelector('[role=menu]') && p.querySelector('[role=menuitem]'))
+      p.setAttribute('role', 'menu')
+  })
 
   useLayoutEffect(() => {
     if (!open) return setAt(null)
@@ -116,7 +123,7 @@ export function Popover({
       onKeyDown={move}
       style={{ top: at?.top ?? -9999, left: at?.left ?? -9999 }}
       className={cn(
-        'fixed z-(--z-pop) max-h-[calc(100vh-16px)] min-w-48 overflow-y-auto rounded-md border border-line bg-surface p-1 text-md shadow-pop',
+        'fixed z-(--z-pop) max-h-[calc(100dvh-16px)] min-w-48 overflow-y-auto rounded-md border border-line bg-surface p-1 text-md shadow-pop',
         className,
       )}
     >
@@ -219,7 +226,7 @@ export function MenuItem({
         disabled={!star.onClick}
         onClick={star.onClick}
         className={cn(
-          'absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-sm text-ink-3 outline-none focus-visible:ring-2 focus-visible:ring-accent-soft enabled:hover:text-accent',
+          'absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-ink-3 enabled:hover:text-accent',
           star.on ? 'text-accent' : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100',
         )}
       >
@@ -230,6 +237,25 @@ export function MenuItem({
 }
 
 // A line that opens a menu of its own, on hover, a click or →; ← or Escape goes back.
+// The one Delete: last in a ⋮ menu (or its right-click), red, with the trash (ui-rules L47). What it
+// opens next is the caller's: a Confirm, or a notice with Undo.
+export function DeleteItem({
+  onClick,
+  reason,
+  children = 'Delete',
+}: {
+  onClick: () => void
+  reason?: string | undefined
+  children?: ReactNode // "Delete its values" where the act is narrower than the thing
+}) {
+  return (
+    <MenuItem danger reason={reason} onClick={onClick}>
+      <Trash2 className="size-3.5" />
+      {children}
+    </MenuItem>
+  )
+}
+
 export function SubMenu({
   label,
   children,

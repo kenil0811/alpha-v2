@@ -7,6 +7,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api.ts'
 import { cn } from '../ui/cn.ts'
 import { cutTip } from '../ui/cut-tip.ts'
+import { Failed, useLoad } from '../ui/failed.tsx'
 import { SEARCH_PAST, SearchLine } from '../ui/field.tsx'
 import { MenuItem, MenuLine, Popover } from '../ui/popover.tsx'
 
@@ -56,13 +57,10 @@ export function PickCell({
 }) {
   const was = (Array.isArray(value) ? value : value == null ? [] : [value]).map(String)
   const [held, setHeld] = useState(was)
-  const [picks, setPicks] = useState<Pick[] | null>(null)
+  const { data: picks, failed, retry } = useLoad<Pick[]>(picksFrom(field))
   const [words, setWords] = useState('')
   const anchor = useRef<HTMLSpanElement>(null)
   const done = useRef(false)
-  useEffect(() => {
-    api.get<Pick[]>(picksFrom(field)).then(setPicks, () => setPicks([]))
-  }, [field])
   const finish = async (now: string[] | null) => {
     if (done.current) return
     done.current = true
@@ -87,7 +85,12 @@ export function PickCell({
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape inside the list leaves the value as it was */}
         <div className="flex max-h-80 min-w-56 flex-col p-1" onKeyDown={keys}>
           {(picks?.length ?? 0) > SEARCH_PAST && <SearchLine words={words} onWords={setWords} />}
-          {picks === null && <p className="px-2.5 py-1.5 text-ink-3 text-md">Loading…</p>}
+          {!picks &&
+            (failed ? (
+              <Failed className="px-2.5 py-1" words={failed} onRetry={retry} />
+            ) : (
+              <p className="px-2.5 py-1.5 text-ink-3 text-md">Loading…</p>
+            ))}
           {picks && shown.length === 0 && (
             <p className="px-2.5 py-1.5 text-ink-3 text-md">
               {picks.length ? 'No match.' : `Nothing to pick in ${field.name} yet.`}

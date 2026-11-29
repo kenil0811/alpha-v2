@@ -152,7 +152,7 @@ describe('tasks', () => {
     ).toEqual([
       {
         title: 'Ask for P&L',
-        state: 'To do',
+        state: 'Waiting',
         priority: 'high',
         owner: 'the person',
         module: 'DealPilot',

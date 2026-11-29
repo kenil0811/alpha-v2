@@ -1,5 +1,5 @@
-// One control for short lists: Add on the heading, ✕ on an entry when hovered,
-// a double-click edits it in place; Enter keeps, Escape puts it back.
+// One control for short lists: Add on the heading, ⋮ › Delete on an entry when hovered or focused,
+// a double-click edits it in place; Enter or the tick keeps, Escape or the cross puts it back.
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { editStep, ShortList } from './shortlist.tsx'
@@ -16,18 +16,18 @@ describe('a short list', () => {
       onAdd={async () => {}}
       onEdit={async () => {}}
       remove={{
-        title: 'Forget this?',
-        yes: 'Forget it',
-        done: 'Forgotten.',
+        title: 'Delete this line?',
+        yes: 'Delete',
+        done: 'Deleted.',
         what: () => 'it',
         run: async () => {},
       }}
     />,
   )
 
-  it('has Add on its heading and ✕ on each entry, shown when the entry is hovered', () => {
+  it('has Add on its heading and ⋮ on each entry, shown when the entry is hovered', () => {
     expect(html).toContain('aria-label="Add an instruction"')
-    expect(html).toContain('aria-label="Delete “Reply to brokers within a day”"')
+    expect(html).toContain('aria-label="More for “Reply to brokers within a day”"')
     expect(html).toContain('group-hover/row:opacity-100')
     expect(html).toContain('Double-click to change it')
   })

@@ -23,6 +23,7 @@ import {
 import { useRef, useState } from 'react'
 import { MenuItem, MenuLine, Popover, SubMenu } from '../ui/popover.tsx'
 import { AddFieldForm } from './AddFieldForm.tsx'
+import { useTableName } from './context.ts'
 import { setGroup } from './edits.ts'
 import { canGroup } from './engine.ts'
 import { ImportDialog } from './ImportDialog.tsx'
@@ -73,6 +74,7 @@ export function More({
   const sortedBy = config.sorts
     .map((s) => fields.find((f) => f.id === s.field)?.name)
     .filter(Boolean)
+  const table = useTableName()
   const grouped = fields.find((f) => f.id === config.group)
   const groupable = fields.filter(canGroup)
   return (
@@ -80,7 +82,9 @@ export function More({
       <button
         ref={anchor}
         type="button"
-        aria-label="More"
+        aria-label={`More for ${table ?? 'this table'}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
         data-tip="Sort, group, layout, import, export and more"
         onClick={() => setOpen((o) => !o)}
         className="grid size-7.5 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"

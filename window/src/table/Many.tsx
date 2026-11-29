@@ -8,6 +8,7 @@ import { Button } from '../ui/button.tsx'
 import { Confirm } from '../ui/dialog.tsx'
 import { Field, Select } from '../ui/field.tsx'
 import { Popover } from '../ui/popover.tsx'
+import { Cross } from '../ui/yes-no.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { useTableName } from './context.ts'
 import type { PastePlan } from './Grid.tsx'
@@ -57,7 +58,13 @@ export function TickedBar({
   return (
     <div className="flex items-center gap-2 rounded-md bg-accent-soft py-0.5 pr-1 pl-3 text-accent text-md">
       <span className="font-medium">{n} selected</span>
-      <Button ref={setAnchor} size="sm" variant="ghost" onClick={() => setSetting((o) => !o)}>
+      <Button
+        aria-expanded={setting}
+        ref={setAnchor}
+        size="sm"
+        variant="ghost"
+        onClick={() => setSetting((o) => !o)}
+      >
         Set
       </Button>
       <span data-tip={fixed}>
@@ -65,9 +72,7 @@ export function TickedBar({
           Delete
         </Button>
       </span>
-      <Button size="sm" variant="ghost" data-tip="Escape" onClick={onClear}>
-        Cancel
-      </Button>
+      <Cross onClick={onClear} />
       <Popover anchor={setAnchor} open={setting} onClose={() => setSetting(false)}>
         <SetForm
           fields={fields.filter((f) => canType(f))}
@@ -199,9 +204,7 @@ export function PasteBar({
           {plan.fill ? 'Fill' : 'Paste'}
         </Button>
       )}
-      <Button size="sm" variant="ghost" onClick={onNo}>
-        {ready ? 'Cancel' : 'Close'}
-      </Button>
+      <Cross label={ready ? 'Cancel' : 'Close'} onClick={onNo} />
     </div>
   )
 }

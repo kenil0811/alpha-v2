@@ -2,16 +2,11 @@
 // button ("Updated 12 min ago"), the full date and time on hover, busy while it runs. Times are the
 // person's own day (W7).
 import { RefreshCw } from 'lucide-react'
+import { dateWords } from '../time.ts'
 import { Button } from './button.tsx'
 import { cn } from './cn.ts'
 
-const full = (d: Date) =>
-  d.toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+const full = (d: Date) => dateWords(d, 'day-clock')
 
 // "just now", "12 min ago" within the hour, the time today, else the day and time.
 export function updatedWords(at: string, now = Date.now()): string {
@@ -19,8 +14,7 @@ export function updatedWords(at: string, now = Date.now()): string {
   const min = Math.round((now - d.getTime()) / 60_000)
   if (min < 1) return 'just now'
   if (min < 60) return `${min} min ago`
-  if (d.toDateString() === new Date(now).toDateString())
-    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === new Date(now).toDateString()) return dateWords(d, 'clock')
   return full(d)
 }
 

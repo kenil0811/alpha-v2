@@ -24,7 +24,7 @@ export interface From {
   signIns: SignIn[]
 }
 
-const SCHEDULES = { name: 'Schedules', icon: <Clock className="size-4" /> }
+const SCHEDULES = { name: 'Automations', icon: <Clock className="size-4" /> }
 
 // The ones with something waiting: the agents in the team's order, then Schedules, Sign-ins last.
 export function fromWhom(cards: CardView[], signIns: SignIn[], agents: AgentView[]): From[] {

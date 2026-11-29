@@ -17,7 +17,7 @@ export function Question({
   help,
   options = [],
   label = 'A question',
-  waits = 'Waits for you',
+  waits = 'Needs you',
   busy,
   problem,
   onAnswer,

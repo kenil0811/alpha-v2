@@ -2,25 +2,27 @@
 // (its folders, its Calendar and Contacts, each as Connections shows a connection), Lend a folder,
 // and its latest reads. This Mac, on the Mac app, holds the folders added by their path instead.
 import type { ComputerPageView, ConnectorsView, ConnectorView } from '@alpha/core/api'
-import { Globe, Trash2 } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { api, Problem, wordsOf } from './api.ts'
 import { ComputerReads } from './ComputerReads.tsx'
 import { computerState } from './Computers.tsx'
 import { ConnectionLine } from './ConnectionLine.tsx'
 import { Record } from './Record.tsx'
+import { dateWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Field } from './ui/field.tsx'
 import { Info } from './ui/info.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
+import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
 import { updatedWords } from './ui/update-now.tsx'
 
-const added = (at: string) =>
-  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const added = (at: string) => dateWords(at, 'day-year')
 
 export function ComputerPage({
   id,
@@ -104,10 +106,16 @@ export function ComputerPage({
           </Button>
         )}
         {!c.here && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setLeaving(true)}>
-            <Trash2 className="size-3.5" />
-            Delete
-          </Button>
+          <More label={`More for ${c.name}`} shown disabled={busy}>
+            {(close) => (
+              <DeleteItem
+                onClick={() => {
+                  close()
+                  setLeaving(true)
+                }}
+              />
+            )}
+          </More>
         )}
       </div>
       <Refusal words={problem} />
@@ -119,7 +127,7 @@ export function ComputerPage({
         about={
           c.here
             ? 'Folders Alpha reads on this computer: what you put in one is kept and read, as if you dropped it in. Alpha never writes to them.'
-            : `What ${c.name} lends Alpha through Alpha Bridge: folders, picked there; what you turned on, here or in Alpha Bridge's menu there; and the sites you signed in to there with its Browser on, which agents work on out of sight. Alpha reaches them only while it is on and not paused.`
+            : `What ${c.name} lends Alpha through Alpha Bridge: folders, picked there; what you turned on, here or in Alpha Bridge’s menu there; and the sites you signed in to there with its Browser on, which agents work on out of sight. Alpha reaches them only while it is on and not paused.`
         }
       >
         {view.lends.length + c.sites.length > 0 ? (

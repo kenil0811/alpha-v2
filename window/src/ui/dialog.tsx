@@ -8,6 +8,7 @@ import { Button } from './button.tsx'
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
 import { type Notice, notify } from './notice.tsx'
+import { Cross } from './yes-no.tsx'
 
 export function Dialog({
   open,
@@ -16,6 +17,7 @@ export function Dialog({
   children,
   actions,
   wide = false,
+  cross = actions ? 'Cancel' : 'Close',
 }: {
   open: boolean
   title: string
@@ -23,6 +25,7 @@ export function Dialog({
   children?: ReactNode
   actions?: ReactNode
   wide?: boolean // a form: half the window, a phone's width at the least
+  cross?: 'Cancel' | 'Close' // the way out at its head: Cancel where it asks, Close where it shows
 }) {
   const box = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -48,7 +51,10 @@ export function Dialog({
     >
       {open && (
         <div className="flex flex-col gap-3 p-4">
-          <h2 className="font-medium text-ink text-lg">{title}</h2>
+          <div className="flex items-start gap-3">
+            <h2 className="min-w-0 flex-1 font-medium text-ink text-lg">{title}</h2>
+            <Cross label={cross} onClick={onClose} />
+          </div>
           {children && <div className="text-ink-2 text-md">{children}</div>}
           {actions && <div className="flex justify-end gap-2 pt-1">{actions}</div>}
         </div>
@@ -57,10 +63,10 @@ export function Dialog({
   )
 }
 
-// Asks before something that can't be undone: the button names what will happen, and Cancel
-// holds the focus, so Return never deletes. Once the core said yes (onYes answered true), it
-// closes and a notice says what happened in true words, and where to bring it back when there is
-// a way; a refusal shows its own words where it was asked, and no notice.
+// Asks before something that can't be undone: the button names what will happen, and the cross
+// at its head (Cancel) holds the focus, so Return never deletes. Once the core said yes (onYes
+// answered true), it closes and a notice says what happened in true words, and where to bring it
+// back when there is a way; a refusal shows its own words where it was asked, and no notice.
 export function Confirm({
   open,
   title,
@@ -86,22 +92,17 @@ export function Confirm({
       title={title}
       onClose={onClose}
       actions={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            busy={busy}
-            onClick={async () => {
-              if ((await onYes()) !== true) return
-              notify(done)
-              onClose()
-            }}
-          >
-            {yes}
-          </Button>
-        </>
+        <Button
+          variant="danger"
+          busy={busy}
+          onClick={async () => {
+            if ((await onYes()) !== true) return
+            notify(done)
+            onClose()
+          }}
+        >
+          {yes}
+        </Button>
       }
     >
       {children}

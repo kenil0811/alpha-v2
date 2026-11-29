@@ -72,14 +72,17 @@ export const isYesNo = (options: readonly string[]) =>
 // itself in the tooltip. Pressing one never takes the focus from the box first, so the box's own
 // leaving (a save) does not run before the cross.
 // busy: the save is on its way; the tick turns while it is, and neither can be pressed again.
+// ready false: the tick waits until what it needs is filled in (a form of several boxes).
 export function SaveCancel({
   onSave,
   onCancel,
   busy,
+  ready = true,
 }: {
   onSave: () => void
   onCancel: () => void
   busy?: boolean
+  ready?: boolean
 }) {
   const one = (save: boolean) => (
     <button
@@ -87,11 +90,12 @@ export function SaveCancel({
       aria-label={save ? (busy ? 'Saving' : 'Save') : 'Cancel'}
       aria-busy={save && busy ? true : undefined}
       data-tip={save ? (busy ? 'Saving' : 'Save') : 'Cancel'}
-      disabled={busy}
+      disabled={busy || (save && !ready)}
       onMouseDown={(e) => e.preventDefault()}
       onClick={save ? onSave : onCancel}
       className={cn(
-        'press swell grid size-7 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-3',
+        'press swell grid size-7 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-3 disabled:pointer-events-none',
+        save && !ready && 'opacity-50',
         save
           ? 'hover:border-good hover:bg-good-soft hover:text-good'
           : 'hover:border-bad hover:bg-bad-soft hover:text-bad',
@@ -111,5 +115,31 @@ export function SaveCancel({
       {one(true)}
       {one(false)}
     </span>
+  )
+}
+
+// The cross alone: Cancel or Close and nothing else (ui-rules L46). It follows the act a form or a
+// bar names in words ("Save as yours", "Connect", "Paste"), and stands at a pop-up's head, the
+// first thing the keyboard reaches there, so Return never does the act by itself.
+export function Cross({
+  label = 'Cancel',
+  onClick,
+  disabled,
+}: {
+  label?: 'Cancel' | 'Close'
+  onClick: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      data-tip={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="press swell grid size-7 shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-3 hover:border-bad hover:bg-bad-soft hover:text-bad disabled:pointer-events-none disabled:opacity-50"
+    >
+      <X className="size-3.5" />
+    </button>
   )
 }

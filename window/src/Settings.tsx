@@ -32,6 +32,7 @@ import { MODEL_NAMES, UsageSection } from './Usage.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { pastedKey, SecretField } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Section } from './ui/section.tsx'
@@ -58,7 +59,7 @@ const GROUPS: { name: string; parts: [string, string][] }[] = [
     parts: [
       ['usage', 'Usage'],
       ['model', 'Models'],
-      ['schedules', 'Automations'],
+      ['automations', 'Automations'],
       ['connections', 'Connections'],
     ],
   },
@@ -82,6 +83,7 @@ const MOVED: Record<string, string> = {
   rules: 'boundaries',
   data: 'backup',
   activity: 'logs',
+  schedules: 'automations',
 }
 
 export function Settings({
@@ -117,7 +119,8 @@ export function Settings({
   const parts = groups.flatMap((g) => g.parts)
   const asked = MOVED[tab ?? ''] ?? tab
   const at = parts.find(([id]) => id === asked)?.[0] ?? parts[0]?.[0] ?? 'appearance'
-  if (!view) return problem ? <p className="p-6 text-ink-3">{problem}</p> : <Waiting />
+  if (!view)
+    return problem ? <Failed className="p-6" words={problem} onRetry={load} /> : <Waiting />
   const body: Record<string, ReactNode> = {
     appearance: <Appearance view={view} onChange={load} />,
     people: <AccountsSection owner={!member} />,
@@ -125,7 +128,7 @@ export function Settings({
     alpha: <AlphaPart me={me} />,
     usage: <UsageSection />,
     model: <ModelSection />,
-    schedules: <Schedules version={version} />,
+    automations: <Schedules version={version} />,
     connections: (
       <Connections view={view} open={open} version={version} owner={!member} onChange={load} />
     ),
@@ -146,9 +149,6 @@ export function Settings({
       </div>
     </InBar>
   )
-  const go = (id: string) => {
-    window.location.hash = `#/settings/${id}`
-  }
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-page flex-col gap-6 px-8 pt-7 pb-12">
@@ -163,7 +163,7 @@ export function Settings({
                   <div className="h-3 max-md:hidden" />
                 )}
                 {g.parts.map(([id, name]) => (
-                  <SideItem key={id} on={id === at} onClick={() => go(id)}>
+                  <SideItem key={id} on={id === at} href={`#/settings/${id}`}>
                     {name}
                   </SideItem>
                 ))}
@@ -242,9 +242,10 @@ function DataSection() {
   const [problem, setProblem] = useState<string | null>(null)
   const [restarting, setRestarting] = useState(false)
   const [goingBack, setGoingBack] = useState<string | null>(null) // the backup asked about
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<DataPageView>('/api/data').then(setView, () => setView(null))
-  }, [])
+    api.get<DataPageView>('/api/data').then(ok(setView), fail)
+  }, [ok, fail])
   useEffect(() => {
     load()
   }, [load])
@@ -291,23 +292,27 @@ function DataSection() {
   if (!view)
     return (
       <Section title="Backup and restore" about="Your backups.">
-        {problem ? <p className="text-ink-2 text-md">{problem}</p> : <Waiting className="p-0" />}
+        {failed ? <Failed words={failed} onRetry={load} /> : <Waiting className="p-0" />}
       </Section>
     )
   return (
     <Section
       title="Backup and restore"
-      about="Your last ten backups. Go back to any of them, or take one now."
+      about="Your last ten backups. Restore any of them, or take one now."
+      action={
+        <span className="flex items-center gap-2">
+          {problem && <span className="text-bad text-md">{problem}</span>}
+          <Button
+            size="sm"
+            busy={busy}
+            disabled={busy || restarting}
+            onClick={() => act(() => api.post('/api/data/backup'), 'Backed up now.')}
+          >
+            Back up now
+          </Button>
+        </span>
+      }
     >
-      <div>
-        <Button
-          size="sm"
-          disabled={busy || restarting}
-          onClick={() => act(() => api.post('/api/data/backup'), 'Backed up now.')}
-        >
-          Back up now
-        </Button>
-      </div>
       {view.backups.length > 0 && (
         <List>
           {view.backups.slice(0, 10).map((b) => (
@@ -330,7 +335,7 @@ function DataSection() {
                   disabled={busy || restarting}
                   onClick={() => setGoingBack(b.name)}
                 >
-                  Go back to this
+                  Restore
                 </Button>
               }
             />
@@ -339,7 +344,7 @@ function DataSection() {
       )}
       <Confirm
         open={!!goingBack}
-        title="Go back to this backup?"
+        title="Restore this backup?"
         yes="Go back to it"
         done={{ words: 'Going back to that backup. Alpha restarts in a moment.' }}
         busy={busy || restarting}
@@ -353,7 +358,6 @@ function DataSection() {
         Alpha backs up now first, then restarts on this one.
       </Confirm>
       {said && <div className="text-ink-2 text-md">{said}</div>}
-      {problem && <div className="text-bad text-md">{problem}</div>}
     </Section>
   )
 }
@@ -366,9 +370,12 @@ function ModelSection() {
   const [setup, loadSetup] = useSetup()
   const [waiting, signIn, signingIn] = useSignIn(loadSetup)
   const { busy, on, problem, act } = useAct()
+  const { failed, ok, fail } = useFailed()
+  const [tries, setTries] = useState(0)
   useEffect(() => {
-    api.get<ModelView>('/api/model').then(setModel, () => setModel(null))
-  }, [])
+    void tries
+    api.get<ModelView>('/api/model').then(ok(setModel), fail)
+  }, [tries, ok, fail])
   const choose = (route: ModelView['route'], key?: string) =>
     act(
       async () =>
@@ -381,6 +388,7 @@ function ModelSection() {
       title="Models"
       about={`Alpha thinks with ${model ? (MODEL_NAMES[model.desk] ?? model.desk) : '…'}.`}
     >
+      {failed && !model && <Failed words={failed} onRetry={() => setTries((t) => t + 1)} />}
       {model && (
         <div className={STATE_CARDS}>
           {model.providers.map((p) => {
@@ -400,7 +408,7 @@ function ModelSection() {
                   subscription
                     ? signedIn && setup?.claude.email
                     : model.hasKey &&
-                      (onServer ? 'Key saved on this server' : "Key saved in this Mac's Keychain")
+                      (onServer ? 'Key saved on this server' : 'Key saved in this Mac’s Keychain')
                 }
                 act={
                   <>

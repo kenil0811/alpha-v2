@@ -6,11 +6,13 @@
 import type { RowView, TableView as TableData, ViewConfig } from '@alpha/core/api'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { dateWords } from '../../time.ts'
 import { Button, IconButton } from '../../ui/button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { cutTip } from '../../ui/cut-tip.ts'
 import { FRAME } from '../../ui/frame.tsx'
 import { Segmented } from '../../ui/segmented.tsx'
+import type { OnMenu } from '../CardMenu.tsx'
 import { numberOf } from '../engine.ts'
 import { DOT, titleOf } from '../values.ts'
 
@@ -41,11 +43,13 @@ export function CalendarView({
   data,
   view,
   onOpen,
+  onMenu,
 }: {
   rows: RowView[]
   data: TableData
   view: ViewConfig
   onOpen: (id: string) => void
+  onMenu?: OnMenu | undefined
 }) {
   const fields = data.fields
   const by = fields.find((f) => f.id === view.by && f.kind === 'date') ?? fields[0]
@@ -85,15 +89,10 @@ export function CalendarView({
     )
   const title =
     span === 'month'
-      ? anchor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+      ? dateWords(anchor, 'month')
       : span === 'week'
-        ? `Week of ${mondayOf(anchor).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`
-        : anchor.toLocaleDateString(undefined, {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })
+        ? `Week of ${dateWords(mondayOf(anchor), 'date-long')}`
+        : dateWords(anchor, 'long-year')
   const words = { month: 'month', week: 'week', day: 'day' }[span]
   return (
     <div className="flex min-h-0 flex-1 flex-col p-4">
@@ -130,6 +129,7 @@ export function CalendarView({
           names={(r) => titleOf(fields, r)}
           toneOf={toneOf}
           onOpen={onOpen}
+          onMenu={onMenu}
           onDay={(d) => {
             setAnchor(d)
             setSpan('day')
@@ -146,6 +146,7 @@ export function CalendarView({
           names={(r) => titleOf(fields, r)}
           toneOf={toneOf}
           onOpen={onOpen}
+          onMenu={onMenu}
         />
       )}
     </div>
@@ -157,6 +158,7 @@ interface Draw {
   names: (r: RowView) => string
   toneOf: (r: RowView) => string | undefined
   onOpen: (id: string) => void
+  onMenu?: OnMenu | undefined // a card's right-click: its row's menu
 }
 
 function Chip({
@@ -164,6 +166,7 @@ function Chip({
   names,
   toneOf,
   onOpen,
+  onMenu,
   time,
 }: Omit<Draw, 'placed'> & { p: Placed; time?: boolean }) {
   const tone = toneOf(p.row)
@@ -171,6 +174,7 @@ function Chip({
     <button
       type="button"
       onClick={() => onOpen(p.row.id)}
+      onContextMenu={(e) => onMenu?.(e, p.row.id)}
       {...cutTip(names(p.row))}
       className="flex w-full min-w-0 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-sm bg-sunk px-1.5 py-0.5 text-left text-ink text-sm hover:bg-hover"
     >
@@ -178,9 +182,7 @@ function Chip({
         <span className={cn('size-1.5 shrink-0 rounded-full', DOT[tone as keyof typeof DOT])} />
       )}
       {time && !p.allDay && (
-        <span className="shrink-0 text-ink-3 tabular-nums">
-          {p.at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-        </span>
+        <span className="shrink-0 text-ink-3 tabular-nums">{dateWords(p.at, 'clock')}</span>
       )}
       <span className="truncate">{names(p.row)}</span>
     </button>
@@ -193,6 +195,7 @@ function Month({
   names,
   toneOf,
   onOpen,
+  onMenu,
   onDay,
 }: Draw & { anchor: Date; onDay: (d: Date) => void }) {
   const month = new Date(anchor.getFullYear(), anchor.getMonth(), 1)
@@ -258,7 +261,15 @@ function Month({
                 {d.getDate()}
               </button>
               {here.slice(0, fit).map((p) => (
-                <Chip key={p.row.id} p={p} names={names} toneOf={toneOf} onOpen={onOpen} time />
+                <Chip
+                  key={p.row.id}
+                  p={p}
+                  names={names}
+                  toneOf={toneOf}
+                  onOpen={onOpen}
+                  onMenu={onMenu}
+                  time
+                />
               ))}
               {here.length > fit && (
                 <button
@@ -279,7 +290,7 @@ function Month({
 
 // A week or a day of hours: each timed row as long as it lasts (half an hour when it has no end),
 // beside the others it overlaps; whole-day rows above the hours.
-function Hours({ days, placed, names, toneOf, onOpen }: Draw & { days: Date[] }) {
+function Hours({ days, placed, names, toneOf, onOpen, onMenu }: Draw & { days: Date[] }) {
   const today = dayKey(new Date())
   const on = (d: Date) => placed.filter((p) => dayKey(p.at) === dayKey(d))
   const allDay = days.map((d) => on(d).filter((p) => p.allDay))
@@ -299,10 +310,17 @@ function Hours({ days, placed, names, toneOf, onOpen }: Draw & { days: Date[] })
                 dayKey(d) === today ? 'font-medium text-accent' : 'text-ink-2',
               )}
             >
-              {d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
+              {dateWords(d, 'weekday-day')}
             </span>
             {allDay[i]?.map((p) => (
-              <Chip key={p.row.id} p={p} names={names} toneOf={toneOf} onOpen={onOpen} />
+              <Chip
+                key={p.row.id}
+                p={p}
+                names={names}
+                toneOf={toneOf}
+                onOpen={onOpen}
+                onMenu={onMenu}
+              />
             ))}
           </div>
         ))}
@@ -325,9 +343,7 @@ function Hours({ days, placed, names, toneOf, onOpen }: Draw & { days: Date[] })
               className="absolute right-2 text-ink-3 text-xs tabular-nums"
               style={{ top: h * HOUR - 6 }}
             >
-              {h === 0
-                ? ''
-                : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })}
+              {h === 0 ? '' : dateWords(new Date(2000, 0, 1, h), 'clock')}
             </span>
           ))}
         </div>
@@ -367,6 +383,7 @@ function Hours({ days, placed, names, toneOf, onOpen }: Draw & { days: Date[] })
                     key={p.row.id}
                     type="button"
                     onClick={() => onOpen(p.row.id)}
+                    onContextMenu={(e) => onMenu?.(e, p.row.id)}
                     {...cutTip(names(p.row))}
                     className="absolute flex items-baseline gap-1.5 overflow-hidden whitespace-nowrap rounded-sm border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-left text-ink text-sm hover:bg-hover"
                     style={{
@@ -377,7 +394,7 @@ function Hours({ days, placed, names, toneOf, onOpen }: Draw & { days: Date[] })
                     }}
                   >
                     <span className="shrink-0 text-ink-3 text-xs tabular-nums">
-                      {p.at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                      {dateWords(p.at, 'clock')}
                     </span>
                     <span className="truncate font-medium">{names(p.row)}</span>
                   </button>

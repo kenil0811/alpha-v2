@@ -1,10 +1,12 @@
 // The list and the gallery: a row as a line with its title and a few values, or as a card. Either
 // opens the row whole. The list keeps the view's groups.
 import type { FieldView, RowLine, RowView } from '@alpha/core/api'
+import { dateWords } from '../../time.ts'
 import { cn } from '../../ui/cn.ts'
 import { FRAME } from '../../ui/frame.tsx'
 import { List } from '../../ui/list.tsx'
 import { Choice, Pill } from '../../ui/pill.tsx'
+import type { OnMenu } from '../CardMenu.tsx'
 import { type Group, groupRows } from '../engine.ts'
 import { TagChips } from '../Tags.tsx'
 import { show, summary, titleOf } from '../values.ts'
@@ -34,8 +36,7 @@ function Sentence({ line }: { line: RowLine }) {
       at += x.text.length
       return { ...x, key: at }
     })
-  const day = (d: string) =>
-    new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  const day = (d: string) => dateWords(d, 'day')
   const light = keyed(line.light.map((x) => ({ text: typeof x === 'string' ? x : day(x.at) })))
   return (
     <>
@@ -65,6 +66,7 @@ export function ListView({
   group,
   names,
   onOpen,
+  onMenu,
 }: {
   rows: RowView[]
   lines?: Record<string, RowLine> | undefined // a kept list's rows, each said as one sentence
@@ -72,6 +74,7 @@ export function ListView({
   group: FieldView | undefined
   names: Record<string, string>
   onOpen: (id: string) => void
+  onMenu?: OnMenu | undefined // a card's right-click: its row's menu
 }) {
   const groups: Group[] = group ? groupRows(rows, group, names) : [{ key: '', label: '', rows }]
   return (
@@ -91,6 +94,7 @@ export function ListView({
                 type="button"
                 id={`row-${r.id}`}
                 onClick={() => onOpen(r.id)}
+                onContextMenu={(e) => onMenu?.(e, r.id)}
                 className="flex w-full flex-col gap-1 border-hair border-t px-4 py-2.5 text-left first:border-t-0 hover:bg-hover"
               >
                 {lines?.[r.id] ? (
@@ -124,11 +128,13 @@ export function GalleryView({
   fields,
   names,
   onOpen,
+  onMenu,
 }: {
   rows: RowView[]
   fields: FieldView[]
   names: Record<string, string>
   onOpen: (id: string) => void
+  onMenu?: OnMenu | undefined // a card's right-click: its row's menu
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -139,6 +145,7 @@ export function GalleryView({
             type="button"
             id={`row-${r.id}`}
             onClick={() => onOpen(r.id)}
+            onContextMenu={(e) => onMenu?.(e, r.id)}
             className={`${FRAME} flex flex-col gap-2 p-4 text-left hover:border-accent-line lift`}
           >
             <span className="line-clamp-2 font-medium text-base text-ink">

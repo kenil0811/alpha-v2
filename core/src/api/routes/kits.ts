@@ -37,16 +37,17 @@ export function registerKits(ctx: Ctx): void {
 
   // Kits and schedules: what each module does on its own.
   app.get('/api/working', async (): Promise<WorkingModuleView[]> => working())
-  // Every module's schedules as one table: each turned On or Paused in a cell
-  const WHY = 'A schedule is turned on or paused here; the rest is in its file.'
+  // Every module's schedules as one table, Settings › Automations: each turned On or Paused in a
+  // cell. Its words are the window's, so it says automation (ui-rules W2).
+  const WHY = 'An automation is turned on or paused here; the rest is in its file.'
   app.get(
     '/api/kept/schedules',
     async (): Promise<KeptTable> =>
       keptTable(
         'schedules',
-        'Schedules',
+        'Automations',
         [
-          keptField('Schedule', 'text'),
+          keptField('Automation', 'text'),
           keptField('Module', 'text'),
           keptField('Wakes', 'text'),
           keptField('State', 'choice', { On: 'good', Paused: 'warn' }),
@@ -59,7 +60,7 @@ export function registerKits(ctx: Ctx): void {
             m.schedules.map((a) => ({
               id: a.id,
               values: {
-                schedule: a.name,
+                automation: a.name,
                 module: m.name,
                 wakes: a.wakes?.name ?? null,
                 state: a.state === 'on' ? 'On' : 'Paused',
@@ -75,7 +76,7 @@ export function registerKits(ctx: Ctx): void {
             .map((a) => ({
               id: a.id,
               values: {
-                schedule: a.name,
+                automation: a.name,
                 module: null,
                 wakes: agentName(world, a.agent as string),
                 state: a.state === 'on' ? 'On' : 'Paused',
@@ -91,7 +92,7 @@ export function registerKits(ctx: Ctx): void {
   app.post('/api/kept/schedules/rows/:id', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { value } = keptEdit(req.body, ['State'], WHY)
-    if (value !== 'On' && value !== 'Paused') throw new Refused('A schedule is On or Paused.')
+    if (value !== 'On' && value !== 'Paused') throw new Refused('An automation is On or Paused.')
     setScheduleState(world, id, value === 'On' ? 'on' : 'paused', user.id)
     live()
     return { ok: true }

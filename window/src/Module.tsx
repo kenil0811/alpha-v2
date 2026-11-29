@@ -19,6 +19,7 @@ import { api } from './api.ts'
 import { useLayout } from './layout.ts'
 import { ModuleDetails, ModuleSetup } from './ModuleSetup.tsx'
 import { PageView } from './PageView.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
 import { Pill } from './ui/pill.tsx'
 import { arrangeTabs, inBar, moveBefore, NO_TABS, pinTab, type TabKeeping } from './ui/tab-order.ts'
@@ -50,9 +51,10 @@ export function ModuleScreen({
   renderTable: (t: TableData, summary: TableSummary | null) => ReactNode
 }) {
   const [m, setM] = useState<ModuleView | null>(null)
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<ModuleView>(`/api/modules/${moduleId}`).then(setM, () => setM(null))
-  }, [moduleId])
+    api.get<ModuleView>(`/api/modules/${moduleId}`).then(ok(setM), fail)
+  }, [moduleId, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -140,7 +142,9 @@ export function ModuleScreen({
     <div className="flex h-full min-h-0 flex-col">
       <Tabs label={facts?.name ?? 'Module'} tabs={tabs} keeping={keeping} />
       <div className="min-h-0 flex-1">
-        {current.kind === 'overview' ? (
+        {failed && !m ? (
+          <Failed className="p-7" words={failed} onRetry={load} />
+        ) : current.kind === 'overview' ? (
           m && <Overview m={m} />
         ) : current.kind === 'page' ? (
           m && page ? (
@@ -221,7 +225,7 @@ function Overview({ m }: { m: ModuleView }) {
             const sub = [
               c.kit ? `From ${c.kit}` : 'Made in a conversation',
               c.schedules
-                ? `${c.schedules} schedule${c.schedules === 1 ? '' : 's'} on${c.running ? `, ${c.running} running` : ''}`
+                ? `${c.schedules} automation${c.schedules === 1 ? '' : 's'} on${c.running ? `, ${c.running} running` : ''}`
                 : c.running
                   ? `${c.running} running`
                   : '',

@@ -1,18 +1,23 @@
-// One control for short lists: Add on the heading, ✕ on an entry when it is hovered (asked first
-// in our own pop-up, R3), and a double-click edits it in place, Enter keeping the change and Escape
-// putting it back, as a saved list is renamed. Add opens a new entry typed in place, kept as typed
-// with ✓ (Kenil, 29 Nov: nothing put in a chat box for the person). An entry that is fixed here (a
-// kit's own line) has neither: a double-click says why, and its own controls stand in their place.
-import { Plus, X } from 'lucide-react'
+// One control for short lists: Add on the heading, ⋮ › Delete on an entry when it is hovered or
+// focused (asked first in our own pop-up, R3), and a double-click edits it in place with the tick
+// and the cross beside it, Enter keeping the change and Escape putting it back, as a saved list is
+// renamed. Add opens a new entry typed in place, kept as typed with ✓ (Kenil, 29 Nov: nothing put
+// in a chat box for the person). An entry that is fixed here (a kit's own line) has neither: a
+// double-click says why, and its own controls stand in their place.
+import { Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
-import { IconButton } from './button.tsx'
+import { Button } from './button.tsx'
 import { Confirm } from './dialog.tsx'
+import { Failed } from './failed.tsx'
 import { Field } from './field.tsx'
 import { List, Row } from './list.tsx'
+import { More } from './more.tsx'
 import { NewLine } from './new-line.tsx'
+import { DeleteItem } from './popover.tsx'
 import { Section } from './section.tsx'
 import { tipNow } from './tooltip.tsx'
+import { SaveCancel } from './yes-no.tsx'
 
 export type Edit = { key: string; words: string; was: string } | null
 type Step =
@@ -50,6 +55,8 @@ export function ShortList<T>({
   controlsOf,
   dimmed,
   remove,
+  failed,
+  onRetry,
 }: {
   title: string
   about?: string
@@ -64,6 +71,8 @@ export function ShortList<T>({
   fixed?: (item: T) => string | null // why this entry is not changed or deleted here
   controlsOf?: (item: T) => ReactNode // its own controls at the row's right (a switch)
   dimmed?: (item: T) => boolean // greyed: switched off
+  failed?: string | null // the list did not load: Failed with Retry in its place
+  onRetry?: () => void
   remove: {
     title: string
     yes: string
@@ -89,11 +98,13 @@ export function ShortList<T>({
       title={title}
       {...(about ? { about } : {})}
       action={
-        <IconButton label={addLabel} onClick={() => setAdding(true)}>
-          <Plus className="size-4" />
-        </IconButton>
+        <Button size="sm" aria-label={addLabel} onClick={() => setAdding(true)}>
+          <Plus className="size-3.5" />
+          Add
+        </Button>
       }
     >
+      {failed && onRetry && <Failed words={failed} onRetry={onRetry} />}
       {((items && items.length > 0) || adding) && (
         <List>
           {(items ?? []).map((item) => {
@@ -107,17 +118,25 @@ export function ShortList<T>({
                 {...(lead ? { lead: lead(item) } : {})}
                 title={
                   editing ? (
-                    <Field
-                      autoFocus
-                      aria-label={`Change “${wordsOf(item)}”`}
-                      value={edit.words}
-                      onChange={(e) => step({ type: 'type', words: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') step({ type: 'keep' })
-                        if (e.key === 'Escape') step({ type: 'cancel' })
-                      }}
-                      onBlur={() => step({ type: 'keep' })}
-                    />
+                    <span className="flex items-center gap-1">
+                      <Field
+                        autoFocus
+                        className="min-w-0 flex-1"
+                        aria-label={`Change “${wordsOf(item)}”`}
+                        value={edit.words}
+                        onChange={(e) => step({ type: 'type', words: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') step({ type: 'keep' })
+                          if (e.key === 'Escape') step({ type: 'cancel' })
+                        }}
+                        onBlur={() => step({ type: 'keep' })}
+                      />
+                      <SaveCancel
+                        busy={busy}
+                        onSave={() => step({ type: 'keep' })}
+                        onCancel={() => step({ type: 'cancel' })}
+                      />
+                    </span>
                   ) : (
                     <span
                       className="whitespace-normal font-normal"
@@ -144,14 +163,16 @@ export function ShortList<T>({
                     {on === key && <Refusal words={problem} />}
                     {controlsOf?.(item)}
                     {!why && (
-                      <IconButton
-                        label={`Delete “${wordsOf(item)}”`}
-                        disabled={busy}
-                        className="opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
-                        onClick={() => setAsking(key)}
-                      >
-                        <X className="size-3.5" />
-                      </IconButton>
+                      <More label={`More for “${wordsOf(item)}”`} disabled={busy}>
+                        {(close) => (
+                          <DeleteItem
+                            onClick={() => {
+                              close()
+                              setAsking(key)
+                            }}
+                          />
+                        )}
+                      </More>
                     )}
                   </>
                 }

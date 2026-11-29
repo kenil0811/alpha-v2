@@ -10,33 +10,35 @@ import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Refusal, useAct } from './ui/act.tsx'
-import { Button, IconButton } from './ui/button.tsx'
+import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { Field } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
 import { Pill } from './ui/pill.tsx'
-import { MenuItem } from './ui/popover.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { SaveCancel, YesNo } from './ui/yes-no.tsx'
 
 export function Rules({ module, version }: { module: string; version: number }) {
   const [tables, setTables] = useState<TextTableView[]>([])
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
     api
       .get<TextTableView[]>(`/api/modules/${encodeURIComponent(module)}/texts`)
-      .then(setTables, () => setTables([]))
-  }, [module])
+      .then(ok(setTables), fail)
+  }, [module, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
-  if (!tables.length) return null
+  if (!tables.length) return failed ? <Failed words={failed} onRetry={load} /> : null
   return (
     <Part
       title="Rules"
-      about="The module's rules and terms, in your words. Alpha reads each into what the module's scripts check or use."
+      about="The module’s rules and terms, in your words. Alpha reads each into what the module’s scripts check or use."
     >
       {tables.map((t) => (
         <TableLines key={t.id} t={t} onChange={load} />
@@ -96,12 +98,15 @@ function TableLines({ t, onChange }: { t: TextTableView; onChange: () => void })
         <section key={h.under} className="flex flex-col gap-1">
           <h3 className="flex h-8 items-center justify-between font-medium text-ink text-md">
             {h.under}
-            <IconButton
-              label={`Add a line under ${h.under}`}
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Add under ${h.under}`}
               onClick={() => setEditing({ key: null, under: h.under, words: '', was: null })}
             >
-              <Plus className="size-4" />
-            </IconButton>
+              <Plus className="size-3.5" />
+              Add
+            </Button>
           </h3>
           <List>
             {h.lines.map((l) =>
@@ -188,23 +193,20 @@ function Line({
               Make it yours
             </Button>
           )}
-          <More label="More">
+          <More label={`More for “${l.words}”`}>
             {(close) => (
-              <MenuItem
-                danger
+              <DeleteItem
                 onClick={() => {
                   close()
                   setDeleting(true)
                 }}
-              >
-                Delete
-              </MenuItem>
+              />
             )}
           </More>
           <Confirm
             open={deleting}
             title="Delete this line?"
-            yes="Delete it"
+            yes="Delete"
             busy={busy}
             onClose={() => setDeleting(false)}
             done={{
@@ -221,7 +223,7 @@ function Line({
               })
             }
           >
-            “{l.words}” stops being one of {t.name}'s rules.
+            “{l.words}” stops being one of {t.name}’s rules.
           </Confirm>
         </>
       }
@@ -236,18 +238,18 @@ function Offered({ t, l, onChange }: { t: TextTableView; l: TextLineView; onChan
   const settle = (take: boolean) =>
     act(async () => {
       await api.post(`/api/text/${t.id}/offered`, { key: l.key, take })
-      notify({ words: take ? `Took ${l.kit ?? 'its module'}'s wording.` : 'Kept yours.' })
+      notify({ words: take ? `Took ${l.kit ?? 'its module'}’s wording.` : 'Kept yours.' })
     })
   return (
     <span className="mt-1 flex flex-wrap items-center gap-2 text-ink-2">
-      <Pill tone="accent">New</Pill>
+      <Pill tone="accent">Newer</Pill>
       <span className="min-w-0 flex-1">
         {l.kit ?? 'Its module'} now says “{l.offered}”
       </span>
       <YesNo
         value={null}
         disabled={busy}
-        yes={`Take ${l.kit ?? 'its module'}'s wording`}
+        yes={`Take ${l.kit ?? 'its module'}’s wording`}
         no="Keep yours"
         onChange={(a) => void settle(a === 'yes')}
       />

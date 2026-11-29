@@ -55,7 +55,7 @@ export function Parts() {
           >
             <div className="flex flex-wrap items-center gap-2">
               <Button>Read now</Button>
-              <Button variant="primary">Send it</Button>
+              <Button variant="primary">Send</Button>
               <Button variant="soft">Open page</Button>
               <Button variant="ghost">Decline</Button>
               <Button variant="warn">Disconnect</Button>
@@ -68,7 +68,7 @@ export function Parts() {
           </Section>
           <Section
             title="Yes and no, and what to paste"
-            about="One thing's yes and no is a tick and a cross; what to paste elsewhere sits in a line with its copy button."
+            about="One thing’s yes and no is a tick and a cross; what to paste elsewhere sits in a line with its copy button."
           >
             <div className="flex flex-wrap items-center gap-3">
               <YesNo value={answer} onChange={setAnswer} />
@@ -99,10 +99,10 @@ export function Parts() {
                   { value: 'board', label: 'Board' },
                 ]}
               />
-              <Switch checked={on} onChange={setOn} label="A schedule" />
+              <Switch checked={on} onChange={setOn} label="An automation" />
               <Field placeholder="A field" />
-              <Select defaultValue="New">
-                <option>New</option>
+              <Select defaultValue="Waiting">
+                <option>Waiting</option>
                 <option>Passed</option>
               </Select>
             </div>
@@ -127,14 +127,14 @@ export function Parts() {
               <Row
                 indent
                 lead={<Bot className="size-4 text-ink-3" />}
-                title="A schedule"
+                title="An automation"
                 sub="Runs every day at 07:00"
-                actions={<Switch checked={on} onChange={setOn} label="A schedule" />}
+                actions={<Switch checked={on} onChange={setOn} label="An automation" />}
               />
             </List>
           </Section>
           <Section title="A card">
-            <Card label="Goes outside Alpha" waits="Waits for you">
+            <Card label="Goes outside Alpha" waits="Needs you">
               <div className="font-medium text-ink text-lg">Send the reply to the broker?</div>
               <Preview
                 detail={
@@ -145,7 +145,7 @@ export function Parts() {
                 Based on your message: “ask the broker for the CIM”
               </div>
               <Actions>
-                <Button variant="primary">Send it</Button>
+                <Button variant="primary">Send</Button>
                 <Button>Decline</Button>
                 <Button variant="ghost">Change something</Button>
               </Actions>
@@ -189,18 +189,18 @@ export function Parts() {
           </Section>
           <Section
             title="A side list"
-            about="A list on the left, the chosen one's page on the right."
+            about="A list on the left, the chosen one’s page on the right."
           >
             <div className="grid grid-cols-[170px_1fr] gap-7">
               <SideList label="Sections">
-                <SideItem on onClick={() => undefined}>
+                <SideItem on href="#/parts">
                   Model
                 </SideItem>
-                <SideItem on={false} onClick={() => undefined}>
+                <SideItem on={false} href="#/parts">
                   Modules
                 </SideItem>
               </SideList>
-              <p className="text-ink-2 text-md">The chosen one's page.</p>
+              <p className="text-ink-2 text-md">The chosen one’s page.</p>
             </div>
           </Section>
           <Section
@@ -216,7 +216,7 @@ export function Parts() {
           </Section>
           <Section
             title="Where a link goes"
-            about="Rest the pointer on a link: a line at the window's foot names where it goes."
+            about="Rest the pointer on a link: a line at the window’s foot names where it goes."
           >
             <div className="flex gap-4 text-md">
               <a className="text-accent underline underline-offset-3" href="#/settings/usage">

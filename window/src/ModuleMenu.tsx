@@ -1,14 +1,14 @@
 // A module's menu in the rail, on ⋮ or a right-click, and the modules hidden from the rail. Out
 // of Shell.tsx, which holds the rail itself.
 import type { ModuleSummary } from '@alpha/core/api'
-import { EllipsisVertical, EyeOff, PencilLine, Pin, PinOff, Trash2 } from 'lucide-react'
+import { EllipsisVertical, EyeOff, PencilLine, Pin, PinOff } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { DeleteModule } from './DeleteModule.tsx'
 import { ModuleIcon } from './moduleIcon.tsx'
 import { tops } from './tree.ts'
 import { cn } from './ui/cn.ts'
 import { notify } from './ui/notice.tsx'
-import { MenuItem, MenuLine, Popover, SubMenu } from './ui/popover.tsx'
+import { DeleteItem, MenuItem, MenuLine, Popover, SubMenu } from './ui/popover.tsx'
 
 // Modules hidden from the rail, with the modules inside them, kept per person by the core like the
 // rail's folds. A hidden one still opens by its link and by Find. Pinned ones sit first, in the
@@ -97,13 +97,15 @@ export function ModuleMenu({
       <button
         ref={anchor}
         type="button"
-        aria-label={`${m.name} menu`}
-        data-tip={`${m.name} menu`}
+        aria-label={`More for ${m.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open || !!point}
+        data-tip={`More for ${m.name}`}
         onClick={() => {
           setOpen((o) => !o)
         }}
         className={cn(
-          'grid size-6 shrink-0 place-items-center rounded-md text-rail-ink-3 opacity-0 hover:text-rail-ink focus-visible:opacity-100 group-hover/item:opacity-100',
+          'grid size-6 shrink-0 place-items-center rounded-md text-rail-ink-3 opacity-0 hover:text-rail-ink focus-visible:opacity-100 group-hover/item:opacity-100 pointer-coarse:opacity-100',
           (open || point) && 'opacity-100',
         )}
       >
@@ -146,7 +148,7 @@ export function ModuleMenu({
           onClick={() => {
             hiding.set([...hiding.hidden, m.id])
             notify({
-              words: `${m.name} is hidden from the sidebar. Bring it back from any module's ⋮ › Hidden modules.`,
+              words: `${m.name} is hidden from the sidebar. Bring it back from any module’s ⋮ › Hidden modules.`,
             })
             close()
           }}
@@ -168,17 +170,13 @@ export function ModuleMenu({
           </>
         )}
         <MenuLine />
-        <MenuItem
-          danger
+        <DeleteItem
           onClick={() => {
             close()
             setDeleting(true)
           }}
           reason={notModule}
-        >
-          <Trash2 className="size-3.5" />
-          Delete
-        </MenuItem>
+        />
       </Popover>
       <DeleteModule module={m} open={deleting} onClose={() => setDeleting(false)} />
     </>

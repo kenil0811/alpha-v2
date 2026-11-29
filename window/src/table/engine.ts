@@ -2,6 +2,7 @@
 // last, one level of groups, totals and colours. Pure functions over the rows the window already
 // holds.
 import type { FieldView, FilterOp, FilterRule, RowView, TotalOp, ViewConfig } from '@alpha/core/api'
+import { dateWords } from '../time.ts'
 import { money, show } from './values.ts'
 
 export const BLANK: ViewConfig = {
@@ -321,7 +322,7 @@ export function groupRows(
       if (t === null) return ['', `No ${field.name.toLowerCase()}`]
       const d = new Date(t)
       const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-      return [k, d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })]
+      return [k, dateWords(d, 'month')]
     }
     const label = show(field, v, names)
     return [label, label]

@@ -201,10 +201,7 @@ function CardBody({
     )
   return (
     <Decided box={box} shown={shown}>
-      <Card
-        label={card.gate ? (GATE[card.gate] ?? 'Waits for you') : 'A question'}
-        waits="Waits for you"
-      >
+      <Card label={card.gate ? (GATE[card.gate] ?? 'Needs you') : 'A question'} waits="Needs you">
         <div className="font-medium text-ink text-lg">{card.words}</div>
         {/* a step in the browser: the page as it is, the element it is about outlined */}
         {card.acting?.picture && (

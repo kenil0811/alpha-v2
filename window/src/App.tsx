@@ -308,7 +308,7 @@ export function App() {
       case 'row':
         return rowPlace?.title ?? ''
       case 'card':
-        return 'Waits for you'
+        return 'Needs you'
       case 'item':
       case 'agent':
       case 'computer':
@@ -349,10 +349,18 @@ export function App() {
         return 'Home'
     }
   }
+  // the browser's tab names the page, as the bar does, with its module where the bar's name alone
+  // ("Setup", "Overview") would not say which (ui-rules H1)
+  const screen = screenName()
+  const inModule = place.at === 'module' && moduleHere && moduleHere.name !== screen
+  const tabTitle = [screen, inModule ? moduleHere.name : ''].filter(Boolean).join(' · ')
+  useEffect(() => {
+    document.title = tabTitle ? `${tabTitle} · Alpha` : 'Alpha'
+  }, [tabTitle])
   return (
     <LayoutContext.Provider value={layoutHere}>
       <WorkspaceContext.Provider value={workspaceHere}>
-        <div className="flex h-screen bg-canvas text-base text-ink">
+        <div className="flex h-dvh bg-canvas text-base text-ink">
           <Rail
             modules={modules}
             place={place}
@@ -362,14 +370,11 @@ export function App() {
             name={name}
             waiting={stream?.cards.length ?? 0}
             signals={moduleSignals(stream)}
-            onNew={() => {
-              window.location.hash = '#/new'
-            }}
             tasksDue={(stream?.tasks.today ?? 0) + (stream?.tasks.overdue ?? 0)}
           />
           <main className="relative flex min-w-0 flex-1 flex-col">
             <Bar
-              name={screenName()}
+              name={screen}
               middle={setMiddle}
               plain={place.at === 'work'}
               ask={askable && !asking ? { mood, open: () => setAsking(true) } : null}

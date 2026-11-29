@@ -9,8 +9,11 @@ import { ArrowUp, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AgentPage, CHIEF } from './Agents.tsx'
 import { api, Problem } from './api.ts'
+import { stateWord } from './TaskLine.tsx'
 import { TaskWork } from './TaskThread.tsx'
 import { Button } from './ui/button.tsx'
+import { cn } from './ui/cn.ts'
+import { FOCUS } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Tabs } from './ui/tabs.tsx'
 
@@ -18,9 +21,9 @@ const noName = () => undefined
 
 const BUILD = 'Build a module: '
 const STATE: Partial<Record<TaskLineView['state'], string>> = {
-  todo: 'Not started',
-  doing: 'Working',
-  waiting: 'Waits for you',
+  todo: stateWord('todo'),
+  doing: stateWord('doing'),
+  waiting: stateWord('waiting'),
 }
 
 // The builds still under way: open tasks this page made, each one click from its work.
@@ -126,14 +129,17 @@ export function NewModule({
         </div>
       ) : (
         <div className="mx-auto flex w-full max-w-stream flex-col gap-4 px-8 py-16">
-          <h1 className="font-medium text-2xl text-ink">What are you planning to build today?</h1>
+          <h1 className="font-serif text-2xl text-ink">What are you planning to build today?</h1>
           <textarea
             aria-label="What are you planning to build today?"
             placeholder="Tell me what it should do, in your own words"
             rows={4}
             value={words}
             onChange={(e) => setWords(e.target.value)}
-            className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink shadow-pop outline-none transition-colors placeholder:text-ink-3 focus:border-accent-line focus:ring-3 focus:ring-accent-soft"
+            className={cn(
+              'min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink shadow-pop transition-colors placeholder:text-ink-3',
+              FOCUS,
+            )}
           />
           {files.length > 0 && (
             <div className="text-ink-2 text-md">

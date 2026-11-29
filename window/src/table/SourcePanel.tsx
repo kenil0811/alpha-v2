@@ -6,9 +6,11 @@ import { askForNew } from '../ask.ts'
 import { fileHref } from '../FileView.tsx'
 import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
+import { Failed, useFailed } from '../ui/failed.tsx'
 import { Field } from '../ui/field.tsx'
 import { Pill } from '../ui/pill.tsx'
 import { SidePanel } from '../ui/side-panel.tsx'
+import { Cross } from '../ui/yes-no.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { useSources } from './sources.ts'
 import { TagPicker } from './Tags.tsx'
@@ -48,6 +50,8 @@ export function SourcePanel({
   const source = useSources(row).sources[field.slug] // a table's read carries only a cell's
   const text = show(field, value, names)
   const [history, setHistory] = useState<HistoryView[]>([])
+  const { failed, ok, fail } = useFailed()
+  const [tries, setTries] = useState(0)
   const [correcting, setCorrecting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const reset = async () => {
@@ -59,11 +63,12 @@ export function SourcePanel({
     }
   }
   useEffect(() => {
+    void tries
     setCorrecting(false)
     api
       .get<HistoryView[]>(`/api/tables/${tableId}/rows/${row.id}/history?field=${field.slug}`)
-      .then(setHistory, () => setHistory([]))
-  }, [tableId, row.id, field.slug, row.values[field.slug]])
+      .then(ok(setHistory), fail)
+  }, [tableId, row.id, field.slug, row.values[field.slug], tries, ok, fail])
   const open = source?.open
   return (
     <SidePanel title={field.name} onClose={onClose}>
@@ -155,6 +160,7 @@ export function SourcePanel({
             onDone={() => setCorrecting(false)}
           />
         )}
+        {failed && <Failed words={failed} onRetry={() => setTries((t) => t + 1)} />}
         {history.length > 1 && (
           <div>
             <div className="font-semibold text-ink-3 text-sm">History</div>
@@ -271,9 +277,7 @@ function Correct({
         <Button type="submit" size="sm" variant="primary">
           Save as yours
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
+        <Cross onClick={onDone} />
       </div>
     </form>
   )

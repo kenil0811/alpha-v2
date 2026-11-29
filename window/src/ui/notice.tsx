@@ -1,7 +1,8 @@
 // A short notice at the window's foot after something is deleted, hidden, turned off or
 // disconnected: what happened, and where to find it again as a link, or Undo where it can be
-// taken back at once. It goes by itself after a few seconds, or by ✕. Mounted once (Notices);
-// anything calls notify().
+// taken back at once. It goes by itself after a few seconds, or by ✕, and waits while the pointer
+// is on it or the keyboard is in it, so Undo is never taken away from under a reach for it (ui-rules
+// L33). Mounted once (Notices); anything calls notify().
 import { X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
@@ -23,12 +24,36 @@ const set = (to: Shown[]) => {
   shown = to
   for (const l of listeners) l()
 }
-const drop = (id: number) => set(shown.filter((n) => n.id !== id))
+// each notice's own clock: running, or held with what was left of it
+const clocks = new Map<
+  number,
+  { timer?: ReturnType<typeof setTimeout>; left: number; from: number }
+>()
+const drop = (id: number) => {
+  clearTimeout(clocks.get(id)?.timer)
+  clocks.delete(id)
+  set(shown.filter((n) => n.id !== id))
+}
+const run = (id: number, ms: number) =>
+  clocks.set(id, { timer: setTimeout(() => drop(id), ms), left: ms, from: Date.now() })
+// the pointer or the keyboard came in: the clock stops where it was
+const hold = (id: number) => {
+  const c = clocks.get(id)
+  if (!c?.timer) return
+  clearTimeout(c.timer)
+  clocks.set(id, { left: Math.max(0, c.left - (Date.now() - c.from)), from: Date.now() })
+}
+// and went out: it runs on, for two seconds at the least
+const release = (id: number) => {
+  const c = clocks.get(id)
+  if (c && !c.timer) run(id, Math.max(c.left, 2000))
+}
 
 export function notify(n: Notice) {
   const id = next++
+  for (const gone of shown.slice(0, -2)) drop(gone.id)
   set([...shown.slice(-2), { ...n, id }])
-  setTimeout(() => drop(id), SHOWN_MS)
+  run(id, SHOWN_MS)
 }
 
 // the part shows once its page has drawn: looked for each frame, for two seconds at most
@@ -53,8 +78,15 @@ export function Notices() {
       className="-translate-x-1/2 fixed bottom-4 left-1/2 z-(--z-pop) flex w-max max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
       {list.map((n) => (
+        // biome-ignore lint/a11y/noStaticElementInteractions: holding its clock is not an act; the keyboard holds it by being inside
         <div
           key={n.id}
+          onMouseEnter={() => hold(n.id)}
+          onMouseLeave={() => release(n.id)}
+          onFocus={() => hold(n.id)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) release(n.id)
+          }}
           className={`${FRAME} flex items-center gap-3 py-2 pr-2 pl-4 text-md text-ink shadow-pop`}
         >
           <span>

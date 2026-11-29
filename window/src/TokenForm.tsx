@@ -9,6 +9,8 @@ import { Button } from './ui/button.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { pastedKey, SecretField } from './ui/field.tsx'
+import { More } from './ui/more.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 
 export function TokenForm({ has, onSaved }: { has: boolean; onSaved: (m: ModelView) => void }) {
   const [token, setToken] = useState('')
@@ -38,9 +40,16 @@ export function TokenForm({ has, onSaved }: { has: boolean; onSaved: (m: ModelVi
         Save
       </Button>
       {has && (
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRemoving(true)}>
-          Delete
-        </Button>
+        <More label="More for the token" shown disabled={busy}>
+          {(close) => (
+            <DeleteItem
+              onClick={() => {
+                close()
+                setRemoving(true)
+              }}
+            />
+          )}
+        </More>
       )}
       <Refusal words={problem} />
       <Confirm

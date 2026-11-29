@@ -1,6 +1,6 @@
 // The rail's head: the workspace tile (its picture, or the person's initial on an accent tile) and
 // its name. It opens a menu: Rename and Change picture, the owner's (one name and picture for the
-// whole Alpha), and Log out where people sign in. Set up Alpha is a card on Home. Out of Shell.tsx, which holds the rail itself.
+// whole Alpha), and Sign out where people sign in. Set up Alpha is a card on Home. Out of Shell.tsx, which holds the rail itself.
 import type { Me, Workspace as WorkspaceData } from '@alpha/core/api'
 import { Image, LogOut, Pencil } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -80,7 +80,7 @@ export function squared(f: File): Promise<string> {
 
 export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean }) {
   const { workspace, owner, signIn, change } = useContext(WorkspaceContext)
-  const label = workspace.name ?? (name ? `${name}'s workspace` : 'Your workspace')
+  const label = workspace.name ?? (name ? `${name}’s workspace` : 'Your workspace')
   const anchor = useRef<HTMLDivElement>(null)
   const pic = useRef<HTMLButtonElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -189,7 +189,7 @@ export function Workspace({ name, tileOnly }: { name: string; tileOnly?: boolean
             {signIn && (
               <MenuItem onClick={logOut}>
                 <LogOut className="size-3.5 text-ink-3" />
-                Log out
+                Sign out
               </MenuItem>
             )}
           </>

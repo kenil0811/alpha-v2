@@ -21,7 +21,7 @@ function Remove({ label, onClick }: { label: string; onClick: () => void }) {
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-hover"
+      className="grid size-6 shrink-0 place-items-center rounded-sm hover:bg-hover"
     >
       <X className="size-3.25" />
     </button>
@@ -137,6 +137,7 @@ function RuleChip({
       <button
         ref={anchor}
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="truncate"
         data-tip="Change this filter"
@@ -302,7 +303,7 @@ export function PropertyList({
                   aria-label={`Move ${f.name} up`}
                   disabled={at <= 0}
                   onClick={() => onConfig(move(config, shown, f.id, -1))}
-                  className="grid size-5 place-items-center rounded-sm text-ink-3 hover:text-ink disabled:opacity-30"
+                  className="grid size-6 place-items-center rounded-sm text-ink-3 hover:text-ink disabled:opacity-30"
                 >
                   <ArrowUp className="size-3.25" />
                 </button>
@@ -311,7 +312,7 @@ export function PropertyList({
                   aria-label={`Move ${f.name} down`}
                   disabled={at >= shown.length - 1}
                   onClick={() => onConfig(move(config, shown, f.id, 1))}
-                  className="grid size-5 place-items-center rounded-sm text-ink-3 hover:text-ink disabled:opacity-30"
+                  className="grid size-6 place-items-center rounded-sm text-ink-3 hover:text-ink disabled:opacity-30"
                 >
                   <ArrowDown className="size-3.25" />
                 </button>

@@ -3,18 +3,14 @@
 // A connector of sites the person chooses offers Allow beside a refusal.
 import type { ConnectionView } from '@alpha/core/api'
 import { api } from './api.ts'
+import { dateWords } from './time.ts'
 
 const hostOf = (entry: string) => entry.replace(/:\d+$/, '')
 
 const andList = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
 
-const day = (at: string) =>
-  new Date(at).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    ...(new Date(at).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
-  })
+const day = (at: string) => dateWords(at, 'day')
 
 export function Reach({
   connection: k,

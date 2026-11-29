@@ -9,7 +9,7 @@ import { Button } from './ui/button.tsx'
 import { Actions, Card, CardPlace } from './ui/card.tsx'
 import { cn } from './ui/cn.ts'
 import { Decided, useDecide } from './ui/decided.tsx'
-import { Field } from './ui/field.tsx'
+import { Field, FOCUS } from './ui/field.tsx'
 
 export function DraftCard({ card, draft }: { card: CardView; draft: DraftView }) {
   const { whole } = useContext(CardPlace)
@@ -43,10 +43,10 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
 
   return (
     <Decided box={box} shown={shown}>
-      <Card label="Goes outside Alpha" waits="Waits for you">
+      <Card label="Goes outside Alpha" waits="Needs you">
         <div className="font-medium text-ink text-lg">{card.words}</div>
         <div className="text-ink-3 text-sm">
-          {draft.schedule}'s {draft.kind}
+          {draft.schedule}’s {draft.kind}
           {draft.about && (
             <>
               {' for '}
@@ -88,7 +88,8 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
           <textarea
             aria-label="The email"
             className={cn(
-              'w-full rounded-md border border-line bg-surface px-2.5 py-2 text-ink text-md outline-none focus:border-accent-line focus:ring-3 focus:ring-accent-soft',
+              'w-full rounded-md border border-line bg-surface px-2.5 py-2 text-ink text-md',
+              FOCUS,
               // on the card's own page the letter has the room to read it whole
               whole ? 'min-h-[50dvh]' : 'min-h-36',
             )}
@@ -115,7 +116,7 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
                 disabled={busy}
                 onClick={() => act('send', { always: true })}
               >
-                Send it, and always
+                Send, and always
               </Button>
               <Button variant="ghost" onClick={() => setAlways(false)}>
                 Back
@@ -147,7 +148,7 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
                 className="flex-1"
                 value={words}
                 onChange={(e) => setWords(e.target.value)}
-                placeholder="Anything to add, for the schedule"
+                placeholder="Anything to add, for the automation"
               />
               <Button type="submit" disabled={busy || !reason}>
                 Decline
@@ -160,7 +161,7 @@ export function DraftCard({ card, draft }: { card: CardView; draft: DraftView })
         ) : (
           <Actions>
             <Button variant="primary" disabled={busy} onClick={() => act('send', { message })}>
-              {changed ? 'Send it as changed' : 'Send it'}
+              {changed ? 'Send as changed' : 'Send'}
             </Button>
             <Button disabled={busy} onClick={() => setHolding(true)}>
               Decline

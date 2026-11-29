@@ -17,12 +17,13 @@ import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { NewLine } from './ui/new-line.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
-import { MenuItem, Popover } from './ui/popover.tsx'
+import { DeleteItem, MenuItem, Popover } from './ui/popover.tsx'
 import { Renamable } from './ui/rename.tsx'
 import { Segmented } from './ui/segmented.tsx'
 import { SIDE_TONE, SIDE_WORDS } from './ui/sides.ts'
@@ -35,7 +36,7 @@ const SIDES: Side[] = ['never', 'ask', 'may']
 
 // What holds each side, as the line says it (the rules doc, call 2).
 const HOLDS: Record<Side, string> = {
-  never: "Alpha can't do this",
+  never: 'Alpha can’t do this',
   ask: 'Alpha asks you first',
   may: 'Alpha does this without asking',
 }
@@ -48,14 +49,15 @@ const whereOf = (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'schedule'>): W
 export function useLines(version: number) {
   const [lines, setLines] = useState<RuleView[] | null>(null)
   const [waiting, setWaiting] = useState<WaitingRuleView[]>([])
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<RuleView[]>('/api/rules').then(setLines, () => setLines([]))
-    api.get<WaitingRuleView[]>('/api/rules/waiting').then(setWaiting, () => setWaiting([]))
-  }, [])
+    api.get<RuleView[]>('/api/rules').then(ok(setLines), fail)
+    api.get<WaitingRuleView[]>('/api/rules/waiting').then(setWaiting, fail)
+  }, [ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
-  return { lines, waiting, load }
+  return { lines, waiting, load, failed }
 }
 
 export function Boundaries({
@@ -73,7 +75,7 @@ export function Boundaries({
   pills?: boolean // Settings › Boundaries: one Where at a time
   forEveryone?: boolean // a module's or an agent's: "and 3 for everyone ›" at the foot
 }) {
-  const { lines, waiting, load } = useLines(version)
+  const { lines, waiting, load, failed } = useLines(version)
   const [where, setWhere] = useState<Where>('all')
   const [adding, setAdding] = useState(false)
   // a new boundary, as typed: Alpha writes it on a Save card, and it waits in this list
@@ -81,7 +83,7 @@ export function Boundaries({
     await api.post('/api/say', { words, about: { kind: 'boundary', ...place } })
     notify({ words: 'Sent to Alpha: the boundary waits here for your Save.' })
   }
-  if (!lines) return null
+  if (!lines) return failed ? <Failed words={failed} onRetry={load} /> : null
   const here = lines.filter(shows).filter((r) => where === 'all' || whereOf(r) === where)
   const on = here.filter((r) => !r.offAt)
   const off = here.filter((r) => r.offAt)
@@ -95,7 +97,7 @@ export function Boundaries({
       action={
         <Button size="sm" onClick={() => setAdding(true)}>
           <Plus className="size-3.5" />
-          New
+          Add
         </Button>
       }
     >
@@ -178,6 +180,7 @@ function SideWord({ r, onChange }: { r: RuleView; onChange: () => void }) {
         type="button"
         data-tip="Pick Never, Ask first or May"
         disabled={r.kind === 'inferred' || r.always || !!r.kit}
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn('shrink-0 font-medium hover:underline disabled:no-underline', tone)}
       >
@@ -228,7 +231,7 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
         : `made by ${by}`
   // a kit's own line changes only with its kit: its next update would undo a change made here
   const fixed = r.kit
-    ? `This line is ${r.kit}'s own: its next update would undo a change. Switch it off and write your own.`
+    ? `This line is ${r.kit}’s own: its next update would undo a change. Switch it off and write your own.`
     : null
   const stays = !!r.managed && !r.offAt
   const used = r.uses ? `used ${r.uses === 1 ? 'once' : `${r.uses} times`}` : 'not used yet'
@@ -293,17 +296,13 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
             <Switch
               checked={!r.offAt}
               disabled={busy || stays}
-              label={
-                stays
-                  ? `${r.kit} is managed by ${r.managed}: its own lines stay on`
-                  : r.offAt
-                    ? 'Switch on'
-                    : 'Switch off'
-              }
+              label={r.words}
+              named
+              tip={stays ? `${r.kit} is managed by ${r.managed}: its own lines stay on` : undefined}
               onChange={turn}
             />
           )}
-          <More label="More">
+          <More label={`More for “${r.words}”`}>
             {(close) => (
               <>
                 <MenuItem
@@ -315,15 +314,12 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
                   Details
                 </MenuItem>
                 {!r.kit && (
-                  <MenuItem
-                    danger
+                  <DeleteItem
                     onClick={() => {
                       close()
                       setDeleting(true)
                     }}
-                  >
-                    Delete
-                  </MenuItem>
+                  />
                 )}
               </>
             )}
@@ -331,7 +327,7 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
           <Confirm
             open={deleting}
             title="Delete this boundary?"
-            yes="Delete it"
+            yes="Delete"
             busy={busy}
             onClose={() => setDeleting(false)}
             done={{

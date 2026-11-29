@@ -9,7 +9,10 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { api } from '../api.ts'
 import { Button } from '../ui/button.tsx'
+import { cn } from '../ui/cn.ts'
+import { FOCUS } from '../ui/field.tsx'
 import { Popover } from '../ui/popover.tsx'
+import { Cross } from '../ui/yes-no.tsx'
 
 // A mention's link, as notes keep it, to where it opens in the window.
 const opens = (url: string) =>
@@ -130,7 +133,10 @@ export function Notes({
           }, 150)
         }}
         placeholder="Write here; type @ and a name to mention a person or a row"
-        className="w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-md leading-relaxed outline-none focus:border-accent-line"
+        className={cn(
+          'w-full resize-y rounded-md border border-line bg-surface px-3 py-2 text-md leading-relaxed',
+          FOCUS,
+        )}
       />
       {/* against the window, never clipped by the panel that scrolls (S7) */}
       <Popover anchor={box} open={found.length > 0} onClose={() => setFound([])}>
@@ -151,16 +157,12 @@ export function Notes({
         <Button size="sm" variant="primary" onClick={() => void done()}>
           Done
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
+        <Cross
           onClick={() => {
             setText(value)
             setWriting(false)
           }}
-        >
-          Cancel
-        </Button>
+        />
       </div>
     </div>
   )

@@ -12,7 +12,7 @@ import { Pages } from './table/FootBar.tsx'
 import { Button } from './ui/button.tsx'
 import { Card } from './ui/card.tsx'
 import { Field } from './ui/field.tsx'
-import { YesNo } from './ui/yes-no.tsx'
+import { Cross, YesNo } from './ui/yes-no.tsx'
 
 export function ReviewCard({ card, review }: { card: CardView; review: ReviewView }) {
   const [busy, setBusy] = useState(false)
@@ -63,7 +63,7 @@ export function ReviewCard({ card, review }: { card: CardView; review: ReviewVie
       setEditing(null)
     })
   return (
-    <Card label="For you to decide" waits="Waits for you">
+    <Card label="For you to decide" waits="Needs you">
       <div className="font-medium text-ink text-lg">{card.words}</div>
       <div className="flex flex-wrap items-center gap-2 text-ink-3 text-sm">
         <span>
@@ -106,9 +106,7 @@ export function ReviewCard({ card, review }: { card: CardView; review: ReviewVie
                 <Button size="sm" type="submit" disabled={busy || !editing.text.trim()}>
                   {review.edits ? 'Save' : 'Send'}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                  Cancel
-                </Button>
+                <Cross onClick={() => setEditing(null)} />
               </div>
             </form>
           ) : (

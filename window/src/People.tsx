@@ -17,6 +17,7 @@ import { FieldsAdded, FieldsAt } from './table/AddFieldForm.tsx'
 import { FieldList } from './table/FieldList.tsx'
 import { Avatar } from './ui/avatar.tsx'
 import { Button } from './ui/button.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { Field } from './ui/field.tsx'
 import { Frame } from './ui/frame.tsx'
 import { Info } from './ui/info.tsx'
@@ -24,6 +25,8 @@ import { List } from './ui/list.tsx'
 import { Section } from './ui/section.tsx'
 import { arrangeTabs } from './ui/tab-order.ts'
 import { Tabs } from './ui/tabs.tsx'
+import { Waiting } from './ui/waiting.tsx'
+import { Cross } from './ui/yes-no.tsx'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -76,11 +79,12 @@ function PeopleList({
   const { tabs } = useLayout().layout
   // the core serves People and Organizations as tables; a name changes in its cell
   const [data, setData] = useState<KeptTable | null>(null)
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
     api
       .get<KeptTable>(`/api/kept/${kind === 'company' ? 'organizations' : 'people'}`)
-      .then(setData, () => setData(null))
-  }, [kind])
+      .then(ok(setData), fail)
+  }, [kind, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -113,8 +117,10 @@ function PeopleList({
               />
             </FieldsAt.Provider>
           </FieldsAdded.Provider>
+        ) : failed ? (
+          <Failed className="p-7" words={failed} onRetry={load} />
         ) : (
-          <p className="p-7 text-ink-3">Loading…</p>
+          <Waiting className="p-7" />
         )}
       </div>
     </div>
@@ -426,9 +432,7 @@ function PersonPage({
             <Button type="submit" size="sm" variant="primary">
               Keep
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setNaming(false)}>
-              Cancel
-            </Button>
+            <Cross onClick={() => setNaming(false)} />
           </form>
         ) : (
           <div className="flex items-center gap-2">
@@ -480,11 +484,9 @@ function PersonPage({
                       }
                     }}
                   >
-                    Yes, that's me
+                    Yes, that’s me
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setMine(false)}>
-                    Cancel
-                  </Button>
+                  <Cross onClick={() => setMine(false)} />
                 </>
               ) : (
                 <button

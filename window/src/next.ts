@@ -1,6 +1,7 @@
 // What comes next today, and the day as one strip (ui-rules O1, L14), worked out from the day the
 // core sends: the meetings and the open tasks due today, in the person's own time (W7).
 import type { DayView } from '@alpha/core/api'
+import { dateWords } from './time.ts'
 
 // One thing in the day: a meeting from its start to its end, or a task due at a time or any time.
 export interface Thing {
@@ -21,8 +22,7 @@ export type Slot =
 // free time is said from a quarter of an hour
 const FREE = 15 * 60_000
 
-export const time = (at: number) =>
-  new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+export const time = (at: number) => dateWords(at, 'clock')
 
 export function thingsOf(day: DayView): { timed: Thing[]; allDay: Thing[]; anyTime: Thing[] } {
   const events = day.events.map(

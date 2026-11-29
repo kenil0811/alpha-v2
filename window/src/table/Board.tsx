@@ -6,6 +6,7 @@ import { Refusal, useAct } from '../ui/act.tsx'
 import { cn } from '../ui/cn.ts'
 import { lift, settle } from '../ui/motion.ts'
 import { Choice } from '../ui/pill.tsx'
+import type { OnMenu } from './CardMenu.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { show } from './values.ts'
 
@@ -25,11 +26,13 @@ export function Board({
   by,
   rowsAt = `/api/tables/${data.id}/rows`,
   onOpen,
+  onMenu,
 }: {
   data: TableData
   by: FieldView
   rowsAt?: string // where a moved card's change goes: a kept list's rows when it is one
   onOpen: (row: string) => void
+  onMenu?: OnMenu | undefined // a card's right-click: its row's menu
 }) {
   const { busy, on, problem, act } = useAct()
   const [over, setOver] = useState<string | null>(null) // the column a card is dragged over
@@ -138,6 +141,8 @@ export function Board({
                     setOver(null)
                     stop()
                   }}
+                  // the whole card answers a right-click with its row's menu
+                  onContextMenu={(e) => onMenu?.(e, r.id)}
                   data-tip={`Drag to another ${by.name.toLowerCase()}`}
                   className="flex cursor-grab flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-base lift rise-in active:cursor-grabbing"
                 >

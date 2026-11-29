@@ -622,9 +622,9 @@ describe('the api over a world', () => {
         r.values.task,
         r.values.state,
       ]),
-    ).toEqual([['Call Sam', 'To do']])
+    ).toEqual([['Call Sam', 'Waiting']])
     expect(tasks.kept.counts.open).toBe(1)
-    await post(`/api/kept/tasks/rows/${t.id}`, { field: 'State', value: 'Doing' })
+    await post(`/api/kept/tasks/rows/${t.id}`, { field: 'State', value: 'In progress' })
     await post(`/api/kept/tasks/rows/${t.id}`, { field: 'Due', value: '2026-11-02' })
     await post(`/api/kept/tasks/rows/${t.id}`, { field: 'Task', value: 'Call Sam back' })
     expect(world.tasks.get(t.id)).toMatchObject({
@@ -650,7 +650,7 @@ describe('the api over a world', () => {
     const get = async (path: string) => (await a.inject({ url: path, headers: ok })).json()
     const schedules = await get('/api/kept/schedules')
     const counter = schedules.rows.find(
-      (r: { values: { schedule: string } }) => r.values.schedule === 'Counter',
+      (r: { values: { automation: string } }) => r.values.automation === 'Counter',
     )
     expect(counter.values.state).toBe('Paused')
     await a.inject({

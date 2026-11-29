@@ -193,7 +193,8 @@ export function FixedItem({
         extra={
           <>
             {!!e.badge && <Badge n={e.badge} />}
-            <span className="w-11 shrink-0" />
+            {/* room for ⋮ only while it shows: the name runs to the edge otherwise */}
+            <span className="w-0 shrink-0 group-focus-within/item:w-6 group-hover/item:w-6" />
           </>
         }
       />
@@ -207,7 +208,6 @@ export function FixedItem({
           onRename={undefined}
           fixed
         />
-        <span className="size-6 shrink-0" />
       </span>
     </div>
   )

@@ -12,6 +12,7 @@ import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
+import { Failed, useLoad } from './ui/failed.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Pill } from './ui/pill.tsx'
@@ -56,14 +57,6 @@ function findSchedule(
   return null
 }
 
-function useLoaded<T>(path: string, version: number): T | null | undefined {
-  const [data, setData] = useState<T | null | undefined>(undefined)
-  useEffect(() => {
-    if (version >= 0) api.get<T>(path).then(setData, () => setData(null))
-  }, [path, version])
-  return data
-}
-
 export function ItemPage({
   kind,
   id,
@@ -75,9 +68,15 @@ export function ItemPage({
   version: number
   onName: (name: string) => void
 }) {
-  const working = useLoaded<WorkingModuleView[]>('/api/working', version)
-  const runs = useLoaded<RunView[]>('/api/activity', version)
-  const rules = useLoaded<RuleView[]>('/api/rules', version)
+  const at = (url: string) => (version >= 0 ? url : null)
+  const loads = {
+    schedule: useLoad<WorkingModuleView[]>(at('/api/working'), version),
+    run: useLoad<RunView[]>(at('/api/activity'), version),
+    rule: useLoad<RuleView[]>(at('/api/rules'), version),
+  }
+  const working = loads.schedule.data
+  const runs = loads.run.data
+  const rules = loads.rule.data
   // what the page is about, found before anything is drawn, so its name reaches the bar
   const schedule =
     kind === 'schedule' && working ? findSchedule(working, (_, a) => a.id === id) : null
@@ -89,9 +88,16 @@ export function ItemPage({
   useEffect(() => {
     if (!agents) onName(name ?? '')
   }, [name, onName, agents])
-  const loaded = { schedule: working, run: runs, rule: rules }[kind]
-  if (loaded === undefined) return <Loading />
-  if (agents) return <AgentSchedulePage id={id} version={version} onName={onName} />
+  const load = loads[kind]
+  if (load.data === undefined)
+    return load.failed ? (
+      <Failed className="p-6" words={load.failed} onRetry={load.retry} />
+    ) : (
+      <Loading />
+    )
+  if (agents) {
+    return <AgentSchedulePage id={id} version={version} onName={onName} />
+  }
   if (schedule)
     return (
       <SchedulePage
@@ -109,7 +115,7 @@ export function ItemPage({
     return <RunPage run={run} schedule={by?.schedule ?? null} />
   }
   if (rule) return <RulePage rule={rule} />
-  return <Gone what={{ schedule: 'This schedule', run: 'This run', rule: 'This rule' }[kind]} />
+  return <Gone what={{ schedule: 'This automation', run: 'This run', rule: 'This rule' }[kind]} />
 }
 
 const Loading = () => <Waiting />
@@ -129,12 +135,12 @@ function SchedulePage({
   // what changes comes back through the world's next change, which loads the page again
   const { busy, problem, act } = useAct()
   return (
-    <Page kind={`Schedule in ${m.name}`} title={a.name}>
+    <Page kind={`Automation in ${m.name}`} title={a.name}>
       {a.description && <p className="text-ink-2 text-md">{a.description}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Switch
           checked={a.state === 'on'}
-          label={a.state === 'on' ? `Pause ${a.name}` : `Turn on ${a.name}`}
+          label={a.name}
           disabled={busy}
           onChange={(on) =>
             act(() => api.post(`/api/schedules/${a.id}`, { state: on ? 'on' : 'paused' }))
@@ -191,7 +197,7 @@ function RunPage({ run, schedule }: { run: RunView; schedule: ScheduleView | nul
           ...(schedule
             ? ([
                 [
-                  'Schedule',
+                  'Automation',
                   <a key="a" href={`#/schedule/${schedule.id}`} className="hover:underline">
                     {schedule.name}
                   </a>,

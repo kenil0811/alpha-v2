@@ -1,5 +1,6 @@
 // The side list: a list on the left, the chosen one's page on the right. Settings' sections first.
 import type { ReactNode } from 'react'
+import { openLink } from '../opened.ts'
 import { cn } from './cn.ts'
 
 export function SideList({
@@ -26,21 +27,23 @@ export function SideHead({ children }: { children: ReactNode }) {
   )
 }
 
-// One line of it, the chosen one in the accent with its dot.
+// One line of it, the chosen one in the accent with its dot. It goes where its href says as every
+// link in the window does (a ⌘-click too, L14), with no address at the window's foot.
 export function SideItem({
   on,
-  onClick,
+  href,
   children,
 }: {
   on: boolean
-  onClick: () => void
+  href: string
   children: ReactNode
 }) {
   return (
     <button
       type="button"
+      data-href={href}
       aria-current={on ? 'page' : undefined}
-      onClick={onClick}
+      onClick={(e) => openLink(href, e)}
       className={cn(
         'flex h-7 items-center gap-2 truncate whitespace-nowrap rounded-md px-2.5 text-left text-ink-2 text-md hover:bg-hover hover:text-ink',
         on && 'bg-accent-soft font-medium text-accent hover:bg-accent-soft hover:text-accent',

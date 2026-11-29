@@ -37,7 +37,9 @@ import { cn } from '../ui/cn.ts'
 import { CodeLine } from '../ui/code-line.tsx'
 import { CopyButton } from '../ui/copy.tsx'
 import { Field, pastedKey, SecretField } from '../ui/field.tsx'
+import { More } from '../ui/more.tsx'
 import { Pill } from '../ui/pill.tsx'
+import { DeleteItem } from '../ui/popover.tsx'
 import { type Answer, YesNo } from '../ui/yes-no.tsx'
 import { squared } from '../Workspace.tsx'
 import { Connect } from './connect.tsx'
@@ -372,13 +374,16 @@ function People({ screen, reload, next }: Props & { screen: PeopleScreen }) {
                 head={p.name}
                 sub={p.email}
                 end={
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setQueued((q) => q.filter((x) => x !== p))}
-                  >
-                    Delete
-                  </Button>
+                  <More label={`More for ${p.name}`} shown>
+                    {(close) => (
+                      <DeleteItem
+                        onClick={() => {
+                          close()
+                          setQueued((q) => q.filter((x) => x !== p))
+                        }}
+                      />
+                    )}
+                  </More>
                 }
               />
             ))}

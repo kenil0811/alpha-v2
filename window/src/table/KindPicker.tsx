@@ -119,6 +119,7 @@ export function KindPicker({
         type="button"
         aria-label={`View: ${current?.words}`}
         data-tip={`View: ${current?.words}`}
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         // 28px from 4px in: its icon sits over the tick column's centre (T1)
         className="grid size-7 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"

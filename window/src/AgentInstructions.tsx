@@ -10,10 +10,12 @@ import { api } from './api.ts'
 import { HowToWork } from './HowToWork.tsx'
 import { useLayout } from './layout.ts'
 import { Refusal, useAct } from './ui/act.tsx'
-import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
+import { FOCUS } from './ui/field.tsx'
 import { Info } from './ui/info.tsx'
+import { More } from './ui/more.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { tipNow } from './ui/tooltip.tsx'
 import { Words } from './ui/words.tsx'
 import { SaveCancel } from './ui/yes-no.tsx'
@@ -55,16 +57,23 @@ function Earlier({ a, onChange }: { a: AgentDetail; onChange: () => void }) {
       </summary>
       <div className="flex flex-col gap-1.5 pl-5">
         <p className="text-ink-3 text-sm">
-          Kept beside {a.from.name}'s since its update took them back. The Chief of staff is keeping
-          your changes as {a.name}'s How to work; delete these once you are happy.
+          Kept beside {a.from.name}’s since its update took them back. The Chief of staff is keeping
+          your changes as {a.name}’s How to work; delete these once you are happy.
         </p>
         <div className="text-ink-2 text-md">
           <Words text={a.earlier ?? ''} />
         </div>
         <span>
-          <Button size="sm" variant="ghost" busy={busy} onClick={() => setAsking(true)}>
-            Delete
-          </Button>
+          <More label="More for your instructions from before" shown disabled={busy}>
+            {(close) => (
+              <DeleteItem
+                onClick={() => {
+                  close()
+                  setAsking(true)
+                }}
+              />
+            )}
+          </More>
         </span>
         <Refusal words={problem} />
       </div>
@@ -82,7 +91,7 @@ function Earlier({ a, onChange }: { a: AgentDetail; onChange: () => void }) {
           })
         }
       >
-        {a.name} keeps {a.from.name}'s instructions and its own How to work; these go.
+        {a.name} keeps {a.from.name}’s instructions and its own How to work; these go.
       </Confirm>
     </details>
   )
@@ -111,7 +120,7 @@ function Instructions({
   const { change } = useLayout()
   // a module's agent: its kit's updates replace them, and keep its own How to work
   const keeps = kit
-    ? ` They are ${kit}'s, and its updates replace them: what you change is kept as its own How to work, under them, through every update.`
+    ? ` They are ${kit}’s, and its updates replace them: what you change is kept as its own How to work, under them, through every update.`
     : ''
   const save = () => {
     if (draft === null || busy) return
@@ -169,7 +178,7 @@ function Instructions({
             }
           }}
         >
-          <Words text={text || 'None yet.'} />
+          <Words text={text} />
         </div>
       ) : (
         <div className="flex flex-col items-end gap-1.5">
@@ -183,7 +192,10 @@ function Instructions({
             onKeyDown={(e) => {
               if (e.key === 'Escape') setDraft(null)
             }}
-            className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-md text-ink outline-none focus:border-accent-line focus:ring-3 focus:ring-accent-soft"
+            className={cn(
+              'w-full rounded-lg border border-line bg-surface px-3 py-2 text-md text-ink',
+              FOCUS,
+            )}
           />
           <SaveCancel onSave={save} onCancel={() => setDraft(null)} />
         </div>

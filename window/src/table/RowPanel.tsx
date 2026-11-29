@@ -5,7 +5,7 @@
 // which a file dropped on the view joins at once. Its own page also has the rows that link to it,
 // the notes that mention it, and the pages and files its values were read from.
 import type { FieldView, RowAround, RowFileView, RowView, TasksView } from '@alpha/core/api'
-import { FileText, Plus, X } from 'lucide-react'
+import { FileText, Plus, Unlink } from 'lucide-react'
 import { type DragEvent, useEffect, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { fileHref } from '../FileView.tsx'
@@ -13,10 +13,13 @@ import { RecordPages } from '../RecordPages.tsx'
 import { TaskList } from '../TaskLine.tsx'
 import { NewTask } from '../Tasks.tsx'
 import { dayWords } from '../time.ts'
-import { Button, IconButton } from '../ui/button.tsx'
+import { Button } from '../ui/button.tsx'
 import { cutTip } from '../ui/cut-tip.ts'
 import { DropZone, dropped } from '../ui/drop-zone.tsx'
+import { Failed, useFailed } from '../ui/failed.tsx'
 import { Select } from '../ui/field.tsx'
+import { More } from '../ui/more.tsx'
+import { MenuItem } from '../ui/popover.tsx'
 import { SidePanel } from '../ui/side-panel.tsx'
 import { AddRow } from './AddRow.tsx'
 import { FieldList } from './FieldList.tsx'
@@ -91,19 +94,22 @@ export function RowBody({
   const [around, setAround] = useState<RowAround | null>(null)
   const [adding, setAdding] = useState<RowAround['parts'][number] | null>(null)
   const notes = fields.find((f) => f.kind === 'notes')
+  // what a part could not load is said at the panel's top, with Retry
+  const { failed, ok, fail } = useFailed()
+  const [tries, setTries] = useState(0)
   const loadAround = () =>
-    api.get<RowAround>(`/api/rows/${row.id}/around`).then(setAround, () => setAround(null))
-  const loadTasks = () =>
-    api.get<TasksView>(`/api/tasks?row=${row.id}`).then(setTasks, () => setTasks(null))
+    api.get<RowAround>(`/api/rows/${row.id}/around`).then(ok(setAround), fail)
+  const loadTasks = () => api.get<TasksView>(`/api/tasks?row=${row.id}`).then(ok(setTasks), fail)
   const [problem, setProblem] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const shows = (what: string) => !only || only === what
   // the row comes again whenever the world changes: its files are asked again with it
   useEffect(() => {
-    if (row.id) api.get<RowFileView[]>(path).then(setFiles, () => setFiles([]))
+    void tries
+    if (row.id) api.get<RowFileView[]>(path).then(ok(setFiles), fail)
     if (row.id) void loadAround()
     if (row.id) void loadTasks()
-  }, [path, row, tableId])
+  }, [path, row, tableId, tries])
   const act = (p: Promise<RowFileView[]>) =>
     p.then(
       (f) => {
@@ -136,6 +142,9 @@ export function RowBody({
   }
   return (
     <>
+      {failed && (
+        <Failed className="px-4.5 pt-3" words={failed} onRetry={() => setTries((t) => t + 1)} />
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files; Add a file is the keyboard way */}
       <div
         className="relative"
@@ -196,7 +205,7 @@ export function RowBody({
               {onEdit && (
                 <Button size="sm" variant="ghost" className="w-fit" onClick={() => setAdding(p)}>
                   <Plus className="size-3.25" />
-                  New
+                  Add
                 </Button>
               )}
             </div>
@@ -268,7 +277,7 @@ export function RowBody({
             )}
             <NewTask
               on={{ row: row.id }}
-              placeholder="Add a task on this row"
+              placeholder="A task on this row"
               onAdded={() => void loadTasks()}
             />
           </div>
@@ -293,14 +302,19 @@ export function RowBody({
                     >
                       {f.name}
                     </button>
-                    <IconButton
-                      label="Take it off this row"
-                      onClick={() =>
-                        act(api.post<RowFileView[]>(`${path}/${f.hash}`, { off: true }))
-                      }
-                    >
-                      <X className="size-3.5" />
-                    </IconButton>
+                    <More label={`More for ${f.name}`} shown>
+                      {(close) => (
+                        <MenuItem
+                          onClick={() => {
+                            close()
+                            act(api.post<RowFileView[]>(`${path}/${f.hash}`, { off: true }))
+                          }}
+                        >
+                          <Unlink className="size-3.5" />
+                          Take off this row
+                        </MenuItem>
+                      )}
+                    </More>
                   </div>
                   <div className="flex items-center gap-2 text-ink-3 text-sm">
                     {kinds?.length ? (

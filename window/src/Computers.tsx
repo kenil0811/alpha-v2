@@ -110,12 +110,12 @@ export function Install({
             </a>
           </span>
           <p className="mt-1">
-            Or copy this link and choose Pair with the link I copied in Alpha Bridge's menu. It
+            Or copy this link and choose Pair with the link I copied in Alpha Bridge’s menu. It
             works once, for 15 minutes, and you will not see it again.
           </p>
           <LinkLine link={link} />
         </li>
-        <li>Lend a folder from Alpha Bridge's menu, or with Lend a folder on its row here.</li>
+        <li>Lend a folder from Alpha Bridge’s menu, or with Lend a folder on its row here.</li>
       </ol>
     </Frame>
   )
@@ -177,7 +177,7 @@ export function lendsWords(c: ComputerView): string {
     ...lent.filter((l) => l.connector !== 'folder').map((l) => l.title),
     ...(c.sites.length ? [`${c.sites.length} site${c.sites.length === 1 ? '' : 's'}`] : []),
   ]
-  if (!parts.length) return c.here ? 'No folders added yet' : 'Lends nothing yet'
+  if (!parts.length) return '' // an empty place says nothing (T5)
   const last = parts.pop()
   return parts.length ? `${parts.join(', ')} and ${last}` : (last ?? '')
 }

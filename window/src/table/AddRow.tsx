@@ -99,16 +99,13 @@ export function AddRow({
       {problem && <div className="text-bad text-sm">{problem}</div>}
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="primary">
-          Add it
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Cancel
+          Add
         </Button>
       </div>
     </form>
   )
   return dialog ? (
-    <Dialog open title={title} wide onClose={onClose}>
+    <Dialog open title={title} wide cross="Cancel" onClose={onClose}>
       {form}
     </Dialog>
   ) : (

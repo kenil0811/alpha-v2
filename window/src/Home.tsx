@@ -12,29 +12,17 @@ import { shownScreens } from './plugin/screens.ts'
 import { ReadLine } from './ReadReport.tsx'
 import { StoryCard, stepsDone, useStory } from './story/StoryCard.tsx'
 import { TaskList } from './TaskLine.tsx'
+import { dateWords } from './time.ts'
 import { Busy } from './ui/busy.tsx'
 import { Button } from './ui/button.tsx'
+import { cn } from './ui/cn.ts'
+import { Failed } from './ui/failed.tsx'
+import { FOCUS_WITHIN } from './ui/field.tsx'
 import { Group } from './ui/groups.tsx'
-
-// A part of Home whose load failed: said in its place, with the way to try again.
-function NotLoaded({ onTry }: { onTry: () => void }) {
-  return (
-    <p className="flex items-center gap-2 text-md text-warn">
-      This didn't load.
-      <Button size="sm" variant="ghost" onClick={onTry}>
-        Try again
-      </Button>
-    </p>
-  )
-}
 
 // The date, at the left of Home's bar: no greeting.
 export function HomeHead() {
-  const day = new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
+  const day = dateWords(new Date(), 'long')
   return <h1 className="min-w-0 truncate font-serif text-ink text-lg">{day}</h1>
 }
 
@@ -99,7 +87,7 @@ export function Home({
       width: '1/4',
       node: (
         <Group
-          title="Today's tasks"
+          title="Today’s tasks"
           action={
             <a
               className="text-ink-3 text-xs underline underline-offset-3 hover:text-ink"
@@ -109,7 +97,7 @@ export function Home({
             </a>
           }
         >
-          {failed && <NotLoaded onTry={load} />}
+          {failed && <Failed onRetry={load} />}
           {tasks && tasks.lines.length > 0 && <TaskList lines={tasks.lines} onChange={load} />}
         </Group>
       ),
@@ -191,7 +179,12 @@ function AskBox({
   }
   return (
     <form onSubmit={send} className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pr-1.5 pl-4 shadow-pop focus-within:border-accent-line focus-within:ring-3 focus-within:ring-accent-soft">
+      <div
+        className={cn(
+          'flex items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pr-1.5 pl-4 shadow-pop',
+          FOCUS_WITHIN,
+        )}
+      >
         <input
           data-composer
           ref={area}

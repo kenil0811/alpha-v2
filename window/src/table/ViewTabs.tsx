@@ -6,13 +6,13 @@
 // renames it in place. Resting on a pill says what the list holds. A list Alpha keeps itself
 // (people, tasks) holds no saved lists, so it shows neither Save nor its menu, and Cancel alone.
 import type { FieldView, SavedView } from '@alpha/core/api'
-import { ArrowLeftToLine, CopyPlus, PencilLine, Trash2 } from 'lucide-react'
+import { ArrowLeftToLine, CopyPlus, PencilLine } from 'lucide-react'
 import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Confirm } from '../ui/dialog.tsx'
 import { Field } from '../ui/field.tsx'
-import { MenuItem, MenuLine, Popover, useContextMenu } from '../ui/popover.tsx'
+import { DeleteItem, MenuItem, MenuLine, Popover, useContextMenu } from '../ui/popover.tsx'
 import { listWords } from './list-words.ts'
 
 export function ViewTabs({
@@ -139,17 +139,13 @@ export function ViewTabs({
         Move to the front
       </MenuItem>
       <MenuLine />
-      <MenuItem
-        danger
+      <DeleteItem
         reason={allReason}
         onClick={() => {
           close()
           setRemoving(true)
         }}
-      >
-        <Trash2 className="size-3.5" />
-        Delete list
-      </MenuItem>
+      />
     </>
   )
   const pill = (v: SavedView | null) => {

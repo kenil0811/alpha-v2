@@ -119,6 +119,19 @@ describe('the window’s look', () => {
     expect(found).toEqual([])
   })
 
+  it('W5: one date helper: only time.ts writes out a date or a time', () => {
+    const found = sources(SRC)
+      .filter((f) => !f.endsWith(`${'/'}time.ts`))
+      .flatMap((f) =>
+        [
+          ...readFileSync(f, 'utf8').matchAll(
+            /toLocale(?:Date|Time)String\(|\.toLocaleString\(\w*,?\s*\{\s*(?:day|month|weekday|hour|year|dateStyle)/g,
+          ),
+        ].map((m) => `${relative(SRC, f)}: ${m[0]}`),
+      )
+    expect(found).toEqual([])
+  })
+
   // an icon says nothing on its own: its label is what a screen reader and the tooltip say
   it('names every icon button', () => {
     const found: string[] = []
@@ -236,7 +249,7 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
     expect(found).toEqual([])
   })
 
-  it.skip('S8: heights in dvh, never vh', () => {
+  it('S8: heights in dvh, never vh', () => {
     expect(lines(/\d+vh\b|(?<![\w-])(?:min-|max-)?h-screen\b/)).toEqual([])
   })
 

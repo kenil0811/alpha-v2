@@ -8,12 +8,21 @@ import { api } from './api.ts'
 import { dayOf } from './day.ts'
 import { lengthOf, nextOf, stripOf, type Thing, thingsOf, time } from './next.ts'
 import { withBeside } from './opened.ts'
+import { dateWords } from './time.ts'
 import { cn } from './ui/cn.ts'
 import { cutTip } from './ui/cut-tip.ts'
+import { Failed, useFailed } from './ui/failed.tsx'
 
 // The person's day, and now, moving on each minute.
-function useDay(version: number): { day: DayView | null; now: number } {
+function useDay(version: number): {
+  day: DayView | null
+  now: number
+  failed: string | null
+  retry: () => void
+} {
   const [day, setDay] = useState<DayView | null>(null)
+  const { failed, ok, fail } = useFailed()
+  const [tries, setTries] = useState(0)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000)
@@ -21,14 +30,15 @@ function useDay(version: number): { day: DayView | null; now: number } {
   }, [])
   const date = dayOf(new Date(now))
   useEffect(() => {
+    void tries
     if (version < 0) return
     const from = new Date(`${date}T00:00:00`)
     const to = new Date(from)
     to.setDate(to.getDate() + 1)
     const q = new URLSearchParams({ date, from: from.toISOString(), to: to.toISOString() })
-    api.get<DayView>(`/api/day?${q}`).then(setDay, () => setDay(null))
-  }, [version, date])
-  return { day, now }
+    api.get<DayView>(`/api/day?${q}`).then(ok(setDay), fail)
+  }, [version, date, tries, ok, fail])
+  return { day, now, failed, retry: () => setTries((t) => t + 1) }
 }
 
 const iconOf = (t: Thing, className: string) =>
@@ -63,19 +73,15 @@ export function DayBeside({
   onName: (name: string) => void
   onPage: (href: string) => void
 }) {
-  const { day, now } = useDay(version)
+  const { day, now, failed, retry } = useDay(version)
   // named once the day is in: the panel clears the name when it opens
   useEffect(() => {
     if (!day) return
-    const today = new Date().toLocaleDateString(undefined, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    })
+    const today = dateWords(new Date(), 'long')
     onName(`Today, ${today}`)
     if (day.calendar) onPage(`#/table/${day.calendar}`)
   }, [day, onName, onPage])
-  if (!day) return null
+  if (!day) return failed ? <Failed className="p-4.5" words={failed} onRetry={retry} /> : null
   const { allDay, anyTime } = thingsOf(day)
   const strip = stripOf(day, now)
   const line = (t: Thing) => (

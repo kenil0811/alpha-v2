@@ -19,7 +19,9 @@ export function Info({ help }: { help: string }) {
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="inline-grid size-4 shrink-0 place-items-center self-center rounded-full text-ink-3 hover:text-ink"
+        // a tap on a tablet: neither a hover nor, there, always a focus
+        onClick={() => setOpen(true)}
+        className="relative inline-grid size-4 shrink-0 place-items-center self-center rounded-full text-ink-3 after:absolute after:-inset-1 hover:text-ink"
       >
         <InfoIcon className="size-3.5" />
       </button>

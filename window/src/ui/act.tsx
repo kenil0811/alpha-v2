@@ -37,5 +37,10 @@ export function useAct(onDone?: () => void): Act {
 
 // The refusal's words beside the control, when there are any.
 export function Refusal({ words }: { words: string | null }) {
-  return words ? <span className="min-w-0 text-sm text-warn">{words}</span> : null
+  // read aloud as it comes, so a refusal beside a control is heard, not only seen
+  return words ? (
+    <span role="alert" className="min-w-0 text-sm text-warn">
+      {words}
+    </span>
+  ) : null
 }

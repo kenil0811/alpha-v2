@@ -2,7 +2,7 @@
 // (its browser, PDF reader, Chrome, staying awake), the sign-in apps, and the folders. Connecting is the person's own act here: what they type goes to the Keychain, never to
 // the model.
 import type { ConnectionView, ConnectorsView, ConnectorView } from '@alpha/core/api'
-import { CalendarDays, Folder, Mail, Network, Plug, Trash2, UserRound } from 'lucide-react'
+import { CalendarDays, Folder, Mail, Network, Plug, UserRound } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { AccountList, Excluded, useAccounts } from './AccountLines.tsx'
 import { api, Problem, wordsOf } from './api.ts'
@@ -14,11 +14,13 @@ import { Sites } from './Sites.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Field, SecretField } from './ui/field.tsx'
+import { Frame } from './ui/frame.tsx'
 import { List } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
-import { MenuItem } from './ui/popover.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
 import { STATE_CARDS, StateCard } from './ui/state-card.tsx'
+import { Cross } from './ui/yes-no.tsx'
 
 // The pictures a connector can ask for (its manifest's icon).
 export const ICONS: Record<ConnectorView['icon'], ReactNode> = {
@@ -67,9 +69,9 @@ export function Connections({
         about="Your accounts and this computer, read by Alpha; what you type stays in the Keychain."
       >
         {view.connectors.some(isLine) && lines.view && (
-          <div className="rounded-lg border border-line bg-surface px-4 py-3">
+          <Frame className="px-4 py-3">
             <AccountList view={lines.view} connectors={view} onChange={again} />
-          </div>
+          </Frame>
         )}
         <div className={STATE_CARDS}>
           {accounts.map((c) => (
@@ -239,24 +241,20 @@ function DeleteConnector({
   const [problem, setProblem] = useState<string | null>(null)
   return (
     <>
-      <More label="More" disabled={busy} shown>
+      <More label={`More for ${c.title}`} disabled={busy} shown>
         {(close) => (
-          <MenuItem
-            danger
+          <DeleteItem
             onClick={() => {
               close()
               setRemoving(true)
             }}
-          >
-            <Trash2 className="size-3.5" />
-            Delete
-          </MenuItem>
+          />
         )}
       </More>
       <Confirm
         open={removing}
         title={`Delete ${c.title}?`}
-        yes="Delete it"
+        yes="Delete"
         busy={busy}
         done={{ words: `${c.title} is deleted.` }}
         onClose={() => setRemoving(false)}
@@ -419,9 +417,7 @@ export function ConnectForm({
                 ? `Sign in with ${asPerson.title}`
                 : 'Connect'}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
+        <Cross onClick={onCancel} />
       </div>
     </form>
   )

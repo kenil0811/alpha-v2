@@ -60,7 +60,7 @@ function OwnPage({ href, className }: { href: string; className?: string }) {
       aria-label="Open on its own page"
       data-tip="Open on its own page"
       className={cn(
-        'grid size-5 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink',
+        'grid size-6 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink',
         className,
       )}
     >

@@ -5,6 +5,7 @@ import { LoaderCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Button } from './ui/button.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { notify } from './ui/notice.tsx'
 import { type State, StateCard } from './ui/state-card.tsx'
 import { Switch } from './ui/switch.tsx'
@@ -16,11 +17,12 @@ const READY: Record<SetupView['readers']['browser'], [State, string]> = {
   failed: ['bad', 'Did not download'],
 }
 
-export function useSetup(): [SetupView | null, () => void] {
+export function useSetup(): [SetupView | null, () => void, string | null] {
   const [view, setView] = useState<SetupView | null>(null)
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<SetupView | null>('/api/setup').then(setView, () => setView(null))
-  }, [])
+    api.get<SetupView | null>('/api/setup').then(ok(setView), fail)
+  }, [ok, fail])
   useEffect(() => load(), [load])
   // while something downloads, look again every few seconds
   useEffect(() => {
@@ -29,15 +31,15 @@ export function useSetup(): [SetupView | null, () => void] {
     const t = setInterval(load, 5000)
     return () => clearInterval(t)
   }, [view, load])
-  return [view, load]
+  return [view, load, failed]
 }
 
 // What this computer gives Alpha, as cards among Connections (they were under
 // Permissions): the browser and the PDF reader with Download, Chrome, and keeping the Mac awake.
 // Claude's sign-in is the LLM's; each connector is its own card.
 export function ThisComputer() {
-  const [view, reload] = useSetup()
-  if (!view) return null
+  const [view, reload, failed] = useSetup()
+  if (!view) return failed ? <Failed words={failed} onRetry={reload} /> : null
   const reader = (of: 'browser' | 'documents', title: string, about: string) => {
     const at = view.readers[of]
     const [state, says] = READY[at]
@@ -83,7 +85,7 @@ export function ThisComputer() {
           state={view.keepAwake ? 'good' : 'off'}
           says={view.keepAwake ? 'On' : 'Off'}
           title="Keep this Mac awake"
-          about="While plugged in, so schedules run on time; the screen still turns off, and on battery the Mac sleeps."
+          about="While plugged in, so automations run on time; the screen still turns off, and on battery the Mac sleeps."
           act={
             <Switch
               checked={view.keepAwake}

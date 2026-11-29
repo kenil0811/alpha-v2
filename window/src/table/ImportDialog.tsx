@@ -56,7 +56,6 @@ export function ImportDialog({
       actions={
         <>
           <Refusal words={problem} />
-          <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
             disabled={busy || !file || !Object.keys(columns).length || (already > 0 && !again)}

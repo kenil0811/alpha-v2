@@ -341,7 +341,7 @@ function FlowRow({
     if (waits) setOpen(true)
   }, [waits])
   const state = waits
-    ? (['Waits for you', 'warn'] as const)
+    ? (['Needs you', 'warn'] as const)
     : agreed
       ? (['Agreed', 'good'] as const)
       : w.status === 'Not worth building'
@@ -388,7 +388,7 @@ function FlowRow({
                       await startBuild(
                         askFor(
                           [
-                            `Build ${p.name} for ${w.name}, from my report in Your work. I said yes to its playback in Set up Alpha: "We'd build ${p.name}".`,
+                            `Build ${p.name} for ${w.name}, from my report in Your work. I said yes to its playback in Set up Alpha: "We’d build ${p.name}".`,
                             p.does,
                             ...(p.target ? [`Target: ${p.target}`] : []),
                             `What the data shows: ${w.shows}`,
@@ -437,7 +437,7 @@ function Page() {
     <div className="mx-auto flex max-w-page flex-col gap-4 px-8 pt-8 pb-12">
       <Section
         title="Interviews"
-        about="The Interviewer reads what you connect in Set up Alpha, asks only what it can't tell from that, and saves only what you approve: lines about you in How to work, and a report of your work in Your work."
+        about="The Interviewer reads what you connect in Set up Alpha, asks only what it can’t tell from that, and saves only what you approve: lines about you in How to work, and a report of your work in Your work."
       >
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => go('#/set-up')}>

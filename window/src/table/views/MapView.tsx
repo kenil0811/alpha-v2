@@ -7,6 +7,7 @@ import { pointOf } from '@alpha/core/places'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Choice, optionOf } from '../../ui/pill.tsx'
+import type { OnMenu } from '../CardMenu.tsx'
 import { titleOf } from '../values.ts'
 
 type MapLibre = typeof import('maplibre-gl')
@@ -66,11 +67,13 @@ export function MapView({
   fields,
   view,
   onOpen,
+  onMenu,
 }: {
   rows: RowView[]
   fields: FieldView[]
   view: ViewConfig
   onOpen: (id: string) => void
+  onMenu?: OnMenu | undefined // a point's right-click: its row's menu
 }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<MapInstance | null>(null)
@@ -89,6 +92,8 @@ export function MapView({
   const data = useMemo((): Spots => ({ type: 'FeatureCollection', features }), [features])
   const open = useRef(onOpen)
   open.current = onOpen
+  const menuOf = useRef(onMenu)
+  menuOf.current = onMenu
 
   // the window's light or dark, followed as it changes
   useEffect(() => {
@@ -184,6 +189,10 @@ export function MapView({
           made.on('click', 'points', (e) => {
             const id = e.features?.[0]?.properties?.id
             if (typeof id === 'string') open.current(id)
+          })
+          made.on('contextmenu', 'points', (e) => {
+            const id = e.features?.[0]?.properties?.id
+            if (typeof id === 'string') menuOf.current?.(e.originalEvent, id)
           })
           made.on('click', 'gathered', async (e) => {
             const f = e.features?.[0]

@@ -32,7 +32,7 @@ import {
 import { type FormEvent, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { Button } from '../ui/button.tsx'
-import { Field, SEARCH_PAST, SearchLine, Select } from '../ui/field.tsx'
+import { Field, FOCUS, SEARCH_PAST, SearchLine, Select } from '../ui/field.tsx'
 import { Choice } from '../ui/pill.tsx'
 import { MenuItem, MenuLine, SubMenu } from '../ui/popover.tsx'
 import {
@@ -581,7 +581,7 @@ function AboutEditor({
         onChange={(e) => setAbout(e.target.value)}
         rows={3}
         maxLength={300}
-        className="rounded-sm border border-line bg-surface px-2 py-1.5 text-md text-ink outline-none focus:border-accent"
+        className={`rounded-sm border border-line bg-surface px-2 py-1.5 text-md text-ink ${FOCUS}`}
       />
       {problem && <div className="text-bad text-sm">{problem}</div>}
       <div className="flex justify-end gap-2">

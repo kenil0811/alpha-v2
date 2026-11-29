@@ -517,13 +517,15 @@ export function Grid({
                     {rowAction?.(r)}
                     <button
                       type="button"
-                      aria-label="Actions for this row"
+                      aria-label={`More for ${fields[0] ? show(fields[0], r.values[fields[0].slug], names) || 'this row' : 'this row'}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menu?.row.id === r.id}
                       data-tip="Open, duplicate, copy a link, delete"
                       onClick={(e) => {
                         const b = e.currentTarget.getBoundingClientRect()
                         setMenu({ row: r, field: null, x: b.left, y: b.bottom })
                       }}
-                      className="grid size-6.5 place-items-center rounded-sm text-ink-3 opacity-0 hover:bg-hover hover:text-ink focus:opacity-100 group-hover/row:opacity-100"
+                      className="grid size-6.5 place-items-center rounded-sm text-ink-3 opacity-0 hover:bg-hover hover:text-ink focus:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100"
                     >
                       <EllipsisVertical className="size-3.5" />
                     </button>
@@ -598,7 +600,7 @@ export function Grid({
       <Confirm
         open={!!removing}
         title="Delete this row?"
-        yes="Delete row"
+        yes="Delete"
         done={rowsGone(1)}
         onClose={() => setRemoving(null)}
         onYes={async () => !!removing && !!(await onRemove?.([removing]))}
@@ -770,6 +772,7 @@ function Header({
           type="button"
           aria-label={`${f.name}: sort, filter, group and more`}
           data-tip={`${f.name}: sort, filter, group and more`}
+          aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={cn(
             'mx-1 grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink',
@@ -918,6 +921,7 @@ function Foot({
       <button
         ref={anchor}
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         data-tip={op ? undefined : 'A count, sum or average of this column'}
         className={cn(

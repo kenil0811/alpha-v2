@@ -16,6 +16,8 @@ import { cn } from './ui/cn.ts'
 import { CodeLine } from './ui/code-line.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Info } from './ui/info.tsx'
+import { More } from './ui/more.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { Segmented } from './ui/segmented.tsx'
 
 // The lines and what was left out, read again while they are shown.
@@ -36,7 +38,7 @@ export function useAccounts(mine: boolean): { view: AccountsView | null; load: (
 
 // What shows under the pointer on a line, and always where there is no pointer to hover with.
 const ON_HOVER =
-  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'
 
 export function AccountList({
   view,
@@ -173,9 +175,16 @@ function Line({
                 Connect again
               </Button>
             )}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setLeaving(true)}>
-              Delete
-            </Button>
+            <More label={`More for ${l.account}`} shown disabled={busy}>
+              {(close) => (
+                <DeleteItem
+                  onClick={() => {
+                    close()
+                    setLeaving(true)
+                  }}
+                />
+              )}
+            </More>
           </span>
         )}
       </div>

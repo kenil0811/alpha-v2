@@ -7,6 +7,7 @@ import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { api, Problem } from './api.ts'
 import { openLink } from './opened.ts'
+import { dateWords } from './time.ts'
 import { Button } from './ui/button.tsx'
 import { Actions, Card } from './ui/card.tsx'
 import { CoreImage } from './ui/core-file.tsx'
@@ -63,11 +64,11 @@ export function FilingCard({ card, filing }: { card: CardView; filing: FilingVie
 
   return (
     <Decided box={box} shown={shown}>
-      <Card label="A file from your mail" waits="Waits for you">
+      <Card label="A file from your mail" waits="Needs you">
         <div className="font-medium text-ink text-lg">{card.words}</div>
         <div className="text-ink-3 text-sm">
           From {filing.from}: “{filing.subject}”
-          {filing.date ? `, ${new Date(filing.date).toLocaleDateString()}` : ''}
+          {filing.date ? `, ${dateWords(filing.date, 'day')}` : ''}
         </div>
         <div className="flex gap-3">
           {pdf && (
@@ -238,7 +239,7 @@ export function FilingCard({ card, filing }: { card: CardView; filing: FilingVie
               onClick={() => act('file', { row: row || null, kind: row ? kind || null : null })}
             >
               {!row
-                ? 'Keep it in Alpha'
+                ? 'Keep in Alpha'
                 : !changed && filing.already.length
                   ? 'File it beside'
                   : 'File it'}

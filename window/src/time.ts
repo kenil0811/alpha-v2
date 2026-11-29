@@ -1,7 +1,53 @@
 // Times as a person says them: a clock time, "tomorrow at 07:00", "since you cleared it at 13:21".
 
-export const clock = (d: Date) =>
-  d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+// Every date and time the window shows, in one place and one way (the UI review, row 6): each form
+// named for what it shows, in the person's own locale and zone. A date this year leaves its year
+// out where the form says so.
+export type DateForm =
+  | 'clock' // 14:30
+  | 'seconds' // 14:30:05
+  | 'day' // 12 Nov, with its year when it is not this year
+  | 'day-year' // 12 Nov 2026
+  | 'day-clock' // 12 Nov, 14:30
+  | 'weekday' // Mon 12 Nov
+  | 'weekday-day' // Mon 12
+  | 'long' // Monday 12 November
+  | 'long-year' // Monday 12 November 2026
+  | 'date-long' // 12 November 2026
+  | 'month' // November 2026
+
+const FORMS: Record<DateForm, Intl.DateTimeFormatOptions> = {
+  clock: { hour: '2-digit', minute: '2-digit', hour12: false },
+  seconds: { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false },
+  day: { day: 'numeric', month: 'short' },
+  'day-year': { day: 'numeric', month: 'short', year: 'numeric' },
+  'day-clock': {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  },
+  weekday: { weekday: 'short', day: 'numeric', month: 'short' },
+  'weekday-day': { weekday: 'short', day: 'numeric' },
+  long: { weekday: 'long', day: 'numeric', month: 'long' },
+  'long-year': { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+  'date-long': { day: 'numeric', month: 'long', year: 'numeric' },
+  month: { month: 'long', year: 'numeric' },
+}
+
+export function dateWords(at: string | number | Date, form: DateForm): string {
+  const d = at instanceof Date ? at : new Date(at)
+  const options =
+    form === 'day' && d.getFullYear() !== new Date().getFullYear()
+      ? { ...FORMS.day, year: 'numeric' as const }
+      : FORMS[form]
+  return form === 'clock' || form === 'seconds'
+    ? d.toLocaleTimeString(undefined, options)
+    : d.toLocaleString(undefined, options)
+}
+
+export const clock = (d: Date) => dateWords(d, 'clock')
 
 // A time ahead or behind, as a person says it: "now", "today at 18:00", "tomorrow at 07:00".
 export function dayWords(at: string): string {
@@ -14,8 +60,7 @@ export function dayWords(at: string): string {
   if (days === 0) return `today at ${clock(d)}`
   if (days === 1) return `tomorrow at ${clock(d)}`
   if (days === -1) return `yesterday at ${clock(d)}`
-  const date = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-  return `${date} at ${clock(d)}`
+  return `${dateWords(d, 'weekday')} at ${clock(d)}`
 }
 
 // A due as a person says it: Today, Tomorrow, Fri 24 Oct, with its time when it has one.
@@ -31,10 +76,8 @@ export function dueWords(due: string): string {
         ? 'Tomorrow'
         : days === -1
           ? 'Yesterday'
-          : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-  return due.includes('T')
-    ? `${day}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}`
-    : day
+          : dateWords(d, 'weekday')
+  return due.includes('T') ? `${day}, ${clock(d)}` : day
 }
 
 // The key a shortcut names: Command on a Mac, Control everywhere else.

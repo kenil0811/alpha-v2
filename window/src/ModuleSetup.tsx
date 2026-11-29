@@ -28,6 +28,7 @@ import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { DropZone } from './ui/drop-zone.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { Select } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { NewLine } from './ui/new-line.tsx'
@@ -92,7 +93,7 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
   const on = m.schedules.filter((a) => a.state === 'on').length
   const about = [
     m.kit || m.tables.length || !m.modules.length ? originWords(m.kit) : '',
-    m.schedules.length ? `${on} schedule${on === 1 ? '' : 's'} on` : '',
+    m.schedules.length ? `${on} automation${on === 1 ? '' : 's'} on` : '',
     m.modules.length ? `${m.modules.length} module${m.modules.length === 1 ? '' : 's'} inside` : '',
     m.sites ? `reads ${m.sites} site${m.sites === 1 ? '' : 's'}` : '',
   ]
@@ -115,7 +116,7 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
         {m.scripts.length > 0 && (
           <Part
             title="Scripts"
-            about={`The code that does ${m.name}'s work by itself, the same way every time. Ask Alpha to change one.`}
+            about={`The code that does ${m.name}’s work by itself, the same way every time. Ask Alpha to change one.`}
           >
             <List>
               {m.scripts.map((s) => (
@@ -131,7 +132,7 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
         {(m.reads.length > 0 || m.readBy.length > 0) && (
           <Part
             title="Other modules"
-            about={`The modules whose tables ${m.name}'s scripts read, and those that read ${m.name}'s. A change that would break one asks you first.`}
+            about={`The modules whose tables ${m.name}’s scripts read, and those that read ${m.name}’s. A change that would break one asks you first.`}
           >
             <List>
               {m.reads.map((r) => (
@@ -194,18 +195,18 @@ function KitAgents({ m }: { m: ModuleView }) {
   )
 }
 
-// The module's schedules, listed only when it has some; Add schedule opens a row to write one in,
+// The module's automations, listed only when it has some; Add opens a row to write one in,
 // whose words go to Alpha, where schedules are made, saying it is this module's.
 function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
   const agents = useAgents(0)
   const [adding, setAdding] = useState(false)
   const keep = async (words: string) => {
     await api.post('/api/say', { words, about: { kind: 'schedule', module: m.id } })
-    notify({ words: 'Sent to Alpha: the schedule shows here once it is made.' })
+    notify({ words: 'Sent to Alpha: the automation shows here once it is made.' })
   }
   return (
     <Part
-      title="Schedules"
+      title="Automations"
       action={
         <>
           {m.schedules.length > 1 && (
@@ -213,7 +214,7 @@ function Schedules({ m, onChange }: { m: ModuleView; onChange: () => void }) {
           )}
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus className="size-3.5" />
-            Add schedule
+            Add
           </Button>
         </>
       }
@@ -288,7 +289,7 @@ export function OneSchedule({
           <Switch
             checked={a.state === 'on'}
             disabled={busy}
-            label={a.state === 'on' ? `Pause ${a.name}` : `Turn on ${a.name}`}
+            label={a.name}
             onChange={(on) =>
               act(() => api.post(`/api/schedules/${a.id}`, { state: on ? 'on' : 'paused' }))
             }
@@ -393,11 +394,14 @@ function Files({ m }: { m: ModuleView }) {
   const [got, setGot] = useState<{ files: ModuleFileView[]; count: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const { failed, ok, fail } = useFailed()
+  const [tries, setTries] = useState(0)
   useEffect(() => {
+    void tries
     api
       .get<{ files: ModuleFileView[]; count: number }>(`/api/modules/${m.id}/files?limit=${FEW}`)
-      .then(setGot, () => setGot(null))
-  }, [m])
+      .then(ok(setGot), fail)
+  }, [m, tries, ok, fail])
   const bring = async (picked: File[]) => {
     setBusy(true)
     setProblem(null)
@@ -415,13 +419,14 @@ function Files({ m }: { m: ModuleView }) {
           about: { kind: 'files', module: m.id, files: kept },
         })
         .then(
-          () => notify({ words: `Sent to Alpha: it puts them on ${m.name}'s rows.` }),
+          () => notify({ words: `Sent to Alpha: it puts them on ${m.name}’s rows.` }),
           () => setProblem('Alpha did not get them.'),
         )
     setBusy(false)
   }
   return (
-    <Part title="Files" about={`The files on ${m.name}'s rows. Drop one here and Alpha files it.`}>
+    <Part title="Files" about={`The files on ${m.name}’s rows. Drop one here and Alpha files it.`}>
+      {failed && <Failed words={failed} onRetry={() => setTries((t) => t + 1)} />}
       <DropZone onFiles={(f) => void bring(f)} busy={busy}>
         {got?.files.map((f) => (
           <div

@@ -1,5 +1,6 @@
 // A switch for something that is on or off (a schedule, connection tables in the rail). Its label
-// is read aloud; it shows as a tip too, unless the same name sits beside it (named).
+// is the thing's one name, the same on and off (its state is the switch's own, read aloud with
+// it); it shows as a tip too, unless the same name sits beside it (named), or a tip says more.
 import { cn } from './cn.ts'
 
 export function Switch({
@@ -7,12 +8,14 @@ export function Switch({
   onChange,
   label,
   named,
+  tip,
   disabled,
 }: {
   checked: boolean
   onChange: (v: boolean) => void
   label: string
   named?: boolean
+  tip?: string | undefined // why it can't be changed, say; the name stays the label
   disabled?: boolean
 }) {
   return (
@@ -21,7 +24,7 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      data-tip={named ? undefined : label}
+      data-tip={tip ?? (named ? undefined : label)}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(

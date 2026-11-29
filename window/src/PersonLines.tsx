@@ -3,14 +3,10 @@
 import type { PersonView } from '@alpha/core/api'
 import { CalendarDays, Mail } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { dateWords } from './time.ts'
 import { List } from './ui/list.tsx'
 
-export const date = (at: string) =>
-  new Date(at).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    ...(new Date(at).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
-  })
+export const date = (at: string) => dateWords(at, 'day')
 
 export function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (

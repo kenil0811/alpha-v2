@@ -20,6 +20,7 @@ import { useLayout } from './layout.ts'
 import { useFieldsAt } from './table/AddFieldForm.tsx'
 import { AddRow } from './table/AddRow.tsx'
 import { Board } from './table/Board.tsx'
+import { rowActions, useCardMenu } from './table/CardMenu.tsx'
 import { TableName } from './table/context.ts'
 import { setRule } from './table/edits.ts'
 import { applyFilters, applySearch, columns, complete, differs, sortRows } from './table/engine.ts'
@@ -43,7 +44,8 @@ import { ChartView } from './table/views/ChartView.tsx'
 import { FormView } from './table/views/FormView.tsx'
 import { MapView } from './table/views/MapView.tsx'
 import { blankFor, drawnAs, useCoreView, useKept, useWorkingList, viewOf } from './table/working.ts'
-import { Select } from './ui/field.tsx'
+import { cn } from './ui/cn.ts'
+import { FOCUS_WITHIN, Select } from './ui/field.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { Roll } from './ui/roll.tsx'
 
@@ -247,6 +249,18 @@ export function TableView({
     setPicked(null)
     setAdding(false)
   }
+  // a row copied and rows deleted, for the grid's menu and a card's right-click (table/CardMenu.tsx)
+  const { duplicate, remove } = rowActions(data, !!kept, write)
+  const { onMenu, menu } = useCardMenu({
+    tableId: data.id,
+    rows: data.rows,
+    names: data.names,
+    readOnly: !!kept && !own?.editable.length,
+    onOpen: openRowPanel,
+    onDuplicate: duplicate,
+    onRemove: remove,
+  })
+  const card = { onOpen: openRowPanel, onMenu }
   // New adds a row, or says why one can't be added here
   const onNew = kept
     ? (kept.onNew ?? why)
@@ -277,6 +291,7 @@ export function TableView({
     <TableName.Provider value={{ name: data.name, id: own ? null : data.id }}>
       <ShapeFixed.Provider value={managedWhy(data.managed)}>
         <div className="flex h-full min-h-0">
+          {menu}
           <div className={`${FRAME} mx-4 mt-3 mb-4 flex min-w-0 flex-1 flex-col overflow-hidden`}>
             <ViewTabs
               picker={
@@ -285,7 +300,12 @@ export function TableView({
               tools={
                 <>
                   {searching || config.search ? (
-                    <label className="flex h-7.5 w-56 min-w-24 shrink items-center gap-1.75 rounded-md border border-line bg-surface px-2.5 text-ink-3 focus-within:border-accent-line">
+                    <label
+                      className={cn(
+                        'flex h-7.5 w-56 min-w-24 shrink items-center gap-1.75 rounded-md border border-line bg-surface px-2.5 text-ink-3',
+                        FOCUS_WITHIN,
+                      )}
+                    >
                       <Search className="size-3.25 shrink-0" />
                       <input
                         // biome-ignore lint/a11y/noAutofocus: opened by a click on Search, to type in
@@ -460,7 +480,7 @@ export function TableView({
               </div>
             )}
             {config.kind === 'board' && boardBy ? (
-              <Board data={{ ...data, rows }} by={boardBy} rowsAt={rowsAt} onOpen={openRowPanel} />
+              <Board data={{ ...data, rows }} by={boardBy} rowsAt={rowsAt} {...card} />
             ) : config.kind === 'form' ? (
               <FormView
                 table={data.name}
@@ -483,14 +503,14 @@ export function TableView({
                 fields={shown}
                 group={fields.find((f) => f.id === config.group)}
                 names={data.names}
-                onOpen={openRowPanel}
+                {...card}
               />
             ) : config.kind === 'gallery' ? (
-              <GalleryView rows={paged} fields={shown} names={data.names} onOpen={openRowPanel} />
+              <GalleryView rows={paged} fields={shown} names={data.names} {...card} />
             ) : config.kind === 'calendar' && dateBy ? (
-              <CalendarView rows={rows} data={data} view={config} onOpen={openRowPanel} />
+              <CalendarView rows={rows} data={data} view={config} {...card} />
             ) : config.kind === 'map' ? (
-              <MapView rows={rows} fields={fields} view={config} onOpen={openRowPanel} />
+              <MapView rows={rows} fields={fields} view={config} {...card} />
             ) : config.kind === 'chart' ? (
               <ChartView
                 rows={rows}
@@ -530,34 +550,8 @@ export function TableView({
                   onOpen={openRowPanel}
                   loading={loading}
                   rowAction={kept?.rowAction}
-                  onDuplicate={
-                    kept
-                      ? undefined
-                      : (r) =>
-                          write(() =>
-                            api.post(`/api/tables/${data.id}/rows/many`, {
-                              add: [
-                                {
-                                  values: Object.fromEntries(
-                                    data.fields
-                                      .filter((f) => canType(f) && r.values[f.slug] != null)
-                                      .map((f) => [f.name, r.values[f.slug]]),
-                                  ),
-                                },
-                              ],
-                            }),
-                          )
-                  }
-                  onRemove={
-                    kept || data.mirror
-                      ? undefined
-                      : (rs) =>
-                          write(() =>
-                            api.post(`/api/tables/${data.id}/rows/remove`, {
-                              rows: rs.map((r) => r.id),
-                            }),
-                          )
-                  }
+                  onDuplicate={duplicate}
+                  onRemove={remove}
                   layout={layout}
                   onPaste={setPasting}
                 />

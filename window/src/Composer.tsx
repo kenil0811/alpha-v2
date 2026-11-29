@@ -4,7 +4,7 @@
 // behind the person's words.
 import type { AgentView } from '@alpha/core/api'
 import { ArrowUp, Bot, FolderUp, ImageUp, Plus, Square, X } from 'lucide-react'
-import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ModelPicker } from './Agents.tsx'
 import { api, Problem } from './api.ts'
 import type { AskedAbout } from './ask.ts'
@@ -12,6 +12,7 @@ import type { Module } from './stream.ts'
 import { Busy } from './ui/busy.tsx'
 import { IconButton } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
+import { FOCUS_WITHIN } from './ui/field.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
 
 // The words before the caret that address a teammate: "@" at the start or after a space, then a name.
@@ -65,6 +66,7 @@ export function Composer({
   // "@" picks teammates; the picks travel with the message as ids
   const [query, setQuery] = useState<string | null>(null)
   const [pick, setPick] = useState(0)
+  const listId = useId()
   const [picked, setPicked] = useState<AgentView[]>([])
   const shown =
     query === null
@@ -140,14 +142,20 @@ export function Composer({
       {about && (
         <span className="flex max-w-full items-center gap-1 self-start rounded-md bg-accent-soft py-0.5 pr-0.5 pl-2 text-ink-2 text-sm">
           <span className="truncate">About {about.label}</span>
-          <IconButton label="Not about this" className="size-5" onClick={() => onAbout(null)}>
+          <IconButton label="Not about this" className="size-6" onClick={() => onAbout(null)}>
             <X className="size-3" />
           </IconButton>
         </span>
       )}
-      <div className="relative flex items-end gap-1.5 rounded-xl border border-line bg-surface px-2 py-1.5 focus-within:border-accent-line">
+      <div
+        className={cn(
+          'relative flex items-end gap-1.5 rounded-xl border border-line bg-surface px-2 py-1.5',
+          FOCUS_WITHIN,
+        )}
+      >
         {shown.length > 0 && (
           <div
+            id={`${listId}-list`}
             role="listbox"
             aria-label="Teammates"
             className="absolute inset-x-3 bottom-full z-(--z-raised) mb-2 flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
@@ -155,6 +163,7 @@ export function Composer({
             {shown.map((a, i) => (
               <button
                 key={a.id}
+                id={`${listId}-${i}`}
                 type="button"
                 role="option"
                 aria-selected={i === pick}
@@ -230,6 +239,12 @@ export function Composer({
           onChange={(e) => type(e.target.value, e.target.selectionStart)}
           onBlur={() => setQuery(null)}
           onKeyDown={key}
+          // the box is the @ list's combobox: it says the list is open, and which teammate is picked
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={shown.length > 0}
+          aria-controls={shown.length > 0 ? `${listId}-list` : undefined}
+          aria-activedescendant={shown.length > 0 ? `${listId}-${pick}` : undefined}
           placeholder={`Message ${agent?.name ?? 'Chief of staff'}`}
           aria-label={`Message ${agent?.name ?? 'Chief of staff'}`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none self-center overflow-y-auto bg-transparent py-0.75 text-chat text-ink outline-none placeholder:text-ink-3"

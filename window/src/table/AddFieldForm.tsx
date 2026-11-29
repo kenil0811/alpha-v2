@@ -228,6 +228,7 @@ export function AddField({ tableId }: { tableId: string }) {
         aria-label="Add a property"
         data-tip={fixed ?? 'Add a property'}
         disabled={!!fixed}
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="ml-auto grid h-9 w-11 place-items-center text-ink-3 hover:bg-hover hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent"
       >

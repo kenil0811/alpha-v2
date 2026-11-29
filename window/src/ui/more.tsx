@@ -26,12 +26,15 @@ export function More({
         ref={anchor}
         type="button"
         aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
         data-tip={label}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink focus-visible:opacity-100 disabled:opacity-50',
-          !shown && !open && 'opacity-0 group-hover/row:opacity-100',
+          // shown at once where nothing hovers (a touch screen)
+          !shown && !open && 'opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100',
         )}
       >
         <EllipsisVertical className="size-4" />

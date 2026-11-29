@@ -2,23 +2,25 @@
 // what it is, its memories and its skills. An agent is made and changed in a
 // conversation with the Chief of staff, so nothing here is a form to fill in.
 import type { AgentDetail, AgentView, MemoryView, Stream } from '@alpha/core/api'
-import { Bot, Check, MessageSquare, Plus, Trash2, X } from 'lucide-react'
+import { Bot, Check, MessageSquare } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { AgentInstructions } from './AgentInstructions.tsx'
 import { AgentSchedules } from './AgentSchedules.tsx'
-import { api, wordsOf } from './api.ts'
+import { api, Problem } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { useLayout } from './layout.ts'
 import { shownScreens } from './plugin/screens.ts'
 import { Record } from './Record.tsx'
 import { MODEL_NAMES } from './Usage.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
-import { Button, IconButton } from './ui/button.tsx'
+import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
-import { Field } from './ui/field.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { Info } from './ui/info.tsx'
+import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
-import { MenuItem, Popover } from './ui/popover.tsx'
+import { DeleteItem, MenuItem, Popover } from './ui/popover.tsx'
+import { ShortList } from './ui/shortlist.tsx'
 import { Waiting } from './ui/waiting.tsx'
 
 export const CHIEF = 'chief'
@@ -64,6 +66,7 @@ export function ModelPicker({ agent }: { agent: Pick<AgentView, 'id' | 'model'> 
         type="button"
         aria-haspopup="menu"
         aria-label={`Model: ${name}`}
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="rounded-md px-1.5 py-0.5 text-ink-3 text-sm hover:bg-hover hover:text-ink"
       >
@@ -171,6 +174,7 @@ export function AgentPicker({
         ref={anchor}
         type="button"
         aria-haspopup="menu"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-hover"
       >
@@ -211,27 +215,45 @@ export function AgentPage({
 }) {
   const [a, setA] = useState<AgentDetail | null | undefined>(undefined)
   const gone = useRef(false) // deleted just now: nothing left to load
+  // the core's refusal says it is not there; a core not answering is Failed, with Retry
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
     if (gone.current) return
     api.get<AgentDetail>(`/api/agents/${id}`).then(
-      (d) => {
+      ok((d: AgentDetail) => {
         setA(d)
         onName(d.name)
-      },
-      () => setA(null),
+      }),
+      (e) => (e instanceof Problem ? setA(null) : fail(e)),
     )
-  }, [id, onName])
+  }, [id, onName, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
   const { change } = useLayout()
   const [asking, setAsking] = useState(false)
   const { busy, problem, act } = useAct(load)
-  if (a === undefined) return <Waiting />
+  if (a === undefined)
+    return failed ? <Failed className="p-6" words={failed} onRetry={load} /> : <Waiting />
   if (a === null) return <p className="p-6 text-ink-2">This agent is not there any more.</p>
   return (
     <Record kind={a.chief ? 'Runs the team' : `Agent · ${a.title}`}>
-      <h1 className="font-serif text-2xl text-ink">{a.name}</h1>
+      {/* its ⋮ beside its name, as a module's and a row's are */}
+      <div className="flex items-center gap-1.5">
+        <h1 className="font-serif text-2xl text-ink">{a.name}</h1>
+        {!a.chief && (
+          <More label={`More for ${a.name}`} shown>
+            {(close) => (
+              <DeleteItem
+                onClick={() => {
+                  close()
+                  setAsking(true)
+                }}
+              />
+            )}
+          </More>
+        )}
+      </div>
       {!a.chief && a.from.kind !== 'here' && (
         <p className="text-ink-3 text-sm">From {a.from.label}</p>
       )}
@@ -253,12 +275,6 @@ export function AgentPage({
         {a.from.kind === 'kit' &&
           shownScreens().map((s) => s.agent?.name === a.name && <s.agent.Part key={s.name} />)}
         <ModelPicker agent={a} />
-        {!a.chief && (
-          <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
-            <Trash2 className="size-3.5" />
-            Delete
-          </Button>
-        )}
         <Refusal words={problem} />
       </div>
       {!a.chief && <AgentInstructions a={a} version={version} onChange={load} />}
@@ -311,7 +327,7 @@ export function AgentPage({
         <Confirm
           open
           title={`Delete ${a.name}?`}
-          yes="Delete it"
+          yes="Delete"
           busy={busy}
           done={{
             words: `${a.name} is deleted. Its conversations are in`,
@@ -343,24 +359,26 @@ function Sites({ id, sites, onChange }: { id: string; sites: string[]; onChange:
     <section className="flex flex-col gap-1.5">
       <h2 className="flex items-center gap-1.5 font-medium font-serif text-ink text-xl">
         Sites
-        <Info help="It opens these without asking you, and what it runs on a schedule reaches them too." />
+        <Info help="It opens these without asking you, and its automations reach them too." />
       </h2>
       <Refusal words={problem} />
       <ul className="flex flex-col">
         {sites.map((host) => (
           <li
             key={host}
-            className="flex items-center gap-2 border-hair border-t py-1.5 text-md first:border-t-0"
+            className="group/row flex items-center gap-2 border-hair border-t py-1.5 text-md first:border-t-0"
           >
             <span className="min-w-0 flex-1 truncate text-ink">{host}</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => act(() => api.post(`/api/agents/${id}/sites/remove`, { host }))}
-            >
-              Delete
-            </Button>
+            <More label={`More for ${host}`} disabled={busy}>
+              {(close) => (
+                <DeleteItem
+                  onClick={() => {
+                    close()
+                    void act(() => api.post(`/api/agents/${id}/sites/remove`, { host }))
+                  }}
+                />
+              )}
+            </More>
           </li>
         ))}
       </ul>
@@ -368,7 +386,8 @@ function Sites({ id, sites, onChange }: { id: string; sites: string[]; onChange:
   )
 }
 
-// Add on the heading, ✕ on a line when hovered, a double-click edits it in place (ui-rules R8).
+// The agent's memory as the one short list (ui-rules R8): Add on the heading, a double-click edits a
+// line with the tick and the cross, ⋮ › Delete asks first; Always read and Everyone at its right.
 function Memories({
   id,
   memories,
@@ -378,89 +397,26 @@ function Memories({
   memories: MemoryView[]
   onChange: () => void
 }) {
-  const [adding, setAdding] = useState(false)
-  const [typed, setTyped] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const done = () => {
-    setAdding(false)
-    setEditing(null)
-    setTyped('')
-    setProblem(null)
-    onChange()
-  }
-  const failed = (e: unknown) => setProblem(wordsOf(e))
-  const add = () =>
-    api.post(`/api/agents/${id}/memories`, { text: typed.trim() }).then(done, failed)
-  const save = (m: MemoryView) =>
-    api.post(`/api/memories/${m.id}`, { text: typed.trim() }).then(done, failed)
-  const remove = (m: MemoryView) => api.post(`/api/memories/${m.id}/remove`).then(done, failed)
-  const toggle = (m: MemoryView) =>
-    api.post(`/api/memories/${m.id}`, { essential: !m.essential }).then(done, failed)
+  const { problem, act } = useAct(onChange)
   return (
-    <section className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between">
-        <h2 className="font-medium font-serif text-ink text-xl">Memory</h2>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setAdding(true)
-            setTyped('')
-          }}
-        >
-          <Plus className="size-3.5" />
-          Add
-        </Button>
-      </div>
-      {adding && (
-        <Field
-          autoFocus
-          value={typed}
-          placeholder="One short fact"
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void add()
-            if (e.key === 'Escape') setAdding(false)
-          }}
-        />
-      )}
-      {problem && <p className="text-bad text-sm">{problem}</p>}
-      <ul className="flex flex-col">
-        {memories.map((m) => (
-          <li
-            key={m.id}
-            className="group/line flex items-center gap-2 border-hair border-t py-1.5 text-md first:border-t-0"
-          >
-            {editing === m.id ? (
-              <Field
-                autoFocus
-                className="flex-1"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void save(m)
-                  if (e.key === 'Escape') setEditing(null)
-                }}
-              />
-            ) : (
-              // biome-ignore lint/a11y/noStaticElementInteractions: a double-click edits the line, as in every short list
-              <span
-                className="min-w-0 flex-1 text-ink"
-                data-tip="Double-click to change it"
-                onDoubleClick={() => {
-                  setEditing(m.id)
-                  setTyped(m.text)
-                }}
-              >
-                {m.text}
-              </span>
-            )}
+    <>
+      <ShortList
+        title="Memory"
+        items={memories}
+        keyOf={(m) => m.id}
+        wordsOf={(m) => m.text}
+        addLabel="Add a memory"
+        onAdd={(text) => api.post(`/api/agents/${id}/memories`, { text }).then(onChange)}
+        onEdit={(m, text) => api.post(`/api/memories/${m.id}`, { text }).then(onChange)}
+        controlsOf={(m) => (
+          <>
             {m.firm && <span className="text-ink-3 text-sm">Everyone</span>}
             <button
               type="button"
               aria-pressed={m.essential}
-              onClick={() => void toggle(m)}
+              onClick={() =>
+                void act(() => api.post(`/api/memories/${m.id}`, { essential: !m.essential }))
+              }
               data-tip={
                 m.essential
                   ? 'Read at the start of every chat'
@@ -470,16 +426,17 @@ function Memories({
             >
               Always read
             </button>
-            <IconButton
-              label="Delete it"
-              className="opacity-0 group-hover/line:opacity-100"
-              onClick={() => void remove(m)}
-            >
-              <X className="size-3.5" />
-            </IconButton>
-          </li>
-        ))}
-      </ul>
-    </section>
+          </>
+        )}
+        remove={{
+          title: 'Delete this memory?',
+          yes: 'Delete',
+          done: 'The memory is deleted.',
+          what: (m) => `“${m.text}” goes from the agent’s memory.`,
+          run: (m) => api.post(`/api/memories/${m.id}/remove`).then(onChange),
+        }}
+      />
+      <Refusal words={problem} />
+    </>
   )
 }

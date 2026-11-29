@@ -1,5 +1,6 @@
 // How a table's values read: a value in words for its kind, and the marks and colours around it.
 import { CELL_MARKS, type FieldView, type SourceView } from '@alpha/core/api'
+import { dateWords } from '../time.ts'
 import type { Tone } from '../ui/pill.tsx'
 
 export const KIND_TONE: Record<SourceView['kind'], Tone> = {
@@ -21,7 +22,7 @@ export const KIND_WORDS: Record<SourceView['kind'], string> = {
 
 // where a value came from, for its hover: its own words, else its kind, and the day
 export const sourceTip = (s: SourceView) =>
-  `${s.words || KIND_WORDS[s.kind]}, ${new Date(s.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  `${s.words || KIND_WORDS[s.kind]}, ${dateWords(s.at, 'day-year')}`
 
 // A choice that is a state shows as a dot in its colour, with its words.
 export const DOT: Record<string, string> = {
@@ -83,13 +84,7 @@ export function whyFixed(f: FieldView, kept: boolean): string {
 // A choice holding several (tags): a list, shown as chips.
 export const isTags = (f: FieldView) => f.kind === 'choice' && f.many
 
-export const when = (at: string) =>
-  new Date(at).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+export const when = (at: string) => dateWords(at, 'day-clock')
 
 export function money(amount: number, currency: string, compact = false): string {
   return new Intl.NumberFormat(undefined, {
@@ -132,13 +127,8 @@ export function show(field: FieldView, value: unknown, names: Record<string, str
     return money(m.amount, m.currency)
   }
   if (field.kind === 'date' && typeof value === 'string' && !Number.isNaN(Date.parse(value)))
-    return new Date(value).toLocaleString(undefined, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      // a date with its time shows the time, in the person's own zone
-      ...(/T\d{2}:\d{2}/.test(value) ? { hour: '2-digit', minute: '2-digit' } : {}),
-    })
+    // a date with its time shows the time, in the person's own zone
+    return dateWords(value, /T\d{2}:\d{2}/.test(value) ? 'day-clock' : 'day-year')
   if (Array.isArray(value)) return value.join(', ')
   return String(value)
 }

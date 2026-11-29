@@ -8,6 +8,7 @@ import { LiveSignIn } from './LiveSignIn.tsx'
 import { when } from './Modules.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { Field } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Section } from './ui/section.tsx'
@@ -15,9 +16,10 @@ import { Section } from './ui/section.tsx'
 export function Sites({ version }: { version: number }) {
   const [sites, setSites] = useState<SiteView[]>([])
   const [address, setAddress] = useState('')
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<SiteView[]>('/api/sites').then(setSites, () => setSites([]))
-  }, [])
+    api.get<SiteView[]>('/api/sites').then(ok(setSites), fail)
+  }, [ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -35,8 +37,9 @@ export function Sites({ version }: { version: number }) {
   return (
     <Section
       title="Sites"
-      about="Sites you signed in to in Alpha's browser. Agents read and work on them as you; Alpha never sees your password."
+      about="Sites you signed in to in Alpha’s browser. Agents read and work on them as you; Alpha never sees your password."
     >
+      {failed && <Failed words={failed} onRetry={load} />}
       {sites.length > 0 && (
         <List>
           {sites.map((s) => (

@@ -173,7 +173,7 @@ export function useConnection(
       />
     )
   const menu = (
-    <More label="More" disabled={busy} shown={options.card ?? false}>
+    <More label={`More for ${k.account}`} disabled={busy} shown={options.card ?? false}>
       {(close) => (
         <>
           {options.card && working && (

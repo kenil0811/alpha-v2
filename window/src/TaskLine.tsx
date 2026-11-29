@@ -2,7 +2,7 @@
 // when it is due. Finishing it is saved at once; its tick draws, its line is struck through, and it
 // folds away while it is held (ui/motion.ts), so a live update cannot take it early.
 import type { TaskLineView } from '@alpha/core/api'
-import { Check, Clock, Repeat2, X } from 'lucide-react'
+import { Check, Clock, Minus, Repeat2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { dueWords } from './time.ts'
@@ -13,13 +13,16 @@ import { fold, leaveWith, pause, unfold, useLeaving } from './ui/motion.ts'
 import { Pill } from './ui/pill.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
 
+// A task's state in the one set of state words (the UI review, row 5): waits its turn, in progress,
+// needs the person, done; a dropped one is done, saying so.
 export const STATES: { value: TaskLineView['state']; label: string }[] = [
-  { value: 'todo', label: 'To do' },
+  { value: 'todo', label: 'Waiting' },
   { value: 'doing', label: 'In progress' },
-  { value: 'waiting', label: 'Waiting' },
+  { value: 'waiting', label: 'Needs you' },
   { value: 'done', label: 'Done' },
-  { value: 'dropped', label: 'Dropped' },
+  { value: 'dropped', label: 'Done, dropped' },
 ]
+export const stateWord = (s: string): string => STATES.find((x) => x.value === s)?.label ?? s
 
 const open = (t: TaskLineView) => t.state === 'todo' || t.state === 'doing' || t.state === 'waiting'
 
@@ -56,9 +59,10 @@ function Tick({
         data-tip={`${label}: change it`}
         aria-label={`${t.title}: ${label}. Change its state`}
         aria-haspopup="menu"
+        aria-expanded={choosing}
         onClick={() => setChoosing((c) => !c)}
         className={cn(
-          'grid size-4.5 shrink-0 place-items-center rounded-full border transition-colors duration-200 hover:border-accent',
+          'relative grid size-4.5 shrink-0 place-items-center rounded-full border transition-colors duration-200 after:absolute after:-inset-1 hover:border-accent',
           done
             ? 'border-good bg-good text-surface'
             : t.state === 'doing'
@@ -73,7 +77,7 @@ function Tick({
         {done && <Check className={cn('size-3', finishing && 'tick-draw')} />}
         {!done && t.state === 'doing' && <span className="size-2 rounded-full bg-accent" />}
         {t.state === 'waiting' && <Clock className="size-2.75" />}
-        {t.state === 'dropped' && <X className="size-2.75" />}
+        {t.state === 'dropped' && <Minus className="size-2.75" />}
       </button>
       <Popover anchor={anchor} open={choosing} onClose={() => setChoosing(false)}>
         {STATES.map((x) => (

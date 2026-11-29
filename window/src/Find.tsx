@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { openLink } from './opened.ts'
 import { cn } from './ui/cn.ts'
+import { Failed, useFailed } from './ui/failed.tsx'
 
 export function Find({ modules, onClose }: { modules: ModuleSummary[]; onClose: () => void }) {
   const [words, setWords] = useState('')
@@ -17,7 +18,7 @@ export function Find({ modules, onClose }: { modules: ModuleSummary[]; onClose: 
       { label: 'Home', hint: '', href: '#/' },
       { label: 'Agents', hint: '', href: '#/conversation' },
       { label: 'Tasks', hint: '', href: '#/tasks' },
-      { label: 'New task', hint: 'Tasks', href: '#/tasks?list=open' },
+      { label: 'Add task', hint: 'Tasks', href: '#/tasks?list=open' },
       ...modules
         .filter((m) => m.people)
         .flatMap((m) => [
@@ -40,18 +41,22 @@ export function Find({ modules, onClose }: { modules: ModuleSummary[]; onClose: 
   const w = words.trim().toLowerCase()
   // rows whose words match, from the core, a moment after typing stops
   const [rows, setRows] = useState<FoundRow[]>([])
+  const { failed, ok, fail } = useFailed()
+  const [tries, setTries] = useState(0)
   useEffect(() => {
+    void tries
     if (w.length < 2) {
       setRows([])
       return
     }
     const t = setTimeout(() => {
-      api
-        .get<FoundRow[]>(`/api/find?words=${encodeURIComponent(w)}`)
-        .then(setRows, () => setRows([]))
+      api.get<FoundRow[]>(`/api/find?words=${encodeURIComponent(w)}`).then(ok(setRows), (e) => {
+        setRows([])
+        fail(e)
+      })
     }, 180)
     return () => clearTimeout(t)
-  }, [w])
+  }, [w, tries, ok, fail])
   // a name that starts with the words first, then one that holds them, then its module's
   const score = (p: { label: string; hint: string }) => {
     const l = p.label.toLowerCase()
@@ -99,7 +104,10 @@ export function Find({ modules, onClose }: { modules: ModuleSummary[]; onClose: 
           />
         </div>
         <div className="max-h-80 overflow-y-auto p-1.5">
-          {found.length === 0 && (
+          {failed && (
+            <Failed className="px-2.5 py-1" words={failed} onRetry={() => setTries((t) => t + 1)} />
+          )}
+          {found.length === 0 && !failed && (
             <div className="px-2.5 py-2 text-ink-3 text-md">Nothing by that name.</div>
           )}
           {found.map((p, i) => (

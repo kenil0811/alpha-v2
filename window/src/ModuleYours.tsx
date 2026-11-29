@@ -1,16 +1,16 @@
 // What of an installed module is the person's now (on Module details): each with the module's own
 // version back, and the fields the module no longer uses.
 import type { YoursView } from '@alpha/core/api'
-import { Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { Part } from './ui/part.tsx'
-import { MenuItem } from './ui/popover.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 
 // What of an installed module is the person's now: each with the module's own version
 // back, and the fields the module no longer uses, each with its values gone for good. It shows
@@ -18,9 +18,10 @@ import { MenuItem } from './ui/popover.tsx'
 export function Yours({ moduleId, onChange }: { moduleId: string; onChange: () => void }) {
   const [yours, setYours] = useState<YoursView | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<YoursView>(`/api/kits/${moduleId}/yours`).then(setYours, () => setYours(null))
-  }, [moduleId])
+    api.get<YoursView>(`/api/kits/${moduleId}/yours`).then(ok(setYours), fail)
+  }, [moduleId, ok, fail])
   useEffect(() => {
     load()
   }, [load])
@@ -28,7 +29,7 @@ export function Yours({ moduleId, onChange }: { moduleId: string; onChange: () =
     load()
     onChange()
   })
-  if (!yours) return null
+  if (!yours) return failed ? <Failed words={failed} onRetry={load} /> : null
   const back = (what: Record<string, string>) =>
     act(() => api.post(`/api/kits/${moduleId}/yours/back`, what))
   const items = [
@@ -69,7 +70,7 @@ export function Yours({ moduleId, onChange }: { moduleId: string; onChange: () =
             actions={
               it.back && (
                 <Button size="sm" variant="ghost" disabled={busy} onClick={it.back}>
-                  Go back to the module's own
+                  Go back to the module’s own
                 </Button>
               )
             }
@@ -81,18 +82,16 @@ export function Yours({ moduleId, onChange }: { moduleId: string; onChange: () =
             title={`${f.name} in ${f.table}: the module no longer uses it`}
             sub={`${f.rows} row${f.rows === 1 ? '' : 's'} still hold a value under it`}
             actions={
-              <More label="More" disabled={busy}>
+              <More label={`More for ${f.name} in ${f.table}`} disabled={busy}>
                 {(close) => (
-                  <MenuItem
-                    danger
+                  <DeleteItem
                     onClick={() => {
                       close()
                       setAsking(f.fieldId)
                     }}
                   >
-                    <Trash2 className="size-3.5" />
                     Delete its values
-                  </MenuItem>
+                  </DeleteItem>
                 )}
               </More>
             }
@@ -102,11 +101,11 @@ export function Yours({ moduleId, onChange }: { moduleId: string; onChange: () =
       {gone && (
         <Confirm
           open
-          title={`Delete ${gone.name}'s values?`}
+          title={`Delete ${gone.name}’s values?`}
           yes={`Delete ${gone.rows === 1 ? 'it' : `all ${gone.rows}`}`}
           busy={busy}
           done={{
-            words: `${gone.name}'s values are deleted.`,
+            words: `${gone.name}’s values are deleted.`,
           }}
           onClose={() => setAsking(null)}
           onYes={() => {

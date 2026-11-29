@@ -12,12 +12,13 @@ export const OPEN: TaskState[] = ['todo', 'doing', 'waiting']
 export const taskOfTurn = (turn: string | null | undefined): string | null =>
   turn?.startsWith('task:') ? (turn.split(':')[1] ?? null) : null
 
+// A task's state in the one set of state words the window says (the UI review, row 5, 29 Nov).
 export const STATE_WORDS: Record<TaskState, string> = {
-  todo: 'To do',
+  todo: 'Waiting',
   doing: 'In progress',
-  waiting: 'Waiting',
+  waiting: 'Needs you',
   done: 'Done',
-  dropped: 'Dropped',
+  dropped: 'Done, dropped',
 }
 
 // Where a task sits: a module, and within it a table, a row and a field, or a page.

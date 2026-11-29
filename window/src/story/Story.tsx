@@ -98,6 +98,7 @@ function Story({ first, onClose }: { first: StoryView; onClose: () => void }) {
             fresh={first.fresh}
             moved={moved}
             back={index > 0 ? () => setViewing(list[index - 1]?.key ?? viewing) : null}
+            last={index === list.length - 1}
             leave={onClose}
           />
         )}
@@ -136,7 +137,7 @@ function Dots({
             aria-current={here ? 'step' : undefined}
             data-tip={gone || here ? tip : undefined}
             onClick={() => onPick(c.key)}
-            className="grid size-4 place-items-center disabled:cursor-default"
+            className="relative grid size-4 place-items-center after:absolute after:-inset-1 disabled:cursor-default"
           >
             <span
               className={cn(
@@ -156,7 +157,8 @@ function Dots({
 }
 
 // One step on the page, the only one on screen: Alpha's line, the step's own part, and its foot,
-// Previous to the step before (none on the first), Skip on the step the person is on, and its act.
+// Previous to the step before (none on the first), Skip on the step the person is on, and its act:
+// Continue, and Done on the last step.
 // A step gone through, gone back to with Previous, is changed in place and goes on to the next.
 function StepPart({
   step,
@@ -164,6 +166,7 @@ function StepPart({
   fresh,
   moved,
   back,
+  last,
   leave,
 }: {
   step: Step
@@ -171,6 +174,7 @@ function StepPart({
   fresh: boolean
   moved: (s: StoryView, on: boolean) => void
   back: (() => void) | null
+  last: boolean // the story's last step: its act says Done, not Continue
   leave: () => void
 }) {
   const key = step.key
@@ -277,7 +281,11 @@ function StepPart({
             disabled={busy || !next.ready || !said}
             onClick={() => go(false)}
           >
-            {busy && next.busy ? next.busy : next.label}
+            {busy && next.busy
+              ? next.busy
+              : last && next.label === 'Continue'
+                ? 'Done'
+                : next.label}
           </Button>
         </footer>
       )}

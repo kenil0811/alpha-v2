@@ -14,13 +14,13 @@ const WAYS = [
     keep: true,
     label: 'Keep its data',
     words:
-      'Its schedules, pages and the code behind them are deleted, so nothing in it runs. Its tables and rows stay where they are.',
+      'Its automations, pages and the code behind them are deleted, so nothing in it runs. Its tables and rows stay where they are.',
   },
   {
     keep: false,
     label: 'Delete everything',
     words:
-      'The module and any modules inside it, with their tables, rows, schedules and runs. Your files stay.',
+      'The module and any modules inside it, with their tables, rows, automations and runs. Your files stay.',
   },
 ] as const
 
@@ -44,25 +44,20 @@ export function DeleteModule({
       title={`Delete ${module.name}?`}
       onClose={onClose}
       actions={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            disabled={busy}
-            onClick={() =>
-              void act(async () => {
-                await api.post(`/api/modules/${module.id}/delete`, { keepData: keep, keepAgents })
-                onClose()
-                // Home after it goes: whatever was open may have gone with it
-                window.location.hash = '#/'
-              })
-            }
-          >
-            {keep ? 'Delete what runs' : 'Delete everything'}
-          </Button>
-        </>
+        <Button
+          variant="danger"
+          disabled={busy}
+          onClick={() =>
+            void act(async () => {
+              await api.post(`/api/modules/${module.id}/delete`, { keepData: keep, keepAgents })
+              onClose()
+              // Home after it goes: whatever was open may have gone with it
+              window.location.hash = '#/'
+            })
+          }
+        >
+          {keep ? 'Delete what runs' : 'Delete everything'}
+        </Button>
       }
     >
       <div className="flex flex-col gap-2">
@@ -106,7 +101,7 @@ export function DeleteModule({
             </span>
           </label>
         )}
-        <p className="text-ink-3 text-sm">This can't be undone.</p>
+        <p className="text-ink-3 text-sm">This can’t be undone.</p>
         <Refusal words={problem} />
       </div>
     </Dialog>

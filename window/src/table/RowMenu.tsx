@@ -14,9 +14,8 @@ import {
   Link,
   PanelRightOpen,
   Pencil,
-  Trash2,
 } from 'lucide-react'
-import { MenuItem, MenuLine } from '../ui/popover.tsx'
+import { DeleteItem, MenuItem, MenuLine } from '../ui/popover.tsx'
 import { canType, show } from './values.ts'
 
 export function RowMenu({
@@ -129,10 +128,7 @@ export function RowMenu({
             Copy link
           </MenuItem>
           <MenuLine />
-          <MenuItem danger reason={kept} onClick={then(() => onRemove?.())}>
-            <Trash2 className="size-3.5" />
-            Delete row
-          </MenuItem>
+          <DeleteItem reason={kept} onClick={then(() => onRemove?.())} />
         </>
       )}
     </>

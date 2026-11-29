@@ -5,14 +5,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api } from './api.ts'
 import { OneSchedule } from './ModuleSetup.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Part } from './ui/part.tsx'
 
 export function TasksSetup({ version, fields }: { version: number; fields: FieldView[] }) {
   const [modules, setModules] = useState<WorkingModuleView[]>([])
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<WorkingModuleView[]>('/api/working').then(setModules, () => undefined)
-  }, [])
+    api.get<WorkingModuleView[]>('/api/working').then(ok(setModules), fail)
+  }, [ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -44,15 +46,17 @@ export function TasksSetup({ version, fields }: { version: number; fields: Field
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-7 px-7 py-6">
-        <Part title="Schedules" about="The schedules that hand an agent a task each time they run.">
-          {making.length ? (
+        <Part
+          title="Automations"
+          about="The automations that hand an agent a task each time they run."
+        >
+          {failed && <Failed words={failed} onRetry={load} />}
+          {making.length > 0 && (
             <List>
               {making.map((s) => (
                 <OneSchedule key={s.id} a={s} agents={agents} onChange={load} />
               ))}
             </List>
-          ) : (
-            <p className="text-ink-2 text-md">No schedule makes tasks yet.</p>
           )}
         </Part>
         <Part title="Agents" about="The agents that hold open tasks now.">

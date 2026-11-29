@@ -22,6 +22,7 @@ import {
   type Part,
   type Step,
 } from './stream.ts'
+import { dateWords } from './time.ts'
 import { Busy } from './ui/busy.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
@@ -31,8 +32,7 @@ import { dropped } from './ui/drop-zone.tsx'
 import { StreamedWords, Words } from './ui/words.tsx'
 import { WatchPage } from './WatchPage.tsx'
 
-const clock = (at: string) =>
-  new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+const clock = (at: string) => dateWords(at, 'clock')
 
 function dayOf(at: string): string {
   const d = new Date(at)
@@ -41,7 +41,7 @@ function dayOf(at: string): string {
   yesterday.setDate(today.getDate() - 1)
   if (d.toDateString() === today.toDateString()) return 'Today'
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
-  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  return dateWords(d, 'long')
 }
 
 const NONE: Stream['waiting'] = []
@@ -129,6 +129,9 @@ export function Conversation({
         <div className="@container flex-1 overflow-y-auto" ref={scroller} onScroll={onScroll}>
           <div
             ref={content}
+            role="log"
+            aria-label="Conversation"
+            aria-live="polite"
             className={cn(
               'mx-auto flex flex-col gap-6',
               compact ? 'px-4 pt-4 pb-3' : 'max-w-stream px-8 pt-7 pb-5 text-chat',

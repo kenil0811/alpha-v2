@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { Refused } from '../../world/kinds.ts'
 import type { Task } from '../../world/tasks/index.ts'
+import { STATE_WORDS } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
 import { keptEdit, keptField, keptTable } from '../kept.ts'
 import type { KeptTable, TasksView, TaskView } from '../types.ts'
@@ -35,13 +36,8 @@ export function registerTasks(ctx: Ctx): void {
   }
   // Tasks as a table: a saved list's tasks, each changed in a cell or by
   // dragging it across the board, as the person's word on the task's own record
-  const STATES = {
-    todo: 'To do',
-    doing: 'Doing',
-    waiting: 'Waiting',
-    done: 'Done',
-    dropped: 'Dropped',
-  } as const
+  // the one set of state words the window says (the UI review, row 5)
+  const STATES = STATE_WORDS
   const PRIORITIES = { high: 'High', normal: 'Normal', low: 'Low' } as const
   const EDITABLE = ['Task', 'State', 'Due', 'Priority']
   const WHY = 'Who it is for and where it sits change on its page.'
@@ -55,11 +51,11 @@ export function registerTasks(ctx: Ctx): void {
       [
         keptField('Task', 'text'),
         keptField('State', 'choice', {
-          'To do': 'accent',
-          Doing: 'accent',
-          Waiting: 'warn',
+          Waiting: 'accent',
+          'In progress': 'accent',
+          'Needs you': 'warn',
           Done: 'good',
-          Dropped: 'bad',
+          'Done, dropped': 'bad',
         }),
         keptField('Due', 'date'),
         keptField('Priority', 'choice', { High: 'bad', Normal: 'accent', Low: 'good' }),

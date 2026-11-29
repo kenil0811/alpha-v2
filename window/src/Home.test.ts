@@ -16,7 +16,7 @@ it('snaps a dragged share of the row to the nearest width, a quarter at the leas
   expect(nearestWidth(1.4)).toBe('1')
 })
 
-it("puts each waiting card under its agent in the team's order, a schedule's under Schedules, sign-ins last", () => {
+it("puts each waiting card under its agent in the team's order, an automation's under Automations, sign-ins last", () => {
   const card = (id: string, agent: string, schedule = false) =>
     ({ id, agent, schedule: schedule ? { id: 's', name: 'Morning' } : null }) as CardView
   const agents = [
@@ -33,7 +33,7 @@ it("puts each waiting card under its agent in the team's order, a schedule's und
   expect(f.map((x) => [x.key, x.name, x.cards.map((c) => c.id), x.signIns.length])).toEqual([
     ['chief', 'Chief of staff', ['2'], 0],
     ['a', 'Sales', ['1', '3'], 0],
-    ['schedules', 'Schedules', ['4'], 0],
+    ['schedules', 'Automations', ['4'], 0],
     ['sign-ins', 'Sign-ins', [], 1],
   ])
   expect(fromWhom([], [], agents)).toEqual([])

@@ -10,7 +10,9 @@ import { Confirm } from './ui/dialog.tsx'
 import { Field, SecretField } from './ui/field.tsx'
 import { Frame } from './ui/frame.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
+import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
 
 interface Person {
@@ -167,9 +169,16 @@ function People() {
                     >
                       New link
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setLeaving(p)}>
-                      Delete
-                    </Button>
+                    <More label={`More for ${p.name}`} shown>
+                      {(close) => (
+                        <DeleteItem
+                          onClick={() => {
+                            close()
+                            setLeaving(p)
+                          }}
+                        />
+                      )}
+                    </More>
                   </>
                 )
               }
@@ -218,7 +227,7 @@ function People() {
       {problem && <p className="text-bad text-md">{problem}</p>}
       <Confirm
         open={!!leaving}
-        title={`Delete ${leaving?.name}'s sign-in?`}
+        title={`Delete ${leaving?.name}’s sign-in?`}
         yes="Delete"
         done={{ words: `${leaving?.name} can no longer sign in.` }}
         onClose={() => setLeaving(null)}

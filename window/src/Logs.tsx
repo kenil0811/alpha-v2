@@ -9,11 +9,13 @@ import { ChevronRight, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
 import { RUN_STATE } from './runState.ts'
+import { dateWords } from './time.ts'
 import { usdWords } from './Usage.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Cut, Cuts } from './ui/cut.tsx'
 import { Confirm } from './ui/dialog.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { List } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
@@ -21,8 +23,7 @@ import { MenuItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
 
 // a run's time in the mono column: 24-hour, so it never wraps
-const time = (at: string) =>
-  new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+const time = (at: string) => dateWords(at, 'clock')
 
 function took(ms: number | null): string {
   if (ms === null) return ''
@@ -38,7 +39,7 @@ function dayOf(at: string): string {
   yesterday.setDate(today.getDate() - 1)
   if (d.toDateString() === today.toDateString()) return 'Today'
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
-  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  return dateWords(d, 'long')
 }
 
 type Line = { kind: 'run'; run: RunView } | { kind: 'quiet'; latest: RunView; more: number }
@@ -66,9 +67,10 @@ export function Logs({ version }: { version: number }) {
   const [runs, setRuns] = useState<RunView[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [only, setOnly] = useState<'all' | 'failed'>('all')
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<RunView[]>('/api/activity').then(setRuns, () => setRuns([]))
-  }, [])
+    api.get<RunView[]>('/api/activity').then(ok(setRuns), fail)
+  }, [ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -85,7 +87,7 @@ export function Logs({ version }: { version: number }) {
   return (
     <Section
       title="Logs"
-      about="Every run of a schedule or a reader, every read of a connection, and what Alpha changed, newest first."
+      about="Every run of an automation or a reader, every read of a connection, and what Alpha changed, newest first."
       action={
         // cuts of one list, each with its count
         <Cuts label="Show">
@@ -103,11 +105,7 @@ export function Logs({ version }: { version: number }) {
       }
     >
       <div className="flex flex-col">
-        {runs && shown.length === 0 && (
-          <p className="mt-4 text-ink-2 text-md">
-            {only === 'failed' ? 'Everything that ran finished.' : 'Nothing has run yet.'}
-          </p>
-        )}
+        {failed && <Failed words={failed} onRetry={load} />}
         {days.map(([day, list]) => (
           <section key={day}>
             <div className="mt-4.5 mb-2 font-semibold text-ink-3 text-sm">{day}</div>
@@ -231,12 +229,7 @@ export function RunRow({
           {r.steps.map((s) => (
             <li key={s.id} className="grid grid-cols-[64px_1fr] gap-2.5 text-ink-2 text-md">
               <span className="pt-0.5 font-mono text-ink-3 text-xs">
-                {new Date(s.at).toLocaleTimeString(undefined, {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                  hour12: false,
-                })}
+                {dateWords(s.at, 'seconds')}
               </span>
               <span className={cn(s.kind === 'told' && 'text-ink')}>{s.words}</span>
             </li>
@@ -280,7 +273,7 @@ function Undo({ run: r, onDone }: { run: RunView; onDone?: (() => void) | undefi
   }
   return (
     <>
-      <More label="More">
+      <More label={`More for ${r.name}`}>
         {(close) => (
           <MenuItem
             onClick={() => {

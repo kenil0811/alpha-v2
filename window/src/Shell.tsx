@@ -37,7 +37,6 @@ export function Rail({
   here,
   layout,
   onLayout,
-  onNew,
   signals = {},
 }: {
   modules: ModuleSummary[]
@@ -49,7 +48,6 @@ export function Rail({
   tasksDue: number // tasks due today or overdue
   layout: Layout
   onLayout: (change: Partial<Layout>) => void
-  onNew: () => void // New module: its page
 }) {
   // the rail's width, dragged by its edge, kept by Alpha per person
   const width = layout.railWidth ?? 216
@@ -75,7 +73,6 @@ export function Rail({
           entries={entries}
           here={here}
           name={name}
-          onNew={onNew}
           onOpen={() => onLayout({ railFolded: false })}
           onOpenAt={(w) => onLayout({ railFolded: false, railWidth: w })}
         />
@@ -163,7 +160,8 @@ export function Rail({
           </Signals.Provider>
           <button
             type="button"
-            onClick={onNew}
+            data-href="#/new"
+            onClick={(e) => openLink('#/new', e)}
             aria-current={place.at === 'new' ? 'page' : undefined}
             className={cn(
               'flex h-7.5 w-full items-center gap-2.25 rounded-md px-2 text-md text-rail-ink-3 transition-colors hover:bg-rail-hover hover:text-rail-ink',
@@ -232,7 +230,15 @@ function ModuleItem({
                 extra={
                   <>
                     {signal && <Dot s={signal} />}
-                    <span className="w-11 shrink-0" />
+                    {/* room for the fold when it has one, and for ⋮ only while it shows */}
+                    <span
+                      className={cn(
+                        'shrink-0',
+                        kids.length
+                          ? 'w-6 group-focus-within/item:w-12 group-hover/item:w-12'
+                          : 'w-0 group-focus-within/item:w-6 group-hover/item:w-6',
+                      )}
+                    />
                   </>
                 }
               />
@@ -259,9 +265,7 @@ function ModuleItem({
                       <ChevronRight className="size-3.25" />
                     )}
                   </button>
-                ) : (
-                  <span className="size-6 shrink-0" />
-                )}
+                ) : null}
               </span>
             </>
           )}
@@ -293,7 +297,6 @@ function Strip({
   entries,
   here,
   name,
-  onNew,
   onOpen,
   onOpenAt,
 }: {
@@ -302,7 +305,6 @@ function Strip({
   entries: Entry[]
   here: string | null
   name: string
-  onNew: () => void
   onOpen: () => void
   onOpenAt: (width: number) => void // dragged out from its edge to this width
 }) {
@@ -384,7 +386,8 @@ function Strip({
           type="button"
           aria-label="New module"
           data-tip="New module"
-          onClick={onNew}
+          data-href="#/new"
+          onClick={(e) => openLink('#/new', e)}
           aria-current={place.at === 'new' ? 'page' : undefined}
           className={stripItem(place.at === 'new')}
         >

@@ -18,8 +18,17 @@ import { cn } from './cn.ts'
 import { Choice, type Choices } from './pill.tsx'
 import { MenuItem, MenuLine, Popover } from './popover.tsx'
 
-const FIELD =
-  'h-7.5 min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink text-md outline-none transition-colors placeholder:text-ink-3 focus:border-accent-line focus:ring-3 focus:ring-accent-soft'
+// The one focus look for a box typed in: its border in the accent and a soft ring around it. A
+// box that holds its field (the composer, a search) takes it when anything inside has the focus.
+// Everything else the keyboard reaches shows the window's one outline (app.css).
+export const FOCUS = 'outline-none focus:border-accent-line focus:ring-3 focus:ring-accent-soft'
+export const FOCUS_WITHIN =
+  'focus-within:border-accent-line focus-within:ring-3 focus-within:ring-accent-soft'
+
+const FIELD = cn(
+  'h-7.5 min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink text-md transition-colors placeholder:text-ink-3',
+  FOCUS,
+)
 
 export function Field({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(FIELD, className)} {...props} />

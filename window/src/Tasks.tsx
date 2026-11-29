@@ -1,10 +1,10 @@
 // Tasks: one list of all work, each task on the place it concerns.
-// Saved lists (Today, This week, Overdue, Waiting for you, Schedules, All open, Done) in four views:
-// a list, a tree by place, a board by state and a calendar by due date. New under the list. A
+// Saved lists (All open, Today, This week, Overdue, Needs you, Done) in four views: a list, a tree
+// by place, a board by state and a calendar by due date. Add under the list. A
 // task's page: its state, due and reminder, repeat, priority, owner, place, notes, what it touches,
 // its checklist, the place's values and the other tasks there, and its history.
 import type { KeptTable, TaskLineView, TaskView } from '@alpha/core/api'
-import { CircleDot, Trash2 } from 'lucide-react'
+import { CircleDot } from 'lucide-react'
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api, Problem } from './api.ts'
 import { Record } from './Record.tsx'
@@ -14,15 +14,17 @@ import { STATES, TaskLine } from './TaskLine.tsx'
 import { TasksSetup } from './TasksSetup.tsx'
 import { TaskWorkLine } from './TaskThread.tsx'
 import { frameOf } from './table/frame.ts'
-import { toLocalInput } from './time.ts'
+import { dateWords, toLocalInput } from './time.ts'
 import { Button } from './ui/button.tsx'
+import { cn } from './ui/cn.ts'
 import { DateField } from './ui/date-field.tsx'
 import { Confirm, Dialog } from './ui/dialog.tsx'
-import { Field, Select } from './ui/field.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
+import { Field, FOCUS, Select } from './ui/field.tsx'
 import { Frame } from './ui/frame.tsx'
 import { List as Rows } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
-import { MenuItem } from './ui/popover.tsx'
+import { DeleteItem } from './ui/popover.tsx'
 import { PageTitle } from './ui/rename.tsx'
 import { Section } from './ui/section.tsx'
 import { Segmented } from './ui/segmented.tsx'
@@ -37,7 +39,7 @@ const LISTS: { value: List; label: string }[] = [
   { value: 'today', label: 'Today' },
   { value: 'week', label: 'This week' },
   { value: 'overdue', label: 'Overdue' },
-  { value: 'waiting', label: 'Waiting' },
+  { value: 'waiting', label: 'Needs you' },
   { value: 'done', label: 'Done' },
 ]
 
@@ -67,9 +69,10 @@ function TaskLists({ list, setup, version }: { list: List; setup: boolean; versi
   // the core serves a saved list's tasks as a table: changed in a cell, or by a card dragged
   // across the board
   const [data, setData] = useState<KeptTable | null>(null)
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
-    api.get<KeptTable>(`/api/kept/tasks?list=${list}`).then(setData, () => setData(null))
-  }, [list])
+    api.get<KeptTable>(`/api/kept/tasks?list=${list}`).then(ok(setData), fail)
+  }, [list, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -88,11 +91,12 @@ function TaskLists({ list, setup, version }: { list: List; setup: boolean; versi
         <TasksSetup version={version} fields={data?.fields ?? []} />
       ) : (
         <div className="min-h-0 flex-1">
+          {failed && !data && <Failed className="px-7 pt-4" words={failed} onRetry={load} />}
           {/* its frame from the first moment, its rows filling in */}
           <TableView
             key={list}
             data={data ?? TASKS_FRAME}
-            loading={!data}
+            loading={!data && !failed}
             lists={LISTS.map((l) => ({
               key: l.value,
               href: `#/tasks?list=${l.value}`,
@@ -109,7 +113,7 @@ function TaskLists({ list, setup, version }: { list: List; setup: boolean; versi
           />
         </div>
       )}
-      <Dialog open={adding} title="New task" wide onClose={() => setAdding(false)}>
+      <Dialog open={adding} title="Add task" wide cross="Cancel" onClose={() => setAdding(false)}>
         <NewTask
           onAdded={() => {
             setAdding(false)
@@ -155,8 +159,8 @@ export function NewTask({
     <form onSubmit={submit} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
         <Field
-          aria-label="New task"
-          placeholder={placeholder ?? 'New task'}
+          aria-label="Add task"
+          placeholder={placeholder ?? 'Add task'}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className="min-w-64 flex-1"
@@ -249,24 +253,20 @@ function TaskPage({
               className="flex-1 text-2xl"
               rename={(to) => api.post<TaskView>(`/api/tasks/${id}`, { title: to }).then(setT)}
             />
-            <More label="More" shown>
+            <More label={`More for ${t.title}`} shown>
               {(close) => (
-                <MenuItem
-                  danger
+                <DeleteItem
                   onClick={() => {
                     close()
                     setRemoving(true)
                   }}
-                >
-                  <Trash2 className="size-3.5" />
-                  Delete
-                </MenuItem>
+                />
               )}
             </More>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-ink-3 text-sm">
             <span>
-              Made by {t.madeBy}, {new Date(t.createdAt).toLocaleDateString()}
+              Made by {t.madeBy}, {dateWords(t.createdAt, 'day')}
             </span>
             {t.place.href ? (
               <a href={t.place.href} className="text-accent hover:underline">
@@ -352,7 +352,10 @@ function TaskPage({
             onBlur={() => notes !== (t.notes ?? '') && change({ notes: notes || null })}
             rows={4}
             placeholder="Anything worth keeping with it"
-            className="w-full rounded-md border border-line bg-surface px-3 py-2 text-ink text-md outline-none focus:border-accent-line"
+            className={cn(
+              'w-full rounded-md border border-line bg-surface px-3 py-2 text-ink text-md',
+              FOCUS,
+            )}
           />
         </Section>
 
@@ -417,12 +420,7 @@ function TaskPage({
               {t.history.map((h) => (
                 <div key={`${h.at}${h.words}`} className="flex gap-3 text-sm">
                   <span className="w-28 shrink-0 text-ink-3 tabular-nums">
-                    {new Date(h.at).toLocaleString(undefined, {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {dateWords(h.at, 'day-clock')}
                   </span>
                   <span className="text-ink-2">{h.words}</span>
                 </div>

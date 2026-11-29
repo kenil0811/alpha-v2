@@ -1,22 +1,23 @@
 import type { KeptTable } from '@alpha/core/api'
-import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { openLink } from './opened.ts'
 import { Embedded } from './Rules.tsx'
 import { useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
+import { Failed, useLoad } from './ui/failed.tsx'
 import { Section } from './ui/section.tsx'
 
 // Settings › Automations: every schedule in one shared table, each opening its page. A module's
 // Setup and the model's own words still call them schedules.
 export function Schedules({ version }: { version: number }) {
   // every module's schedules as one table from the core: On or Paused changes in its cell
-  const [data, setData] = useState<KeptTable | null>(null)
-  useEffect(() => {
-    if (version >= 0) api.get<KeptTable>('/api/kept/schedules').then(setData, () => setData(null))
-  }, [version])
+  const { data, failed, retry } = useLoad<KeptTable>(
+    version >= 0 ? '/api/kept/schedules' : null,
+    version,
+  )
   return (
-    <Section title="Automations" about="Every schedule, what it does and when it last ran.">
+    <Section title="Automations" about="Every automation, what it does and when it last ran.">
+      {failed && !data && <Failed words={failed} onRetry={retry} />}
       {data && (
         <Embedded
           data={data}

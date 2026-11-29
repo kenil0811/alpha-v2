@@ -26,7 +26,7 @@ export function AskSites() {
       <Row
         wrap
         title={name}
-        about="Off, agents and what they run on a schedule open any website. On, an agent opens a link it was shown or a site on its list without asking you, and asks before a link it wrote itself to another site, since what is in an address reaches that site."
+        about="Off, agents and their automations open any website. On, an agent opens a link it was shown or a site on its list without asking you, and asks before a link it wrote itself to another site, since what is in an address reaches that site."
         sub={problem}
         actions={
           <Switch
@@ -51,8 +51,8 @@ export function AskSites() {
   )
 }
 
-// A shared table inside a page that scrolls: a fixed height, its own frame and nothing around it,
-// its edges in line with the section's title.
+// A shared table inside a page that scrolls: as tall as its rows, so the page scrolls once and the
+// table never in a frame of its own inside it; its edges in line with the section's title.
 export function Embedded({
   data,
   open,
@@ -65,7 +65,7 @@ export function Embedded({
   rowAction?: (row: RowView) => ReactNode
 }) {
   return (
-    <div className="-mx-7 h-[min(520px,70vh)]">
+    <div className="-mx-7">
       <TableView
         data={data}
         kept={{ open, ...(onNew ? { onNew } : {}), ...(rowAction ? { rowAction } : {}) }}

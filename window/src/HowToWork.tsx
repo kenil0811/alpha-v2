@@ -10,6 +10,7 @@ import { BookmarkCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { useAct } from './ui/act.tsx'
+import { Failed, useFailed } from './ui/failed.tsx'
 import { Tile } from './ui/list.tsx'
 import { notify } from './ui/notice.tsx'
 import { ShortList } from './ui/shortlist.tsx'
@@ -35,14 +36,15 @@ export function HowToWork({
   // by their ids: a place given afresh on each draw is still the same place
   const moduleId = module?.id
   const agentId = agent?.id
+  const { failed, ok, fail } = useFailed()
   const load = useCallback(() => {
     const q = agentId
       ? `?agent=${encodeURIComponent(agentId)}`
       : moduleId
         ? `?module=${encodeURIComponent(moduleId)}`
         : ''
-    api.get<HowLineView[]>(`/api/how${q}`).then(setLines, () => setLines([]))
-  }, [moduleId, agentId])
+    api.get<HowLineView[]>(`/api/how${q}`).then(ok(setLines), fail)
+  }, [moduleId, agentId, ok, fail])
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
@@ -65,13 +67,9 @@ export function HowToWork({
       <Switch
         checked={!l.offAt}
         disabled={busy || stays}
-        label={
-          stays
-            ? `${l.kit} is managed by ${l.managed}: its own lines stay on`
-            : l.offAt
-              ? 'Switch on'
-              : 'Switch off'
-        }
+        label={l.words}
+        named
+        tip={stays ? `${l.kit} is managed by ${l.managed}: its own lines stay on` : undefined}
         onChange={(on) => void turn(l, on)}
       />
     )
@@ -87,6 +85,8 @@ export function HowToWork({
             : 'How things are done here, for everyone. Alpha follows these; nothing in code holds them. + adds one as you write it, or say “from now on…” to Alpha; a double-click changes one.'
       }
       items={lines}
+      failed={failed}
+      onRetry={load}
       keyOf={(l) => l.id}
       wordsOf={(l) => l.words}
       subOf={(l) =>
@@ -105,12 +105,12 @@ export function HowToWork({
       )}
       fixed={(l) =>
         l.kit
-          ? `This line is ${l.kit}'s own: its next update would undo a change. Switch it off and add your own.`
+          ? `This line is ${l.kit}’s own: its next update would undo a change. Switch it off and add your own.`
           : null
       }
       dimmed={(l) => !!l.offAt}
       controlsOf={switchOf}
-      addLabel="Add a way of working"
+      addLabel="Add"
       onAdd={(words) =>
         after(
           api.post('/api/how', {
@@ -121,9 +121,9 @@ export function HowToWork({
       }
       onEdit={(l, words) => after(api.post(`/api/how/${l.id}`, { words }))}
       remove={{
-        title: 'Forget this?',
-        yes: 'Forget it',
-        done: 'Forgotten.',
+        title: 'Delete this line?',
+        yes: 'Delete',
+        done: 'Deleted.',
         what: (l) => `Alpha stops doing it from now on: “${l.words}”.`,
         run: (l) => after(api.post(`/api/rules/${l.id}/remove`)),
         undo: (l) => void api.post(`/api/rules/${l.id}/back`).then(load),

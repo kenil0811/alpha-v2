@@ -27,7 +27,7 @@ const day: DayView = {
     { id: 'Call the bank', title: 'Call the bank', due: iso('14:00'), timed: true },
   ],
 }
-const words = (now: string) => nextOf(day, at(now))?.words.replace(/\d{1,2}:\d{2}\s?[AP]?M?/g, 'T')
+const words = (now: string) => nextOf(day, at(now))?.words.replace(/\d{1,2}:\d{2}(\s?[AP]M)?/g, 'T')
 
 describe('Next', () => {
   it('is a meeting under way until it ends, else the soonest ahead, else a task due today', () => {

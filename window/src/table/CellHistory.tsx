@@ -1,8 +1,8 @@
 import type { FieldView, HistoryView } from '@alpha/core/api'
-import { useEffect, useState } from 'react'
-import { api } from '../api.ts'
-import { Button } from '../ui/button.tsx'
+import { dateWords } from '../time.ts'
 import { Dialog } from '../ui/dialog.tsx'
+import { Failed, useLoad } from '../ui/failed.tsx'
+import { Waiting } from '../ui/waiting.tsx'
 import { show } from './values.ts'
 
 // One value's history, newest first: what it was before and after, who or what changed it, when.
@@ -21,22 +21,20 @@ export function CellHistory({
   names: Record<string, string>
   onClose: () => void
 }) {
-  const [steps, setSteps] = useState<HistoryView[] | null>(null)
-  useEffect(() => {
-    api
-      .get<HistoryView[]>(`/api/tables/${tableId}/rows/${row}/history?field=${field.slug}`)
-      .then(setSteps, () => setSteps([]))
-  }, [tableId, row, field.slug])
+  const {
+    data: steps,
+    failed,
+    retry,
+  } = useLoad<HistoryView[]>(`/api/tables/${tableId}/rows/${row}/history?field=${field.slug}`)
   const text = (v: unknown) => show(field, v, names) || 'Empty'
   return (
-    <Dialog
-      open
-      title={`${field.name} of ${rowName}`}
-      onClose={onClose}
-      actions={<Button onClick={onClose}>Close</Button>}
-    >
-      {steps === null ? (
-        <p className="text-ink-3">Loading…</p>
+    <Dialog open title={`${field.name} of ${rowName}`} onClose={onClose}>
+      {steps === undefined ? (
+        failed ? (
+          <Failed words={failed} onRetry={retry} />
+        ) : (
+          <Waiting className="p-0" />
+        )
       ) : steps.length === 0 ? null : (
         <ol className="-mt-1 max-h-96 overflow-auto">
           {steps.map((h, i) => (
@@ -52,10 +50,7 @@ export function CellHistory({
               </span>
               <span className="text-ink-3 text-sm tabular-nums">
                 {h.source
-                  ? `${h.source.words} · ${new Date(h.source.at).toLocaleString(undefined, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}`
+                  ? `${h.source.words} · ${dateWords(h.source.at, 'day-clock')}`
                   : 'Not kept'}
               </span>
             </li>
