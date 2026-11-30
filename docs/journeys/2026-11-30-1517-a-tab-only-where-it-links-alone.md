@@ -1,14 +1,14 @@
-# Journey a-tab-only-where-it-links: 2026-11-30 14:54
+# Journey a-tab-only-where-it-links: 2026-11-30 15:17
 
 Another module's tab shows only on the rows it links to
 
 Fresh tenant, model claude-opus-5-5, on Claude Code, Alpha's prompt alone.
-**Passed** in 7 s, $0.22.
+**Passed** in 7 s, $0.08.
 
 
 ## 1. Installed the kit journeys/fixtures/kits/ledger-tabs, its automations paused
 
-Took 0.0 s.
+Took 0.1 s.
 
 
 ## 2. Installed the kit journeys/fixtures/kits/pipeline-tabs, its automations paused
@@ -19,11 +19,11 @@ Took 0.0 s.
 ## 3. Said “Add three clients: Harbor Dental, Ridgeway Physio and Lakeside Vets, all with their books kept. Then add a deal called "Payroll set-up" for Harbor Dental, worth $450.
 ”
 
-Reply (6.4 s): I've added the three clients, Harbor Dental, Ridgeway Physio and Lakeside Vets, and marked each one as having their books kept. I also added a deal called "Payroll set-up" for Harbor Dental, worth $450.
+Reply (7.1 s): I've added all three clients: Harbor Dental, Ridgeway Physio and Lakeside Vets. Each one is marked as having its books kept. I've also added the "Payroll set-up" deal for Harbor Dental, worth $450. All of these values come straight from what you told me.
 
 Steps: Looked through the tables; Looked through the tables; Added 3 rows to Clients; Added a row to Deals.
 
-Spent so far: claude-haiku-5-5: in 1234 (cache read 0), out 37; claude-opus-5-5: in 96791 (cache read 72203), out 557; $0.22.
+Spent so far: claude-haiku-5-5: in 1234 (cache read 0), out 35; claude-opus-5-5: in 96809 (cache read 90222), out 573; $0.08.
 
 - pass: Harbor Dental's deals tab shows (saw it shows)
 - pass: Ridgeway Physio's deals tab does not show (saw it does not show)

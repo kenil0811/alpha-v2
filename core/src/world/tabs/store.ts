@@ -12,9 +12,11 @@ import { pagesFor } from '../../pages/pages.ts'
 import { all, type Db, newId, run, tx } from '../db.ts'
 import type { Field, Module, Table } from '../shape/types.ts'
 import type { World } from '../world.ts'
+import { forgetTabResults } from './results.ts'
 
 // A tab as a row shows it, in its place
 export interface RowTab {
+  id: string | null // a module's tab: its id, for its results; none for a record page
   key: string // a module's tab: <module id>/<key>; a record page: page:<name>
   title: string
   group: string | null
@@ -102,12 +104,12 @@ export function syncTabs(world: World, module: Module): string[] {
       const id = had?.id ?? newId('tb')
       run(
         world.db,
-        `INSERT INTO tabs (id, module_id, table_id, key, title, grp, place, page, maker, shows_when, linked_field)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tabs (id, module_id, table_id, key, title, grp, place, page, maker, shows_when, linked_field, choosers)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (module_id, key) DO UPDATE SET table_id = excluded.table_id,
            title = excluded.title, grp = excluded.grp, place = excluded.place,
            page = excluded.page, maker = excluded.maker, shows_when = excluded.shows_when,
-           linked_field = excluded.linked_field`,
+           linked_field = excluded.linked_field, choosers = excluded.choosers`,
         id,
         module.id,
         table.id,
@@ -119,6 +121,7 @@ export function syncTabs(world: World, module: Module): string[] {
         tab.maker ?? null,
         showsWhen,
         linked,
+        tab.choosers.length ? JSON.stringify(tab.choosers) : null,
       )
       kept.push(id)
     }
@@ -127,7 +130,10 @@ export function syncTabs(world: World, module: Module): string[] {
       'SELECT id FROM tabs WHERE module_id = ?',
       module.id,
     ).filter((t) => !kept.includes(t.id))
-    for (const t of gone) run(world.db, 'DELETE FROM tabs WHERE id = ?', t.id)
+    for (const t of gone) {
+      forgetTabResults(world.db, t.id)
+      run(world.db, 'DELETE FROM tabs WHERE id = ?', t.id)
+    }
   })
   return said
 }
@@ -187,6 +193,7 @@ export function tabsOn(world: World, recordId: string): RowTab[] {
         // a page a tab draws comes in with its tab, below
         .filter((p) => p.record === table.id && !drawnByTab(world, home.id, p.name))
         .map((p) => ({
+          id: null,
           key: `page:${p.name}`,
           title: p.title,
           group: null,
@@ -208,6 +215,7 @@ export function tabsOn(world: World, recordId: string): RowTab[] {
       return m
         ? [
             {
+              id: t.id,
               key: `${t.module_id}/${t.key}`,
               title: t.title,
               // another module's tab, with no group of its own, goes under that module's name
@@ -224,8 +232,12 @@ export function tabsOn(world: World, recordId: string): RowTab[] {
 
 // A table gone: the tabs on it go with it. A module gone: the tabs it listed go with it.
 export function forgetTabsOnTable(db: Db, table: string): void {
+  for (const t of all<{ id: string }>(db, 'SELECT id FROM tabs WHERE table_id = ?', table))
+    forgetTabResults(db, t.id)
   run(db, 'DELETE FROM tabs WHERE table_id = ?', table)
 }
 export function forgetTabsOfModule(db: Db, module: string): void {
+  for (const t of all<{ id: string }>(db, 'SELECT id FROM tabs WHERE module_id = ?', module))
+    forgetTabResults(db, t.id)
   run(db, 'DELETE FROM tabs WHERE module_id = ?', module)
 }

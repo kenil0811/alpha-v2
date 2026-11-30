@@ -45,6 +45,7 @@ export class AutomationRunner {
   ask: Ask
   judgeAsk: Ask
   linesAsk: Ask // the model judging a module's judged lines on its rows (judge-lines.ts)
+  writeAsk: Ask // the model writing a tab's words (kit API 6's words)
   tokens = new Map<string, number>() // a run's model tokens, while it runs
   budgetSaid = new Map<string, number>() // when an automation's runs budget was last said
   // the automations' own lane: the minute tick starts the due runs and goes on; while they
@@ -67,6 +68,7 @@ export class AutomationRunner {
       ask?: Ask // the model reading a document
       judge?: Ask // the model sorting items into the person's groups
       judgeLines?: Ask // the model judging rows against the lines Alpha judges
+      write?: Ask // the model writing a tab's words
     } = {},
   ) {
     this.world = world
@@ -76,6 +78,7 @@ export class AutomationRunner {
     this.ask = options.ask ?? askModel(world.paths.dir)
     this.judgeAsk = options.judge ?? options.ask ?? askModel(world.paths.dir, 'judging')
     this.linesAsk = options.judgeLines ?? askModel(world.paths.dir, 'judgingLines')
+    this.writeAsk = options.write ?? options.ask ?? askModel(world.paths.dir, 'writing')
     this.reviews = new Reviews(world, this.owner)
     this.endOrphans()
   }

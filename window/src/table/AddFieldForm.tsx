@@ -209,7 +209,7 @@ export function AddFieldForm({
             !name.trim() || (choosing && !choices.trim()) || (kind === 'relation' && !relatesTo)
           }
         >
-          Add it
+          Add
         </Button>
       </Foot>
     </form>

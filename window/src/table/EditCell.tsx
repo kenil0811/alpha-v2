@@ -6,23 +6,30 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { askForNew } from '../ask.ts'
 import { cn } from '../ui/cn.ts'
 import { Popover } from '../ui/popover.tsx'
+import { SaveCancel } from '../ui/yes-no.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { useTableName } from './context.ts'
 import { PickCell } from './Pick.tsx'
 import { TagChips, TagPicker } from './Tags.tsx'
-import { canPick, isTags, NUMERIC, readValue, typedOf } from './values.ts'
+import { canPick, isTags, NUMERIC, readValue, typedMoney, typedOf } from './values.ts'
 
 // A value being changed in place: Enter or leaving saves it as the person's word, Escape leaves it.
 export function EditCell({
   field,
   value,
   onDone,
+  pair,
 }: {
   field: FieldView
   value: unknown
   onDone: (value: unknown) => Promise<boolean> // undefined: left as it was
+  // a box on its own (a value on a page): written as it is shown, with its tick and cross (L13)
+  pair?: boolean | undefined
 }) {
-  const start = typedOf(field, value)
+  const start =
+    pair && field.kind === 'money' && value && typeof value === 'object'
+      ? typedMoney(value)
+      : typedOf(field, value)
   const [typed, setTyped] = useState(start)
   const [problem, setProblem] = useState<string | null>(null)
   const done = useRef(false)
@@ -109,7 +116,7 @@ export function EditCell({
         ))}
       </ChoiceSelect>
     )
-  return (
+  const typing = (
     <input
       ref={input}
       value={typed}
@@ -123,7 +130,25 @@ export function EditCell({
       }}
       onBlur={() => void save()}
       onKeyDown={key}
-      className={cn(box, NUMERIC.has(field.kind) && 'text-right tabular-nums')}
+      className={cn(
+        box,
+        NUMERIC.has(field.kind) && 'tabular-nums',
+        NUMERIC.has(field.kind) && !pair && 'text-right',
+        pair && 'h-8 min-w-0 flex-1 rounded-md',
+      )}
     />
+  )
+  if (!pair) return typing
+  return (
+    <span className="flex items-center gap-1.5">
+      {typing}
+      <SaveCancel
+        onSave={() => void save()}
+        onCancel={() => {
+          done.current = true
+          void onDone(undefined)
+        }}
+      />
+    </span>
   )
 }

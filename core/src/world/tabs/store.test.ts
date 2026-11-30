@@ -2,11 +2,11 @@
 // are about (calls 35-37), and gone with their module. On the made-up kits the tabs journeys use
 // (journeys/fixtures/kits): Ledger's Report on a client whose books the firm keeps, and Pipeline's
 // Deals on a Ledger client a deal names.
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { install } from '../../modules/kits/index.ts'
+import { install, update } from '../../modules/kits/index.ts'
 import { deleteModule } from '../../modules/remove.ts'
 import { pageAnswer, pagesFor } from '../../pages/pages.ts'
 import { World } from '../world.ts'
@@ -89,6 +89,22 @@ describe('tabs on a row', () => {
     await deleteModule(world, pipeline.id, false, ctx)
     expect(titles(harbor)).toEqual(['Report', 'Overview'])
     expect(world.db.prepare('SELECT COUNT(*) AS n FROM tabs').get()).toEqual({ n: 2 })
+  })
+
+  it('takes the tabs a kit update brings, with their choosers', async () => {
+    const ledger = world.shape.modules().find((m) => m.name === 'Ledger')
+    if (!ledger) throw new Error('no Ledger')
+    // a Ledger from before its tabs: module.yaml is not one of a kit's files on update
+    const file = join(ledger.dir, 'module.yaml')
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/\ntabs:[\s\S]*$/, '\n'))
+    world.db.prepare('DELETE FROM tabs WHERE module_id = ?').run(ledger.id)
+    await update(world, 'Ledger', join(KITS, 'ledger-tabs-2'), ctx)
+    const harbor = add('Clients', { Client: 'Harbor Dental', Books: 'Kept' })
+    expect(titles(harbor)).toEqual(['Report', 'Overview'])
+    const row = world.db.prepare("SELECT choosers FROM tabs WHERE key = 'report'").get() as {
+      choosers: string
+    }
+    expect(JSON.parse(row.choosers)[0]).toMatchObject({ key: 'month', field: 'Months.Month' })
   })
 
   it('reads every module’s tabs again at start, as listed', () => {

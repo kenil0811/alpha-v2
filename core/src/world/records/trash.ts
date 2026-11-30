@@ -3,12 +3,14 @@
 // provenance, its versions, its files, its kit row, and the rows that pointed at it. Bring back
 // puts it back with the same id; the daily work deletes it for good after that. Removing its table
 // deletes its trash with it.
+
 import { all, json, one, parse, run, tx } from '../db.ts'
 import { junctionName, lit, quote } from '../ddl.ts'
 import { append } from '../journal.ts'
 import { Refused } from '../kinds.ts'
 import type { Shape, Table, WriteCtx } from '../shape/index.ts'
 import { nextRow } from '../shape/numbers.ts'
+import { bringBackRowTabs, forgetRowTabs, resultsOfRow } from '../tabs/results.ts'
 import { removedKey } from './beside.ts'
 import type { Records } from './records.ts'
 import { columnValues, index, setLists } from './storing.ts'
@@ -42,6 +44,8 @@ export interface Kept {
   kit: Raw | null
   pointers: Pointer[]
   turnedDown?: Raw[] // the guesses the person turned down on it (✕): back with it, never written again
+  judged?: Raw[] // what Alpha judged of it against the module's lines: back with it (G7)
+  tabs?: Raw[] // its tabs' kept results: back with it (tabs on every row, G7)
 }
 
 // A row's whole state, read before anything of it is cleared.
@@ -65,6 +69,8 @@ export function keep(records: Records, table: Table, row: Row): Omit<Kept, 'poin
     files: all(records.db, 'SELECT * FROM row_files WHERE record_id = ?', id),
     kit: one(records.db, 'SELECT * FROM kit_rows WHERE record_id = ?', id) ?? null,
     turnedDown: all(records.db, 'SELECT * FROM turned_down WHERE record_id = ?', id),
+    judged: all(records.db, 'SELECT * FROM text_judgements WHERE record_id = ?', id),
+    tabs: resultsOfRow(records.db, id) as Raw[],
   }
 }
 
@@ -151,6 +157,7 @@ export function takeOut(
       'text_judgements',
     ])
       run(records.db, `DELETE FROM ${side} WHERE record_id = ?`, id)
+    forgetRowTabs(records.db, id)
     run(records.db, `DELETE FROM ${quote(table.slug)} WHERE id = ?`, id)
     run(records.db, 'DELETE FROM records WHERE id = ?', id)
   }
@@ -314,6 +321,16 @@ export function bringBack(
           String(p.at),
           (p.beside as string | null) ?? null,
         )
+    // what Alpha judged of it, and its tabs' kept results, as they were
+    for (const j of kept.judged ?? []) {
+      const cols = Object.keys(j)
+      run(
+        records.db,
+        `INSERT OR IGNORE INTO text_judgements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+        ...(cols.map((c) => j[c]) as never[]),
+      )
+    }
+    bringBackRowTabs(records.db, (kept.tabs ?? []) as Record<string, unknown>[])
     // what the person turned down on it stays turned down, on the fields still there
     for (const d of kept.turnedDown ?? [])
       if (fields.has(String(d.field_id)))

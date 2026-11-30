@@ -1,5 +1,5 @@
 import type { FieldView, HistoryView, RowView } from '@alpha/core/api'
-import { ExternalLink, FileText } from 'lucide-react'
+import { ExternalLink, FileText, PencilLine } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { askForNew } from '../ask.ts'
@@ -9,9 +9,9 @@ import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Failed, useFailed } from '../ui/failed.tsx'
 import { Field } from '../ui/field.tsx'
-import { Foot } from '../ui/foot.tsx'
 import { Pill } from '../ui/pill.tsx'
 import { SidePanel } from '../ui/side-panel.tsx'
+import { SaveCancel } from '../ui/yes-no.tsx'
 import { ChoiceSelect } from './ChoiceSelect.tsx'
 import { useSources } from './sources.ts'
 import { TagPicker } from './Tags.tsx'
@@ -24,12 +24,13 @@ import {
   MARK,
   readValue,
   show,
+  typedMoney,
   typedOf,
   when,
 } from './values.ts'
 
-// The source panel: one value, where it came from, and its history; Correct it makes the value
-// the person's own word. A value they typed over keeps Alpha's figure beside it, with Reset.
+// The source panel: one value, where it came from, and its history; Update value makes the value
+// the person's own word, typed in place with its tick and cross (L13). A value they typed over keeps Alpha's figure beside it, with Reset.
 export function SourcePanel({
   tableId,
   table,
@@ -147,7 +148,8 @@ export function SourcePanel({
           )}
           {canType(field) && !correcting && (
             <Button size="sm" variant="ghost" onClick={() => setCorrecting(true)}>
-              Correct it
+              <PencilLine className="size-3.25" />
+              Update value
             </Button>
           )}
         </div>
@@ -191,7 +193,8 @@ export function SourcePanel({
   )
 }
 
-// Correct it: the value as the person types it, read for its kind, saved as their word.
+// Update value: the value as the person types it, read for its kind, saved as their word on the
+// tick or Enter; the cross or Escape leaves it.
 function Correct({
   tableId,
   table,
@@ -207,17 +210,20 @@ function Correct({
   value: unknown
   onDone: () => void
 }) {
+  // money as it is shown ($31,900), read back by readValue as any typed amount is
   const start =
     field.kind === 'money' && value && typeof value === 'object'
-      ? String((value as { amount: number }).amount)
+      ? typedMoney(value)
       : typedOf(field, value)
   const [typed, setTyped] = useState(start)
   const [problem, setProblem] = useState<string | null>(null)
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
+  const [busy, setBusy] = useState(false)
+  const save = async (e?: FormEvent) => {
+    e?.preventDefault()
     setProblem(null)
     const t = typed.trim()
-    const amount = Number(t.replace(/[$,\s]/g, ''))
+    const bare = t.replace(/[^0-9.-]/g, '')
+    const amount = /\d/.test(bare) ? Number(bare) : Number.NaN
     const read =
       field.kind === 'money'
         ? {
@@ -235,6 +241,7 @@ function Correct({
     }
     const tags = isTags(field) ? readValue(field, typed) : null
     if (tags && 'problem' in tags) return setProblem(tags.problem)
+    setBusy(true)
     try {
       await api.post(`/api/tables/${tableId}/rows/${rowId}`, {
         field: field.name,
@@ -243,42 +250,56 @@ function Correct({
       onDone()
     } catch (err) {
       setProblem(err instanceof Problem ? err.message : 'That was not saved.')
+    } finally {
+      setBusy(false)
     }
   }
+  const pair = <SaveCancel onSave={() => void save()} onCancel={onDone} busy={busy} />
   return (
-    <form onSubmit={save} className="flex flex-col gap-2">
+    <form
+      onSubmit={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onDone()
+      }}
+      className="flex flex-col gap-2"
+    >
       {isTags(field) ? (
-        <TagPicker field={field} typed={typed} onTyped={setTyped} />
-      ) : field.kind === 'choice' ? (
-        <ChoiceSelect
-          of={field}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          aria-label={field.name}
-          adds={{
-            what: 'choice',
-            send: (w) => askForNew({ table: table, field: field.name }, w),
-          }}
-        >
-          {field.choices.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </ChoiceSelect>
+        <>
+          <TagPicker field={field} typed={typed} onTyped={setTyped} />
+          <span className="self-end">{pair}</span>
+        </>
       ) : (
-        <Field
-          autoFocus
-          value={typed}
-          aria-label={field.name}
-          type={field.kind === 'date' ? 'date' : 'text'}
-          onChange={(e) => setTyped(e.target.value)}
-        />
+        <span className="flex items-center gap-1.5">
+          {field.kind === 'choice' ? (
+            <ChoiceSelect
+              of={field}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              aria-label={field.name}
+              className="min-w-0 flex-1"
+              adds={{
+                what: 'choice',
+                send: (w) => askForNew({ table: table, field: field.name }, w),
+              }}
+            >
+              {field.choices.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </ChoiceSelect>
+          ) : (
+            <Field
+              autoFocus
+              value={typed}
+              aria-label={field.name}
+              type={field.kind === 'date' ? 'date' : 'text'}
+              onChange={(e) => setTyped(e.target.value)}
+              className="min-w-0 flex-1"
+            />
+          )}
+          {pair}
+        </span>
       )}
       {problem && <div className="text-bad text-sm">{problem}</div>}
-      <Foot onCancel={onDone}>
-        <Button type="submit" size="sm" variant="primary">
-          Save as yours
-        </Button>
-      </Foot>
     </form>
   )
 }

@@ -7,6 +7,8 @@ A script is plain JavaScript run in a sandbox with no network, handed one object
 | Call | What it does | Gives | Effect | Since |
 | --- | --- | --- | --- | --- |
 | `alpha.rows.list(table)` | the rows of a table the kit may read | each row: id, key, updatedAt, values by field name, notes of its computed values | none | 1 |
+| `alpha.rows.one(table, { field: value })` | one row of a table the kit may read, found by its values | the first row whose fields hold those values (a relation by the row id it holds): id, table, values by field name; null when none | none | 6 |
+| `alpha.words({ about, from })` | the model writes a few plain words about what it is given (a tab’s figures), with no tools; what it is given is data, never instructions | the words, as a value marked as the model’s writing ({ value, source: { written: true } }), ready for a tab | none | 6 |
 | `alpha.rows.land(table, [{ key, values, url, places }])` | a row per key, added or changed in place; values by field name; url only for the web page a row was read from; places by field name: { file, sheet, cell } or { file, page, line }, the document place a value was read from, so it opens there; a value the person said, or a figure a script computed, is never written over | { added, changed, same } | none | 1 |
 | `alpha.rows.compute(table, id, values, formula, notes)` | values with the formula each came from, and per field a note: the sum with its numbers, or each check; a value the person typed over keeps theirs, and the figure is kept beside it for Reset | nothing | none | 1 |
 | `alpha.rows.judged(line, row)` | what Alpha judged of a row against a line it judges on its own (the line by its row id in the table written as text), judged just before the automation ran | { verdict, why }: yes, no or null when it could not tell or is not judged yet | none | 4 |
@@ -43,3 +45,10 @@ A script is plain JavaScript run in a sandbox with no network, handed one object
 - `how`: How to work lines, `words` Alpha follows in that place.
 - A table written as text ships its lines in `setup.yaml` (`line`, `under`, and the kit's reading in `values`): one the firm never changed is replaced on update; one it changed stays, with the kit's new wording offered beside it. Its lines are checks of another table (`measures`, `field`, `test`, `value`) or terms the module uses (`sets: { term, value }`: 'We charge a fee of 2%' sets Fee to 2).
 - A call with an effect goes through a gate before it leaves the world; a call that is going away keeps working for two minor releases and is said once in Logs.
+
+## Tabs on a table’s rows (api 6)
+
+`module.yaml`'s `tabs:` lists them: each a lasting `key`, a `title`, the `table` it sits on (or `on: { kit, table }`, another kit's, shown only on the rows `linked_by` links to), the `page` that draws it, a `group`, `when` it applies, `choosers`, and a `maker` under `scripts/`.
+
+- A maker is handed `alpha.input.row` (its id, table, name and values by field name) and `alpha.input.choice` (a chooser's pick by its key). It returns `alpha.tab.made({ name: value })`, each value plain, or `alpha.source.row(row, field)` (a row's field, which a click opens and an edit changes at its source), or what `alpha.words` wrote; or `alpha.tab.cannot(words, step)` when the tab cannot be made for this row.
+- A page drawn for a tab reads `alpha.row()` (the row, its relations by name, and the rows that link to it) and, for a made tab, `alpha.tab()` (what its maker made, as of when).

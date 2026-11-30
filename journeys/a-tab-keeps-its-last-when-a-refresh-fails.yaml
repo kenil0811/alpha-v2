@@ -4,8 +4,7 @@ why: >
   Tabs on every row, scenario 7 and case E3 (Kenil's yes, 27 and 30 Nov): the Report is made, then
   the client's month is removed and Refresh pressed. Nothing half-made is kept: the October
   Report stays as it was, with one line saying it could not be made and why. A source that needs a
-  sign-in says the same way, with Sign in, once the build connects one here. Every check waits on
-  the tabs build; a made-up kit (journeys/fixtures/kits/ledger-tabs).
+  sign-in says the same way, with Sign in, once the build connects one here. On a made-up kit (journeys/fixtures/kits/ledger-tabs).
 steps:
   - kit: { from: journeys/fixtures/kits/ledger-tabs }
   - say: >
@@ -13,11 +12,8 @@ steps:
   - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: open }
     checks:
       - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, state: made }
-        waits: tabs step 2
   - remove: { table: Months, row: October 2026 }
   - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: refresh }
     checks:
       - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, state: failed, says: 'No October 2026', values: { revenue: 48200 } }
-        waits: tabs step 2
       - errors: 0
-        waits: tabs step 2

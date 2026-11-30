@@ -31,6 +31,7 @@ export interface SpendRow {
   run: string | null
   module_id: string | null
   automation: string | null
+  tab_id?: string | null // the tab a make was for (tabs on every row)
   model: string
   input: number
   output: number

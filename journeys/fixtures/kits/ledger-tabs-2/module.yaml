@@ -27,6 +27,8 @@ tabs:
     page: report
     maker: report/run.js
     when: { field: Books, is: Kept }
+    choosers:
+      - { key: month, label: Month, kind: field, field: Months.Month }
   - key: overview
     title: Overview
     table: Clients

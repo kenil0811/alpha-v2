@@ -1,7 +1,7 @@
 // Where a value goes outside Alpha: links and web addresses to the browser, emails and phones.
 import type { FieldView } from '@alpha/core/api'
 import { describe, expect, it } from 'vitest'
-import { hrefOf } from './values.ts'
+import { hrefOf, readValue, typedMoney } from './values.ts'
 
 const f = (kind: string) => ({ kind }) as FieldView
 
@@ -21,5 +21,21 @@ describe('a value’s address', () => {
   it('goes nowhere when empty', () => {
     expect(hrefOf(f('link'), '  ')).toBeNull()
     expect(hrefOf(f('link'), null)).toBeNull()
+  })
+})
+
+describe('money typed back', () => {
+  const costs = { name: 'Costs', kind: 'money' } as FieldView
+  const was = { amount: 31900, currency: 'USD' }
+  it('is written as it is shown, and reads back the same', () => {
+    expect(typedMoney(was)).toBe('$31,900')
+    expect(readValue(costs, '$31,900', was)).toEqual({ value: was })
+    expect(readValue(costs, '32000', was)).toEqual({ value: { amount: 32000, currency: 'USD' } })
+    expect(readValue(costs, '€1,250.50', { amount: 1, currency: 'EUR' })).toEqual({
+      value: { amount: 1250.5, currency: 'EUR' },
+    })
+  })
+  it('refuses words with no number in them', () => {
+    expect(readValue(costs, 'about right', was)).toHaveProperty('problem')
   })
 })

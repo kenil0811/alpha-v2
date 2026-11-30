@@ -52,6 +52,7 @@ export const ACTS: Act[] = [
   act('Close', X, 'X'),
   act('Rename', PencilLine, 'PencilLine'),
   act('Edit', PencilLine, 'PencilLine'),
+  act('Update value', PencilLine, 'PencilLine'),
   act('Undo', Undo2, 'Undo2'),
   act('Restore', RotateCcw, 'RotateCcw'),
   act('Retry', RefreshCw, 'RefreshCw'),

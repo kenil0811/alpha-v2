@@ -312,19 +312,24 @@ export async function update(
   return report
 }
 
-// The kit's version and the other kits' tables it uses, on update: module.yaml is not one of a
-// kit's files on update, so without this a kit that came to use another's tables was refused
-// reading them (a run's walls read its uses from module.yaml), and the version stayed the first.
-function takeUses(module: Module, manifest: { version: string; uses: unknown[] }): void {
+// The kit's version, the other kits' tables it uses and the tabs it puts on rows, on update:
+// module.yaml is not one of a kit's files on update, so without this a kit that came to use
+// another's tables was refused reading them (a run's walls read its uses from module.yaml), the
+// version stayed the first, and a tab the update added or changed (a chooser) never came.
+function takeUses(
+  module: Module,
+  manifest: { version: string; uses: unknown[]; tabs?: unknown[] | undefined },
+): void {
   const file = join(module.dir, 'module.yaml')
   const m = (existsSync(file) ? parse(readFileSync(file, 'utf8')) : {}) as Record<string, unknown>
-  const { uses: _uses, ...rest } = m
+  const { uses: _uses, tabs: _tabs, ...rest } = m
   writeFileSync(
     file,
     stringify({
       ...rest,
       version: manifest.version,
       ...(manifest.uses.length ? { uses: manifest.uses } : {}),
+      ...(manifest.tabs?.length ? { tabs: manifest.tabs } : {}),
     }),
   )
 }

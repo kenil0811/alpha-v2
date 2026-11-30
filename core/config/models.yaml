@@ -6,9 +6,10 @@ agents:
   - claude-sonnet-5-5
   - claude-haiku-5-5
 # The model each one-question use runs on (no tools, an answer in a schema), one of the models
-# above: reading a document, judging (sorting items into the person's groups), and a plugin's own
-# question.
+# above: reading a document, judging (sorting items into the person's groups), writing a tab's
+# words from its figures, and a plugin's own question.
 asks:
   reading: claude-opus-5-5
   judging: claude-opus-5-5
+  writing: claude-opus-5-5
   plugins: claude-opus-5-5

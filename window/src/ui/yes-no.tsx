@@ -119,7 +119,7 @@ export function SaveCancel({
 }
 
 // The cross alone: Cancel or Close and nothing else (ui-rules L46). It follows the act a form or a
-// bar names in words ("Save as yours", "Connect", "Paste"), and stands at a pop-up's head, the
+// bar names in words ("Save", "Connect", "Paste"), and stands at a pop-up's head, the
 // first thing the keyboard reaches there, so Return never does the act by itself.
 export function Cross({
   label = 'Cancel',

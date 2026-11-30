@@ -41,6 +41,8 @@ export interface RecordKept {
   hidden: string[]
   tabs: string[]
   away?: string[] | undefined
+  // each made tab's last pick of its choosers (a month), by tab id (tabs on every row, call 9)
+  picks?: Record<string, Record<string, string>> | undefined
 }
 
 const ORDER = 'list_order:'
@@ -124,7 +126,9 @@ export function setRecord(db: Db, user: string, scope: string, r: RecordKept | n
     db,
     user,
     RECORD + scope,
-    r && (r.hidden.length || r.tabs.length || r.away?.length) ? r : null,
+    r && (r.hidden.length || r.tabs.length || r.away?.length || Object.keys(r.picks ?? {}).length)
+      ? r
+      : null,
   )
 }
 

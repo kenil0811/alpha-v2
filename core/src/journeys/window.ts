@@ -41,7 +41,7 @@ export async function inWindow(
   world: World,
   step: WindowStep,
 ): Promise<{ ok: boolean; what: string }> {
-  if (step.row_tab) throw new Error('Tabs on rows are not built yet.')
+  if (step.row_tab) return rowTab(app, world, step.row_tab)
   if (step.ask_before_sites !== undefined) {
     const on = step.ask_before_sites
     const url = '/api/rules/ask-before-sites'
@@ -75,4 +75,51 @@ export async function inWindow(
   if (r.statusCode === 409)
     return { ok: true, what: `${what}: the window refused it: ${r.json().problem}` }
   return { ok: false, what: `**${what}: the window answered ${r.statusCode}:** ${r.body}` }
+}
+
+// A tab on a row opened or refreshed, as the window does: the first open makes it, Refresh makes it
+// again; the step ends once the make is done, as the person sees it end. Editing a tab's words and
+// changing a figure at its source come with tabs step 3.
+async function rowTab(
+  app: ReturnType<typeof buildServer>,
+  world: World,
+  s: z.infer<typeof RowTab>,
+): Promise<{ ok: boolean; what: string }> {
+  if (s.act !== 'open' && s.act !== 'refresh')
+    throw new Error(`A tab's ${s.act} comes with tabs step 3.`)
+  const t = world.shape.table(s.table)
+  const row = t
+    ? world.records.list(t.id).find((r) => world.rowName(t, r.values) === s.row)?.id
+    : undefined
+  if (!t || !row) return { ok: false, what: `**No row ${s.row} in ${s.table}.**` }
+  const list = await app.inject({ method: 'GET', url: `/api/rows/${row}/tabs`, headers: HEADERS })
+  const tab = (list.json() as { id: string | null; key: string; title: string }[]).find(
+    (x) => x.key.endsWith(`/${s.tab}`) || x.title.toLowerCase() === s.tab.toLowerCase(),
+  )
+  if (!tab?.id) return { ok: false, what: `**${s.row} has no ${s.tab} tab.**` }
+  const choice = s.choice ?? {}
+  const base = `/api/rows/${row}/tabs/${tab.id}`
+  const look = `${base}?choice=${encodeURIComponent(JSON.stringify(choice))}`
+  const what = `${s.act === 'open' ? 'Opened' : 'Pressed Refresh on'} ${s.row}'s ${tab.title} tab${
+    Object.keys(choice).length ? ` for ${Object.values(choice).join(', ')}` : ''
+  }`
+  let r =
+    s.act === 'open'
+      ? await app.inject({ method: 'GET', url: look, headers: HEADERS })
+      : await app.inject({
+          method: 'POST',
+          url: `${base}/make`,
+          headers: HEADERS,
+          payload: { choice },
+        })
+  if (r.statusCode !== 200)
+    return { ok: false, what: `**${what}: the window answered ${r.statusCode}:** ${r.body}` }
+  // as the window does: ask again while it is being made
+  const until = Date.now() + 10 * 60_000
+  while ((r.json() as { state: string }).state === 'making' && Date.now() < until) {
+    await new Promise((done) => setTimeout(done, 500))
+    r = await app.inject({ method: 'GET', url: look, headers: HEADERS })
+  }
+  const v = r.json() as { state: string; words: string | null }
+  return { ok: true, what: `${what}: ${v.state}${v.words ? ` (${v.words})` : ''}` }
 }

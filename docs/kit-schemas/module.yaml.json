@@ -693,6 +693,46 @@
               "table",
               "field"
             ]
+          },
+          "choosers": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "field",
+                    "list"
+                  ]
+                },
+                "field": {
+                  "type": "string",
+                  "pattern": "^[^.]+\\.[^.]+$"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "kind"
+              ]
+            }
           }
         },
         "required": [

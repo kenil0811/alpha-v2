@@ -111,6 +111,23 @@ export const Tab = z
       })
       .optional(),
     linked_by: z.object({ table: z.string().min(1), field: z.string().min(1) }).optional(),
+    // what the person picks to make it for (a month): each choice made and kept on its own. A
+    // field's: the values of a field (Months.Month) on the rows that link to this row, newest
+    // first; a list's: its own options (tabs step 2)
+    choosers: z
+      .array(
+        z.object({
+          key: z.string().regex(/^[a-z][a-z0-9-]*$/),
+          label: z.string().min(1),
+          kind: z.enum(['field', 'list']),
+          field: z
+            .string()
+            .regex(/^[^.]+\.[^.]+$/, 'a chooser’s field: Table.Field')
+            .optional(),
+          options: z.array(z.string().min(1)).optional(),
+        }),
+      )
+      .default([]),
   })
   .refine((t) => !!t.table !== !!t.on, {
     message: 'A tab sits on one of the module’s tables (table) or another module’s (on).',

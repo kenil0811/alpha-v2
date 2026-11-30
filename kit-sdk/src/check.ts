@@ -377,6 +377,20 @@ function tabProblems(dir: string, m: KitManifest): string[] {
       problems.push(`${at} is drawn by pages/${tab.page}.html, which the kit does not have.`)
     if (tab.maker && !existsSync(join(dir, 'scripts', tab.maker)))
       problems.push(`${at} is made by scripts/${tab.maker}, which the kit does not have.`)
+    if (tab.choosers.length && !tab.maker)
+      problems.push(
+        `${at} has choosers but no maker: a choice is something its maker makes it for.`,
+      )
+    for (const c of tab.choosers) {
+      const [table = '', field = ''] = (c.field ?? '').split('.')
+      const t = tableOf(table)
+      if (c.kind === 'field' && (!t || !has(t, field)))
+        problems.push(
+          `${at}'s ${c.label} chooses from ${c.field ?? 'no field'}, which the kit does not have.`,
+        )
+      if (c.kind === 'list' && !c.options?.length)
+        problems.push(`${at}'s ${c.label} is a list with no options.`)
+    }
     if (tab.table) {
       const t = tableOf(tab.table)
       if (!t) problems.push(`${at} sits on ${tab.table}, which the kit has no table called.`)

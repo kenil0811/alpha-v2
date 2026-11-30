@@ -234,6 +234,14 @@ export const DOORS: Door[] = [
     can: [],
   },
   {
+    // a tab on a row made again: its maker runs as a try does, writing only through its own doors
+    name: 'window: make a tab',
+    by: 'person',
+    changes: 'module',
+    where: ['POST /api/rows/:row/tabs/:tab/make'],
+    can: [],
+  },
+  {
     name: 'window: automations',
     by: 'person',
     changes: 'module',

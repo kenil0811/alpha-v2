@@ -1,7 +1,7 @@
 // A journey's checks on a tab on a row (tabs on every row): whether the row shows it, where it
-// stands, what it says, the values its result holds, and how many saved versions it has. Judged
-// once tabs are built; until then each fails, so every check on it waits on its build step.
+// stands, what it says, the values its result holds, and how many saved versions it has.
 import { z } from 'zod'
+import { tabDef, tabView } from '../modules/tabs.ts'
 import { tabsOn } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
 
@@ -22,28 +22,66 @@ export const TabChecks = [
   }),
 ] as const
 
-// Whether a row shows a tab is judged now (step 1); where a tab stands and what it holds wait on
-// its build steps.
-export function judgeTab(
-  world: World,
-  check: { row_tab: { table: string; row: string; tab: string; shows?: boolean | undefined } },
-) {
+type Check = z.infer<(typeof TabChecks)[0]>
+
+// a kept value as the check names it: a money value by its amount, a sourced one by its value
+const plainOf = (v: unknown): unknown => {
+  const inner = v && typeof v === 'object' && 'value' in v ? (v as { value: unknown }).value : v
+  return inner && typeof inner === 'object' && 'amount' in inner
+    ? (inner as { amount: unknown }).amount
+    : inner
+}
+
+// Whether a row shows a tab (step 1), where it stands, what it says, what its result holds, and its
+// saved versions (none until step 3 builds saving).
+export function judgeTab(world: World, check: Check) {
   const c = check.row_tab
   const what = `${c.row}'s ${c.tab} tab`
-  const others = Object.keys(c).filter((k) => !['table', 'row', 'tab', 'shows'].includes(k))
-  if (c.shows === undefined || others.length)
-    return { check: what, ok: false, saw: 'made tabs are not built yet' }
   const t = world.shape.table(c.table)
   const row = t
     ? world.records.list(t.id).find((r) => world.rowName(t, r.values) === c.row)?.id
     : undefined
   if (!t || !row) return { check: what, ok: false, saw: `no row ${c.row} in ${c.table}` }
-  const shows = tabsOn(world, row).some(
+  const tab = tabsOn(world, row).find(
     (x) => x.key.endsWith(`/${c.tab}`) || x.title.toLowerCase() === c.tab.toLowerCase(),
   )
+  if (c.shows !== undefined)
+    return {
+      check: `${what} ${c.shows ? 'shows' : 'does not show'}`,
+      ok: !!tab === c.shows,
+      saw: tab ? 'it shows' : 'it does not show',
+    }
+  const def = tab?.id ? tabDef(world, tab.id) : null
+  if (!def) return { check: what, ok: false, saw: 'the row does not show it' }
+  const v = tabView(world, def, row, c.choice ?? {})
+  const wrong: string[] = []
+  if (c.state && v.state !== c.state)
+    wrong.push(`it is ${v.state}${v.words ? ` (${v.words})` : ''}`)
+  if (c.says && !(v.words ?? '').toLowerCase().includes(c.says.toLowerCase()))
+    wrong.push(`it says ${JSON.stringify(v.words ?? '')}`)
+  if (c.as_of !== undefined && !!v.made?.madeAt !== c.as_of)
+    wrong.push(v.made ? `as of ${v.made.madeAt}` : 'nothing made, so no as-of time')
+  for (const [k, want] of Object.entries(c.values ?? {})) {
+    const got = plainOf(v.made?.values[k])
+    if (String(got) !== String(want)) wrong.push(`${k} is ${JSON.stringify(got ?? null)}`)
+  }
+  if (c.versions !== undefined) {
+    const n = (
+      world.db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM tab_results WHERE tab_id = ? AND record_id = ? AND kind = 'saved'",
+        )
+        .get(def.id, row) as { n: number }
+    ).n
+    if (n !== c.versions) wrong.push(`${n} saved version${n === 1 ? '' : 's'}`)
+  }
+  const asked = Object.entries(c)
+    .filter(([k]) => !['table', 'row', 'tab', 'choice'].includes(k))
+    .map(([k, x]) => `${k} ${JSON.stringify(x)}`)
+    .join(', ')
   return {
-    check: `${what} ${c.shows ? 'shows' : 'does not show'}`,
-    ok: shows === c.shows,
-    saw: shows ? 'it shows' : 'it does not show',
+    check: `${what}: ${asked}`,
+    ok: !wrong.length,
+    saw: wrong.length ? wrong.join('; ') : `${v.state}${v.made ? `, as of ${v.made.madeAt}` : ''}`,
   }
 }

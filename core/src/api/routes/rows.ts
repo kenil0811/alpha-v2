@@ -4,6 +4,7 @@
 // already hold, mentions are read from the notes themselves, so there is nothing to keep in step.
 import { z } from 'zod'
 import { config } from '../../config.ts'
+import { makeTab, type TabDef, type TabView, tabDef, tabView } from '../../modules/tabs.ts'
 import { all } from '../../world/db.ts'
 import { junctionName, quote } from '../../world/ddl.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -34,7 +35,7 @@ export const fieldViews =
   })
 
 export function registerRows(ctx: Ctx): void {
-  const { app, world } = ctx
+  const { app, world, engine, user } = ctx
   const { rowOut } = ctx.views
   const fieldView = fieldViews(world.shape)
 
@@ -95,6 +96,49 @@ export function registerRows(ctx: Ctx): void {
     const { row } = z.object({ row: z.string() }).parse(req.params)
     if (!world.records.tableOf(row)) throw new Refused('That row is not there.', 'gone')
     return tabsOn(world, row)
+  })
+
+  // a made tab for a row and a choice: as it stands, its kept result, and its choosers; the first
+  // open of one never made starts its make (tabs on every row, step 2)
+  const tabOf = (row: string, tab: string) => {
+    const t = tabDef(world, tab)
+    if (!world.records.tableOf(row)) throw new Refused('That row is not there.', 'gone')
+    if (!t || !tabsOn(world, row).some((x) => x.id === tab))
+      throw new Refused('That tab is not on this row.', 'gone')
+    return t
+  }
+  const asked = (q: unknown): Record<string, string> => {
+    try {
+      const c = JSON.parse(String(q ?? '{}')) as unknown
+      return c && typeof c === 'object' ? (c as Record<string, string>) : {}
+    } catch {
+      return {}
+    }
+  }
+  const make = (t: TabDef, row: string, choice: Record<string, string>) => {
+    const runner = engine.hands?.runner
+    if (!runner || !t.maker) throw new Refused('This tab is drawn from its rows: nothing to make.')
+    void makeTab(world, runner, t, row, choice, { user: user.id }).catch(() => undefined)
+  }
+  app.get('/api/rows/:row/tabs/:tab', async (req): Promise<TabView> => {
+    const { row, tab } = z.object({ row: z.string(), tab: z.string() }).parse(req.params)
+    const t = tabOf(row, tab)
+    const view = tabView(world, t, row, asked((req.query as { choice?: string }).choice))
+    if (view.state === 'none' && t.maker) {
+      make(t, row, view.choice)
+      return tabView(world, t, row, view.choice)
+    }
+    return view
+  })
+  app.post('/api/rows/:row/tabs/:tab/make', async (req): Promise<TabView> => {
+    const { row, tab } = z.object({ row: z.string(), tab: z.string() }).parse(req.params)
+    const { choice } = z
+      .object({ choice: z.record(z.string(), z.string()).default({}) })
+      .parse(req.body ?? {})
+    const t = tabOf(row, tab)
+    const view = tabView(world, t, row, choice)
+    make(t, row, view.choice)
+    return tabView(world, t, row, view.choice)
   })
 
   app.get('/api/rows/:row/around', async (req): Promise<RowAround> => {

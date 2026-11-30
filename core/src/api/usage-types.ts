@@ -10,7 +10,16 @@ export interface UsageRow {
   usd: number | null // null: some of it has no price
 }
 
-export const SPLITS = ['day', 'model', 'module', 'agent', 'automation', 'use', 'person'] as const
+export const SPLITS = [
+  'day',
+  'model',
+  'module',
+  'agent',
+  'automation',
+  'tab',
+  'use',
+  'person',
+] as const
 export type UsageSplit = (typeof SPLITS)[number]
 
 // One day's spend in dollars (priced rows only), whole and split each way by key

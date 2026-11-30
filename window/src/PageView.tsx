@@ -11,13 +11,13 @@ import type {
   TableView as TableData,
 } from '@alpha/core/api'
 import { Download } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { openLink } from './opened.ts'
 import { EditCell } from './table/EditCell.tsx'
 import { SourcePanel } from './table/SourcePanel.tsx'
-import { canEdit, NUMERIC, show, whyFixed } from './table/values.ts'
+import { canEdit, show, whyFixed } from './table/values.ts'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 
@@ -105,11 +105,21 @@ export function PageView({
   page,
   version,
   record,
+  choice,
+  head,
+  acts,
+  under,
 }: {
   m: ModuleView
   page: PageSummary
   version: number // a change in the world: the page asks again
   record?: string // the row it is drawn for, on that row's page
+  choice?: Record<string, string> | undefined // a made tab's pick (a month), for alpha.tab()
+  // a made tab's own line, on the page's head line: its choosers and as-of at the left, its acts
+  // beside Download PDF, and what it says under it (a make that failed)
+  head?: ReactNode
+  acts?: ReactNode
+  under?: ReactNode
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [html, setHtml] = useState<string | null>(null)
@@ -133,14 +143,19 @@ export function PageView({
   const inputs = useRef<Record<string, string>>({})
   const base = `/api/modules/${m.id}/pages/${page.name}`
 
+  const picked = choice ? JSON.stringify(choice) : ''
   useEffect(() => {
     setHtml(null)
     setProblem(null)
-    api.get<{ html: string }>(record ? `${base}?record=${encodeURIComponent(record)}` : base).then(
+    const q = [
+      record && `record=${encodeURIComponent(record)}`,
+      picked && `choice=${encodeURIComponent(picked)}`,
+    ].filter(Boolean)
+    api.get<{ html: string }>(q.length ? `${base}?${q.join('&')}` : base).then(
       (p) => setHtml(p.html),
       (err) => setProblem(err instanceof Problem ? err.message : 'The page did not load.'),
     )
-  }, [base, record])
+  }, [base, record, picked])
 
   const send = () => frame.current?.contentWindow?.postMessage({ alpha: 'theme', ...look() }, '*')
   useEffect(() => {
@@ -281,20 +296,30 @@ export function PageView({
   return (
     <div className="flex h-full min-h-0">
       <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className={cn('flex items-center gap-3 px-7 pt-4', !wide && 'max-w-page')}>
+        {/* a narrow place (the side panel) wraps the acts to a second line, never off its edge */}
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-3 gap-y-2 px-7 pt-4',
+            !wide && 'max-w-page',
+          )}
+        >
+          {head}
           <span className="min-w-0 flex-1 truncate text-ink-3 text-sm">
             {problem ?? (html ? '' : 'Loading the page…')}
           </span>
+          {acts}
           <Button size="sm" disabled={!html || printing} onClick={print}>
             <Download className="size-3.25" />
             {printing ? 'Making the PDF…' : 'Download PDF'}
           </Button>
         </div>
+        {under && <div className={cn('px-7 pt-3', !wide && 'max-w-page')}>{under}</div>}
         {html && (
           <div className="relative">
+            {/* biome-ignore lint/a11y/useIframeTitle: named for a screen reader by aria-label; a title shows as the browser's own tip over the whole page */}
             <iframe
               ref={frame}
-              title={page.title}
+              aria-label={page.title}
               sandbox="allow-scripts"
               srcDoc={html}
               onLoad={send}
@@ -348,9 +373,9 @@ export function PageView({
 }
 
 // The window's own editor over a value the page drew: the table's in-place editor (T4) on the
-// field's whole value, as wide as the value or wider, a number's right edge on the number's and
-// words' left edge on the words', kept inside the frame; Enter or leaving saves what the person
-// typed, Escape leaves it. A refusal shows under it.
+// field's whole value, written as the page shows it ($31,900), with its tick and cross (L13), as
+// wide as the value or wider, from the value's left edge, kept inside the frame; the tick, Enter or leaving saves what the person typed, the cross
+// or Escape leaves it. A refusal shows under it.
 function InPlace({
   editing,
   refused,
@@ -361,8 +386,10 @@ function InPlace({
   onDone: (value: unknown) => Promise<boolean>
 }) {
   const { field, row, box } = editing
-  const width = Math.max(box.w + 24, 220)
-  const from = NUMERIC.has(field.kind) ? box.x + box.w + 12 - width : box.x - 12
+  // the box, then its tick and cross (L13): as wide as the value or wider
+  const width = Math.max(box.w + 96, 240)
+  // from the value's left edge, as a page draws its values (a stat's figure, a line's words)
+  const from = box.x - 8
   return (
     <div
       className="absolute z-(--z-raised) flex flex-col gap-1"
@@ -372,8 +399,8 @@ function InPlace({
         width,
       }}
     >
-      <div className="overflow-hidden rounded-md bg-surface shadow-pop">
-        <EditCell field={field} value={row.values[field.slug]} onDone={onDone} />
+      <div className="rounded-md bg-surface p-1 shadow-pop">
+        <EditCell field={field} value={row.values[field.slug]} onDone={onDone} pair />
       </div>
       {refused && (
         <p className="rounded-md bg-surface px-2 py-1 text-bad text-sm shadow-pop">{refused}</p>

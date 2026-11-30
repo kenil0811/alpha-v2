@@ -52,6 +52,19 @@ for (const c of shape()) {
     )
 }
 
+// A tab's maker (kit API 6) shapes what it hands back with these; nothing in them goes to the core.
+alpha.tab = {
+  made: (values: Record<string, unknown>) => ({ tab: 'made', values }),
+  cannot: (words: string, step?: string) => ({ tab: 'cannot', words, ...(step ? { step } : {}) }),
+}
+alpha.source = {
+  // a row's field, as rows.one or rows.list gave the row: its value, and where it came from
+  row: (row: { id: string; table?: string; values: Record<string, unknown> }, field: string) => ({
+    value: row.values[field] ?? null,
+    source: { table: row.table ?? '', row: row.id, field },
+  }),
+}
+
 try {
   const mod = (await import(pathToFileURL(script as string).href)) as {
     default: (a: unknown) => unknown

@@ -11,7 +11,7 @@ import { refusedWords } from './route.ts'
 
 export function askModel(
   cwd: string,
-  use: 'reading' | 'judging' | 'judgingLines' = 'reading',
+  use: 'reading' | 'judging' | 'judgingLines' | 'writing' = 'reading',
   route: () => Record<string, string> = () => ({}),
 ): Ask {
   // judging a module's lines is judging, on the same model

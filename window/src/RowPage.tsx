@@ -14,6 +14,7 @@ import type {
 } from '@alpha/core/api'
 import { useEffect, useState } from 'react'
 import { api, isGone, Problem, wordsOf } from './api.ts'
+import { MadeTab } from './MadeTab.tsx'
 import { PageView } from './PageView.tsx'
 import { type Block, Framed, RecordPage } from './RecordPage.tsx'
 import { TableName } from './table/context.ts'
@@ -200,11 +201,20 @@ export function RowPage({
       record: view.table.id,
     }
     if (!m) return []
-    const drawn = (
-      <Framed>
+    // a page draws its own cards: never framed again (a card in a card)
+    const drawn =
+      t.maker && t.id ? (
+        <MadeTab
+          row={id}
+          table={view.table.id}
+          tab={{ ...t, id: t.id }}
+          m={m}
+          page={page}
+          version={version}
+        />
+      ) : (
         <PageView m={m} page={page} version={version} record={id} />
-      </Framed>
-    )
+      )
     return [{ key: t.key, title: t.title, group: t.group, hideable: true, full: drawn }]
   })
   const blocks: Block[] = [

@@ -6,8 +6,18 @@ import type { ModuleView, RowTab } from '@alpha/core/api'
 import { type ReactNode, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { NO_RECORD, useLayout } from './layout.ts'
+import { MadeTab } from './MadeTab.tsx'
 import { PageView } from './PageView.tsx'
 import { Tabs } from './ui/tabs.tsx'
+
+// the page a tab draws: its module's, or one named for it before the module lists it
+const pageOf = (m: ModuleView, tab: RowTab, table: string) =>
+  m.pages.find((p) => p.name === tab.page) ?? {
+    name: tab.page,
+    title: tab.title,
+    front: false,
+    record: table,
+  }
 
 export function RowTabs({
   row,
@@ -70,19 +80,18 @@ export function RowTabs({
         />
       </div>
       {tab && m ? (
-        <PageView
-          m={m}
-          page={
-            m.pages.find((p) => p.name === tab.page) ?? {
-              name: tab.page,
-              title: tab.title,
-              front: false,
-              record: table,
-            }
-          }
-          version={version}
-          record={row}
-        />
+        tab.maker && tab.id ? (
+          <MadeTab
+            row={row}
+            table={table}
+            tab={{ ...tab, id: tab.id }}
+            m={m}
+            page={pageOf(m, tab, table)}
+            version={version}
+          />
+        ) : (
+          <PageView m={m} page={pageOf(m, tab, table)} version={version} record={row} />
+        )
       ) : (
         children
       )}

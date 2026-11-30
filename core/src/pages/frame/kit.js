@@ -109,7 +109,14 @@
     return `${d} ${MONTHS[Number(v.slice(5, 7)) - 1] ?? ''}`
   }
 
+  // a made tab's value with where it came from ({ value, source }): drawn as its value, and a
+  // row's field opens its source on a click, as any value from a row's field does
+  const plain = (v) => (v && typeof v === 'object' && 'value' in v && 'source' in v ? v.value : v)
+  const sourceOf = (v) =>
+    v && typeof v === 'object' && v.source && v.source.row ? v.source : undefined
+
   function fmt(v, unit) {
+    v = plain(v)
     if (v == null || v === '') return '—'
     if (isMoney(v)) return money(v)
     if (isDate(v)) return day(v)
@@ -123,14 +130,16 @@
     return unit === '%' ? `${text}%` : `${text} ${unit}`
   }
   // a value as a number; one not given is missing, never zero
-  const num = (v) =>
-    v == null || v === ''
+  const num = (w) => {
+    const v = plain(w)
+    return v == null || v === ''
       ? Number.NaN
       : isMoney(v)
         ? Number(v.amount)
         : typeof v === 'number'
           ? v
           : Number(v)
+  }
 
   // A click opens the target. A value from one row's field also edits on a double-click, so its
   // click waits a quarter second for a second one (T4); the window is asked to edit what the value
@@ -202,7 +211,8 @@
       el('span', { 'data-value': true, text: fmt(s.value, s.unit) }),
       s.of != null ? el('span', { class: 'ak-stat__of', text: ` / ${fmt(s.of, s.unit)}` }) : null,
     ])
-    return el('div', { ...opener(s.open), class: s.open ? 'ak-stat ak-open' : 'ak-stat' }, [
+    const open = s.open ?? sourceOf(s.value)
+    return el('div', { ...opener(open), class: open ? 'ak-stat ak-open' : 'ak-stat' }, [
       el('div', { class: 'ak-stat__label', text: String(s.label ?? '') }),
       value,
       ...changes(s.change),
@@ -581,7 +591,7 @@
     if (b.card) return card(b.card)
     if (b.grid) return grid(b.grid, width)
     if (b.button) return button(b.button)
-    if (b.text != null) return el('p', { class: 'ak-text', text: String(b.text) })
+    if (b.text != null) return el('p', { class: 'ak-text', text: String(plain(b.text) ?? '') })
     for (const [name, draw] of Object.entries(EXTRA)) if (b[name]) return draw(b[name], width)
     return el('p', {
       class: 'ak-empty',

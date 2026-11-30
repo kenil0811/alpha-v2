@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { renderPage } from '@alpha/connector-sdk'
 import { Refused } from '../world/kinds.ts'
 import type { Module, Table } from '../world/shape/index.ts'
+import { type Choice, currentOf } from '../world/tabs/results.ts'
 import { tabsOn } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
 
@@ -165,6 +166,7 @@ export function pageDocument(
   name: string,
   inputs?: Record<string, string>,
   record?: string, // the row it is drawn for (pageRecord), as alpha.record
+  choice?: Record<string, string>, // a made tab's choice shown (a month), for alpha.tab()
 ): string {
   const inner = fileOf(module, name)
     .replace(/<!doctype[^>]*>/gi, '')
@@ -174,6 +176,7 @@ export function pageDocument(
       ? `<script>${[
           inputs && `window.alphaInputs=${JSON.stringify(inputs).replace(/</g, '\\u003c')}`,
           record && `window.alphaRecord=${JSON.stringify(record).replace(/</g, '\\u003c')}`,
+          choice && `window.alphaChoice=${JSON.stringify(choice).replace(/</g, '\\u003c')}`,
         ]
           .filter(Boolean)
           .join(';')}</script>`
@@ -206,6 +209,15 @@ export function pageAnswer(
   if (op === 'row') {
     if (!page) throw new Refused('A page asks for its row only.')
     return oneRow(world, pageRecord(world, module, page, String(args.record ?? '')))
+  }
+  // what a made tab's maker made for its row and the choice shown, as of when (step 2)
+  if (op === 'tab') {
+    if (!page) throw new Refused('A page asks for its own tab only.')
+    const record = pageRecord(world, module, page, String(args.record ?? ''))
+    const tab = tabsOn(world, record).find((t) => t.module.id === module.id && t.page === page)
+    const choice = (args.choice && typeof args.choice === 'object' ? args.choice : {}) as Choice
+    const made = tab?.id ? currentOf(world.db, tab.id, record, choice) : null
+    return made ? { ...made.values, asOf: made.madeAt } : null
   }
   const table = tableNamed(world, module, String(args.table ?? ''))
   if (!table) throw new Refused(`${module.name} has no table called ${String(args.table)}.`)

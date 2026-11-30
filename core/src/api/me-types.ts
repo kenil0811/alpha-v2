@@ -83,4 +83,5 @@ export interface RecordKept {
   hidden: string[]
   tabs: string[]
   away?: string[] | undefined // the tabs on its rows the person hid (tabs on every row, call 24)
+  picks?: Record<string, Record<string, string>> | undefined // each made tab's last pick, by tab id (call 9)
 }

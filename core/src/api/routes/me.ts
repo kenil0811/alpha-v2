@@ -156,6 +156,7 @@ export function registerMe(ctx: Ctx): void {
                 hidden: z.array(z.string()),
                 tabs: z.array(z.string()),
                 away: z.array(z.string()).optional(),
+                picks: z.record(z.string(), z.record(z.string(), z.string())).optional(),
               })
               .nullable(),
           )

@@ -192,4 +192,44 @@ export const MIGRATIONS: (string | ((db: Db) => void))[] = [
     )`)
     db.exec('CREATE INDEX IF NOT EXISTS tabs_table ON tabs (table_id)')
   },
+  // 15, 30 Nov 2026: a tab's kept results and where each make stands, its choosers, and the tab a
+  // make's spend was for (tabs on every row, step 2); a world made from schema.sql has them already
+  (db) => {
+    const cols = (t: string) =>
+      (db.prepare(`SELECT name FROM pragma_table_info('${t}')`).all() as { name: string }[]).map(
+        (c) => c.name,
+      )
+    if (!cols('tabs').includes('choosers')) db.exec('ALTER TABLE tabs ADD COLUMN choosers TEXT')
+    if (!cols('spend').includes('tab_id')) db.exec('ALTER TABLE spend ADD COLUMN tab_id TEXT')
+    db.exec(`CREATE TABLE IF NOT EXISTS tab_results (
+      id TEXT PRIMARY KEY,
+      tab_id TEXT NOT NULL REFERENCES tabs (id),
+      record_id TEXT NOT NULL,
+      table_id TEXT NOT NULL,
+      choice TEXT NOT NULL DEFAULT '{}',
+      kind TEXT NOT NULL CHECK (kind IN ('current', 'previous', 'saved')),
+      name TEXT,
+      data TEXT NOT NULL,
+      format INTEGER NOT NULL DEFAULT 1,
+      fingerprint TEXT,
+      made_by TEXT NOT NULL,
+      made_at TEXT NOT NULL,
+      run_id TEXT
+    )`)
+    db.exec(
+      'CREATE INDEX IF NOT EXISTS tab_results_row ON tab_results (record_id, tab_id, choice, kind)',
+    )
+    db.exec(`CREATE TABLE IF NOT EXISTS tab_makes (
+      tab_id TEXT NOT NULL,
+      record_id TEXT NOT NULL,
+      choice TEXT NOT NULL DEFAULT '{}',
+      state TEXT NOT NULL CHECK (state IN ('making', 'failed', 'cannot', 'done')),
+      words TEXT,
+      step TEXT,
+      run_id TEXT,
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      PRIMARY KEY (tab_id, record_id, choice)
+    )`)
+  },
 ]

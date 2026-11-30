@@ -187,7 +187,7 @@ export function registerTables(ctx: Ctx): void {
       .sort((a, b) => a.name.localeCompare(b.name))
   })
 
-  // The person sets a value in the window (a board's column, a Home line's Pass, Correct it in the
+  // The person sets a value in the window (a board's column, a Home line's Pass, Update value in the
   // source panel, a picked row or person): their own word, journaled, and the value's
   // source. The world checks its kind, and that a picked row or person is there; files stay
   // with Alpha.

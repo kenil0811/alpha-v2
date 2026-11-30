@@ -26,7 +26,7 @@ describe('the model an ask runs on', () => {
     dir = mkdtempSync(join(tmpdir(), 'alpha-models-'))
     writeFileSync(
       join(dir, 'models.yaml'),
-      'desk: a\nagents: [a]\nasks: {reading: a, judging: b, plugins: a}\n',
+      'desk: a\nagents: [a]\nasks: {reading: a, judging: b, plugins: a, writing: a}\n',
     )
     expect(() => config.models(dir as string)).toThrow(/under agents/)
   })

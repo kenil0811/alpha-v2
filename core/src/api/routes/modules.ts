@@ -192,9 +192,12 @@ export function registerModules(ctx: Ctx): void {
     const page = pagesFor(world, m).find((p) => p.name === name)
     if (!page) throw new Refused(`${m.name} has no page called ${name}.`)
     // drawn for one record of its table, on that record's page
-    const { record } = z.object({ record: z.string().optional() }).parse(req.query)
+    const { record, choice } = z
+      .object({ record: z.string().optional(), choice: z.string().optional() })
+      .parse(req.query)
     const row = record ? pageRecord(world, m, name, record) : undefined
-    return { ...page, html: pageDocument(m, name, undefined, row) }
+    const picked = choice ? (JSON.parse(choice) as Record<string, string>) : undefined
+    return { ...page, html: pageDocument(m, name, undefined, row, picked) }
   })
   app.post('/api/modules/:id/pages/:name/ask', async (req) => {
     const { id, name } = z.object({ id: z.string(), name: z.string() }).parse(req.params)

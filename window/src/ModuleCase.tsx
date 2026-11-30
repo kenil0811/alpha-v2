@@ -82,7 +82,7 @@ export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => voi
               variant="primary"
               disabled={!typed.for.trim() || !typed.keeps.trim() || !typed.decides.trim()}
             >
-              Save as yours
+              Save
             </Button>
           </Foot>
         </form>

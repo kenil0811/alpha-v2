@@ -27,6 +27,12 @@ export function registerUsage(ctx: Ctx): void {
     const m = month ?? months[0] ?? monthOf()
     const rows = world.spend.month(m)
     const people = world.users()
+    const tabTitle = (id: string) =>
+      (
+        world.db.prepare('SELECT title FROM tabs WHERE id = ?').get(id) as
+          | { title: string }
+          | undefined
+      )?.title ?? 'A tab since removed'
     const keysOf = (r: SpendRow): Record<UsageSplit, string> => ({
       day: dayOf(new Date(r.at)),
       model: r.model,
@@ -36,6 +42,8 @@ export function registerUsage(ctx: Ctx): void {
           ? (r.agent && world.agents.get(r.agent)?.name) || 'Chief of staff'
           : NO_AGENT[r.kind],
       automation: r.automation ?? 'Not an automation',
+      // a tab's makes, by the tab's name (tabs on every row, call 29)
+      tab: (r.tab_id && tabTitle(r.tab_id)) || 'Not a tab',
       use: USE[r.kind],
       // who spent it is the owner's to see; a member sees their own line, the rest together
       person:

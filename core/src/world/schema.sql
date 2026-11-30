@@ -492,7 +492,8 @@ CREATE TABLE spend (
   cache_write INTEGER NOT NULL DEFAULT 0,
   usd REAL,
   how TEXT NOT NULL CHECK (how IN ('reported', 'unpriced')),
-  agent TEXT
+  agent TEXT,
+  tab_id TEXT -- the tab a make was for (tabs on every row, call 29)
 );
 CREATE INDEX spend_at ON spend (at);
 CREATE INDEX spend_turn ON spend (turn);
@@ -774,6 +775,44 @@ CREATE TABLE tabs (
   maker TEXT,
   shows_when TEXT,
   linked_field TEXT,
+  choosers TEXT, -- each chooser, as module.yaml says it (step 2)
   UNIQUE (module_id, key)
 );
 CREATE INDEX tabs_table ON tabs (table_id);
+
+-- A tab's kept result for one row and one choice (step 2, call 43): the current one and the one
+-- before it, so a refresh can be put back; saved versions come in step 3. data is what the page
+-- draws, each value with its source, in the shape `format` says, so an old result is never
+-- rewritten. made_by is who made it (person:<id>, automation:<name>), run_id its run, for Logs and
+-- spend. Results go to the trash with their row and come back with it.
+CREATE TABLE tab_results (
+  id TEXT PRIMARY KEY,
+  tab_id TEXT NOT NULL REFERENCES tabs (id),
+  record_id TEXT NOT NULL,
+  table_id TEXT NOT NULL,
+  choice TEXT NOT NULL DEFAULT '{}',
+  kind TEXT NOT NULL CHECK (kind IN ('current', 'previous', 'saved')),
+  name TEXT,
+  data TEXT NOT NULL,
+  format INTEGER NOT NULL DEFAULT 1,
+  fingerprint TEXT,
+  made_by TEXT NOT NULL,
+  made_at TEXT NOT NULL,
+  run_id TEXT
+);
+CREATE INDEX tab_results_row ON tab_results (record_id, tab_id, choice, kind);
+
+-- Where one row's tab and choice stands now: making (and what it waits on), failed (with why), it
+-- cannot be made for this row (with the step that would make it), or done. Survives a restart.
+CREATE TABLE tab_makes (
+  tab_id TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  choice TEXT NOT NULL DEFAULT '{}',
+  state TEXT NOT NULL CHECK (state IN ('making', 'failed', 'cannot', 'done')),
+  words TEXT,
+  step TEXT,
+  run_id TEXT,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  PRIMARY KEY (tab_id, record_id, choice)
+);

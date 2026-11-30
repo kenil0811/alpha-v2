@@ -137,7 +137,7 @@ export function FormView({
           }
         >
           <Button type="submit" size="sm" variant="primary" disabled={!changed.length}>
-            {adding ? 'Add it' : 'Save as yours'}
+            {adding ? 'Add' : 'Save'}
           </Button>
         </Foot>
       </form>

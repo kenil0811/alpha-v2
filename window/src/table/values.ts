@@ -99,6 +99,18 @@ export function money(amount: number, currency: string, compact = false): string
   }).format(amount)
 }
 
+// Money as the person types it back where it is shown as money (a page's figure, Update value):
+// always $31,900's shape, whatever the Mac's language, so it reads back the same.
+export function typedMoney(value: unknown): string {
+  const m = value as { amount: number; currency?: string }
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: m.currency ?? 'USD',
+    currencyDisplay: 'narrowSymbol',
+    ...(Number.isInteger(m.amount) ? { maximumFractionDigits: 0 } : {}),
+  }).format(m.amount)
+}
+
 // The notice once rows are deleted: Logs bring them back (L33, R6).
 export const rowsGone = (n: number) => ({
   words: `${n === 1 ? 'The row is' : `${n} rows are`} deleted. Bring ${n === 1 ? 'it' : 'them'} back from`,
@@ -143,7 +155,9 @@ export function readValue(
   const t = typed.trim()
   if (!t) return { value: null }
   if (field.kind === 'money' || field.kind === 'number') {
-    const n = Number(t.replace(/[$£€¥,\s]/g, ''))
+    // a currency's sign and the thousands' commas are dropped: $31,900 and 31900 read the same
+    const bare = t.replace(/[^0-9.-]/g, '')
+    const n = /\d/.test(bare) ? Number(bare) : Number.NaN
     if (Number.isNaN(n)) return { problem: `${field.name} takes a number; “${t}” is not one.` }
     if (field.kind === 'number') return { value: n }
     const currency =

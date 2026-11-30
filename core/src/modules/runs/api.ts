@@ -9,6 +9,7 @@ import { automations, nextRun, shownAutomations } from '../automations.ts'
 import { type JudgeSpec, judge } from '../judging.ts'
 import { verdictOf } from './judge-lines.ts'
 import type { AutomationRunner } from './runner.ts'
+import { tabCalls } from './tab-calls.ts'
 import type { RunFor, RunPlace } from './types.ts'
 import { connectorsOf, type Walls } from './walls.ts'
 
@@ -167,6 +168,7 @@ export function api(
         ),
       }))
     },
+    ...tabCalls({ runner, runId, tableOf, readable, named, spending, looking }),
     'rows.land': async (p: Record<string, unknown>) => {
       const t = writable(tableOf(p.table))
       const items = (Array.isArray(p.items) ? p.items : []) as {
