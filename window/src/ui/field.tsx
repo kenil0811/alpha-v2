@@ -16,7 +16,7 @@ import { Refusal, useAct } from './act.tsx'
 import { Button } from './button.tsx'
 import { cn } from './cn.ts'
 import { Choice, type Choices } from './pill.tsx'
-import { MenuItem, MenuLine, Popover } from './popover.tsx'
+import { MenuHeading, MenuItem, MenuLine, Popover } from './popover.tsx'
 
 // The one focus look for a box typed in: its border in the accent and a soft ring around it. A
 // box that holds its field (the composer, a search) takes it when anything inside has the focus.
@@ -68,15 +68,24 @@ export function SecretField({
 // along: what is shown is what is sent (the core takes them out again).
 export const pastedKey = (s: string) => s.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '')
 
-type Option = { value: string; label: string; disabled: boolean }
+type Option = { value: string; label: string; disabled: boolean; group: string | null }
 
-// the <option>s a Select was given, through fragments and lists
-function optionsOf(children: ReactNode): Option[] {
+// the <option>s a Select was given, through fragments and lists; an <optgroup>'s under its heading
+function optionsOf(children: ReactNode, group: string | null = null): Option[] {
   return Children.toArray(children).flatMap((c): Option[] => {
-    if (!isValidElement<{ value?: unknown; children?: ReactNode; disabled?: boolean }>(c)) return []
-    if (c.type !== 'option') return optionsOf(c.props.children)
+    if (
+      !isValidElement<{
+        value?: unknown
+        children?: ReactNode
+        disabled?: boolean
+        label?: string
+      }>(c)
+    )
+      return []
+    if (c.type === 'optgroup') return optionsOf(c.props.children, c.props.label ?? null)
+    if (c.type !== 'option') return optionsOf(c.props.children, group)
     const label = Children.toArray(c.props.children).join('')
-    return [{ value: String(c.props.value ?? label), label, disabled: !!c.props.disabled }]
+    return [{ value: String(c.props.value ?? label), label, disabled: !!c.props.disabled, group }]
   })
 }
 
@@ -246,7 +255,13 @@ export function Select({
         <div className="flex max-h-72 min-w-44 flex-col p-1">
           {options.length > SEARCH_PAST && <SearchLine words={words} onWords={setWords} />}
           <div role="menu" className="overflow-y-auto">
-            {shown.map((o) => (
+            {shown.map((o, i) => [
+              o.group && o.group !== shown[i - 1]?.group && (
+                <div key={`group:${o.group}`}>
+                  {i > 0 && <MenuLine />}
+                  <MenuHeading>{o.group}</MenuHeading>
+                </div>
+              ),
               <MenuItem
                 key={o.value}
                 checked={o.value === now}
@@ -262,8 +277,8 @@ export function Select({
                 }
               >
                 {of && o.value ? <Choice of={of} value={o.value} /> : o.label || '—'}
-              </MenuItem>
-            ))}
+              </MenuItem>,
+            ])}
             {shown.length === 0 && <p className="px-2.5 py-1.5 text-ink-3 text-md">No match.</p>}
           </div>
           {starring.problem && <Refusal words={starring.problem} />}

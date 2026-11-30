@@ -585,3 +585,65 @@ td.ak-tone-bad {
   padding: 7px 6px;
   border-bottom-color: var(--line);
 }
+
+/* A bar chart of several series, Flat or 3D (chart3d.js, L55). */
+.ak-looks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+.ak-looks__gap {
+  flex: 1;
+}
+.ak-look {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 9px;
+  cursor: pointer;
+}
+.ak-look:hover {
+  background: var(--hover);
+}
+.ak-look[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.ak-3d {
+  width: auto;
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline: none;
+}
+.ak-3d:active {
+  cursor: grabbing;
+}
+.ak-3d:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-line);
+  border-radius: 6px;
+}
+.ak-3d-floor {
+  fill: color-mix(in oklab, var(--ink) 6%, transparent);
+  stroke: var(--hair);
+}
+.ak-3d-wall {
+  fill: color-mix(in oklab, var(--ink) 3%, transparent);
+  stroke: var(--hair);
+}
+text.ak-3d-row {
+  fill: var(--ink-2);
+}
+.ak-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

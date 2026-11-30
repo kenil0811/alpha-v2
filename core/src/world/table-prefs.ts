@@ -47,6 +47,7 @@ const TABS = 'tabs:'
 const RECORD = 'record:'
 const CARD_WIDTH = 'card_width:'
 const CARD_PLACE = 'card_place:'
+const CHART_LOOK = 'chart_look:'
 
 function kept<T>(db: Db, user: string, prefix: string): Record<string, T> {
   const rows = all<{ key: string; value: string }>(
@@ -139,10 +140,11 @@ function forgetInRecords(db: Db, off: (r: RecordKept) => RecordKept): void {
 export function forgetTable(db: Db, table: string): void {
   run(
     db,
-    'DELETE FROM preferences WHERE key IN (?, ?, ?)',
+    'DELETE FROM preferences WHERE key IN (?, ?, ?, ?)',
     ORDER + table,
     DRAWN + table,
     RECORD + table,
+    CHART_LOOK + table,
   )
   const fields = new Set(
     all<{ id: string }>(db, 'SELECT id FROM fields WHERE table_id = ?', table).map((f) => f.id),
@@ -221,4 +223,11 @@ export function setCardPlace(
 // A Home card's width for this person; none gives the card back its own.
 export function setCardWidth(db: Db, user: string, card: string, width: string | null): void {
   keep(db, user, CARD_WIDTH + card, width)
+}
+
+export const chartLooks = (db: Db, user: string) => kept<string>(db, user, CHART_LOOK)
+
+// The look a chart card shows for this person (a table's id, or usage); none gives it its first.
+export function setChartLook(db: Db, user: string, chart: string, look: string | null): void {
+  keep(db, user, CHART_LOOK + chart, look)
 }

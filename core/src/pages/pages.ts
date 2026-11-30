@@ -129,6 +129,7 @@ export function pageDocument(
     `<script>${asset('runtime.js')}</script>`,
     `<script>${asset('kit.js')}</script>`,
     `<script>${asset('doc.js')}</script>`,
+    `<script>${asset('chart3d.js')}</script>`,
     `</head><body>${inner}</body></html>`,
   ].join('')
 }

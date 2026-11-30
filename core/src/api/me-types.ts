@@ -49,7 +49,12 @@ export interface Layout {
   records: Record<string, RecordKept> // a record page for this person: table id, or person or company → its hidden properties and tabs
   cardWidth: Record<string, CardWidth> // a Home card's width for this person: card key → its share of the row; none is the card's own
   cardPlace: Record<string, CardPlace> // where the person put a Home card on its grid: card key → its column and row; none: the first free place
+  chartLook: Record<string, ChartLook> // the look a chart card shows for this person: a table's id, or usage → the look picked; none is the card's first
 }
+
+// The looks a chart card draws its numbers as (Show as); 3D is never a card's first (L55).
+export const CHART_LOOKS = ['columns', 'running', 'lines', 'bars', 'donut', 'table', '3d'] as const
+export type ChartLook = (typeof CHART_LOOKS)[number]
 
 // A card's share of Home's row: the whole, a half, a third, a quarter; an eighth and a sixteenth
 // are squares, an icon and a number.

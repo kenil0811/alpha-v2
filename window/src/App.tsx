@@ -82,6 +82,7 @@ export function App() {
       tabs: { ...l.tabs, ...change.tabs },
       records: { ...l.records, ...change.records },
       cardWidth: { ...l.cardWidth, ...change.cardWidth },
+      chartLook: { ...l.chartLook, ...change.chartLook },
     }))
     api.post('/api/layout', change).catch(() => undefined)
   }, [])

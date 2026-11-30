@@ -4,12 +4,14 @@ import { atNumber } from '../../world/shape/numbers.ts'
 import {
   cardPlaces,
   cardWidths,
+  chartLooks,
   drawnTables,
   keptRecords,
   keptTabs,
   listOrders,
   setCardPlace,
   setCardWidth,
+  setChartLook,
   setDrawn,
   setListOrder,
   setRecord,
@@ -23,7 +25,7 @@ import {
   workspacePicture,
 } from '../../world/workspace.ts'
 import type { Ctx } from '../ctx.ts'
-import { CARD_WIDTHS, type CardWidth } from '../me-types.ts'
+import { CARD_WIDTHS, type CardWidth, CHART_LOOKS, type ChartLook } from '../me-types.ts'
 import type { FoundRow, Layout, Me, ViewOf } from '../types.ts'
 import { listed } from '../views.ts'
 
@@ -60,6 +62,11 @@ export function registerMe(ctx: Ctx): void {
         ),
       ) as Record<string, CardWidth>,
       cardPlace: cardPlaces(world.db, user.id),
+      chartLook: Object.fromEntries(
+        Object.entries(chartLooks(world.db, user.id)).filter(([, l]) =>
+          (CHART_LOOKS as readonly string[]).includes(l),
+        ),
+      ) as Record<string, ChartLook>,
     }
   }
 
@@ -170,6 +177,8 @@ export function registerMe(ctx: Ctx): void {
               .nullable(),
           )
           .optional(),
+        // each chart named is kept on its own (none gives it back its first look)
+        chartLook: z.record(z.string(), z.enum(CHART_LOOKS).nullable()).optional(),
       })
       .parse(req.body)
     const num = (v: number | null | undefined) => (v === null ? null : String(v))
@@ -211,6 +220,8 @@ export function registerMe(ctx: Ctx): void {
       setCardWidth(world.db, user.id, card, width)
     for (const [card, place] of Object.entries(given.cardPlace ?? {}))
       setCardPlace(world.db, user.id, card, place)
+    for (const [chart, look] of Object.entries(given.chartLook ?? {}))
+      setChartLook(world.db, user.id, chart, look)
     if (given.panel !== undefined)
       world.setPreference(user.id, 'panel_width', given.panel === null ? null : String(given.panel))
     return layoutOf()

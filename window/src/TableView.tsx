@@ -517,6 +517,16 @@ export function TableView({
                 onBar={(field, key) =>
                   setConfig(setRule({ ...config, kind: 'table' }, barRule(field, key)))
                 }
+                onRules={(rules) =>
+                  setConfig(
+                    rules.reduce((c, r) => setRule(c, barRule(r.field, r.key)), {
+                      ...config,
+                      kind: 'table',
+                    } as typeof config),
+                  )
+                }
+                look={left.chartLook[data.id]}
+                onLook={(l) => change({ chartLook: { [data.id]: l } })}
               />
             ) : (
               <Grid

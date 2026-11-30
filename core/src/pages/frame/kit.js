@@ -27,7 +27,8 @@
 // and theme: small section labels, soft tiles and bare tables; printed on white.
 //   a chart series may be {kind: 'bar'|'line', axis: 'right'} to mix bars and a line on two axes;
 //   a chart's stacked: true stacks its bars; its from and how (a series may have its own how) say
-//   where its values come from and how they were worked out, in every value's tip with its date
+//   where its values come from and how they were worked out, in every value's tip with its date;
+//   bars of two or more series (no line, no right axis) offer Flat or 3D beside them (chart3d.js)
 //
 // A value is a number, words, a date ('2026-10-20') or money ({amount, currency}); `tone` is
 // good, warn or bad; `open` is what the window opens on a click: {table, rows: [ids]} or
@@ -512,7 +513,25 @@
           )
         })
     }
-    return titled(c.title, c.note, el('div', {}, [legend, g]), ' ak-chart')
+    const flat = el('div', {}, [legend, g])
+    // bars of several series over time may also stand in 3D (chart3d.js, L55), flat first
+    const three =
+      window.alphaKit?.chart3d &&
+      bars.length > 1 &&
+      !series.some((s) => s.right || s.kind !== 'bar')
+    const body = three
+      ? window.alphaKit.chart3d({
+          rows,
+          x: c.x,
+          series: bars,
+          flat,
+          legend,
+          width: W,
+          tipOf,
+          axis: L,
+        })
+      : flat
+    return titled(c.title, c.note, body, ' ak-chart')
   }
 
   // A button that asks Alpha, in the person's words, from this page; the page itself writes
@@ -647,7 +666,7 @@
     money,
     // for doc.js's blocks
     blocks: EXTRA,
-    parts: { el, opener, tone, changes, titled, isMoney },
+    parts: { el, svg, opener, tone, changes, titled, isMoney, num, isDate, day },
   }
   // a page formats its own words the same way: alpha.fmt(value, unit), alpha.money(value)
   if (window.alpha) Object.assign(window.alpha, { fmt, money })

@@ -3,6 +3,7 @@
 // by person only for the owner, a member's own line beside everyone else's.
 import type { UsageSplit, UsageView } from '@alpha/core/usage'
 import { useState } from 'react'
+import { useLayout } from './layout.ts'
 import { forecast, stack } from './spend-words.ts'
 import { money } from './table/values.ts'
 import { ChartCard } from './ui/chart-card.tsx'
@@ -49,6 +50,7 @@ export function Figures({ u }: { u: UsageView }) {
 
 export function SpendChart({ u, names }: { u: UsageView; names: Record<string, string> }) {
   const [split, setSplit] = useState<UsageSplit>('model')
+  const { layout, change } = useLayout()
   const s = stack(u.month, u.days, split)
   const label = (k: string) => (split === 'model' ? (names[k] ?? k) : k)
   const rows = u.by[split]
@@ -84,6 +86,8 @@ export function SpendChart({ u, names }: { u: UsageView; names: Record<string, s
         values: d.parts.map(([, v]) => v),
       }))}
       {...(split === 'day' && { looks: ['columns', 'running', 'lines', 'table'] as const })}
+      look={layout.chartLook.usage}
+      onLook={(l) => change({ chartLook: { usage: l } })}
       table={{
         head: [SPLITS.find(([v]) => v === split)?.[1] ?? '', 'Replies', 'Runs', 'Tokens', 'Cost'],
         rows: rows.map((r) => ({

@@ -19,6 +19,7 @@ export const NO_LAYOUT: Layout = {
   records: {},
   cardWidth: {},
   cardPlace: {},
+  chartLook: {},
 }
 
 export const LayoutContext = createContext<{

@@ -39,6 +39,7 @@ import type { InsideModuleView, ModuleRead, ModuleScript, ModuleSkill } from './
 export type {
   CardPlace,
   CardWidth,
+  ChartLook,
   Layout,
   Me,
   RecordKept,

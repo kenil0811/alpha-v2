@@ -105,15 +105,21 @@ export interface Column {
 }
 
 // Columns over time, each part stacked in its colour; with running, the total so far as a line on
-// a second axis at the right (G7).
+// a second axis at the right (G7). With onPick a part of a column is a button: its rows.
 export function Columns({
   columns,
   source,
   running,
+  onPick,
+  pickTip,
+  names,
 }: {
   columns: Column[]
   source?: Source | undefined
   running?: { fmt: (n: number) => string } | undefined
+  names?: string[] | undefined // each part's name, in colour order: what a clickable part says
+  onPick?: ((column: number, part: number) => void) | undefined
+  pickTip?: string | undefined
 }) {
   const top = Math.max(1e-9, ...columns.map((c) => c.values.reduce((a, v) => a + v, 0)))
   // the total so far at each step, for the running line
@@ -157,17 +163,28 @@ export function Columns({
             data-tip={valueTip(
               c.tip,
               source,
-              running ? `So far: ${running.fmt(sums[i] ?? 0)}` : undefined,
+              running ? `So far: ${running.fmt(sums[i] ?? 0)}` : onPick ? pickTip : undefined,
             )}
           >
-            {c.values.map((v, i) =>
+            {c.values.map((v, p) =>
               v > 0 ? (
-                <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a part's place is its identity
-                  key={i}
-                  className="block w-full"
-                  style={{ height: `${(v / top) * 100}%`, minHeight: 1, background: fill(i) }}
-                />
+                onPick ? (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-label={`${names?.[p] ?? ''}, ${c.at}`}
+                    onClick={() => onPick(i, p)}
+                    className="block w-full cursor-pointer hover:brightness-110"
+                    style={{ height: `${(v / top) * 100}%`, minHeight: 1, background: fill(p) }}
+                  />
+                ) : (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a part's place is its identity
+                    key={p}
+                    className="block w-full"
+                    style={{ height: `${(v / top) * 100}%`, minHeight: 1, background: fill(p) }}
+                  />
+                )
               ) : null,
             )}
           </div>
