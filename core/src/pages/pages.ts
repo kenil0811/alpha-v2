@@ -102,6 +102,38 @@ export function pageRecord(world: World, module: Module, name: string, row: stri
   return row
 }
 
+// The row a page is looked at on, before the person sees it: the one asked (by id or by its name),
+// else the first row it can be drawn for (one its tab shows on); none for a page of the module's own.
+export function previewRow(
+  world: World,
+  module: Module,
+  name: string,
+  asked?: string,
+  prefer: (id: string) => boolean = () => true, // a row whose tab is made already, first
+): string | null {
+  const table = pagesFor(world, module).find((p) => p.name === name)?.record
+  if (!table) return null
+  const t = world.shape.table(table)
+  const rows = world.records.list(table)
+  const fits = (id: string) => {
+    try {
+      return !!pageRecord(world, module, name, id)
+    } catch {
+      return false
+    }
+  }
+  if (asked) {
+    const named = rows.find((r) => r.id === asked || (t && world.rowName(t, r.values) === asked))
+    if (!named || !fits(named.id))
+      throw new Refused(`${name} is not drawn for ${asked}: pick a row it shows on.`)
+    return named.id
+  }
+  const first = rows.find((r) => fits(r.id) && prefer(r.id)) ?? rows.find((r) => fits(r.id))
+  if (!first)
+    throw new Refused(`${name} has no row to be drawn for yet: add one it shows on first.`)
+  return first.id
+}
+
 // One row as a page drawn for it reads it (tabs on every row): its values by field name, each
 // relation as the names of the rows it holds, and the rows of any table that link to it, by
 // table, each with its name and values the same way. Only the row the page is drawn for.
@@ -218,6 +250,36 @@ export function pageAnswer(
     if (!page) throw new Refused('A page asks for its row only.')
     return oneRow(world, pageRecord(world, module, page, String(args.record ?? '')))
   }
+  // a form on a tab: the fields of the row it is drawn for that the page names, with their kinds,
+  // choices and values now; Save sets them as the person, through the window's own door (step 4)
+  if (op === 'form') {
+    if (!page) throw new Refused('A page asks for its own row only.')
+    const record = pageRecord(world, module, page, String(args.record ?? ''))
+    const got = world.records.get(record)
+    if (!got) throw new Refused('That row is not there.', 'gone')
+    const asked = Array.isArray(args.fields) ? args.fields.map(String) : []
+    // a form that adds a row to one of the module's tables that links to this row: that table's
+    // fields, empty, the link to this row set by the window when it adds (tabs on every row)
+    const into =
+      typeof args.adds === 'string' && args.adds ? tableNamed(world, module, args.adds) : null
+    if (args.adds && !into)
+      throw new Refused(`${module.name} has no table called ${String(args.adds)}.`)
+    if (into && !into.fields.some((f) => f.kind === 'relation' && f.relatesTo === got.table.id))
+      throw new Refused(
+        `${into.name} does not link to ${got.table.name}, so it cannot add to this row.`,
+      )
+    const from = into ?? got.table
+    return asked.map((name) => {
+      const f = from.fields.find((x) => x.name === name || x.key === name)
+      if (!f) throw new Refused(`${from.name} has no field ${name}.`)
+      return {
+        name: f.name,
+        kind: f.kind,
+        choices: f.choices,
+        value: into ? null : (got.record.values[f.slug] ?? null),
+      }
+    })
+  }
   // what a made tab's maker made for its row and the choice shown, as of when (step 2)
   if (op === 'tab') {
     if (!page) throw new Refused('A page asks for its own tab only.')
@@ -286,7 +348,19 @@ export function printPage(
     as: 'pdf' | 'png' | 'text'
   },
 ): Promise<Buffer> {
-  const html = pageDocument(module, name, opts.inputs ?? {}, opts.record, opts.choice, opts.version)
+  const drawn = pageDocument(
+    module,
+    name,
+    opts.inputs ?? {},
+    opts.record,
+    opts.choice,
+    opts.version,
+  )
+  // looked at before the person sees it (a picture): its forms and buttons drawn too, never pressed
+  const html =
+    opts.as === 'png'
+      ? drawn.replace('<head>', '<head><script>window.alphaLooking=true</script>')
+      : drawn
   return renderPage(opts.browsers, html, {
     as: opts.as,
     landscape: /<meta\s+name=["']alpha-print["']\s+content=["']landscape["']/i.test(

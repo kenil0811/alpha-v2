@@ -104,10 +104,14 @@ export function Popover({
       const now = anchor?.current?.getBoundingClientRect()
       if (!was || !now || now.top !== was.top || now.left !== was.left) onClose()
     }
+    // a click inside a page's frame never reaches this document: the window loses its focus instead
+    const away = () => onClose()
     document.addEventListener('mousedown', down)
     document.addEventListener('keydown', key)
     document.addEventListener('scroll', scrolled, true)
+    window.addEventListener('blur', away)
     return () => {
+      window.removeEventListener('blur', away)
       document.removeEventListener('mousedown', down)
       document.removeEventListener('keydown', key)
       document.removeEventListener('scroll', scrolled, true)

@@ -54,6 +54,10 @@ export function RowPage({
 }) {
   const [view, setView] = useState<RowPageView | null | undefined>(undefined)
   const [problem, setProblem] = useState<string | null>(null)
+  // what each made tab shows now, so Ask about this is about it (tabs on every row, step 4)
+  const [shown, setShown] = useState<
+    Record<string, { choice: Record<string, string>; version: string | null }>
+  >({})
   const [near, setNear] = useState<Around | null>(null)
   // the core's refusal ("That row is not there.") is the page's answer; a core not answering is a
   // load that failed, with Retry
@@ -213,11 +217,33 @@ export function RowPage({
           m={m}
           page={page}
           version={version}
+          onShown={(s) => setShown((was) => ({ ...was, [t.id as string]: s }))}
         />
       ) : (
-        <PageView m={m} page={page} version={version} record={id} />
+        <PageView m={m} page={page} version={version} record={id} rowTable={view.table.id} />
       )
-    return [{ key: t.key, title: t.title, group: t.group, hideable: true, full: drawn }]
+    const on = t.id ? shown[t.id] : undefined
+    return [
+      {
+        key: t.key,
+        title: t.title,
+        group: t.group,
+        hideable: true,
+        full: drawn,
+        // Ask about this, with a made tab open: that tab, as it shows now
+        ...(t.id && t.maker
+          ? {
+              asks: {
+                kind: 'tab' as const,
+                row: id,
+                tab: t.id,
+                ...(on ? { choice: on.choice } : {}),
+                ...(on?.version ? { version: on.version } : {}),
+              },
+            }
+          : {}),
+      },
+    ]
   })
   const blocks: Block[] = [
     ...pages,

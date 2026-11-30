@@ -37,6 +37,7 @@ export function MadeTab({
   page,
   version,
   narrow = false,
+  onShown,
 }: {
   row: string
   table: string // whose picks the person keeps: the row's table
@@ -45,6 +46,10 @@ export function MadeTab({
   page: PageSummary
   version: number
   narrow?: boolean // in the table's side panel: Regenerate as its icon too
+  // what the tab shows now (its choice, the saved version), for Ask about this on the row's page
+  onShown?:
+    | ((shown: { choice: Record<string, string>; version: string | null }) => void)
+    | undefined
 }) {
   const { layout, change } = useLayout()
   const kept = layout.records[table] ?? NO_RECORD
@@ -54,6 +59,7 @@ export function MadeTab({
   const [naming, setNaming] = useState<string | null>(null) // Save version's name, being typed
   const [value, setValue] = useState<string | null>(null) // a value's side panel, by its key
   const [drawn, setDrawn] = useState(0) // the person's own edits: the page asks again
+  const remake = useRef(false) // a button ran an automation on the row: made again once it changes
   // a saved version to delete, from a right-click on its line in Version; asked in a dialog (R3)
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null)
   const { busy, act, problem } = useAct()
@@ -70,6 +76,11 @@ export function MadeTab({
             setView(v)
             // a version that is not this tab's any more (deleted elsewhere) shows Latest
             if (saved && v.showing !== saved) setSaved(null)
+            // a button's automation that changed what the tab read: made again from it, once
+            if (remake.current && v.changed && v.state === 'made') {
+              remake.current = false
+              void api.post<TabView>(`${base}/make`, { choice: v.choice }).then(setView)
+            }
           },
           () => undefined,
         ),
@@ -79,6 +90,11 @@ export function MadeTab({
   useEffect(() => {
     if (version >= 0) void load()
   }, [load, version])
+  const shownKey = `${JSON.stringify(view?.choice ?? {})}|${saved ?? ''}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: said again when what it shows changes
+  useEffect(() => {
+    if (view) onShown?.({ choice: view.choice, version: saved })
+  }, [shownKey])
   // while it is being made, ask again until it is done
   useEffect(() => {
     if (view?.state !== 'making') return
@@ -320,6 +336,12 @@ export function MadeTab({
         acts={acts}
         under={under}
         onTabValue={setValue}
+        rowTable={table}
+        onRan={() => {
+          remake.current = true
+        }}
+        // a page's ask button: about this tab, as the person sees it
+        about={{ kind: 'tab', row, tab: tab.id, choice, ...(saved ? { version: saved } : {}) }}
         tabWords={{ of: words, save: saveWords }}
         beside={
           value && (

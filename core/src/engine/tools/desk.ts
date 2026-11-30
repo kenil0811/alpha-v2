@@ -10,12 +10,15 @@ import { automations } from '../../modules/automations.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import type { AutomationRunner } from '../../modules/runs/index.ts'
-import { pagesOf, printPage } from '../../pages/pages.ts'
+import { choosersFor, tabDef } from '../../modules/tabs.ts'
+import { pagesOf, previewRow, printPage } from '../../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { keepLine } from '../../world/how-to-work.ts'
 import { Refused } from '../../world/kinds.ts'
 import { DOES, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, SIDES } from '../../world/rules.ts'
 import type { Table } from '../../world/shape/index.ts'
+import { currentOf } from '../../world/tabs/results.ts'
+import { tabsOn } from '../../world/tabs/store.ts'
 import { keepFromCard, TEXT_LINE } from '../../world/text.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
@@ -275,14 +278,15 @@ export function deskTools(t: Tooling): ToolEntry[] {
     ),
     tool(
       'look',
-      'Open a web page the way a person sees it: drawn by a browser, at a person’s pace, keeping to the site’s robots rules; it stops at a sign-in or a bot check and says so. Without css: its title, text and links. With css: how many elements match and the first few as HTML, to write or check a reader’s extraction. With module and page instead of url: a picture of that module’s page as the person will see it, drawn with its data, to look at before saying it is done.',
+      'Open a web page the way a person sees it: drawn by a browser, at a person’s pace, keeping to the site’s robots rules; it stops at a sign-in or a bot check and says so. Without css: its title, text and links. With css: how many elements match and the first few as HTML, to write or check a reader’s extraction. With module and page instead of url: a picture of that module’s page as the person will see it, drawn with its data, to look at before saying it is done; a page drawn for a row (a tab, a record’s page) is drawn for row (its id or its name) or, without it, the first row it shows on, with its choosers’ first picks.',
       {
         url: z.string().optional(),
         css: z.string().optional(),
         module: z.string().optional(),
         page: z.string().optional(),
+        row: z.string().optional(),
       },
-      async ({ url, css, module: moduleName, page: pageName }) =>
+      async ({ url, css, module: moduleName, page: pageName, row: rowAsked }) =>
         guardAsync(async () => {
           if (!hands) throw new Refused('Pages are not set up in this core.')
           if (moduleName && pageName) {
@@ -292,10 +296,33 @@ export function deskTools(t: Tooling): ToolEntry[] {
             if (!pagesOf(m).some((p) => p.name === name))
               throw new Refused(`${m.name} has no page called ${name}: keep it first.`)
             if (!hands.browsers) throw new Refused('Alpha has no browser here to draw pages with.')
-            const png = await printPage(world, m, name, { browsers: hands.browsers, as: 'png' })
+            // a tab's or a record's page, on a row it is drawn for, with its choosers' first picks
+            // a row whose tab is made already, so the picture holds its figures
+            const made = (id: string) =>
+              !!world.db
+                .prepare(
+                  "SELECT 1 FROM tab_results WHERE record_id = ? AND kind = 'current' LIMIT 1",
+                )
+                .get(id)
+            const record = previewRow(world, m, name, rowAsked, made)
+            const tab = record
+              ? tabsOn(world, record).find((t) => t.module.id === m.id && t.page === name)
+              : undefined
+            const def = tab?.id ? tabDef(world, tab.id) : null
+            const choice = def && record ? choosersFor(world, def, record, {}).choice : undefined
+            const png = await printPage(world, m, name, {
+              browsers: hands.browsers,
+              as: 'png',
+              ...(record ? { record } : {}),
+              ...(choice ? { choice } : {}),
+            })
+            const on = record ? world.records.get(record) : undefined
             return {
               content: [
-                { type: 'text', text: `${m.name}'s page ${name}, as the person will see it:` },
+                {
+                  type: 'text',
+                  text: `${m.name}'s page ${name}, as the person will see it${on ? ` on ${world.rowName(on.table, on.record.values) || 'a row'}${choice && Object.keys(choice).length ? ` for ${Object.values(choice).join(', ')}` : ''}` : ''}${def && record && !currentOf(world.db, def.id, record, choice ?? {}) ? ' (its tab is not made for this row yet: alpha.tab() gives nothing until it is)' : ''}:`,
+                },
                 { type: 'image', data: png.toString('base64'), mimeType: 'image/png' },
               ],
             }

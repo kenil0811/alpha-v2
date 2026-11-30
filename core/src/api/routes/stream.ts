@@ -169,7 +169,7 @@ export function registerStream(ctx: Ctx): void {
       })
       .parse(req.body)
     // the person's words are the message; what they are about the model reads after them
-    const read = about ? `${words}\n\n${aboutLine(world, about)}` : words
+    const read = about ? `${words}\n\n${aboutLine(world, about, user.id)}` : words
     if (task) return { turn: engine.tasks.say(user, task, words) }
     const m = from ? world.shape.module(from) : undefined
     if (agent && agent !== CHIEF && !world.agents.get(agent))

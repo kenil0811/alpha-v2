@@ -82,7 +82,14 @@ export function TabValuePanel({
       <div className="flex flex-col gap-4 p-4">
         {failed && <Failed words={failed} onRetry={retry} />}
         {data && (
-          <div className="font-medium text-2xl text-ink tabular-nums">
+          // a figure large; words at reading size
+          <div
+            className={
+              typeof data.value.value === 'string' && data.value.value.length > 24
+                ? 'text-ink text-md'
+                : 'font-medium text-2xl text-ink tabular-nums'
+            }
+          >
             {valueWords(data.value.value)}
           </div>
         )}

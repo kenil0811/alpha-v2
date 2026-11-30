@@ -6,6 +6,7 @@ alpha.page(async () => {
   return [
     { stats: [{ label: 'Revenue', value: t.revenue }, { label: 'Costs', value: t.costs }] },
     { text: t.moved },
+    { form: { fields: ['Notes'], label: 'Save' } },
   ]
 })
 </script>

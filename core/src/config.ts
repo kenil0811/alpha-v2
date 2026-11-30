@@ -138,6 +138,7 @@ const About = z.object({
   card: z.string(),
   files: z.string(),
   choice: z.string(),
+  tab: z.string(),
 })
 
 function load<T>(name: string, read: (text: string) => T, dir = DIR): T {

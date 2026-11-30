@@ -4,7 +4,10 @@
 import { z } from 'zod'
 import { config } from '../config.ts'
 import { agentName } from '../modules/automations.ts'
+import { choosersFor, tabDef } from '../modules/tabs.ts'
 import { Refused } from '../world/kinds.ts'
+import { currentOf, shownValues, versionsOf } from '../world/tabs/results.ts'
+import { tabsOn } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
 import type { SayAbout } from './say-types.ts'
 
@@ -16,6 +19,13 @@ export const About = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('automation'), module: z.string() }),
   z.object({ kind: z.literal('row'), row: z.string(), card: z.string().optional() }),
+  z.object({
+    kind: z.literal('tab'),
+    row: z.string(),
+    tab: z.string(),
+    choice: z.record(z.string(), z.string()).optional(),
+    version: z.string().optional(),
+  }),
   z.object({ kind: z.literal('person'), person: z.string() }),
   z.object({ kind: z.literal('card'), card: z.string() }),
   z.object({
@@ -30,7 +40,7 @@ const fill = (line: string, v: Record<string, string>) =>
   Object.entries(v).reduce((s, [k, x]) => s.replaceAll(`{${k}}`, x), line)
 
 // The line the model reads after the person's words.
-export function aboutLine(world: World, a: SayAbout): string {
+export function aboutLine(world: World, a: SayAbout, me: string | null = null): string {
   const lines = config.about()
   const moduleOf = (id: string) => {
     const m = world.shape.module(id)
@@ -64,6 +74,54 @@ export function aboutLine(world: World, a: SayAbout): string {
         table: r.table.name,
         id: a.row,
         card: card ? `, on the card “${card.words}”` : '',
+      })
+    }
+    case 'tab': {
+      // the tab as the person sees it: its result (or the saved version shown), with their own
+      // edits not saved yet, every value with its source (Kenil's answer 9, tabs step 4)
+      const r = world.records.get(a.row)
+      const t = tabDef(world, a.tab)
+      if (!r || !t || !tabsOn(world, a.row).some((x) => x.id === a.tab))
+        throw new Refused('That tab is not on this row.')
+      const { choice } = choosersFor(world, t, a.row, a.choice ?? {})
+      const version = a.version
+        ? versionsOf(world.db, t.id, a.row, choice).find((v) => v.id === a.version)
+        : undefined
+      const shown = shownValues(world.db, t.id, a.row, choice, version?.id ?? null, me)
+      const made = currentOf(world.db, t.id, a.row, choice)
+      return fill(lines.tab, {
+        tab: t.title,
+        row: world.records.describe(r.table, r.record.values) || a.row,
+        table: r.table.name,
+        id: a.row,
+        version: [
+          Object.keys(choice).length ? `for ${Object.values(choice).join(', ')}` : '',
+          version
+            ? `the saved version “${version.name}”`
+            : made
+              ? `as of ${made.madeAt}`
+              : 'not made yet',
+        ]
+          .filter(Boolean)
+          .join(', '),
+        values: JSON.stringify(
+          Object.fromEntries(
+            Object.entries(shown ?? {}).flatMap(([k, v]) =>
+              typeof v === 'object'
+                ? [
+                    [
+                      k,
+                      {
+                        value: v.value,
+                        ...(v.source ? { source: v.source } : {}),
+                        ...(v.edited ? { edited: v.edited } : {}),
+                      },
+                    ],
+                  ]
+                : [],
+            ),
+          ),
+        ).slice(0, 12_000),
       })
     }
     case 'person': {

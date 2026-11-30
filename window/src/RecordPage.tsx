@@ -31,6 +31,7 @@ export interface Block {
   wide?: boolean // the whole width on Summary (the note)
   group?: string | null // a tab on the row: the group its module puts it in
   hideable?: boolean // a tab on the row: the person may hide it from their line
+  asks?: SayAbout | undefined // a tab open: Ask about this is about it, as the person sees it
 }
 
 export function RecordPage({
@@ -132,7 +133,12 @@ export function RecordPage({
               })),
             ]}
           />
-          <Button size="sm" onClick={() => askAbout(about, name)}>
+          <Button
+            size="sm"
+            onClick={() =>
+              open?.asks ? askAbout(open.asks, `${name}, ${open.title}`) : askAbout(about, name)
+            }
+          >
             <MessageSquare className="size-3.5" />
             Ask about this
           </Button>

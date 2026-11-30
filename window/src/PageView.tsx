@@ -8,6 +8,7 @@ import type {
   ModuleView,
   PageSummary,
   RowView,
+  SayAbout,
   TableView as TableData,
 } from '@alpha/core/api'
 import { Download } from 'lucide-react'
@@ -15,12 +16,13 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { openLink } from './opened.ts'
-import { EditCell } from './table/EditCell.tsx'
+import { type Box, InPlace, WordsInPlace } from './PageEditors.tsx'
 import { SourcePanel } from './table/SourcePanel.tsx'
-import { canEdit, show, whyFixed } from './table/values.ts'
+import { canEdit, readValue, rowsGone, show, whyFixed } from './table/values.ts'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
-import { SaveCancel } from './ui/yes-no.tsx'
+import { Confirm } from './ui/dialog.tsx'
+import { DeleteItem, MenuItem, Popover } from './ui/popover.tsx'
 
 // the window's look, handed to the page as its variables
 const LOOK = [
@@ -60,8 +62,6 @@ function tableOf(m: ModuleView, target: Target) {
   return m.tables.find((x) => x.name.toLowerCase() === String(target.table ?? '').toLowerCase())
 }
 
-// Where a value is drawn in the page's frame, as the page measured it.
-type Box = { x: number; y: number; w: number; h: number }
 const isBox = (b: unknown): b is Box =>
   !!b &&
   typeof b === 'object' &&
@@ -115,6 +115,9 @@ export function PageView({
   onTabValue,
   tabWords,
   beside,
+  rowTable,
+  onRan,
+  about,
 }: {
   m: ModuleView
   page: PageSummary
@@ -134,6 +137,11 @@ export function PageView({
     | { of: (key: string) => string | null; save: (key: string, text: string) => Promise<boolean> }
     | undefined
   beside?: ReactNode // a made tab's value's side panel, where the page's own source panel goes
+  // the table of the row it is drawn for: a page's form sets that row's fields, and its buttons
+  // run the automations that row's own buttons run (tabs on every row, step 4)
+  rowTable?: string | undefined
+  onRan?: (() => void) | undefined // a button's automation started on the row
+  about?: SayAbout | undefined // what a page's ask button is about: a row, or a tab as it shows
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [html, setHtml] = useState<string | null>(null)
@@ -155,6 +163,9 @@ export function PageView({
   } | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const [words, setWords] = useState<{ key: string; box: Box } | null>(null)
+  // a row's value right-clicked in the page: that row's menu where the pointer is, and its Delete
+  const [rowMenu, setRowMenu] = useState<{ target: Target; x: number; y: number } | null>(null)
+  const [removing, setRemoving] = useState<Target | null>(null)
   const inputs = useRef<Record<string, string>>({})
   const base = `/api/modules/${m.id}/pages/${page.name}`
 
@@ -199,6 +210,10 @@ export function PageView({
         height?: number
         target?: Target
         values?: Record<string, string>
+        button?: string
+        table?: string
+        x?: number
+        y?: number
         words?: string
         agent?: string
         box?: unknown
@@ -257,6 +272,72 @@ export function PageView({
         } catch (err) {
           setProblem(wordsOf(err))
         }
+      } else if (msg.alpha === 'menu' && msg.target?.row && msg.target.table) {
+        const r = frame.current?.getBoundingClientRect()
+        const at = (v: unknown) => (typeof v === 'number' ? v : 0)
+        setRowMenu({
+          target: msg.target,
+          x: (r?.left ?? 0) + at(msg.x),
+          y: (r?.top ?? 0) + at(msg.y),
+        })
+      } else if (msg.alpha === 'add' && msg.values && msg.table && record && rowTable) {
+        // a form that adds: a new row of a table that links to this row, linked to it, as the
+        // person adds one in the table
+        const values = msg.values
+        try {
+          const t = tableOf(m, { table: msg.table })
+          if (!t) throw new Problem(`${msg.table} is not in this module.`)
+          const table = await api.get<TableData>(`/api/tables/${t.id}`)
+          const link = table.fields.find((f) => f.kind === 'relation' && f.relatesTo === rowTable)
+          if (!link) throw new Problem(`${table.name} does not link to this row.`)
+          const read: Record<string, unknown> = { [link.name]: record }
+          for (const [name, typed] of Object.entries(values)) {
+            const field = table.fields.find((f) => f.name === name)
+            if (!field) throw new Problem(`${table.name} has no ${name}.`)
+            const v = readValue(field, String(typed))
+            if ('problem' in v) throw new Problem(v.problem)
+            read[field.name] = v.value
+          }
+          await api.post(`/api/tables/${t.id}/rows`, { values: read })
+          setProblem(`Added to ${table.name}.`)
+        } catch (err) {
+          setProblem(wordsOf(err))
+        }
+      } else if (msg.alpha === 'set' && msg.values && record && rowTable) {
+        // a form's Save: each field set as the person typed it, as a cell typed over
+        const values = msg.values
+        try {
+          const table = await api.get<TableData>(`/api/tables/${rowTable}`)
+          const row = table.rows.find((r) => r.id === record)
+          for (const [name, typed] of Object.entries(values)) {
+            const field = table.fields.find((f) => f.name === name)
+            if (!field || !row) throw new Problem(`${name} is not on this row any more.`)
+            const read = readValue(field, String(typed), row.values[field.slug])
+            if ('problem' in read) throw new Problem(read.problem)
+            await api.post(`/api/tables/${rowTable}/rows/${record}`, {
+              field: field.name,
+              value: read.value,
+            })
+          }
+          setProblem(`Saved ${Object.keys(values).join(', ')}.`)
+        } catch (err) {
+          setProblem(wordsOf(err))
+        }
+      } else if (msg.alpha === 'run' && typeof msg.button === 'string' && record && rowTable) {
+        // a button that runs what the row's own button of that name runs, through its door
+        try {
+          const table = await api.get<TableData>(`/api/tables/${rowTable}`)
+          const b = table.buttons?.find((x) => x.label.toLowerCase() === msg.button?.toLowerCase())
+          if (!b)
+            throw new Problem(
+              `There is no ${msg.button} on this row: its automation is off, or gone.`,
+            )
+          await api.post(`/api/automations/${b.automation}/run`, { row: record })
+          setProblem(`Started ${b.label}; Logs says how it went.`)
+          onRan?.()
+        } catch (err) {
+          setProblem(wordsOf(err))
+        }
       } else if (msg.alpha === 'inputs' && msg.values) {
         inputs.current = msg.values
       } else if (msg.alpha === 'say' && typeof msg.words === 'string' && msg.words.trim()) {
@@ -305,7 +386,13 @@ export function PageView({
       ? agents.find((a) => a.from.module === m.id && a.name.toLowerCase() === agent.toLowerCase())
       : undefined
     try {
-      await api.post('/api/say', { words, from: m.id, ...(to ? { named: [to.id] } : {}) })
+      await api.post('/api/say', {
+        words,
+        from: m.id,
+        ...(to ? { named: [to.id] } : {}),
+        // a page drawn for a row is about that row, or the tab it draws
+        ...(about ? { about } : record ? { about: { kind: 'row', row: record } } : {}),
+      })
     } catch (err) {
       setProblem(wordsOf(err))
     }
@@ -411,6 +498,49 @@ export function PageView({
         )}
       </div>
       {beside}
+      <Popover point={rowMenu} open={!!rowMenu} onClose={() => setRowMenu(null)}>
+        <div className="flex min-w-40 flex-col p-1">
+          <MenuItem
+            onClick={() => {
+              if (rowMenu?.target.row)
+                openTarget(m, {
+                  ...(rowMenu.target.table ? { table: rowMenu.target.table } : {}),
+                  row: rowMenu.target.row,
+                })
+              setRowMenu(null)
+            }}
+          >
+            Open
+          </MenuItem>
+          <DeleteItem
+            onClick={() => {
+              setRemoving(rowMenu?.target ?? null)
+              setRowMenu(null)
+            }}
+          />
+        </div>
+      </Popover>
+      {/* a row deleted from a page: asked as in a table, through the table's own door (R3) */}
+      <Confirm
+        open={!!removing}
+        title="Delete this row?"
+        yes="Delete"
+        done={rowsGone(1)}
+        onClose={() => setRemoving(null)}
+        onYes={async () => {
+          const t = removing ? tableOf(m, removing) : undefined
+          if (!t || !removing?.row) return false
+          try {
+            await api.post(`/api/tables/${t.id}/rows/remove`, { rows: [removing.row] })
+            return true
+          } catch (err) {
+            setProblem(wordsOf(err))
+            return false
+          }
+        }}
+      >
+        It goes to the trash, and comes back from Logs.
+      </Confirm>
       {source && opened?.row && opened.field && (
         <SourcePanel
           tableId={source.table.id}
@@ -426,94 +556,6 @@ export function PageView({
           onClose={() => setSource(null)}
         />
       )}
-    </div>
-  )
-}
-
-// The window's own editor over a value the page drew: the table's in-place editor (T4) on the
-// field's whole value, written as the page shows it ($31,900), with its tick and cross (L13), as
-// wide as the value or wider, from the value's left edge, kept inside the frame; the tick, Enter or leaving saves what the person typed, the cross
-// or Escape leaves it. A refusal shows under it.
-function InPlace({
-  editing,
-  refused,
-  onDone,
-}: {
-  editing: { field: FieldView; row: RowView; box: Box }
-  refused: string | null
-  onDone: (value: unknown) => Promise<boolean>
-}) {
-  const { field, row, box } = editing
-  // the box, then its tick and cross (L13): as wide as the value or wider
-  const width = Math.max(box.w + 96, 240)
-  // from the value's left edge, as a page draws its values (a stat's figure, a line's words)
-  const from = box.x - 8
-  return (
-    <div
-      className="absolute z-(--z-raised) flex flex-col gap-1"
-      style={{
-        top: Math.max(0, box.y + box.h / 2 - 19),
-        left: `max(0px, min(${from}px, calc(100% - ${width}px)))`,
-        width,
-      }}
-    >
-      <div className="rounded-md bg-surface p-1 shadow-pop">
-        <EditCell field={field} value={row.values[field.slug]} onDone={onDone} pair />
-      </div>
-      {refused && (
-        <p className="rounded-md bg-surface px-2 py-1 text-bad text-sm shadow-pop">{refused}</p>
-      )}
-    </div>
-  )
-}
-
-// A made tab's value edited in place, over where the page drew it (words or a figure, typed as it
-// shows): a box as wide as it, with its tick and cross (L13); the tick, Enter or leaving the box
-// keeps it as the person's draft, the cross or Escape leaves it.
-function WordsInPlace({
-  box,
-  start,
-  onDone,
-}: {
-  box: Box
-  start: string
-  onDone: (text: string | undefined) => Promise<void>
-}) {
-  const [text, setText] = useState(start)
-  // the words' width and the tick and cross beside them, never wider than the page
-  const width = `min(${Math.max(box.w + 16, 320) + 72}px, 100%)`
-  return (
-    <div
-      className="absolute z-(--z-raised) flex items-start gap-1.5 rounded-md bg-surface p-1 shadow-pop"
-      style={{
-        top: Math.max(0, box.y - 6),
-        left: `max(0px, min(${box.x - 8}px, calc(100% - ${width})))`,
-        width,
-      }}
-    >
-      <textarea
-        // biome-ignore lint/a11y/noAutofocus: the box opens where the person double-clicked, to type in
-        autoFocus
-        onFocus={(e) => e.currentTarget.select()}
-        aria-label="Words"
-        value={text}
-        rows={Math.max(1, Math.ceil(box.h / 22))}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => void onDone(text)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault()
-            void onDone(undefined)
-          }
-          // Enter keeps it, as every box edited in place; Shift+Enter starts a new line in words
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            void onDone(text)
-          }
-        }}
-        className="min-w-0 flex-1 resize-none rounded-md bg-surface px-2.5 py-1.5 text-ink text-md outline-none ring-2 ring-accent ring-inset"
-      />
-      <SaveCancel onSave={() => void onDone(text)} onCancel={() => void onDone(undefined)} />
     </div>
   )
 }

@@ -17,6 +17,9 @@
 //   {grid: {columns?, blocks}}
 //   {button: {label, says, agent?}}              asks Alpha, as the person, from this page; agent
 //                                                names one of the module's agents, asked instead
+//   {button: {label, runs}}                      on a row's tab: runs the module's row button runs
+//   {form: {fields: [Field…], label?}}           on a row's tab: sets those fields of the row
+//   {form: {adds: Table, fields: [Field…]}}      …or adds a row of a table that links to it
 //   {pairs: {title?, note?, items: [{label, value, unit?, note?, tone?, change?, open?}]}}
 //   {bars: {title?, note?, items: [{label, value, unit?, note?, change?, open?}]}}
 //   {callout: {title?, text, note?}}              text may be a list of paragraphs
@@ -71,6 +74,7 @@
       if (k === 'text') node.textContent = v
       else if (k === 'onclick') node.addEventListener('click', v)
       else if (k === 'ondblclick') node.addEventListener('dblclick', v)
+      else if (k === 'oncontextmenu') node.addEventListener('contextmenu', v)
       else node.setAttribute(k, v === true ? '' : v)
     }
     for (const c of children) if (c) node.append(c)
@@ -155,10 +159,21 @@
     if (!target) return {}
     const open = () => window.alpha.open(target)
     const edits = (target.row && target.field) || (target.tab && target.words)
+    // a row's value: a right-click opens that row's menu in the window (Open, Delete), as in a table
+    const menu =
+      target.row && target.table && !window.alpha.printing
+        ? {
+            oncontextmenu: (e) => {
+              e.preventDefault()
+              window.alpha.menu(target, e.clientX, e.clientY)
+            },
+          }
+        : {}
     if (!edits || window.alpha.printing)
-      return { class: 'ak-open', role: 'link', tabindex: '0', onclick: open }
+      return { class: 'ak-open', role: 'link', tabindex: '0', onclick: open, ...menu }
     let wait = 0
     return {
+      ...menu,
       class: 'ak-open',
       role: 'link',
       tabindex: '0',
@@ -554,19 +569,90 @@
 
   // A button that asks Alpha, in the person's words, from this page; the page itself writes
   // nothing. {button: {label: 'Draft this month’s insights', says: 'Draft the key insights…'}}
+  // On a row's tab it may run one of the module's automations on that row instead, as a row's own
+  // button does: {button: {label: 'Add the next month', runs: 'Add the next month'}}, the window
+  // running it through its own door, as the person (tabs on every row, step 4).
   function button(b) {
-    if (window.alpha?.printing) return null
+    if (window.alpha?.printing && !window.alphaLooking) return null
     const node = el('button', {
       class: 'ak-button',
       type: 'button',
-      text: String(b.label ?? b.says),
+      text: String(b.label ?? b.says ?? b.runs),
     })
     node.addEventListener('click', () => {
-      window.alpha.say(String(b.says ?? b.label), b.agent ? String(b.agent) : undefined)
+      if (b.runs) window.alpha.run(String(b.runs))
+      else window.alpha.say(String(b.says ?? b.label), b.agent ? String(b.agent) : undefined)
       node.disabled = true
-      node.textContent = 'Asked Alpha'
+      node.textContent = b.runs ? 'Started' : 'Asked Alpha'
     })
     return el('div', { class: 'ak-actions' }, [node])
+  }
+
+  // A form on a row's tab: the row's fields it names, with their values now, set as the person on
+  // Save through the window's own door; a choice is picked from its choices. The page writes nothing.
+  // {form: {fields: ['Books', 'Notes'], label: 'Save'}}; with adds, a new row of a table that links
+  // to this row each time: {form: {adds: 'Client notes', fields: ['Note'], label: 'Add'}}
+  function form(f) {
+    if (window.alpha?.printing && !window.alphaLooking) return null
+    // a block, never a <form>: the page's frame allows no form to submit, so Save is a button
+    const box = el('div', { class: 'ak-card ak-form' }, [el('p', { class: 'ak-note', text: '…' })])
+    const shown = (v) =>
+      v == null ? '' : typeof v === 'object' && 'amount' in v ? String(v.amount) : String(v)
+    window.alpha
+      .form((f.fields ?? []).map(String), f.adds ? String(f.adds) : undefined)
+      .then((fields) => {
+        const inputs = fields.map((x) => {
+          const input =
+            x.kind === 'choice'
+              ? el(
+                  'select',
+                  { name: x.name },
+                  ['', ...x.choices].map((c) => {
+                    const o = el('option', { value: c, text: c || '—' })
+                    if (c === shown(x.value)) o.selected = true
+                    return o
+                  }),
+                )
+              : el('input', { name: x.name, value: shown(x.value) })
+          return { x, input }
+        })
+        const save = el('button', {
+          class: 'ak-button',
+          type: 'button',
+          text: String(f.label ?? 'Save'),
+        })
+        box.replaceChildren(
+          ...inputs.map(({ x, input }) =>
+            el('label', { class: 'ak-form__field' }, [el('span', { text: x.name }), input]),
+          ),
+          el('div', { class: 'ak-actions' }, [save]),
+        )
+        window.alpha.fit?.()
+        const submit = () => {
+          const values = {}
+          for (const { x, input } of inputs)
+            if (input.value !== shown(x.value)) values[x.name] = input.value
+          if (!Object.keys(values).length) return
+          // a form that adds: a new row each time, linked to this row; the boxes empty again
+          if (f.adds) {
+            window.alpha.add(String(f.adds), values)
+            for (const { input } of inputs) input.value = ''
+            return
+          }
+          window.alpha.set(values)
+          save.disabled = true
+          save.textContent = 'Saved'
+        }
+        save.addEventListener('click', submit)
+        for (const { input } of inputs)
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submit()
+          })
+      })
+      .catch((err) =>
+        box.replaceChildren(el('p', { class: 'ak-note', text: String(err.message ?? err) })),
+      )
+    return box
   }
 
   function grid(gr, width) {
@@ -599,6 +685,7 @@
     if (b.card) return card(b.card)
     if (b.grid) return grid(b.grid, width)
     if (b.button) return button(b.button)
+    if (b.form) return form(b.form)
     if (b.text != null)
       return el('p', {
         ...opener(sourceOf(b.text)),

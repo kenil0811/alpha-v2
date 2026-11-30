@@ -359,6 +359,28 @@ td.ak-tone-bad {
   display: flex;
   gap: 8px;
 }
+.ak-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ak-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ak-form__field input,
+.ak-form__field select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 10px;
+}
 .ak-button {
   font: inherit;
   font-size: 13px;

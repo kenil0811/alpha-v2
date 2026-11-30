@@ -93,7 +93,13 @@ export function RowTabs({
             narrow
           />
         ) : (
-          <PageView m={m} page={pageOf(m, tab, table)} version={version} record={row} />
+          <PageView
+            m={m}
+            page={pageOf(m, tab, table)}
+            version={version}
+            record={row}
+            rowTable={table}
+          />
         )
       ) : (
         children

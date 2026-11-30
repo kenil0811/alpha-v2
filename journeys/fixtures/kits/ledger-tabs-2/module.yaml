@@ -13,6 +13,7 @@ tables:
     fields:
       - { name: Client, key: client, kind: text, about: The client's name. }
       - { name: Books, key: books, kind: choice, choices: [Kept, Not kept], default: Kept, about: Whether the firm keeps this client's books. }
+      - { name: Notes, key: notes, kind: text, about: Anything the firm keeps in mind about this client. }
   - name: Months
     about: One month of one client's books.
     fields:

@@ -124,6 +124,18 @@
     // the row a tab is drawn for: its values, its relations by name, and what links to it
     row: () => ask('row', { record: window.alphaRecord ?? '' }),
     // what a made tab's maker made for this row and the choice shown, with asOf; none yet: null
+    // a block filled in after the page drew (a tab's form) says the page's new height
+    fit: () => height(),
+    // the fields of this row a page's form sets: their kinds, choices and values now
+    form: (fields, adds) =>
+      ask('form', { record: window.alphaRecord ?? '', fields, ...(adds ? { adds } : {}) }),
+    // a form's Save, or a button that runs one of the module's automations on this row: the window
+    // does it through its own doors, as the person
+    set: (values) => post({ alpha: 'set', values }),
+    add: (table, values) => post({ alpha: 'add', table, values }),
+    run: (button) => post({ alpha: 'run', button }),
+    // a row's value right-clicked: the window shows that row's menu where the pointer is
+    menu: (target, x, y) => post({ alpha: 'menu', target, x, y }),
     tab: () =>
       ask('tab', {
         record: window.alphaRecord ?? '',

@@ -9,6 +9,14 @@ export type SayAbout =
   | { kind: 'boundary'; module?: string | undefined; agent?: string | undefined }
   | { kind: 'automation'; module: string }
   | { kind: 'row'; row: string; card?: string | undefined }
+  // a tab on a row, as the person sees it: its choice (a month) and the saved version shown, if one
+  | {
+      kind: 'tab'
+      row: string
+      tab: string
+      choice?: Record<string, string> | undefined
+      version?: string | undefined
+    }
   | { kind: 'person'; person: string }
   | { kind: 'card'; card: string }
   | { kind: 'files'; module: string; files: string[] }
