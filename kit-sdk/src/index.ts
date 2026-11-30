@@ -50,10 +50,14 @@ const place = z.looseObject({
 export const CALLS: Call[] = [
   {
     name: 'rows.list',
-    signature: 'alpha.rows.list(table)',
-    params: ['table'],
-    args: z.looseObject({ table: z.string() }),
-    answer: 'each row: id, key, updatedAt, values by field name, notes of its computed values',
+    signature: 'alpha.rows.list(table, { field: value }?)',
+    params: ['table', 'match'],
+    args: z.looseObject({
+      table: z.string(),
+      match: z.record(z.string(), z.unknown()).optional(),
+    }),
+    answer:
+      'each row (only those whose fields hold the values given, a relation by the row id it holds; since api 6): id, key, updatedAt, values by field name, notes of its computed values',
     words: 'the rows of a table the kit may read',
     effect: null,
     since: 1,
@@ -416,6 +420,9 @@ export function reference(): string {
     '',
     "- A maker is handed `alpha.input.row` (its id, table, name and values by field name) and `alpha.input.choice` (a chooser's pick by its key). It returns `alpha.tab.made({ name: value })`, each value plain, or `alpha.source.row(row, field)` (a row's field, which a click opens and an edit changes at its source), or what `alpha.words` wrote; or `alpha.tab.cannot(words, step)` when the tab cannot be made for this row.",
     '- A page drawn for a tab reads `alpha.row()` (the row, its relations by name, and the rows that link to it) and, for a made tab, `alpha.tab()` (what its maker made, as of when).',
+    '- An automation makes a tab with `makes: { tab, where?, choice? }` in place of `runs`: Alpha runs its maker row by row in one run (every row the tab shows on, or those whose fields hold what `where` gives; a chooser’s `last` is the newest it offers), skips a row whose maker read nothing that changed since its kept result, and at its minutes stops and carries on from there next time.',
+    '- Alpha keeps what a maker read of the module’s rows (`alpha.rows.one`, and `alpha.rows.list` with what its rows hold) with what it made, so the tab says when its figures changed; a maker that read anything else (a connection, a document) is never skipped or said to be unchanged.',
+    '- A person can edit anything a tab shows, in place, and save it as a version under a name; the edit lives in that version alone, never on the rows the value came from, and a later make (Regenerate, an automation) leaves saved versions as they were. A saved version is drawn and printed with the page it was saved with.',
     '',
   ].join('\n')
 }

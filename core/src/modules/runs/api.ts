@@ -5,11 +5,12 @@ import { dayOf, dayOfWhen } from '../../world/day.ts'
 import { all } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import { type Field, findField, type Table } from '../../world/shape/index.ts'
+import { matching } from '../../world/tabs/reads.ts'
 import { automations, nextRun, shownAutomations } from '../automations.ts'
 import { type JudgeSpec, judge } from '../judging.ts'
 import { verdictOf } from './judge-lines.ts'
 import type { AutomationRunner } from './runner.ts'
-import { tabCalls } from './tab-calls.ts'
+import { noteRead, tabCalls } from './tab-calls.ts'
 import type { RunFor, RunPlace } from './types.ts'
 import { connectorsOf, type Walls } from './walls.ts'
 
@@ -153,8 +154,15 @@ export function api(
       const keys = runner.world.records.itemKeys(t.id)
       // values by the field's name for the kit's code, as land and compute take them
       const names = new Map(t.fields.map((f) => [f.slug, named(f)]))
-      return runner.world.records.list(t.id).map((r) => ({
+      // only the rows that hold the values asked (api 6), kept as the question for a tab's maker
+      const read = {
+        table: t.id,
+        match: p.match && typeof p.match === 'object' ? (p.match as Record<string, unknown>) : {},
+      }
+      noteRead(runner, runId, read)
+      return matching(runner.world, read).map((r) => ({
         id: r.id,
+        table: t.key ?? t.name, // for a tab's sources (alpha.source.row, .sum)
         key: keys.get(r.id) ?? null,
         updatedAt: r.updatedAt,
         values: Object.fromEntries(

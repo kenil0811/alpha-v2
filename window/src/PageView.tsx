@@ -20,6 +20,7 @@ import { SourcePanel } from './table/SourcePanel.tsx'
 import { canEdit, show, whyFixed } from './table/values.ts'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
+import { SaveCancel } from './ui/yes-no.tsx'
 
 // the window's look, handed to the page as its variables
 const LOOK = [
@@ -53,7 +54,7 @@ function look() {
 
 // What a page may ask the window to open: some of a table's rows, or one row (and its field's
 // source).
-type Target = { table?: string; rows?: string[]; row?: string; field?: string }
+type Target = { table?: string; rows?: string[]; row?: string; field?: string; tab?: string }
 
 function tableOf(m: ModuleView, target: Target) {
   return m.tables.find((x) => x.name.toLowerCase() === String(target.table ?? '').toLowerCase())
@@ -109,6 +110,11 @@ export function PageView({
   head,
   acts,
   under,
+  saved,
+  onEdited,
+  onTabValue,
+  tabWords,
+  beside,
 }: {
   m: ModuleView
   page: PageSummary
@@ -120,6 +126,14 @@ export function PageView({
   head?: ReactNode
   acts?: ReactNode
   under?: ReactNode
+  saved?: string | null | undefined // a saved version of a made tab: drawn with its own page
+  onEdited?: (() => void) | undefined // a value changed from the page: a made tab is made again
+  onTabValue?: ((key: string) => void) | undefined // a made tab's value clicked: where it came from
+  // a made tab's value double-clicked: edited in place, kept as the person's draft
+  tabWords?:
+    | { of: (key: string) => string | null; save: (key: string, text: string) => Promise<boolean> }
+    | undefined
+  beside?: ReactNode // a made tab's value's side panel, where the page's own source panel goes
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [html, setHtml] = useState<string | null>(null)
@@ -140,6 +154,7 @@ export function PageView({
     box: Box
   } | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const [words, setWords] = useState<{ key: string; box: Box } | null>(null)
   const inputs = useRef<Record<string, string>>({})
   const base = `/api/modules/${m.id}/pages/${page.name}`
 
@@ -150,12 +165,13 @@ export function PageView({
     const q = [
       record && `record=${encodeURIComponent(record)}`,
       picked && `choice=${encodeURIComponent(picked)}`,
+      saved && `version=${encodeURIComponent(saved)}`,
     ].filter(Boolean)
     api.get<{ html: string }>(q.length ? `${base}?${q.join('&')}` : base).then(
       (p) => setHtml(p.html),
       (err) => setProblem(err instanceof Problem ? err.message : 'The page did not load.'),
     )
-  }, [base, record, picked])
+  }, [base, record, picked, saved])
 
   const send = () => frame.current?.contentWindow?.postMessage({ alpha: 'theme', ...look() }, '*')
   useEffect(() => {
@@ -200,6 +216,10 @@ export function PageView({
         }
       } else if (msg.alpha === 'height' && typeof msg.height === 'number') {
         setHeight(Math.max(120, msg.height))
+      } else if (msg.alpha === 'open' && msg.target?.tab && onTabValue) {
+        onTabValue(msg.target.tab)
+      } else if (msg.alpha === 'edit' && msg.target?.tab && tabWords && isBox(msg.box)) {
+        setWords({ key: msg.target.tab, box: msg.box })
       } else if (msg.alpha === 'open' && msg.target) {
         const target = msg.target
         const t = tableOf(m, target)
@@ -264,7 +284,12 @@ export function PageView({
     try {
       await api.download(
         `${base}/pdf`,
-        { inputs: inputs.current, ...(record ? { record } : {}) },
+        {
+          inputs: inputs.current,
+          ...(record ? { record } : {}),
+          ...(choice ? { choice } : {}),
+          ...(saved ? { version: saved } : {}),
+        },
         `${page.title}.pdf`,
       )
     } catch (err) {
@@ -296,10 +321,12 @@ export function PageView({
   return (
     <div className="flex h-full min-h-0">
       <div className="min-w-0 flex-1 overflow-y-auto">
-        {/* a narrow place (the side panel) wraps the acts to a second line, never off its edge */}
+        {/* a page's acts wrap to a second line in a narrow place; a made tab's line stays one */}
         <div
           className={cn(
-            'flex flex-wrap items-center gap-x-3 gap-y-2 px-7 pt-4',
+            'flex items-center gap-x-3 px-7 pt-4',
+            // a made tab's line is one line, its words cut short where room is short
+            head ? 'flex-nowrap' : 'flex-wrap gap-y-2',
             !wide && 'max-w-page',
           )}
         >
@@ -308,10 +335,25 @@ export function PageView({
             {problem ?? (html ? '' : 'Loading the page…')}
           </span>
           {acts}
-          <Button size="sm" disabled={!html || printing} onClick={print}>
-            <Download className="size-3.25" />
-            {printing ? 'Making the PDF…' : 'Download PDF'}
-          </Button>
+          {head ? (
+            // a made tab's line: Download PDF as its icon, named in its tip, so the line stays one
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Download PDF"
+              data-tip={printing ? 'Making the PDF' : 'Download PDF'}
+              busy={printing}
+              disabled={!html}
+              onClick={print}
+            >
+              {!printing && <Download className="size-3.5" />}
+            </Button>
+          ) : (
+            <Button size="sm" disabled={!html || printing} onClick={print}>
+              <Download className="size-3.25" />
+              {printing ? 'Making the PDF…' : 'Download PDF'}
+            </Button>
+          )}
         </div>
         {under && <div className={cn('px-7 pt-3', !wide && 'max-w-page')}>{under}</div>}
         {html && (
@@ -326,6 +368,20 @@ export function PageView({
               className="block w-full border-0"
               style={{ height }}
             />
+            {words && tabWords && (
+              <WordsInPlace
+                key={words.key}
+                box={words.box}
+                start={tabWords.of(words.key) ?? ''}
+                onDone={async (text) => {
+                  if (text === undefined || text === (tabWords.of(words.key) ?? '')) {
+                    setWords(null)
+                    return
+                  }
+                  if (await tabWords.save(words.key, text)) setWords(null)
+                }}
+              />
+            )}
             {editing && (
               <InPlace
                 key={`${editing.row.id}:${editing.field.slug}`}
@@ -342,6 +398,7 @@ export function PageView({
                       value,
                     })
                     setEditing(null)
+                    onEdited?.()
                     return true
                   } catch (err) {
                     setRefused(wordsOf(err))
@@ -353,6 +410,7 @@ export function PageView({
           </div>
         )}
       </div>
+      {beside}
       {source && opened?.row && opened.field && (
         <SourcePanel
           tableId={source.table.id}
@@ -405,6 +463,57 @@ function InPlace({
       {refused && (
         <p className="rounded-md bg-surface px-2 py-1 text-bad text-sm shadow-pop">{refused}</p>
       )}
+    </div>
+  )
+}
+
+// A made tab's value edited in place, over where the page drew it (words or a figure, typed as it
+// shows): a box as wide as it, with its tick and cross (L13); the tick, Enter or leaving the box
+// keeps it as the person's draft, the cross or Escape leaves it.
+function WordsInPlace({
+  box,
+  start,
+  onDone,
+}: {
+  box: Box
+  start: string
+  onDone: (text: string | undefined) => Promise<void>
+}) {
+  const [text, setText] = useState(start)
+  // the words' width and the tick and cross beside them, never wider than the page
+  const width = `min(${Math.max(box.w + 16, 320) + 72}px, 100%)`
+  return (
+    <div
+      className="absolute z-(--z-raised) flex items-start gap-1.5 rounded-md bg-surface p-1 shadow-pop"
+      style={{
+        top: Math.max(0, box.y - 6),
+        left: `max(0px, min(${box.x - 8}px, calc(100% - ${width})))`,
+        width,
+      }}
+    >
+      <textarea
+        // biome-ignore lint/a11y/noAutofocus: the box opens where the person double-clicked, to type in
+        autoFocus
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label="Words"
+        value={text}
+        rows={Math.max(1, Math.ceil(box.h / 22))}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => void onDone(text)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            void onDone(undefined)
+          }
+          // Enter keeps it, as every box edited in place; Shift+Enter starts a new line in words
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            void onDone(text)
+          }
+        }}
+        className="min-w-0 flex-1 resize-none rounded-md bg-surface px-2.5 py-1.5 text-ink text-md outline-none ring-2 ring-accent ring-inset"
+      />
+      <SaveCancel onSave={() => void onDone(text)} onCancel={() => void onDone(undefined)} />
     </div>
   )
 }

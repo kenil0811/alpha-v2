@@ -3,6 +3,9 @@
 <script>
 alpha.page(async () => {
   const t = await alpha.tab()
-  return [{ text: t.line }]
+  return [
+    { stats: [{ label: 'Revenue, last three months', value: t.revenue }] },
+    { text: t.line },
+  ]
 })
 </script>

@@ -222,6 +222,34 @@
         "script"
       ]
     },
+    "makes": {
+      "type": "object",
+      "properties": {
+        "tab": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "where": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "choice": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "tab"
+      ]
+    },
     "wakes": {
       "default": false,
       "anyOf": [

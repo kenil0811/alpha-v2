@@ -7,16 +7,19 @@ export default async function (alpha) {
   if (!choice.month) return alpha.tab.cannot(`${row.name} has no months yet.`)
   const month = await alpha.rows.one('Months', { client: row.id, month: choice.month })
   if (!month) throw new Error(`No ${choice.month} for ${row.name} in Months.`)
-  // the model sees names and figures, never a row's id: the month, and the one before it
-  const months = (await alpha.rows.list('Months')).filter((m) =>
-    [].concat(m.values.client ?? []).includes(row.id),
+  // the figures the words are written from, each with its row, so the tab says where they came from
+  const before = (await alpha.rows.list('Months', { client: row.id })).find(
+    (m, i, all) => all[i + 1]?.id === month.id,
   )
-  const at = months.findIndex((m) => m.id === month.id)
   const figures = (m) =>
-    m && { month: m.values.month, revenue: m.values.revenue, costs: m.values.costs }
+    m && {
+      month: m.values.month,
+      revenue: alpha.source.row(m, 'revenue'),
+      costs: alpha.source.row(m, 'costs'),
+    }
   const moved = await alpha.words({
     about: `what moved this month for ${row.name}, in three sentences`,
-    from: { client: row.name, month: figures(month), before: figures(months[at - 1]) ?? null },
+    from: { client: row.name, month: figures(month), before: figures(before) ?? null },
   })
   return alpha.tab.made({
     revenue: alpha.source.row(month, 'revenue'),

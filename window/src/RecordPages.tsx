@@ -82,12 +82,15 @@ export function RowTabs({
       {tab && m ? (
         tab.maker && tab.id ? (
           <MadeTab
+            // each tab and row its own: a version picked on one is never asked of another
+            key={`${row}:${tab.id}`}
             row={row}
             table={table}
             tab={{ ...tab, id: tab.id }}
             m={m}
             page={pageOf(m, tab, table)}
             version={version}
+            narrow
           />
         ) : (
           <PageView m={m} page={pageOf(m, tab, table)} version={version} record={row} />

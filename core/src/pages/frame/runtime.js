@@ -124,7 +124,12 @@
     // the row a tab is drawn for: its values, its relations by name, and what links to it
     row: () => ask('row', { record: window.alphaRecord ?? '' }),
     // what a made tab's maker made for this row and the choice shown, with asOf; none yet: null
-    tab: () => ask('tab', { record: window.alphaRecord ?? '', choice: window.alphaChoice ?? {} }),
+    tab: () =>
+      ask('tab', {
+        record: window.alphaRecord ?? '',
+        choice: window.alphaChoice ?? {},
+        version: window.alphaVersion ?? '',
+      }),
     history: (table, field) => ask('history', { table, field }),
     input,
     open: (target) => post({ alpha: 'open', target }),

@@ -63,6 +63,49 @@ alpha.source = {
     value: row.values[field] ?? null,
     source: { table: row.table ?? '', row: row.id, field },
   }),
+  // a field over many rows, worked out by Alpha from those rows when the tab is kept, so the figure
+  // always matches them; here too, so the maker can use it
+  sum: (rows: Row[], field: string) => over(rows, field, 'sum'),
+  average: (rows: Row[], field: string) => over(rows, field, 'average'),
+  count: (rows: Row[], field: string) => over(rows, field, 'count'),
+  min: (rows: Row[], field: string) => over(rows, field, 'min'),
+  max: (rows: Row[], field: string) => over(rows, field, 'max'),
+  // a value read from a connection or the web, and where: said in its side panel
+  fetched: (value: unknown, from: string, url?: string) => ({
+    value,
+    source: { fetched: from, at: new Date().toISOString(), ...(url ? { url } : {}) },
+  }),
+}
+
+type Row = { id: string; table?: string; values: Record<string, unknown> }
+function over(rows: Row[], field: string, how: string) {
+  const values = rows.map((r) => r.values[field]).filter((v) => v != null && v !== '')
+  const n = values
+    .map((v) => (typeof v === 'number' ? v : Number((v as { amount?: unknown })?.amount)))
+    .filter((x) => !Number.isNaN(x))
+  const total = n.reduce((a, b) => a + b, 0)
+  const value =
+    how === 'count'
+      ? values.length
+      : !n.length
+        ? null
+        : how === 'sum'
+          ? total
+          : how === 'average'
+            ? total / n.length
+            : how === 'min'
+              ? Math.min(...n)
+              : Math.max(...n)
+  const money = values.find((v) => v && typeof v === 'object' && 'currency' in v) as
+    | { currency: string }
+    | undefined
+  return {
+    value:
+      money && typeof value === 'number' && how !== 'count'
+        ? { amount: value, currency: money.currency }
+        : value,
+    source: { rows: rows.map((r) => ({ table: r.table ?? '', row: r.id })), field, how },
+  }
 }
 
 try {

@@ -232,4 +232,65 @@ export const MIGRATIONS: (string | ((db: Db) => void))[] = [
       PRIMARY KEY (tab_id, record_id, choice)
     )`)
   },
+  // 16: saved versions (tabs on every row, step 3): a result's origin, the result an edit started
+  // from, the page a saved version was drawn with and, sent, where it went; tab_drawings keeps those
+  // pages. tab_results is made again without its reference to tabs, so a saved version outlives a
+  // tab its kit drops (call 31): what it held is copied over as it was
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('tab_results')").all() as {
+        name: string
+      }[]
+    ).map((c) => c.name)
+    if (!cols.includes('origin')) {
+      db.exec(`CREATE TABLE tab_results_16 (
+        id TEXT PRIMARY KEY,
+        tab_id TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        table_id TEXT NOT NULL,
+        choice TEXT NOT NULL DEFAULT '{}',
+        kind TEXT NOT NULL CHECK (kind IN ('current', 'previous', 'saved')),
+        name TEXT,
+        data TEXT NOT NULL,
+        format INTEGER NOT NULL DEFAULT 1,
+        fingerprint TEXT,
+        made_by TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        run_id TEXT,
+        origin TEXT NOT NULL DEFAULT 'made' CHECK (origin IN ('made', 'edited')),
+        based_on TEXT,
+        drawing TEXT,
+        sent TEXT
+      )`)
+      db.exec(`INSERT INTO tab_results_16 (id, tab_id, record_id, table_id, choice, kind, name, data,
+        format, fingerprint, made_by, made_at, run_id)
+        SELECT id, tab_id, record_id, table_id, choice, kind, name, data, format, fingerprint,
+        made_by, made_at, run_id FROM tab_results`)
+      db.exec('DROP TABLE tab_results')
+      db.exec('ALTER TABLE tab_results_16 RENAME TO tab_results')
+      db.exec(
+        'CREATE INDEX IF NOT EXISTS tab_results_row ON tab_results (record_id, tab_id, choice, kind)',
+      )
+    }
+    db.exec(`CREATE TABLE IF NOT EXISTS tab_drawings (
+      hash TEXT PRIMARY KEY,
+      tab_id TEXT NOT NULL,
+      html TEXT NOT NULL,
+      kept_at TEXT NOT NULL
+    )`)
+  },
+  // 17: a person's edits to a tab's words before Save version (tabs on every row, step 3, Kenil's
+  // look of 30 Nov: words edited in place on the tab)
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS tab_drafts (
+  tab_id TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  choice TEXT NOT NULL DEFAULT '{}',
+  user_id TEXT NOT NULL,
+  based_on TEXT,
+  data TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (tab_id, record_id, choice, user_id)
+)`)
+  },
 ]

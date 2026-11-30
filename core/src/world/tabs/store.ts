@@ -130,8 +130,9 @@ export function syncTabs(world: World, module: Module): string[] {
       'SELECT id FROM tabs WHERE module_id = ?',
       module.id,
     ).filter((t) => !kept.includes(t.id))
+    // a tab its kit dropped keeps its saved versions with their rows (call 31)
     for (const t of gone) {
-      forgetTabResults(world.db, t.id)
+      forgetTabResults(world.db, t.id, true)
       run(world.db, 'DELETE FROM tabs WHERE id = ?', t.id)
     }
   })

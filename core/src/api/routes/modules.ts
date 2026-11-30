@@ -11,6 +11,7 @@ import { pageAnswer, pageDocument, pageRecord, pagesFor, printPage } from '../..
 import { Refused } from '../../world/kinds.ts'
 import { readersOf, readsOf } from '../../world/reads.ts'
 import { businessCase, setBusinessCase } from '../../world/shape/manifest.ts'
+import { drawingOf } from '../../world/tabs/results.ts'
 import type { Ctx } from '../ctx.ts'
 import type { ModuleSummary, ModuleView } from '../types.ts'
 import { listed, livesPeople, tableSummary } from '../views.ts'
@@ -186,39 +187,64 @@ export function registerModules(ctx: Ctx): void {
     if (!m) throw new Refused('That module is not there.', 'gone')
     return m
   }
+  // a saved version of a row's tab: the page it was saved with, for that row only
+  const savedDrawing = (row: string | undefined, version: string | undefined) => {
+    if (!version) return undefined
+    const kept = world.db
+      .prepare("SELECT record_id FROM tab_results WHERE id = ? AND kind = 'saved'")
+      .get(version) as { record_id: string } | undefined
+    const html = kept && kept.record_id === row ? drawingOf(world.db, version) : null
+    if (!html) throw new Refused('That saved version is not there.', 'gone')
+    return { id: version, html }
+  }
   app.get('/api/modules/:id/pages/:name', async (req) => {
     const { id, name } = z.object({ id: z.string(), name: z.string() }).parse(req.params)
     const m = pageModule(id)
     const page = pagesFor(world, m).find((p) => p.name === name)
     if (!page) throw new Refused(`${m.name} has no page called ${name}.`)
     // drawn for one record of its table, on that record's page
-    const { record, choice } = z
-      .object({ record: z.string().optional(), choice: z.string().optional() })
+    const { record, choice, version } = z
+      .object({
+        record: z.string().optional(),
+        choice: z.string().optional(),
+        version: z.string().optional(), // a saved version: drawn with the page it was saved with
+      })
       .parse(req.query)
     const row = record ? pageRecord(world, m, name, record) : undefined
     const picked = choice ? (JSON.parse(choice) as Record<string, string>) : undefined
-    return { ...page, html: pageDocument(m, name, undefined, row, picked) }
+    return {
+      ...page,
+      html: pageDocument(m, name, undefined, row, picked, savedDrawing(row, version)),
+    }
   })
   app.post('/api/modules/:id/pages/:name/ask', async (req) => {
     const { id, name } = z.object({ id: z.string(), name: z.string() }).parse(req.params)
     const { op, args } = z
       .object({ op: z.string(), args: z.record(z.string(), z.unknown()).default({}) })
       .parse(req.body)
-    return { value: pageAnswer(world, pageModule(id), op, args, name) }
+    return { value: pageAnswer(world, pageModule(id), op, args, name, user.id) }
   })
   app.post('/api/modules/:id/pages/:name/pdf', async (req, reply) => {
     const { id, name } = z.object({ id: z.string(), name: z.string() }).parse(req.params)
-    const { inputs, record } = z
+    const { inputs, record, choice, version } = z
       .object({
         inputs: z.record(z.string(), z.string()).default({}),
         record: z.string().optional(),
+        // a made tab's pick and the saved version shown, printed as the window shows them
+        choice: z.record(z.string(), z.string()).optional(),
+        version: z.string().optional(),
       })
       .parse(req.body ?? {})
     if (!options.browsers) throw new Refused('Alpha has no browser here to print with.')
+    const row = record ? pageRecord(world, pageModule(id), name, record) : undefined
+    const drawn = savedDrawing(row, version)
     const pdf = await printPage(world, pageModule(id), name, {
       browsers: options.browsers,
       inputs,
-      ...(record ? { record: pageRecord(world, pageModule(id), name, record) } : {}),
+      ...(row ? { record: row } : {}),
+      ...(choice ? { choice } : {}),
+      ...(drawn ? { version: drawn } : {}),
+      me: user.id,
       as: 'pdf',
     })
     return reply.type('application/pdf').send(pdf)

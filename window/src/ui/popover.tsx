@@ -178,9 +178,11 @@ export function MenuItem({
   star,
   tip,
   tickAfter,
+  onMenu,
 }: {
   children: ReactNode
   onClick: () => void
+  onMenu?: ((e: MouseEvent) => void) | undefined // a right-click on the line: its own menu
   checked?: boolean | undefined
   tickAfter?: boolean | undefined // the ✓ after the words, with no room kept for it in front
   disabled?: boolean | undefined
@@ -200,6 +202,7 @@ export function MenuItem({
       disabled={off}
       data-tip={reason ?? tip}
       onClick={onClick}
+      onContextMenu={onMenu}
       className={cn(
         'flex h-7.5 w-full items-center gap-2 whitespace-nowrap rounded-sm px-2.5 text-left outline-none hover:bg-hover focus-visible:bg-hover disabled:opacity-50 disabled:hover:bg-transparent',
         danger ? 'text-bad' : 'text-ink',

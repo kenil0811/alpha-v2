@@ -260,6 +260,12 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
       problems.push(`${name} runs ${a.runs.script}; a module's code is kept under scripts/<name>/.`)
     else if (a.runs && !existsSync(join(dir, a.runs.script)))
       problems.push(`${name} runs ${a.runs.script}, which is not in the kit.`)
+    // a tab it makes is one of the kit's own, with a maker (tabs on every row, api 6)
+    const made = a.makes ? (m.tabs ?? []).find((t) => t.key === a.makes?.tab) : undefined
+    if (a.makes && !made)
+      problems.push(`${name} makes the tab ${a.makes.tab}, which the kit does not have.`)
+    else if (made && !made.maker)
+      problems.push(`${name} makes the tab ${made.key}, which has no maker to make it.`)
     if (typeof a.wakes === 'string' && !agentKeys.has(a.wakes))
       problems.push(
         `${name} wakes ${a.wakes}, which is not one of the kit's agents${agentKeys.size ? ` (${[...agentKeys].join(', ')})` : ''}.`,

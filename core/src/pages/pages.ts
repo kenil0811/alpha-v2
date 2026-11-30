@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { renderPage } from '@alpha/connector-sdk'
 import { Refused } from '../world/kinds.ts'
 import type { Module, Table } from '../world/shape/index.ts'
-import { type Choice, currentOf } from '../world/tabs/results.ts'
+import { type Choice, currentOf, shownValues, versionOf } from '../world/tabs/results.ts'
 import { tabsOn } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
 
@@ -38,6 +38,9 @@ function fileOf(module: Module, name: string): string {
     throw new Refused(`${module.name} has no page called ${name}.`)
   return readFileSync(file, 'utf8')
 }
+
+// A page's file as it is now: what a saved version keeps, to be drawn as it was after any update
+export const pageFile = (module: Module, name: string): string => fileOf(module, name)
 
 export function pagesOf(module: Module): PageInfo[] {
   const dir = join(module.dir, 'pages')
@@ -167,8 +170,11 @@ export function pageDocument(
   inputs?: Record<string, string>,
   record?: string, // the row it is drawn for (pageRecord), as alpha.record
   choice?: Record<string, string>, // a made tab's choice shown (a month), for alpha.tab()
+  // a saved version shown: its id for alpha.tab(), and the page it was saved with, drawn in place
+  // of the page as it is now
+  version?: { id: string; html: string },
 ): string {
-  const inner = fileOf(module, name)
+  const inner = (version?.html ?? fileOf(module, name))
     .replace(/<!doctype[^>]*>/gi, '')
     .replace(/<\/?(html|head|body)\b[^>]*>/gi, '')
   const given =
@@ -177,6 +183,7 @@ export function pageDocument(
           inputs && `window.alphaInputs=${JSON.stringify(inputs).replace(/</g, '\\u003c')}`,
           record && `window.alphaRecord=${JSON.stringify(record).replace(/</g, '\\u003c')}`,
           choice && `window.alphaChoice=${JSON.stringify(choice).replace(/</g, '\\u003c')}`,
+          version && `window.alphaVersion=${JSON.stringify(version.id).replace(/</g, '\\u003c')}`,
         ]
           .filter(Boolean)
           .join(';')}</script>`
@@ -204,6 +211,7 @@ export function pageAnswer(
   op: string,
   args: Record<string, unknown>,
   page?: string, // the page asking, for one row it is drawn for
+  me?: string, // who it is drawn for: their own unsaved edits to a tab show to them
 ): unknown {
   // the row a page is drawn for, and only that row (tabs on every row)
   if (op === 'row') {
@@ -216,8 +224,19 @@ export function pageAnswer(
     const record = pageRecord(world, module, page, String(args.record ?? ''))
     const tab = tabsOn(world, record).find((t) => t.module.id === module.id && t.page === page)
     const choice = (args.choice && typeof args.choice === 'object' ? args.choice : {}) as Choice
-    const made = tab?.id ? currentOf(world.db, tab.id, record, choice) : null
-    return made ? { ...made.values, asOf: made.madeAt } : null
+    // a saved version shown, else the current result
+    const version = typeof args.version === 'string' && args.version ? args.version : null
+    const made = !tab?.id
+      ? null
+      : version
+        ? versionOf(world.db, tab.id, record, version)
+        : currentOf(world.db, tab.id, record, choice)
+    // each value with its key, so a click on it opens where it came from; the person's own
+    // unsaved edits in place of what they edited
+    const shown = tab?.id
+      ? shownValues(world.db, tab.id, record, choice, version, me ?? null)
+      : null
+    return made && shown ? { ...shown, asOf: made.madeAt } : null
   }
   const table = tableNamed(world, module, String(args.table ?? ''))
   if (!table) throw new Refused(`${module.name} has no table called ${String(args.table)}.`)
@@ -261,19 +280,24 @@ export function printPage(
     browsers: string
     inputs?: Record<string, string>
     record?: string
+    choice?: Record<string, string> // a made tab's pick, printed as shown
+    version?: { id: string; html: string } // a saved version, printed as it was
+    me?: string // who prints it: their own unsaved edits print as they see them
     as: 'pdf' | 'png' | 'text'
   },
 ): Promise<Buffer> {
-  const html = pageDocument(module, name, opts.inputs ?? {}, opts.record)
+  const html = pageDocument(module, name, opts.inputs ?? {}, opts.record, opts.choice, opts.version)
   return renderPage(opts.browsers, html, {
     as: opts.as,
     landscape: /<meta\s+name=["']alpha-print["']\s+content=["']landscape["']/i.test(
-      fileOf(module, name),
+      opts.version?.html ?? fileOf(module, name),
     ),
     ask: async (question) => {
       try {
         const q = JSON.parse(question) as { op: string; args: Record<string, unknown> }
-        return JSON.stringify({ value: pageAnswer(world, module, q.op, q.args ?? {}, name) })
+        return JSON.stringify({
+          value: pageAnswer(world, module, q.op, q.args ?? {}, name, opts.me),
+        })
       } catch (err) {
         return JSON.stringify({ problem: err instanceof Error ? err.message : String(err) })
       }

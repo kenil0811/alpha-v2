@@ -20,6 +20,7 @@ export const RowTab = z.object({
   act: z.enum(['open', 'refresh', 'edit', 'save', 'discard', 'change_source']),
   words: z.string().optional(), // the words an edit writes, or the value a source takes
   name: z.string().optional(), // a saved version's
+  edits: z.record(z.string(), z.string()).optional(), // a version's words, by the tab's value key
 })
 
 export interface WindowStep {
@@ -85,8 +86,8 @@ async function rowTab(
   world: World,
   s: z.infer<typeof RowTab>,
 ): Promise<{ ok: boolean; what: string }> {
-  if (s.act !== 'open' && s.act !== 'refresh')
-    throw new Error(`A tab's ${s.act} comes with tabs step 3.`)
+  if (s.act !== 'open' && s.act !== 'refresh' && s.act !== 'save')
+    throw new Error(`A tab's ${s.act} is not a step a journey takes yet.`)
   const t = world.shape.table(s.table)
   const row = t
     ? world.records.list(t.id).find((r) => world.rowName(t, r.values) === s.row)?.id
@@ -100,9 +101,21 @@ async function rowTab(
   const choice = s.choice ?? {}
   const base = `/api/rows/${row}/tabs/${tab.id}`
   const look = `${base}?choice=${encodeURIComponent(JSON.stringify(choice))}`
-  const what = `${s.act === 'open' ? 'Opened' : 'Pressed Refresh on'} ${s.row}'s ${tab.title} tab${
+  const what = `${s.act === 'open' ? 'Opened' : s.act === 'save' ? `Saved as “${s.name ?? 'A version'}”` : 'Pressed Regenerate on'} ${s.row}'s ${tab.title} tab${
     Object.keys(choice).length ? ` for ${Object.values(choice).join(', ')}` : ''
   }`
+  // Edit, its words changed, and Save version under a name
+  if (s.act === 'save') {
+    const saved = await app.inject({
+      method: 'POST',
+      url: `${base}/versions`,
+      headers: HEADERS,
+      payload: { choice, name: s.name ?? 'A version', words: s.edits ?? {} },
+    })
+    return saved.statusCode === 200
+      ? { ok: true, what }
+      : { ok: true, what: `${what}: the window refused it: ${saved.json().problem}` }
+  }
   let r =
     s.act === 'open'
       ? await app.inject({ method: 'GET', url: look, headers: HEADERS })

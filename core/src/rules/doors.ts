@@ -242,6 +242,31 @@ export const DOORS: Door[] = [
     can: [],
   },
   {
+    // what a row's tab shows kept for good under a name, its words as the person edited them; a
+    // figure is never changed in it (call 39)
+    name: 'window: save a tab version',
+    by: 'person',
+    changes: 'module',
+    where: ['POST /api/rows/:row/tabs/:tab/versions'],
+    can: [],
+  },
+  {
+    // a saved version deleted for good, on the person's word, said in the journal
+    name: 'window: delete a tab version',
+    by: 'person',
+    changes: 'module',
+    where: ['POST /api/rows/:row/tabs/:tab/versions/:id/delete'],
+    can: [],
+  },
+  {
+    // a tab's words edited in place, kept as the person's own draft until Save version or Discard
+    name: 'window: edit a tab',
+    by: 'person',
+    changes: 'module',
+    where: ['POST /api/rows/:row/tabs/:tab/draft', 'POST /api/rows/:row/tabs/:tab/draft/discard'],
+    can: [],
+  },
+  {
     name: 'window: automations',
     by: 'person',
     changes: 'module',

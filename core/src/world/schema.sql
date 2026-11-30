@@ -787,7 +787,7 @@ CREATE INDEX tabs_table ON tabs (table_id);
 -- spend. Results go to the trash with their row and come back with it.
 CREATE TABLE tab_results (
   id TEXT PRIMARY KEY,
-  tab_id TEXT NOT NULL REFERENCES tabs (id),
+  tab_id TEXT NOT NULL, -- no reference: a saved version outlives a tab its kit drops (call 31)
   record_id TEXT NOT NULL,
   table_id TEXT NOT NULL,
   choice TEXT NOT NULL DEFAULT '{}',
@@ -798,9 +798,35 @@ CREATE TABLE tab_results (
   fingerprint TEXT,
   made_by TEXT NOT NULL,
   made_at TEXT NOT NULL,
-  run_id TEXT
+  run_id TEXT,
+  origin TEXT NOT NULL DEFAULT 'made' CHECK (origin IN ('made', 'edited')),
+  based_on TEXT, -- an edited version: the result its edits started from
+  drawing TEXT, -- a saved version: the page it was drawn with (tab_drawings.hash)
+  sent TEXT -- a version saved on sending: to whom, when and by whom
 );
 CREATE INDEX tab_results_row ON tab_results (record_id, tab_id, choice, kind);
+
+-- A person's edits to a tab's words, not saved as a version yet: theirs alone, one per row, tab and
+-- choice, on the result it started from (none: the current one), until Save version or Discard.
+CREATE TABLE tab_drafts (
+  tab_id TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  choice TEXT NOT NULL DEFAULT '{}',
+  user_id TEXT NOT NULL,
+  based_on TEXT,
+  data TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (tab_id, record_id, choice, user_id)
+);
+
+-- A page exactly as a saved version was drawn with it: one copy per distinct page, kept while any
+-- saved version uses it, so a version opens and prints as it was after a kit update.
+CREATE TABLE tab_drawings (
+  hash TEXT PRIMARY KEY,
+  tab_id TEXT NOT NULL,
+  html TEXT NOT NULL,
+  kept_at TEXT NOT NULL
+);
 
 -- Where one row's tab and choice stands now: making (and what it waits on), failed (with why), it
 -- cannot be made for this row (with the step that would make it), or done. Survives a restart.

@@ -12,7 +12,8 @@ export interface Health {
 
 export type { HomeAppView } from '../modules/home-apps.ts'
 export type { ChooserView, TabView } from '../modules/tabs.ts'
-export type { Made, Sourced } from '../world/tabs/results.ts'
+export type { Made, Sourced, Version } from '../world/tabs/results.ts'
+export type { Named, ValueSource } from '../world/tabs/sources.ts'
 export type { RowTab } from '../world/tabs/store.ts'
 export type { ActingView, CardView, DecisionView, ReviewView } from './card-types.ts'
 export type {

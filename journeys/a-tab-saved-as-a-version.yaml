@@ -1,0 +1,23 @@
+name: a-tab-saved-as-a-version
+title: "A Report's words edited and saved as a version, which a Regenerate leaves as it was"
+why: >
+  Tabs on every row, scenario 19 as Kenil's note changed it, and calls 38 to 42 (30 Nov): the
+  October Report is made, its words edited and saved under a name; then a figure edited into a
+  second version, which never changes the row it came from (Kenil, 30 Nov: everything on a tab is
+  editable, in its version alone). Regenerate makes a new current Report and leaves both saved
+  versions as they were. On a made-up kit (journeys/fixtures/kits/ledger-tabs).
+steps:
+  - kit: { from: journeys/fixtures/kits/ledger-tabs }
+  - say: >
+      Add Harbor Dental as a client. Its October 2026 month took in $48,200 and spent $31,900.
+  - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: open }
+  - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: save, name: 'October 2026, sent to Harbor Dental', edits: { moved: 'A steady October: revenue held and costs stayed in line.' } }
+    checks:
+      - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, versions: 1 }
+  - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: save, name: 'Revenue rounded', edits: { revenue: '$48,000' } }
+    checks:
+      - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, versions: 2, values: { revenue: 48200 } }
+  - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: refresh }
+    checks:
+      - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, state: made, versions: 2, values: { revenue: 48200 } }
+      - errors: 0

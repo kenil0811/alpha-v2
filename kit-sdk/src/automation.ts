@@ -43,6 +43,17 @@ export const AutomationFront = z
     description: z.string().optional(), // one line for Settings and the kit directory
     trigger: z.union([Trigger, z.array(Trigger).min(1)]),
     runs: Runs.optional(), // its script; an automation that wakes an agent may go without
+    // a tab its module puts on rows, made for each row it shows on (or those whose fields hold the
+    // values `where` gives), with the chooser's pick (`last`: the newest it offers), row by row in
+    // one run; a row whose maker read nothing that changed since its kept result is skipped, and at
+    // its minutes the run stops and carries on from there next time (api 6, tabs on every row)
+    makes: z
+      .object({
+        tab: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a tab key'),
+        where: z.record(z.string(), z.unknown()).optional(),
+        choice: z.record(z.string(), z.string()).optional(),
+      })
+      .optional(),
     // it hands what it found to an agent, as a task: in a module, true (the Chief of staff, until
     // a person picks another on Setup) or the key of one of its kit's agents; in an agent's own
     // folder, true (that agent)
@@ -81,8 +92,8 @@ export const AutomationFront = z
       })
       .default({ minutes: BUDGET.minutes, runs: BUDGET.runs }),
   })
-  .refine((f) => f.runs || f.wakes, {
-    message: 'An automation runs a script, wakes an agent, or both.',
+  .refine((f) => f.runs || f.wakes || f.makes, {
+    message: 'An automation runs a script, makes a tab or wakes an agent.',
   })
 export type AutomationFrontMatter = z.infer<typeof AutomationFront>
 

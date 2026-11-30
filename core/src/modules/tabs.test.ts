@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pageAnswer } from '../pages/pages.ts'
 import { bringBack } from '../world/records/trash.ts'
+import type { RunReads } from '../world/tabs/reads.ts'
 import { currentOf } from '../world/tabs/results.ts'
 import { tabsOn } from '../world/tabs/store.ts'
 import { World } from '../world/world.ts'
@@ -45,16 +46,32 @@ function standIn(answers: unknown[]) {
   const asked: { script: string; input: unknown }[] = []
   let gate: Promise<void> = Promise.resolve()
   const runner = {
-    async runScript(_m: unknown, script: string, input: unknown) {
+    world,
+    owner: null,
+    notify: () => undefined,
+    reads: new Map<string, RunReads>(),
+    // as a maker does: it reads the row's months, by what they hold, then hands back its answer
+    async runScript(
+      _m: unknown,
+      script: string,
+      input: { row: { id: string } },
+      _label: string,
+      _a: unknown,
+      _w: unknown,
+      runId: string,
+    ) {
       asked.push({ script, input })
+      runner.reads
+        .get(runId)
+        ?.reads.push({ table: tableId('Months'), match: { client: input.row.id } })
       await gate
       const a = answers.shift()
-      if (a instanceof Error) return { id: 'n_x', state: 'failed', words: a.message, result: null }
-      return { id: 'n_x', state: 'ok', words: '', result: a }
+      if (a instanceof Error) return { id: runId, state: 'failed', words: a.message, result: null }
+      return { id: runId, state: 'ok', words: '', result: a }
     },
-  } as unknown as AutomationRunner
+  }
   return {
-    runner,
+    runner: runner as unknown as AutomationRunner,
     asked,
     hold: () => {
       let open = () => undefined as void

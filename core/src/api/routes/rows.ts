@@ -4,13 +4,23 @@
 // already hold, mentions are read from the notes themselves, so there is nothing to keep in step.
 import { z } from 'zod'
 import { config } from '../../config.ts'
-import { makeTab, type TabDef, type TabView, tabDef, tabView } from '../../modules/tabs.ts'
+import {
+  editTabWords,
+  makeTab,
+  saveTabVersion,
+  type TabDef,
+  type TabView,
+  tabDef,
+  tabValue,
+  tabView,
+} from '../../modules/tabs.ts'
 import { all } from '../../world/db.ts'
 import { junctionName, quote } from '../../world/ddl.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Field, Shape, Table } from '../../world/shape/index.ts'
 import { rowNumber } from '../../world/shape/numbers.ts'
 import { summaryShows, summaryWords } from '../../world/shape/summary.ts'
+import { deleteVersion, dropDraft } from '../../world/tabs/results.ts'
 import { tabsOn } from '../../world/tabs/store.ts'
 import type { Ctx } from '../ctx.ts'
 import type { FieldView, RowAround, RowPageView, RowTab } from '../types.ts'
@@ -107,6 +117,10 @@ export function registerRows(ctx: Ctx): void {
       throw new Refused('That tab is not on this row.', 'gone')
     return t
   }
+  const rowName = (row: string) => {
+    const got = world.records.get(row)
+    return got ? world.rowName(got.table, got.record.values) || 'a row' : 'a row'
+  }
   const asked = (q: unknown): Record<string, string> => {
     try {
       const c = JSON.parse(String(q ?? '{}')) as unknown
@@ -123,10 +137,13 @@ export function registerRows(ctx: Ctx): void {
   app.get('/api/rows/:row/tabs/:tab', async (req): Promise<TabView> => {
     const { row, tab } = z.object({ row: z.string(), tab: z.string() }).parse(req.params)
     const t = tabOf(row, tab)
-    const view = tabView(world, t, row, asked((req.query as { choice?: string }).choice))
+    const q = req.query as { choice?: string; version?: string }
+    // a saved version shown in place of the current result
+    if (q.version) return tabView(world, t, row, asked(q.choice), q.version, user.id)
+    const view = tabView(world, t, row, asked(q.choice), null, user.id)
     if (view.state === 'none' && t.maker) {
       make(t, row, view.choice)
-      return tabView(world, t, row, view.choice)
+      return tabView(world, t, row, view.choice, null, user.id)
     }
     return view
   })
@@ -138,7 +155,83 @@ export function registerRows(ctx: Ctx): void {
     const t = tabOf(row, tab)
     const view = tabView(world, t, row, choice)
     make(t, row, view.choice)
-    return tabView(world, t, row, view.choice)
+    return tabView(world, t, row, view.choice, null, user.id)
+  })
+
+  // a version kept for good under a name: what the tab shows, its words as the person edited them
+  app.post('/api/rows/:row/tabs/:tab/versions', async (req): Promise<TabView> => {
+    const { row, tab } = z.object({ row: z.string(), tab: z.string() }).parse(req.params)
+    const body = z
+      .object({
+        choice: z.record(z.string(), z.string()).default({}),
+        from: z.string().nullable().default(null), // a saved version shown, else the current
+        name: z.string().default(''), // none, on a saved version: saved again under its own
+        words: z.record(z.string(), z.string()).default({}),
+      })
+      .parse(req.body ?? {})
+    const t = tabOf(row, tab)
+    const id = saveTabVersion(world, t, row, { ...body, by: `person:${user.id}` })
+    return tabView(world, t, row, body.choice, id, user.id)
+  })
+
+  // a saved version deleted for good, on the person's word; the journal says so
+  app.post('/api/rows/:row/tabs/:tab/versions/:id/delete', async (req): Promise<TabView> => {
+    const { row, tab, id } = z
+      .object({ row: z.string(), tab: z.string(), id: z.string() })
+      .parse(req.params)
+    const { choice } = z
+      .object({ choice: z.record(z.string(), z.string()).default({}) })
+      .parse(req.body ?? {})
+    const t = tabOf(row, tab)
+    const name = deleteVersion(world.db, t.id, row, id)
+    if (!name) throw new Refused('That version is not there any more.', 'gone')
+    world.line({
+      actor: { kind: 'person', id: user.id },
+      kind: 'removed',
+      words: `Deleted the version “${name}” of ${t.title} on ${rowName(row)}.`,
+      data: { tab: t.id, record: row, version: id },
+      user: user.id,
+      module: t.module_id,
+    })
+    engine.events.emit('event', { type: 'lines', user: user.id })
+    return tabView(world, t, row, choice, null, user.id)
+  })
+
+  // a tab's words edited in place: the person's draft, until Save version or Discard
+  app.post('/api/rows/:row/tabs/:tab/draft', async (req): Promise<TabView> => {
+    const { row, tab } = z.object({ row: z.string(), tab: z.string() }).parse(req.params)
+    const body = z
+      .object({
+        choice: z.record(z.string(), z.string()).default({}),
+        from: z.string().nullable().default(null),
+        key: z.string(),
+        value: z.string(),
+      })
+      .parse(req.body ?? {})
+    const t = tabOf(row, tab)
+    editTabWords(world, t, row, { ...body, user: user.id })
+    return tabView(world, t, row, body.choice, body.from, user.id)
+  })
+  app.post('/api/rows/:row/tabs/:tab/draft/discard', async (req): Promise<TabView> => {
+    const { row, tab } = z.object({ row: z.string(), tab: z.string() }).parse(req.params)
+    const body = z
+      .object({
+        choice: z.record(z.string(), z.string()).default({}),
+        from: z.string().nullable().default(null),
+      })
+      .parse(req.body ?? {})
+    const t = tabOf(row, tab)
+    const view = tabView(world, t, row, body.choice, body.from, user.id)
+    dropDraft(world.db, t.id, row, view.choice, user.id)
+    return tabView(world, t, row, view.choice, body.from, user.id)
+  })
+  // one value a tab shows, and where it came from: its side panel
+  app.get('/api/rows/:row/tabs/:tab/values/:key', async (req) => {
+    const { row, tab, key } = z
+      .object({ row: z.string(), tab: z.string(), key: z.string() })
+      .parse(req.params)
+    const q = req.query as { choice?: string; version?: string }
+    return tabValue(world, tabOf(row, tab), row, asked(q.choice), q.version || null, key, user.id)
   })
 
   app.get('/api/rows/:row/around', async (req): Promise<RowAround> => {

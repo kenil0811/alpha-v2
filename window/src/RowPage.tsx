@@ -205,6 +205,8 @@ export function RowPage({
     const drawn =
       t.maker && t.id ? (
         <MadeTab
+          // each tab its own: a version picked on one is never asked of another
+          key={`${id}:${t.id}`}
           row={id}
           table={view.table.id}
           tab={{ ...t, id: t.id }}

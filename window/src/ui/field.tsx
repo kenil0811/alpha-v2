@@ -181,8 +181,12 @@ export function Select({
   onDismiss,
   of,
   star,
+  itemMenu,
   ...rest
 }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'title'> & {
+  // a right-click on a line of the open list: that line's own menu (Delete a saved version); none,
+  // or nothing for that line, and the browser's own
+  itemMenu?: ((value: string, close: () => void) => ReactNode) | undefined
   'data-tip'?: string | undefined // our tip, never the browser's title: a refusal's words
   of?: Choices | undefined // a field's choices: each line in its own colour
   // the default line, and what a click on a line's ★ does (on the default: stops it being one)
@@ -198,6 +202,7 @@ export function Select({
   const [words, setWords] = useState('')
   const anchor = useRef<HTMLButtonElement>(null)
   const starring = useAct() // a ★ the core refused says why at the list's foot
+  const [lineMenu, setLineMenu] = useState<{ value: string; x: number; y: number } | null>(null)
   const close = () => {
     setOpen(false)
     setWords('')
@@ -267,6 +272,14 @@ export function Select({
                 checked={o.value === now}
                 disabled={o.disabled}
                 onClick={() => pick(o.value)}
+                onMenu={
+                  itemMenu?.(o.value, () => undefined)
+                    ? (e) => {
+                        e.preventDefault()
+                        setLineMenu({ value: o.value, x: e.clientX, y: e.clientY })
+                      }
+                    : undefined
+                }
                 star={
                   star && o.value
                     ? {
@@ -286,6 +299,17 @@ export function Select({
           {adds && <AddNew adds={adds} onDone={dismiss} />}
         </div>
       </Popover>
+      {itemMenu && (
+        <Popover point={lineMenu} open={!!lineMenu} onClose={() => setLineMenu(null)}>
+          <div className="flex min-w-36 flex-col p-1">
+            {lineMenu &&
+              itemMenu(lineMenu.value, () => {
+                setLineMenu(null)
+                close()
+              })}
+          </div>
+        </Popover>
+      )}
     </>
   )
 }

@@ -153,6 +153,7 @@ export interface AutomationFile {
   description: string | null
   trigger: Trigger | Trigger[] | null
   runs: Runs | null
+  makes: AutomationFrontMatter['makes'] | null // a tab it makes row by row (tabs on every row)
   wakes: boolean | string // a module's: true, or the key of one of its kit's agents
   touches: string[] | null // null: it names none, so its module's own tables
   effects: string[] | null // null: the file says nothing, an older one
@@ -178,6 +179,7 @@ export function parseAutomation(text: string, file: string): AutomationFile {
     description: front.data.description ?? null,
     trigger: front.data.trigger,
     runs: front.data.runs ?? null,
+    makes: front.data.makes ?? null,
     wakes: front.data.wakes,
     touches: front.data.touches ?? null,
     effects: front.data.effects ?? null,

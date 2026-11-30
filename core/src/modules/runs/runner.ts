@@ -13,6 +13,7 @@ import { runScript, type ScriptRun } from '../../scripts/run.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { all, run as exec, json, newId, now, one, parse } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
+import type { RunReads } from '../../world/tabs/reads.ts'
 import type { World } from '../../world/world.ts'
 import { type Automation, type AutomationFile, automations, type Runs } from '../automations.ts'
 import type { Drafts } from '../drafts.ts'
@@ -21,6 +22,7 @@ import { inScripts } from '../scripts.ts'
 import * as apiOf from './api.ts'
 import * as dueOf from './due.ts'
 import { judgeLines } from './judge-lines.ts'
+import { makeTabs } from './makes.ts'
 import * as reachOf from './reach.ts'
 import {
   type ConnectionReads,
@@ -36,6 +38,10 @@ import { wake } from './wake.ts'
 import * as wallsOf from './walls.ts'
 import { unmetNeeds, type Walls } from './walls.ts'
 
+// The calls a tab's fingerprint covers: its module's rows, read by what they hold (rows.one,
+// rows.list), and calls that read nothing (words writes from what it is handed; log, tell).
+const FINGERPRINTED = new Set(['rows.one', 'rows.list', 'words', 'log', 'tell'])
+
 export class AutomationRunner {
   world: World
   engine: () => BrowserEngine
@@ -47,6 +53,8 @@ export class AutomationRunner {
   linesAsk: Ask // the model judging a module's judged lines on its rows (judge-lines.ts)
   writeAsk: Ask // the model writing a tab's words (kit API 6's words)
   tokens = new Map<string, number>() // a run's model tokens, while it runs
+  // what a tab's maker read, by its run, for the tab's fingerprint (tabs on every row, call 27)
+  reads = new Map<string, RunReads>()
   budgetSaid = new Map<string, number>() // when an automation's runs budget was last said
   // the automations' own lane: the minute tick starts the due runs and goes on; while they
   // run, the next tick leaves them alone, so reminders and the backup keep the minute
@@ -120,7 +128,21 @@ export class AutomationRunner {
     automationId: string | null,
     walls: Walls | null = null,
   ) {
-    return apiOf.api(this, module, label, runId, who, automationId, walls)
+    const calls = apiOf.api(this, module, label, runId, who, automationId, walls)
+    // a call Alpha cannot fingerprint (a connection, a document, the web) is noted for the run, so a
+    // tab it made is never skipped or said to be unchanged
+    return Object.fromEntries(
+      Object.entries(calls).map(([name, call]) => [
+        name,
+        FINGERPRINTED.has(name)
+          ? call
+          : (p: Record<string, unknown>) => {
+              const r = this.reads.get(runId)
+              if (r && !r.untracked.includes(name)) r.untracked.push(name)
+              return (call as (p: Record<string, unknown>) => unknown)(p)
+            },
+      ]),
+    ) as typeof calls
   }
 
   fileOf(automationId: string, module: RunPlace): AutomationFile | null {
@@ -199,6 +221,7 @@ export class AutomationRunner {
     label: string,
     automationId: string | null,
     who: RunFor = { user: null, turn: null },
+    runId: string = newId('n'), // given by a tab's make, which keeps what the run reads under it
   ): Promise<RunOutcome> {
     const path = resolve(module.dir, script)
     if (!path.startsWith(`${module.dir}/`) || !existsSync(path))
@@ -208,7 +231,6 @@ export class AutomationRunner {
       throw new Refused(
         `${script} is not one of ${module.name}'s scripts, which are kept under scripts/.`,
       )
-    const runId = newId('n')
     // an automation's run keeps to its file: what it touches, reads and may do, within its budget; a
     // try from the chat keeps to its module
     const file = automationId ? this.fileOf(automationId, module) : null
@@ -373,6 +395,9 @@ export class AutomationRunner {
   ): Promise<RunOutcome> {
     const module = this.refuseRun(automation, options)
     if (automation.agent) return wake(this, automation, module, who, given, options)
+    // a tab it makes, row by row (tabs on every row, call 26)
+    const file = this.fileOf(automation.id, module)
+    if (file?.makes) return makeTabs(this, automation, module, file.makes, file.budget.minutes, who)
     const runs = automation.runs as Runs
     // what became of its drafts since its last run
     const decided =

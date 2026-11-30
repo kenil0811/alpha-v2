@@ -112,8 +112,15 @@
   // a made tab's value with where it came from ({ value, source }): drawn as its value, and a
   // row's field opens its source on a click, as any value from a row's field does
   const plain = (v) => (v && typeof v === 'object' && 'value' in v && 'source' in v ? v.value : v)
-  const sourceOf = (v) =>
-    v && typeof v === 'object' && v.source && v.source.row ? v.source : undefined
+  const sourceOf = (v) => {
+    if (!v || typeof v !== 'object' || !('value' in v)) return undefined
+    // a made tab's value: a click opens where it came from beside the page, a double-click edits it
+    // in place, kept in a version of the tab alone (Kenil, 30 Nov)
+    if (typeof v.key === 'string') return { tab: v.key, words: true }
+    // one row's field, outside a made tab, opens (and edits) that row's value
+    if (v.source && v.source.row) return v.source
+    return undefined
+  }
 
   function fmt(v, unit) {
     v = plain(v)
@@ -147,7 +154,8 @@
   function opener(target) {
     if (!target) return {}
     const open = () => window.alpha.open(target)
-    if (!target.row || !target.field || window.alpha.printing)
+    const edits = (target.row && target.field) || (target.tab && target.words)
+    if (!edits || window.alpha.printing)
       return { class: 'ak-open', role: 'link', tabindex: '0', onclick: open }
     let wait = 0
     return {
@@ -591,7 +599,12 @@
     if (b.card) return card(b.card)
     if (b.grid) return grid(b.grid, width)
     if (b.button) return button(b.button)
-    if (b.text != null) return el('p', { class: 'ak-text', text: String(plain(b.text) ?? '') })
+    if (b.text != null)
+      return el('p', {
+        ...opener(sourceOf(b.text)),
+        class: sourceOf(b.text) ? 'ak-text ak-open' : 'ak-text',
+        text: String(plain(b.text) ?? ''),
+      })
     for (const [name, draw] of Object.entries(EXTRA)) if (b[name]) return draw(b[name], width)
     return el('p', {
       class: 'ak-empty',

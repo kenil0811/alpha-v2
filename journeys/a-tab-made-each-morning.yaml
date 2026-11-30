@@ -3,9 +3,8 @@ title: "An automation makes every client's Overview in the morning, skipping tho
 why: >
   Tabs on every row, scenario 9 and calls 26, 27 and 29 (Kenil's yes, 27 and 30 Nov): Ledger's
   Make the overview runs at 05:00 and makes the Overview tab for every client, row by row; the next
-  morning a client whose months did not change is skipped. The spend counts on that tab. Every
-  check waits on the tabs build; a made-up kit (journeys/fixtures/kits/ledger-tabs), whose
-  automation Make the overview comes with step 3, where an automation's makes is built.
+  morning a client whose months did not change is skipped. The spend counts on that tab. On a
+  made-up kit (journeys/fixtures/kits/ledger-tabs) and its automation Make the overview.
 steps:
   - kit: { from: journeys/fixtures/kits/ledger-tabs, automations: on }
   - say: >
@@ -14,15 +13,10 @@ steps:
   - due: { days: 1 }
     checks:
       - row_tab: { table: Clients, row: Harbor Dental, tab: overview, state: made }
-        waits: tabs step 3
       - row_tab: { table: Clients, row: Lakeside Vets, tab: overview, state: made }
-        waits: tabs step 3
       - spent: { automation: Make the overview }
-        waits: tabs step 3
   - say: Ridgeway Physio's October revenue was $41,500, not $40,000.
-  - due: { days: 1 }
+  - due: { days: 2 } # the next morning: a tick's days count from today, as the first did
     checks:
       - told: { matches: 'made 1 of 3' }
-        waits: tabs step 3
       - errors: 0
-        waits: tabs step 3
