@@ -38,6 +38,7 @@ import { actorName, rowName, Shape, type Table, type WriteCtx } from './shape/in
 import { type Place, placeOf } from './shape/parts.ts'
 import { peopleTables } from './shape/per.ts'
 import { Spend } from './spend.ts'
+import { decided } from './tasks/decided.ts'
 import { Tasks } from './tasks/index.ts'
 import { type TenantPaths, tenantPaths } from './tenant.ts'
 import { TextLines } from './text.ts'
@@ -136,6 +137,7 @@ export class World {
     this.people.onUnmerge = (id, ctx) => unfoldPeople(this.records, id, ctx)
     this.cards.onAnswered = (card, answer, by) => {
       if (card.call?.tool === FOLD_PICK) pickFolded(this.records, card, answer, by)
+      decided(this.tasks, card, by)
     }
     this.tasks = new Tasks(db, this.shape, (id) => this.user(id)?.name ?? null)
     this.accounts = new Accounts(db)

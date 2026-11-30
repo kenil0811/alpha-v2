@@ -3,7 +3,9 @@
 // detail in words, what it rests on, then its choices or a box for the answer in the person's own
 // words. On a card the person's own words go by the chat icon after the choices, its box opening
 // in the card, as on every card (L20); onboarding's question, with no chat, keeps the box under them.
+import type { DecisionView } from '@alpha/core/api'
 import { type ReactNode, useState } from 'react'
+import { dateWords } from '../time.ts'
 import { answerWords } from '../vocabulary.ts'
 import { Button } from './button.tsx'
 import { Actions, Card } from './card.tsx'
@@ -24,6 +26,8 @@ export function Question({
   chat,
   restsOn,
   cannotUndo,
+  recommends,
+  decision,
   children,
 }: {
   words: string
@@ -38,19 +42,28 @@ export function Question({
   chat?: { icon: ReactNode; box: ReactNode } | undefined // a card's own words (CardChat.tsx)
   restsOn?: string[] | undefined // what it rests on, in words
   cannotUndo?: string | null | undefined
+  recommends?: { answer: string; why: string } | null | undefined // the asker's pick, marked
+  decision?: DecisionView | null | undefined // what, amount, owner and by when (rules C2)
   children?: ReactNode
 }) {
   return (
     <Card
-      label={label}
+      label={decision ? 'A decision' : label}
       waits={waits}
       title={words}
       help={help}
       restsOn={restsOn}
       cannotUndo={cannotUndo}
+      recommends={recommends}
+      sub={
+        decision
+          ? `Your Yes gives ${decision.owner} the task, due ${dateWords(`${decision.by}T12:00:00`, 'day')}.`
+          : undefined
+      }
       chat={options.length > 0 ? chat?.box : undefined}
       problem={problem}
     >
+      {decision && <DecisionLines d={decision} />}
       {detail && (
         <div className="rounded-md border border-hair bg-canvas px-3 py-2.5 text-ink text-md">
           <Words text={detail} />
@@ -68,7 +81,8 @@ export function Question({
           options.map((o, i) => (
             <Button
               key={o}
-              variant={i === 0 ? 'primary' : 'default'}
+              // the answer the asker recommends is the main one; else the first
+              variant={(recommends ? o === recommends.answer : i === 0) ? 'primary' : 'default'}
               disabled={busy}
               onClick={() => onAnswer(o)}
             >
@@ -119,5 +133,25 @@ export function Answer({
         Answer
       </Button>
     </form>
+  )
+}
+
+// A decision's four facts, the same on every decision card (rules C2).
+function DecisionLines({ d }: { d: DecisionView }) {
+  const lines: [string, string][] = [
+    ['What', d.what],
+    ...(d.amount ? ([['Amount', d.amount]] as [string, string][]) : []),
+    ['Owner', d.owner],
+    ['By', dateWords(`${d.by}T12:00:00`, 'day')],
+  ]
+  return (
+    <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 rounded-md border border-hair bg-canvas px-3 py-2.5 text-md">
+      {lines.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-ink-3">{k}</dt>
+          <dd className="min-w-0 break-words text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }

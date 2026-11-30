@@ -13,6 +13,15 @@ export interface Call {
   input: unknown
 }
 
+// A decision put to the person (rules C2): what, its amount when it has one, who owns it (a
+// person's id) and by when (YYYY-MM-DD). Its yes writes that person's task, due that day.
+export interface Decision {
+  what: string
+  amount: string | null
+  owner: string
+  by: string
+}
+
 export interface CardInput {
   kind: CardKind
   words: string
@@ -28,6 +37,9 @@ export interface CardInput {
   module?: string | null
   run?: string | null
   agent?: string | null // the conversation it waits in; Alpha's own take it from the actor
+  recommends?: string | null // one of its own answers, which the asker recommends (rules C1)
+  why?: string | null // why, in a line
+  decision?: Decision | null
   actor: Actor
 }
 
@@ -53,6 +65,9 @@ export interface Card {
   run: string | null // the run that opened it, and through it the task it serves
   turn: string | null
   agent: string | null
+  recommends: string | null
+  why: string | null
+  decision: Decision | null
   createdAt: string
 }
 
@@ -78,6 +93,9 @@ interface CardRow {
   run_id: string | null
   turn_id: string | null
   agent_id: string | null
+  recommends: string | null
+  why: string | null
+  decision: string | null
   created_at: string
 }
 
@@ -104,6 +122,9 @@ function toCard(r: CardRow): Card {
     run: r.run_id,
     turn: r.turn_id,
     agent: r.agent_id,
+    recommends: r.recommends ?? null,
+    why: r.why ?? null,
+    decision: parse(r.decision, null),
     createdAt: r.created_at,
   }
 }
@@ -136,6 +157,22 @@ export class Cards {
 
   // One waiting card per identical call: a newer twin withdraws the older.
   open(input: CardInput): Card {
+    const options = input.options ?? (input.kind === 'permission' ? ['Yes', 'No'] : [])
+    // what the asker recommends is one of the card's own answers, with why (rules C1)
+    if (input.recommends != null) {
+      if (!options.includes(input.recommends))
+        throw new Refused(
+          `What a card recommends is one of its answers${options.length ? ` (${options.join(', ')})` : ''}.`,
+        )
+      if (!input.why?.trim()) throw new Refused('Say why, in a line, beside what it recommends.')
+    }
+    // a decision says what, who owns it and by when, and is answered yes or no (rules C2)
+    if (input.decision) {
+      const d = input.decision
+      if (!d.what.trim() || !d.owner || !/^\d{4}-\d{2}-\d{2}$/.test(d.by))
+        throw new Refused('A decision says what, who owns it and by when (a date).')
+      if (options.length !== 2) throw new Refused('A decision is answered Yes or No.')
+    }
     return tx(this.db, () => {
       const key = input.call ? callKey(input.call) : null
       if (key) {
@@ -150,8 +187,9 @@ export class Cards {
       run(
         this.db,
         `INSERT INTO cards (id, kind, state, user_id, words, detail, help, rests_on, cannot_undo,
-           options, gate, call_key, call, module_id, run_id, turn_id, agent_id, created_at)
-         VALUES (?, ?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           options, gate, call_key, call, module_id, run_id, turn_id, agent_id, recommends, why,
+           decision, created_at)
+         VALUES (?, ?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         input.kind,
         input.user ?? null,
@@ -160,7 +198,7 @@ export class Cards {
         input.help ?? null,
         json(input.restsOn ?? []),
         input.cannotUndo ?? null,
-        json(input.options ?? (input.kind === 'permission' ? ['Yes', 'No'] : [])),
+        json(options),
         input.gate ?? null,
         key,
         input.call ? json(input.call) : null,
@@ -168,6 +206,9 @@ export class Cards {
         input.run ?? null,
         input.turn ?? null,
         input.agent ?? (input.actor.kind === 'alpha' ? (input.actor.id ?? null) : null),
+        input.recommends ?? null,
+        input.recommends != null ? (input.why?.trim() ?? null) : null,
+        input.decision ? json(input.decision) : null,
         now(),
       )
       append(this.db, {

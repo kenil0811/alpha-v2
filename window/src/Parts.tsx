@@ -15,6 +15,7 @@ import { DropZone } from './ui/drop-zone.tsx'
 import { Field, Select } from './ui/field.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
 import { Choice, Kbd, Label, Pill, Topic } from './ui/pill.tsx'
+import { Question } from './ui/question.tsx'
 import { Section } from './ui/section.tsx'
 import { Segmented } from './ui/segmented.tsx'
 import { SideItem, SideList } from './ui/side-list.tsx'
@@ -159,6 +160,20 @@ export function Parts() {
                 <Chat onClick={() => undefined} />
               </Actions>
             </Card>
+            {/* a decision, with what the agent asking recommends (rules C1, C2) */}
+            <Question
+              words="Order the new oven?"
+              options={['Yes', 'No']}
+              recommends={{ answer: 'Yes', why: 'The old one failed twice this month.' }}
+              decision={{
+                what: 'Order the new oven',
+                amount: '$4,000',
+                owner: 'Kenil',
+                by: '2026-12-15',
+              }}
+              busy={false}
+              onAnswer={() => undefined}
+            />
           </Section>
           <Section
             title="Choices"

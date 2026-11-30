@@ -3,6 +3,7 @@
 // from the desk starts on, since the person asked for it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
+import { pageLookProblems } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { Refused } from '../world/kinds.ts'
 import { maintainerOf, refuseManaged } from '../world/maintained.ts'
@@ -39,6 +40,11 @@ function check(module: Module, rel: string, text: string): string | null {
     if (a.runs && !existsSync(join(module.dir, a.runs.script)))
       throw new Refused(`${a.name} runs ${a.runs.script}, which is not kept yet: keep it first.`)
     return `${a.name} is on, ${whenWords(a.trigger)}`
+  }
+  // a page draws with Alpha's look alone, whoever keeps it (rules C3)
+  if (/^pages\/.+\.html$/.test(rel)) {
+    const problems = pageLookProblems(rel, text)
+    if (problems.length) throw new Refused(problems.join(' '))
   }
   if (/^skills\/[^/]+\/SKILL\.md$/.test(rel)) {
     const m = /^---\n([\s\S]*?)\n---/.exec(text)

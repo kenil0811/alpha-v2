@@ -20,6 +20,7 @@ export * from './automation.ts'
 export * from './check.ts'
 export * from './kinds.ts'
 export * from './manifest.ts'
+export * from './page-look.ts'
 export * from './rules.ts'
 
 // What a call may do beyond the world: the gates read it. A call with none stays inside.

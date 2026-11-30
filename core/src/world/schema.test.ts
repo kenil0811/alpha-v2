@@ -38,11 +38,32 @@ const columns = (t: string) =>
 
 describe('the world’s shape', () => {
   it('is schema.sql and its migrations, and a fresh world is exactly schema.sql', () => {
-    expect(MIGRATIONS).toHaveLength(12)
-    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 })
+    expect(MIGRATIONS).toHaveLength(13)
+    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
     expect(made('table')).toEqual(named('TABLE'))
     expect(made('index')).toEqual(named('INDEX'))
     expect(made('trigger')).toEqual(named('TRIGGER'))
+  })
+
+  it('gives a world made before migration 13 what a card recommends and a decision', async () => {
+    const file = join(home, 'cards.sqlite')
+    const old = new DatabaseSync(file)
+    old.exec(
+      SCHEMA.replace(
+        /,\n\s*-- the answer the agent asking recommends[\s\S]*?decision TEXT\n/,
+        '\n',
+      ),
+    )
+    old.exec('PRAGMA user_version = 12')
+    old.close()
+    const again = new DatabaseSync(file)
+    const cols = () =>
+      (again.prepare('PRAGMA table_info(cards)').all() as { name: string }[]).map((c) => c.name)
+    expect(cols()).not.toContain('decision')
+    const { migrate } = await import('./schema.ts')
+    expect(await migrate(again as never, file, join(home, 'backups'))).toBe(MIGRATIONS.length)
+    expect(cols()).toEqual(expect.arrayContaining(['recommends', 'why', 'decision']))
+    again.close()
   })
 
   it('gives a world made before migration 2 where its connections signed in to', async () => {

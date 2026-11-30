@@ -312,7 +312,12 @@ CREATE TABLE cards (
   detail TEXT,
   lapsed_at TEXT,
   agent_id TEXT,
-  help TEXT
+  help TEXT,
+  -- the answer the agent asking recommends, one of the card's own, and why (rules C1)
+  recommends TEXT,
+  why TEXT,
+  -- a decision: {what, amount, owner, by}; its yes writes the owner's task (rules C2)
+  decision TEXT
 );
 CREATE INDEX cards_state ON cards (state, created_at);
 CREATE INDEX cards_call ON cards (call_key, state);

@@ -10,6 +10,7 @@ import { AutomationFront, triggersOf } from './automation.ts'
 import { CALLS } from './index.ts'
 import { API_VERSIONS_SERVED } from './kinds.ts'
 import { type KitManifest, Manifest, Setup } from './manifest.ts'
+import { pageLookProblems } from './page-look.ts'
 import { rulesProblems } from './rules.ts'
 
 export interface CheckOptions {
@@ -219,9 +220,10 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
   const owned = new Set([...own].map((t) => t.toLowerCase()))
   if (existsSync(pagesDir))
     for (const f of readdirSync(pagesDir).filter((x) => x.endsWith('.html'))) {
-      const record = /<meta\s+name=["']alpha-record["']\s+content=["']([^"']+)["']/i.exec(
-        readFileSync(join(pagesDir, f), 'utf8'),
-      )?.[1]
+      const html = readFileSync(join(pagesDir, f), 'utf8')
+      // a page draws with Alpha's look alone (rules C3)
+      problems.push(...pageLookProblems(`pages/${f}`, html))
+      const record = /<meta\s+name=["']alpha-record["']\s+content=["']([^"']+)["']/i.exec(html)?.[1]
       if (record && !owned.has(record.toLowerCase()))
         problems.push(
           `pages/${f} belongs to the records of ${record}, which the kit has no table called.`,

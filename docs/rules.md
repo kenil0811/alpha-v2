@@ -130,6 +130,17 @@ the window are theirs.
 | P1 | A plugin loads only where the Alpha's alpha.yaml names it (`plugins: [interviews]`), set per Alpha shipped and never in the window: one not named adds no agent, tool, route, automation, row or screen. One switched off after use keeps what it made (its module and rows, the lines kept in How to work) while its agents and automations are hidden and do not run; switched on again, it carries on where it was | 19 Nov | test |
 | P2 | A plugin works through an agent its kit carries: the tools it gives are that agent's alone, a conversation it starts is in that agent's chat for the person who asked, and lines it proposes for How to work are put to the person on a card, written there as theirs only on their Keep (For everyone here only by the owner) | 19 Nov | test |
 
+## Cards and pages
+
+What a card puts to the person, and how a module's page may look (the UI standardisation's
+step 4, Kenil's calls of 29 Nov).
+
+| # | Rule | Date | Held by |
+|---|---|---|---|
+| C1 | What a card recommends is one of its own answers, with why in a line, said by the agent asking; the window shows it under what the card says and makes that answer the main one, and never works one out itself | 29 Nov | test |
+| C2 | A decision card says what, who owns it (someone who signs in here) and by when, with its amount when there is money, and is answered Yes or No. Its Yes writes one task for the owner, due that day, as the person's own act in the answer's own transaction, by every door that answers a card; its No writes nothing | 29 Nov | test |
+| C3 | A module's page draws with the page kit's look alone: no `<style>`, no `style=` and no script setting one, no colour written out, no font of its own, and none of Alpha's own words the window never says. It is refused when kept, whoever keeps it, and `pnpm kit check` reports it in a kit; every page Alpha ships passes, and the frame stays open to inline styles (Kenil's call 8) | 29 Nov | test |
+
 ## Audit
 
 | # | Rule | Date | Held by |

@@ -175,6 +175,8 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
           chat={chat}
           restsOn={card.restsOn}
           cannotUndo={card.cannotUndo}
+          recommends={card.recommends}
+          decision={card.decision}
         />
       </Decided>
     )

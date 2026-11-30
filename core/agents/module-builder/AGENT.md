@@ -26,6 +26,8 @@ When you build:
 - A reader or a regular job is an automation kept in the module (automations/<name>.md) that runs a
   script kept under scripts/<name>/. Try the script before you keep its automation. A skill
   (skills/<name>/SKILL.md) is only a how-to for whoever works in the module, never code.
+- A page (pages/<name>.html) is drawn with the page kit's blocks, which take Alpha's own look:
+  never a style, a colour, a font or a card of your own; Alpha refuses a page that has one.
 - Keep NOTES.md: what the module is for, where its data comes from, and what the next person
   changing it should know.
 - Build in small steps, try each one, and say what you made in plain words.

@@ -28,11 +28,21 @@ export function deskTools(t: Tooling): ToolEntry[] {
   return [
     tool(
       'ask',
-      'Put a question to the person as a card in their window: question is one short line, and what it rests on (a preview, the rows it would add, their figures) goes in detail, in Markdown with lists, shown under it; options when there are a few clear ones. Or, when the person has just answered a waiting card in their own words, answer that card for them: answer_card, choice (one of its options) and words (theirs, quoted from their message).',
+      'Put a question to the person as a card in their window: question is one short line, and what it rests on (a preview, the rows it would add, their figures) goes in detail, in Markdown with lists, shown under it; options when there are a few clear ones. When you have a view, recommend (one of the options) and why (one line); the card leads with it. A decision the person makes (approve a spend, pick a supplier) goes as decision: what (the thing to do), amount (with its currency, when there is money), owner (who does it, a person in this Alpha by name) and by (YYYY-MM-DD); it is answered Yes or No, and their Yes gives the owner the task, due that day. Or, when the person has just answered a waiting card in their own words, answer that card for them: answer_card, choice (one of its options) and words (theirs, quoted from their message).',
       {
         question: z.string().optional(),
         detail: z.string().optional(),
         options: z.array(z.string()).optional(),
+        recommend: z.string().optional(),
+        why: z.string().optional(),
+        decision: z
+          .object({
+            what: z.string(),
+            amount: z.string().optional(),
+            owner: z.string(),
+            by: z.string(),
+          })
+          .optional(),
         answer_card: z.string().optional(),
         choice: z.string().optional(),
         words: z.string().optional(),
@@ -91,11 +101,35 @@ export function deskTools(t: Tooling): ToolEntry[] {
             throw new Refused(
               `The question is too long for a card (${a.question.trim().length} characters; ${most} at most): ask in one short line, and put what it rests on (the preview, the rows, their figures) in detail, as Markdown with a list.`,
             )
+          // a decision's owner is someone who signs in here, by name (rules C2)
+          const owner = a.decision
+            ? world
+                .users()
+                .find((u) => u.name.trim().toLowerCase() === a.decision?.owner.trim().toLowerCase())
+            : undefined
+          if (a.decision && !owner)
+            throw new Refused(
+              `There is no one called ${a.decision.owner} in this Alpha: a decision's owner is someone who signs in here (${world
+                .users()
+                .map((u) => u.name)
+                .join(', ')}).`,
+            )
           const card = world.cards.open({
             kind: 'question',
             words: a.question.trim(),
             detail: a.detail?.trim() || null,
-            options: a.options ?? [],
+            options: a.options ?? (a.decision ? ['Yes', 'No'] : []),
+            recommends: a.recommend?.trim() || null,
+            why: a.why?.trim() || null,
+            decision:
+              a.decision && owner
+                ? {
+                    what: a.decision.what.trim(),
+                    amount: a.decision.amount?.trim() || null,
+                    owner: owner.id,
+                    by: a.decision.by.trim(),
+                  }
+                : null,
             actor: t.ctx().actor,
             user: here_.user.id,
             turn: here_.turn,

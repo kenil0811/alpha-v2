@@ -21,11 +21,26 @@ export const AutomationChecks = [
       count: z.number().optional(),
     }),
   }),
+  // the tasks whose title fits a pattern, due on a day when it says one: so many of them
+  z.object({
+    task_like: z.object({ title: z.string(), due: z.string().optional(), count: z.number() }),
+  }),
 ] as const
 
 const agentId = (world: World, name: string) => world.agents.byName(name)?.id ?? CHIEF
 
 export function automationCheck(check: object, world: World) {
+  if ('task_like' in check) {
+    const { title, due, count } = check.task_like as { title: string; due?: string; count: number }
+    const found = world.tasks
+      .list()
+      .filter((t) => new RegExp(title, 'i').test(t.title) && (!due || t.due?.slice(0, 10) === due))
+    return {
+      check: `${count} task(s) like /${title}/${due ? ` due ${due}` : ''}`,
+      ok: found.length === count,
+      saw: found.map((t) => `${t.title} (${t.due?.slice(0, 10) ?? 'no due'})`).join('; ') || 'none',
+    }
+  }
   if ('automation' in check) {
     const c = check.automation as { agent: string; count?: number; check?: boolean }
     const list = agentAutomations(world, agentId(world, c.agent))

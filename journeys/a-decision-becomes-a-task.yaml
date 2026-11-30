@@ -1,0 +1,18 @@
+name: a-decision-becomes-a-task
+title: A decision the person approves becomes its owner's task, due on its day
+why: >
+  UI standardisation step 4b (Kenil, 29 Nov; rules C1 and C2): a decision card says what, the
+  amount, who owns it and by when, with what the agent asking recommends and why. The person's
+  Yes gives the owner the task, due that day; nothing is written before it.
+steps:
+  - say: >
+      Our old oven failed twice this month. Put it to me as a decision: order a new one for
+      $4,000, which I would place myself by 15 December 2026. Tell me what you recommend.
+    checks:
+      - card: { words: 'oven', decision: true, recommends: true }
+      - task_like: { title: 'oven', count: 0 }
+  - answer: { choice: 'Yes' }
+    checks:
+      - task_like: { title: 'oven', due: '2026-12-15', count: 1 }
+      - cards_waiting: 0
+      - errors: 0

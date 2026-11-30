@@ -26,6 +26,16 @@ export interface CardView {
   match?: MatchView | null // people or companies that may be one, side by side
   review?: ReviewView | null // rows an automation puts to the person, a choice on each
   acting?: ActingView | null // a step in the browser that waits for the person's yes
+  recommends?: { answer: string; why: string } | null // what its asker recommends (rules C1)
+  decision?: DecisionView | null // a decision: its Yes writes the owner's task (rules C2)
+}
+
+// A decision as the window shows it: what, its amount, who owns it by name, and by when.
+export interface DecisionView {
+  what: string
+  amount: string | null
+  owner: string
+  by: string // YYYY-MM-DD
 }
 
 // A browser step's card: the page's picture with the element outlined, and the standing

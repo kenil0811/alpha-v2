@@ -1,10 +1,11 @@
 // The one card (L31): the frame, a head that names what it is with its marks at the right, then
-// its body in fixed places: what it says (and its ⓘ), where it comes from, what it rests on, what
-// can't be undone, its own parts (the detail, its choices, its answers), the box the chat icon
+// its body in fixed places: what it says (and its ⓘ), what Alpha recommends and why, where it
+// comes from, what it rests on, what can't be undone, its own parts (the detail, its choices, its answers), the box the chat icon
 // opens, and a refusal. Waiting cards, Home's cards and a module page's cards (kit.css) all wear
 // it; in a list a waiting card has a way to its own page, where it shows whole.
 import { ArrowUpRight, TriangleAlert } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
+import { answerWords } from '../vocabulary.ts'
 import { Refusal } from './act.tsx'
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
@@ -49,6 +50,7 @@ export function Card({
   waits,
   title,
   help,
+  recommends,
   sub,
   restsOn = [],
   cannotUndo,
@@ -60,6 +62,7 @@ export function Card({
   waits?: string
   title?: ReactNode // what it says
   help?: string | null | undefined // its ⓘ beside what it says (R10)
+  recommends?: { answer: string; why: string } | null | undefined // its asker's view (R9)
   sub?: ReactNode // where it comes from, under what it says
   restsOn?: string[] | undefined // what it rests on, in words
   cannotUndo?: string | null | undefined
@@ -74,6 +77,14 @@ export function Card({
         <div className="flex items-start gap-2 font-medium text-ink text-lg">
           <span className="min-w-0">{title}</span>
           {help && <Info help={help} />}
+        </div>
+      )}
+      {recommends && (
+        <div className="text-ink-2 text-md">
+          <span className="font-medium text-accent">
+            Alpha recommends {answerWords(recommends.answer)}
+          </span>
+          {recommends.why && `: ${recommends.why}`}
         </div>
       )}
       {sub && <div className="text-ink-3 text-sm">{sub}</div>}

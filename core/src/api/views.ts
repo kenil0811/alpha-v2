@@ -64,6 +64,16 @@ export function makeViews(ctx: BaseCtx) {
     match: c.kind === 'match' ? world.people.matchView(c.id) : null,
     review: engine.hands?.runner?.reviews.view(c) ?? null,
     acting: actingView(world, c),
+    // what its asker recommends and why; a decision with its owner's name (rules C1, C2)
+    recommends: c.recommends ? { answer: c.recommends, why: c.why ?? '' } : null,
+    decision: c.decision
+      ? {
+          what: c.decision.what,
+          amount: c.decision.amount,
+          owner: world.user(c.decision.owner)?.name ?? 'Someone no longer here',
+          by: c.decision.by,
+        }
+      : null,
     // what an automation's run raised: Home shows it under Automations
     automation: c.run
       ? (one<{ id: string; name: string }>(

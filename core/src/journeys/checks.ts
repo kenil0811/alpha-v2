@@ -104,8 +104,11 @@ export const Check = z.union([
       gate: z.string().optional(), // none: a question, such as a rule's Save card
       words: z.string().optional(),
       detail: z.string().optional(),
+      decision: z.boolean().optional(), // a decision card (rules C2)
+      recommends: z.boolean().optional(), // saying what its asker recommends (rules C1)
     }),
   }),
+
   z.object({
     connector_calls: z.object({
       words: z.string(),
@@ -406,7 +409,7 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
   if (agent) return agent
   const line = lineCheck(check, world, user.id)
   if (line) return line
-  if ('automation' in check || 'last_run_words' in check || 'task' in check)
+  if ('automation' in check || 'last_run_words' in check || 'task' in check || 'task_like' in check)
     return automationCheck(check, world)
   if ('rows_in' in check) {
     const t = world.shape.table(check.rows_in.table)
@@ -451,7 +454,9 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
     const hit = cards.find(
       (c) =>
         (!check.card.words || new RegExp(check.card.words, 'i').test(c.words)) &&
-        (!check.card.detail || new RegExp(check.card.detail, 'i').test(c.detail ?? '')),
+        (!check.card.detail || new RegExp(check.card.detail, 'i').test(c.detail ?? '')) &&
+        (!check.card.decision || !!c.decision) &&
+        (!check.card.recommends || !!c.recommends),
     )
     return {
       check: `a ${check.card.gate ?? 'question'} card waiting${check.card.detail ? ` showing /${check.card.detail}/` : ''}`,

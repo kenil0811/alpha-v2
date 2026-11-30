@@ -164,4 +164,13 @@ export const MIGRATIONS: (string | ((db: Db) => void))[] = [
       WHERE j.kind = 'landed' AND json_extract(j.data, '$.table') IS NOT NULL
       GROUP BY c.id, json_extract(j.data, '$.table')`)
   },
+  // 13, 29 Nov 2026: what a card's asker recommends and why, and a decision's what, amount, owner
+  // and date (rules C1, C2); a world made from schema.sql has them already
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('cards')").all() as { name: string }[]
+    ).map((c) => c.name)
+    for (const c of ['recommends', 'why', 'decision'])
+      if (!cols.includes(c)) db.exec(`ALTER TABLE cards ADD COLUMN ${c} TEXT`)
+  },
 ]
