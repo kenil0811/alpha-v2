@@ -40,3 +40,5 @@ grid, and stays where it is put, gaps and all, a card it lands on moving down ou
 (`arrange` in CardGrid.tsx). Places are kept per person by the core (the layout's cardPlace) beside
 the widths, which gain a sixth: an app's card starts a sixth wide. A first try that only reordered
 the cards did not do what he meant.
+
+After the push, on his look (30 Nov 11:45): a Needs you card opens beside the page (opened kind `card`, CardPage in the panel titled by its words) and a task on Tasks opens beside too, its list in sight (L14); Tasks' Setup tab stays a screen.

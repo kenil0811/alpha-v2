@@ -20,12 +20,14 @@ describe('what is open beside the page', () => {
     expect(placeOf('#/module/m_1?beside=task/t_1')).toEqual(placeOf('#/module/m_1'))
   })
 
-  it('opens from a link to a task, a run, a person or a row, not on that kind’s own screen', () => {
+  it('opens from a link to a task, a run, a person, a row or a card; a person not on People', () => {
     expect(linkBeside('#/tasks/t_1', '#/')).toEqual({ kind: 'task', id: 't_1' })
     expect(linkBeside('#/run/r_1', '#/module/m_1')).toEqual({ kind: 'run', id: 'r_1' })
     expect(linkBeside('#/people/p_1', '#/table/t_1')).toEqual({ kind: 'person', id: 'p_1' })
     expect(linkBeside('#/row/r_1', '#/tasks/t_1')).toEqual({ kind: 'row', id: 'r_1' })
-    expect(linkBeside('#/tasks/t_1', '#/tasks?list=open')).toBeNull() // Tasks opens its own
+    expect(linkBeside('#/tasks/t_1', '#/tasks?list=open')).toEqual({ kind: 'task', id: 't_1' }) // on Tasks too
+    expect(linkBeside('#/tasks/setup', '#/tasks')).toBeNull() // Tasks' Setup tab is a screen
+    expect(linkBeside('#/card/c_1', '#/')).toEqual({ kind: 'card', id: 'c_1' }) // Needs you's card
     expect(linkBeside('#/people/p_1', '#/people')).toBeNull()
     expect(linkBeside('#/module/m_1', '#/')).toBeNull() // a screen is a place, not beside
   })

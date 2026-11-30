@@ -1,8 +1,8 @@
 // What is open beside the page: a task, a run, a person, a row, a file, an automation, a rule, the rows a
-// figure counted, the day (Home's Next) or a module's Setup (an app card's, on Home), opened from a link to it, kept in the address as beside=<kind>/<id> after the
-// page's own, so a reload keeps it. A link inside the panel replaces what it shows. Its own page is
-// one click away (Open page). A link to a kind on that kind's own screen (a task on Tasks) opens
-// there, as before.
+// figure counted, the day (Home's Next), a module's Setup (an app card's, on Home) or a card (Needs
+// you's), opened from a link to it, kept in the address as beside=<kind>/<id> after the page's own,
+// so a reload keeps it. A link inside the panel replaces what it shows. Its own page is one click
+// away (Open page). A task opens beside on Tasks too (Kenil, 30 Nov); a person on People opens there.
 
 export type OpenedKind =
   | 'task'
@@ -15,6 +15,7 @@ export type OpenedKind =
   | 'rows'
   | 'day'
   | 'setup'
+  | 'card'
 export interface Opened {
   kind: OpenedKind
   id: string // rows: <table>:<row>,<row>
@@ -29,9 +30,10 @@ const PAGE: Record<Exclude<OpenedKind, 'rows' | 'day'>, string> = {
   rule: '#/rule/',
   file: '#/file/',
   setup: '#/module-setup/',
+  card: '#/card/',
 }
 // a link to each kind's page, and the screen where that kind opens itself
-const LINK = /^#\/(tasks|run|people|row|automation|rule|file|module-setup)\/([\w-]+)$/
+const LINK = /^#\/(tasks|run|people|row|automation|rule|file|module-setup|card)\/([\w-]+)$/
 const ROWS = /^#\/table\/([\w-]+)\?only=([\w,-]+)$/
 const KIND: Record<string, OpenedKind> = {
   tasks: 'task',
@@ -42,9 +44,10 @@ const KIND: Record<string, OpenedKind> = {
   rule: 'rule',
   file: 'file',
   'module-setup': 'setup',
+  card: 'card',
 }
-const OWN: Partial<Record<OpenedKind, RegExp>> = { task: /^#\/tasks\b/, person: /^#\/people\b/ }
-const ONE = /^(task|run|person|row|automation|rule|file|rows|day|setup)\/([\w,:-]+)$/
+const OWN: Partial<Record<OpenedKind, RegExp>> = { person: /^#\/people\b/ }
+const ONE = /^(task|run|person|row|automation|rule|file|rows|day|setup|card)\/([\w,:-]+)$/
 
 // the day's own page is the Calendar, which the panel learns from the day itself
 export const pageOf = (o: Opened) => {
@@ -77,6 +80,7 @@ export function linkBeside(href: string, base: string): Opened | null {
   if (!m?.[1] || !m[2]) return null
   const kind = KIND[m[1]] as OpenedKind
   if (OWN[kind]?.test(base) || base === href) return null
+  if (kind === 'task' && m[2] === 'setup') return null // Tasks' Setup tab, a screen
   return { kind, id: m[2] }
 }
 
