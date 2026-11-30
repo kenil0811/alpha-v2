@@ -321,6 +321,8 @@ export const DOORS: Door[] = [
 
 // What writes, but changes neither a row nor a module, and why it is not a door.
 export const NOT_DOORS: Record<string, string> = {
+  'POST /api/home/apps/:table':
+    "the apps on a person's own Home, a preference, never a row or a module",
   'POST /api/agents/:id/memories': "an agent's memory, which is no row or module",
   'POST /api/memories/:id': "an agent's memory, which is no row or module",
   'POST /api/memories/:id/remove': "an agent's memory, which is no row or module",

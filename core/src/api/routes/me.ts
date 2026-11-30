@@ -2,11 +2,13 @@ import { z } from 'zod'
 import { Refused } from '../../world/kinds.ts'
 import { atNumber } from '../../world/shape/numbers.ts'
 import {
+  cardPlaces,
   cardWidths,
   drawnTables,
   keptRecords,
   keptTabs,
   listOrders,
+  setCardPlace,
   setCardWidth,
   setDrawn,
   setListOrder,
@@ -57,6 +59,7 @@ export function registerMe(ctx: Ctx): void {
           (CARD_WIDTHS as readonly string[]).includes(w),
         ),
       ) as Record<string, CardWidth>,
+      cardPlace: cardPlaces(world.db, user.id),
     }
   }
 
@@ -159,6 +162,14 @@ export function registerMe(ctx: Ctx): void {
           .optional(),
         // each card named is kept on its own (none gives it back its own width)
         cardWidth: z.record(z.string(), z.enum(CARD_WIDTHS).nullable()).optional(),
+        cardPlace: z
+          .record(
+            z.string(),
+            z
+              .object({ x: z.number().int().min(0).max(47), y: z.number().int().min(0).max(5000) })
+              .nullable(),
+          )
+          .optional(),
       })
       .parse(req.body)
     const num = (v: number | null | undefined) => (v === null ? null : String(v))
@@ -198,6 +209,8 @@ export function registerMe(ctx: Ctx): void {
       setRecord(world.db, user.id, scope, r)
     for (const [card, width] of Object.entries(given.cardWidth ?? {}))
       setCardWidth(world.db, user.id, card, width)
+    for (const [card, place] of Object.entries(given.cardPlace ?? {}))
+      setCardPlace(world.db, user.id, card, place)
     if (given.panel !== undefined)
       world.setPreference(user.id, 'panel_width', given.panel === null ? null : String(given.panel))
     return layoutOf()

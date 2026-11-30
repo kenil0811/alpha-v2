@@ -30,6 +30,7 @@ import { registerConnect } from './routes/connect.ts'
 import { registerConnectors } from './routes/connectors.ts'
 import { registerDay } from './routes/day.ts'
 import { registerFiles } from './routes/files.ts'
+import { registerHome } from './routes/home.ts'
 import { registerKits } from './routes/kits.ts'
 import { registerMe } from './routes/me.ts'
 import { registerModules } from './routes/modules.ts'
@@ -223,6 +224,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   const ctx: Ctx = { ...base, views: makeViews(base) }
   registerSession(ctx)
   registerMe(ctx)
+  registerHome(ctx)
   registerStory(ctx)
   registerDay(ctx)
   registerStream(ctx)

@@ -48,12 +48,19 @@ export interface Layout {
   tabs: Record<string, TabsKept> // a module's table tabs for this person: module id → their order, the hidden and the pinned
   records: Record<string, RecordKept> // a record page for this person: table id, or person or company → its hidden properties and tabs
   cardWidth: Record<string, CardWidth> // a Home card's width for this person: card key → its share of the row; none is the card's own
+  cardPlace: Record<string, CardPlace> // where the person put a Home card on its grid: card key → its column and row; none: the first free place
 }
 
 // A card's share of Home's row: the whole, a half, a third, a quarter; an eighth and a sixteenth
 // are squares, an icon and a number.
-export const CARD_WIDTHS = ['1', '1/2', '1/3', '1/4'] as const
+export const CARD_WIDTHS = ['1', '1/2', '1/3', '1/4', '1/6'] as const
 export type CardWidth = (typeof CARD_WIDTHS)[number]
+
+// A Home card's place on its grid (O5): its first column of 48 and its first row of 8px.
+export interface CardPlace {
+  x: number
+  y: number
+}
 
 // A module's table tabs as one person keeps them (ui-rules M1, T19): their order (table ids, the
 // ones not named after, as they came), the tables hidden from the header, and the part or setup

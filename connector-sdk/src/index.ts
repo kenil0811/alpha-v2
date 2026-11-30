@@ -38,6 +38,7 @@ export {
   defineTool,
   FIELD_KINDS,
   type FieldKind,
+  type HomeCard,
   type Host,
   type Icon,
   type Item,

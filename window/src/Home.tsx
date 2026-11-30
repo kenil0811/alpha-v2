@@ -5,6 +5,7 @@
 import type { AgentView, Stream, TasksView } from '@alpha/core/api'
 import { ArrowUp } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { AddApp, AppCard, useHomeApps } from './AppCards.tsx'
 import { api, Problem } from './api.ts'
 import { CardGrid, type GridCard } from './CardGrid.tsx'
 import { fromWhom, NeedsYou } from './NeedsYou.tsx'
@@ -47,6 +48,7 @@ export function Home({
   const ask = useRef<HTMLInputElement>(null)
   const last = stream?.lastId
   const [story, setStory] = useStory(last)
+  const homeApps = useHomeApps(last)
   const load = useCallback(() => {
     api.get<TasksView>('/api/tasks?list=finished').then(setFinished, () => undefined)
     api.get<TasksView>('/api/tasks?list=today').then(
@@ -143,6 +145,14 @@ export function Home({
       ),
     })
 
+  // the apps the person added, square, after Home's own cards (O4)
+  for (const a of homeApps.apps.filter((x) => x.on))
+    grid.push({
+      key: `app:${a.table}`,
+      width: '1/6',
+      node: <AppCard app={a} onChange={homeApps.load} />,
+    })
+
   return (
     <div className="@container h-full overflow-y-auto">
       <div className="mx-auto flex max-w-page flex-col gap-7 px-8 pt-7 pb-12">
@@ -159,6 +169,11 @@ export function Home({
 
         {/* a plugin's row, while something of its waits for the person */}
         {shownScreens().map((s) => s.Waiting && <s.Waiting key={s.name} />)}
+
+        {/* an app's card goes on Home from here, each person's own (O4) */}
+        <div className="-mb-4 flex justify-end">
+          <AddApp apps={homeApps.apps} onChange={homeApps.load} />
+        </div>
 
         <CardGrid cards={grid} />
       </div>

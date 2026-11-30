@@ -7,6 +7,7 @@ import type { TableSpec } from './connector.ts'
 export const EVENTS: TableSpec = {
   name: 'Events',
   module: 'Calendar',
+  home: { name: 'Calendar', counts: 'today', date: 'Starts', line: ['Title', 'Location'] },
   fields: [
     { name: 'Title', kind: 'text' },
     { name: 'Starts', kind: 'date' },
@@ -32,6 +33,7 @@ export const EVENTS: TableSpec = {
 export const CONTACTS: TableSpec = {
   name: 'Contacts',
   module: 'People',
+  home: { counts: 'new', line: ['Name', 'Company'] },
   fields: [
     { name: 'Name', kind: 'text' },
     { name: 'Company', kind: 'text' },

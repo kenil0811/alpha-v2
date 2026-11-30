@@ -407,6 +407,12 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
     expect(/const SERIES = \[([^\]]*)\]/.exec(kit)?.[1] ?? '').not.toMatch(/good|warn|bad/)
   })
 
+  it('O1: Needs you is a list sized to its rows, the rest folded inside it; no pager, no faces', () => {
+    const text = readFileSync(join(SRC, 'NeedsYou.tsx'), 'utf8')
+    expect(text).toMatch(/<Fold\b/)
+    expect(text).not.toMatch(/\bPages\b|<Avatar\b/)
+  })
+
   it('L20: a card talks it over with the chat icon, never a worded Change something', () => {
     expect(lines(/^\s*Change something\s*$|>Change something</)).toEqual([])
   })

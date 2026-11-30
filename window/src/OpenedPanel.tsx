@@ -3,11 +3,12 @@
 // the panel's foot. A link to one of them opens it here, over the centre of the window (never over
 // the assistant); a ⌘-click or Open page goes to the page. A link inside the
 // panel replaces what it shows; what was clicked to open it stays in sight to its left.
-import type { TableView as TableData } from '@alpha/core/api'
-import { useEffect, useState } from 'react'
+import type { ModuleView, TableView as TableData } from '@alpha/core/api'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { FileView } from './FileView.tsx'
 import { ItemPage } from './Items.tsx'
+import { ModuleSetup } from './ModuleSetup.tsx'
 import { linkBeside, type Opened, pageOf, splitBeside, withBeside } from './opened.ts'
 import { People } from './People.tsx'
 import { RowPage } from './RowPage.tsx'
@@ -80,6 +81,8 @@ export function OpenedPanel({
       <RowsBeside id={opened.id} version={version} onName={setName} />
     ) : opened.kind === 'day' ? (
       <DayBeside version={version} onName={setName} onPage={setFull} />
+    ) : opened.kind === 'setup' ? (
+      <SetupBeside id={opened.id} version={version} onName={setName} />
     ) : (
       <People kind="person" id={opened.id} version={version} net={null} onName={setName} />
     )
@@ -126,4 +129,34 @@ function RowsBeside({
   }, [table, version, onName])
   if (!data) return null
   return <TableView data={data} only={rows.split(',').filter(Boolean)} />
+}
+
+// A module's Setup beside the page (an app card's Setup, on Home): the same as its Setup tab.
+function SetupBeside({
+  id,
+  version,
+  onName,
+}: {
+  id: string
+  version: number
+  onName: (name: string) => void
+}) {
+  const [m, setM] = useState<ModuleView | null>(null)
+  const load = useCallback(() => {
+    api.get<ModuleView>(`/api/modules/${id}`).then(
+      (v) => {
+        setM(v)
+        onName(`${v.name} setup`)
+      },
+      () => setM(null),
+    )
+  }, [id, onName])
+  useEffect(() => {
+    if (version >= 0) load()
+  }, [load, version])
+  return m ? (
+    <div className="p-4">
+      <ModuleSetup m={m} onChange={load} />
+    </div>
+  ) : null
 }

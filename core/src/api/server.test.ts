@@ -434,6 +434,7 @@ describe('the api over a world', () => {
       tabs: {},
       records: {},
       cardWidth: {},
+      cardPlace: {},
     })
     // all of how the person left the window is kept here, none of it in the browser
     await a.inject({
@@ -452,6 +453,7 @@ describe('the api over a world', () => {
         listOrder: { t1: ['v2', 'all', 'v1'] },
         viewOf: { t1: { kind: 'board', by: null, until: null, group: 'f1', measure: null } },
         cardWidth: { needs: '1/3', tasks: '1' },
+        cardPlace: { tasks: { x: 24, y: 0 } },
       },
     })
     expect((await a.inject({ url: '/api/me', headers: ok })).json().layout).toEqual({
@@ -469,6 +471,7 @@ describe('the api over a world', () => {
       tabs: {},
       records: {},
       cardWidth: { needs: '1/3', tasks: '1' },
+      cardPlace: { tasks: { x: 24, y: 0 } },
     })
     expect(
       (

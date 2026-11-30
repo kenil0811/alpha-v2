@@ -229,6 +229,13 @@ export const outlook: Connector = {
   tables: [
     {
       name: 'Mail',
+      // Home's Mail card: how many came in since the person last opened Mail, the newest under it
+      home: {
+        counts: 'new',
+        date: 'Date',
+        line: ['From', 'Subject'],
+        only: { Direction: 'received' },
+      },
       fields: [
         { name: 'From', kind: 'text' },
         { name: 'From address', kind: 'email' },

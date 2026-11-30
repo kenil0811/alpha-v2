@@ -1,16 +1,24 @@
-// Needs you: one card for everything that waits on the person. Along its title, a face for each
-// one with something waiting (an agent, Automations, Sign-ins) and how many; the chosen one's things one at a
-// time, the page numbers under them.
+// Needs you: everything that waits on the person, as a list sized to its rows (U43, as the
+// proposal draws it). Each row is a card or a sign-in: what it says, its kind as a tag, and its
+// answer at the row's end: the tick and the cross for yes or no to one thing (L20), the word for an
+// act that leaves the firm (L51) or one with choices of its own (Open, the card itself under its
+// row), and the chat icon last. What it says opens the card whole, beside (R9). Past three rows,
+// the rest open inside it (G1).
 import type { AgentView, CardView, Stream } from '@alpha/core/api'
 import { Clock, KeyRound } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { api } from './api.ts'
-import { CardBox } from './CardBox.tsx'
+import { CardBox, GATE } from './CardBox.tsx'
+import { useCardChat } from './CardChat.tsx'
+import { openLink } from './opened.ts'
 import { signInWith } from './SignInApps.tsx'
-import { Avatar } from './ui/avatar.tsx'
-import { cn } from './ui/cn.ts'
-import { Group, Line } from './ui/groups.tsx'
-import { Pages } from './ui/pages.tsx'
+import { Refusal, useAct } from './ui/act.tsx'
+import { Button } from './ui/button.tsx'
+import { Fold } from './ui/fold.tsx'
+import { Group } from './ui/groups.tsx'
+import { useLeaving } from './ui/motion.ts'
+import { Pill, type Tone } from './ui/pill.tsx'
+import { isYesNo, YesNo } from './ui/yes-no.tsx'
 
 type SignIn = Stream['attention'][number]
 
@@ -57,101 +65,169 @@ export function fromWhom(cards: CardView[], signIns: SignIn[], agents: AgentView
   return out
 }
 
-const many = (f: From) => f.cards.length + f.signIns.length
+// the rows shown before the rest open inside the card (Kenil's call 3, 30 Nov)
+const FIRST = 3
+
+// What kind of card it is, as its tag says.
+export function kindOf(c: CardView): string {
+  if (c.decision) return 'A decision'
+  if (c.draft) return 'Goes outside Alpha'
+  if (c.filing) return GATE.filing ?? 'A file from your mail'
+  if (c.match) return GATE.match ?? 'Maybe the same'
+  if (c.review) return GATE.rows ?? 'For you to decide'
+  if (c.gate) return GATE[c.gate] ?? 'Needs you'
+  return 'A question'
+}
+const kindTone = (c: CardView): Tone =>
+  c.draft || c.gate === 'leaves_world' ? 'warn' : c.decision ? 'accent' : 'neutral'
+
+// How a row answers its card: yes or no to one thing, a send, or the card itself opened under it.
+export function howAnswered(c: CardView): 'yes-no' | 'send' | 'draft' | 'open' {
+  if (c.draft) return 'draft'
+  if (c.filing || c.match || c.review || c.acting || c.site || c.connects != null) return 'open'
+  if (c.gate === 'sign_in' || !c.options.length) return 'open'
+  if (c.gate === 'leaves_world') return 'send'
+  return c.decision || isYesNo(c.options) ? 'yes-no' : 'open'
+}
 
 export function NeedsYou({ from }: { from: From[] }) {
-  const [chosen, setChosen] = useState<string | null>(null)
-  const [at, setAt] = useState(0)
-  const pick = from.find((f) => f.key === chosen) ?? from[0]
-  if (!pick) return null
-  const n = many(pick)
-  const i = Math.min(at, n - 1)
-  const card = pick.cards[i]
-  const signIn = pick.signIns[i - pick.cards.length]
-  const pager = n > 1 && (
-    <div className="flex justify-center text-ink-3 text-xs">
-      <Pages at={i} pages={n} onPage={setAt} />
-    </div>
+  const cards = useLeaving(
+    from.flatMap((f) => f.cards),
+    (c) => c.id,
   )
+  const signIns = from.flatMap((f) => f.signIns)
+  const rows: ReactNode[] = [
+    ...cards.map((c) => <CardRow key={c.id} card={c} />),
+    ...signIns.map((a) => <SignInRow key={a.connection} a={a} />),
+  ]
+  if (!rows.length) return null
   return (
-    <Group
-      title="Needs you"
-      count={from.reduce((s, f) => s + many(f), 0)}
-      action={
-        from.length > 1 && (
-          <div className="flex gap-2">
-            {from.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                aria-pressed={f === pick}
-                aria-label={`${f.name}: ${many(f)}`}
-                data-tip={f.name}
-                onClick={() => {
-                  setChosen(f.key)
-                  setAt(0)
-                }}
-                className={cn('relative rounded-full', f === pick && 'ring-2 ring-accent-line')}
-              >
-                {f.icon ? (
-                  <span className="grid size-8 place-items-center rounded-full bg-sunk text-ink-2">
-                    {f.icon}
-                  </span>
-                ) : (
-                  <Avatar name={f.name} />
-                )}
-                <span className="-top-1.5 -right-1.5 absolute grid h-4 min-w-4 place-items-center rounded-full bg-warn-soft px-1 font-semibold text-warn text-xs">
-                  {many(f)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )
-      }
-    >
-      {card ? (
-        <CardBox key={card.id} id={card.id} card={card} bare pager={pager} />
-      ) : (
-        signIn && (
-          <>
-            <SignInLine a={signIn} />
-            {pager}
-          </>
-        )
+    <Group flush title="Needs you" count={rows.length}>
+      {rows.slice(0, FIRST)}
+      {rows.length > FIRST && (
+        <Fold className="border-hair border-t px-4 py-2 text-sm" summary={`All ${rows.length}`}>
+          <div className="-mx-4 mt-2">{rows.slice(FIRST)}</div>
+        </Fold>
       )}
     </Group>
   )
 }
 
-function SignInLine({ a }: { a: SignIn }) {
+// One row's frame: what it says, its tag, its answers; what opens under it after.
+const ROW = 'flex items-center gap-2.5 px-4 py-2'
+const LINE = 'border-hair border-t first:border-t-0'
+
+function CardRow({ card }: { card: CardView }) {
+  const [open, setOpen] = useState(false)
+  const { busy, problem, act } = useAct()
+  const answer = (a: string) => act(() => api.post(`/api/cards/${card.id}`, { answer: a }))
+  const question = card.kind === 'question' && !card.gate
+  const chat = useCardChat(card, question ? (w) => void answer(w) : null, busy)
+  const how = howAnswered(card)
   return (
-    <Line
-      icon={<KeyRound className="size-3.5 text-warn" />}
-      head={a.waiting ? 'Waiting on your side' : 'Sign-in'}
-      words={
-        a.waiting
-          ? `${a.title}: ${a.waiting}`
-          : a.inBrowser
-            ? `${a.title} needs you to sign in: it opens in Chrome`
-            : a.signsInWith
-              ? `${a.title} needs you to sign in with ${a.signsInWith}: it opens in your browser`
-              : `${a.title} needs you to sign in again`
-      }
-      {...(a.waiting
-        ? { href: '#/settings/connections' }
-        : a.inBrowser
-          ? {
-              onClick: () => {
-                void api.post(`/api/connections/${a.connection}/sign-in`)
-              },
-            }
-          : a.signsInWith
-            ? {
-                onClick: () => {
-                  void signInWith(a.connection)
-                },
+    <div className={LINE}>
+      <div className={ROW}>
+        <a
+          href={`#/card/${card.id}`}
+          // what would go, at a glance; the card whole is a click away
+          data-tip={card.detail ? card.detail.split('\n').slice(0, 2).join('\n') : undefined}
+          className="min-w-0 flex-1 truncate text-ink text-md hover:underline"
+        >
+          {card.words}
+        </a>
+        <Pill tone={kindTone(card)}>{kindOf(card)}</Pill>
+        <span className="flex shrink-0 items-center gap-1">
+          {how === 'yes-no' && (
+            <YesNo
+              value={null}
+              disabled={busy}
+              onChange={(a) =>
+                void answer(a === 'yes' ? (card.options[0] ?? 'Yes') : (card.options[1] ?? 'No'))
               }
-            : { href: `#/settings/connections?connect=${a.connector}` })}
-    />
+            />
+          )}
+          {how === 'send' && (
+            <Button size="sm" busy={busy} onClick={() => void answer(card.options[0] ?? 'Yes')}>
+              Send
+            </Button>
+          )}
+          {how === 'draft' && (
+            <Button
+              size="sm"
+              busy={busy}
+              onClick={() =>
+                void act(() => api.post(`/api/cards/${card.id}/send`, { message: null }))
+              }
+            >
+              Send
+            </Button>
+          )}
+          {how === 'open' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              Open
+            </Button>
+          )}
+          {chat.icon}
+        </span>
+      </div>
+      {(problem || chat.box) && (
+        <div className="flex flex-col gap-1 px-4 pb-2">
+          <Refusal words={problem} />
+          {chat.box}
+        </div>
+      )}
+      {open && (
+        <div className="px-4 pb-3">
+          <CardBox id={card.id} card={card} bare />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SignInRow({ a }: { a: SignIn }) {
+  const { busy, problem, act } = useAct()
+  // a press that asks the core shows it is working and goes once (L43)
+  const go = a.waiting
+    ? { href: '#/settings/connections' }
+    : a.inBrowser
+      ? { press: () => act(() => api.post(`/api/connections/${a.connection}/sign-in`)) }
+      : a.signsInWith
+        ? { press: () => act(() => signInWith(a.connection)) }
+        : { href: `#/settings/connections?connect=${a.connector}` }
+  const words = a.waiting
+    ? `${a.title}: ${a.waiting}`
+    : a.inBrowser
+      ? `${a.title} needs you to sign in: it opens in Chrome`
+      : a.signsInWith
+        ? `${a.title} needs you to sign in with ${a.signsInWith}: it opens in your browser`
+        : `${a.title} needs you to sign in again`
+  return (
+    <div className={LINE}>
+      <div className={ROW}>
+        <span className="min-w-0 flex-1 truncate text-ink text-md">{words}</span>
+        <Pill>{a.waiting ? 'Waiting on your side' : 'Sign-in'}</Pill>
+        {go.href ? (
+          <Button size="sm" onClick={() => go.href && openLink(go.href)}>
+            Open
+          </Button>
+        ) : (
+          <Button size="sm" busy={busy} onClick={() => void go.press?.()}>
+            <KeyRound className="size-3.5" />
+            Sign in
+          </Button>
+        )}
+      </div>
+      {problem && (
+        <div className="px-4 pb-2">
+          <Refusal words={problem} />
+        </div>
+      )}
+    </div>
   )
 }

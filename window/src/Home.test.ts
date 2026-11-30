@@ -2,14 +2,14 @@ import type { AgentView, CardView } from '@alpha/core/api'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { nearestWidth } from './CardGrid.tsx'
+import { arrange, nearestWidth } from './CardGrid.tsx'
 import { fromWhom } from './NeedsYou.tsx'
 import { Question } from './ui/question.tsx'
 
-it('snaps a dragged share of the row to the nearest width, a quarter at the least', () => {
-  expect(nearestWidth(0.05)).toBe('1/4')
-  expect(nearestWidth(0.13)).toBe('1/4')
-  expect(nearestWidth(0.2)).toBe('1/4')
+it('snaps a dragged share of the row to the nearest width, a sixth at the least', () => {
+  expect(nearestWidth(0.05)).toBe('1/6')
+  expect(nearestWidth(0.13)).toBe('1/6')
+  expect(nearestWidth(0.22)).toBe('1/4')
   expect(nearestWidth(0.31)).toBe('1/3')
   expect(nearestWidth(0.55)).toBe('1/2')
   expect(nearestWidth(0.8)).toBe('1')
@@ -56,4 +56,32 @@ it('shows a question with any two answers in their words, keeping the tick and c
   // the person's own words always do
   expect(two).toContain('placeholder="Or answer in your own words"')
   expect(ask(['Yes', 'No'])).toContain('aria-label="Decline"')
+})
+
+it('places Home’s cards where the person put them, the rest in the first free place', () => {
+  const card = (key: string, w: number, h = 10) => ({ key, w, h })
+  // none placed: left to right, then the next row down
+  expect(arrange([card('a', 24), card('b', 24), card('c', 12)], {})).toEqual([
+    { key: 'a', x: 0, y: 0, w: 24, h: 10 },
+    { key: 'b', x: 24, y: 0, w: 24, h: 10 },
+    { key: 'c', x: 0, y: 10, w: 12, h: 10 },
+  ])
+  // placed where put, gaps and all; the rest fill around it
+  const placed = arrange([card('a', 12), card('b', 12)], { a: { x: 24, y: 20 } })
+  expect(placed).toEqual([
+    { key: 'a', x: 24, y: 20, w: 12, h: 10 },
+    { key: 'b', x: 0, y: 0, w: 12, h: 10 },
+  ])
+  // the one being moved lands where dropped; one it lands on goes down out of its way
+  const moved = arrange(
+    [card('a', 24), card('b', 24)],
+    { a: { x: 0, y: 0 }, b: { x: 0, y: 0 } },
+    'b',
+  )
+  expect(moved).toEqual([
+    { key: 'b', x: 0, y: 0, w: 24, h: 10 },
+    { key: 'a', x: 0, y: 10, w: 24, h: 10 },
+  ])
+  // never past the row's right edge
+  expect(arrange([card('a', 24)], { a: { x: 40, y: 0 } })[0]?.x).toBe(24)
 })

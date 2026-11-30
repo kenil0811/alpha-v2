@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { config } from '../../config.ts'
 import { importRows, sheetHeaders } from '../../files/documents.ts'
 import { rowButtons } from '../../modules/automations.ts'
+import { seenHomeApp } from '../../modules/home-apps.ts'
 import { now, run, tx } from '../../world/db.ts'
 import { FIELD_KINDS, Refused } from '../../world/kinds.ts'
 import { managedBy } from '../../world/maintained.ts'
@@ -456,6 +457,8 @@ export function registerTables(ctx: Ctx): void {
     const { rows: none } = z.object({ rows: z.literal('none').optional() }).parse(req.query ?? {})
     const t = world.shape.table(id)
     if (!t) return reply.code(404).send({ problem: 'That table is not there.' })
+    // its card on the person's Home counts from now (ui-rules O4)
+    if (!none) seenHomeApp(world, user.id, t.id)
     if (none)
       return {
         id: t.id,

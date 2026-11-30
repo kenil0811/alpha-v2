@@ -10,6 +10,7 @@ export interface Health {
   build: string | null // the window this core serves: a window on another build reloads
 }
 
+export type { HomeAppView } from '../modules/home-apps.ts'
 export type { ActingView, CardView, DecisionView, ReviewView } from './card-types.ts'
 export type {
   AccountLine,
@@ -36,6 +37,7 @@ import type { ViewOf } from './me-types.ts'
 import type { InsideModuleView, ModuleRead, ModuleScript, ModuleSkill } from './module-types.ts'
 
 export type {
+  CardPlace,
   CardWidth,
   Layout,
   Me,

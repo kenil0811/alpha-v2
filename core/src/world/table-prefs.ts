@@ -46,6 +46,7 @@ const DRAWN = 'view_of:'
 const TABS = 'tabs:'
 const RECORD = 'record:'
 const CARD_WIDTH = 'card_width:'
+const CARD_PLACE = 'card_place:'
 
 function kept<T>(db: Db, user: string, prefix: string): Record<string, T> {
   const rows = all<{ key: string; value: string }>(
@@ -204,6 +205,18 @@ export function forgetField(db: Db, table: string, field: string): void {
 }
 
 export const cardWidths = (db: Db, user: string) => kept<string>(db, user, CARD_WIDTH)
+export const cardPlaces = (db: Db, user: string) =>
+  kept<{ x: number; y: number }>(db, user, CARD_PLACE)
+
+// Where a Home card sits on its grid for this person; none puts it in the first free place.
+export function setCardPlace(
+  db: Db,
+  user: string,
+  card: string,
+  place: { x: number; y: number } | null,
+): void {
+  keep(db, user, CARD_PLACE + card, place)
+}
 
 // A Home card's width for this person; none gives the card back its own.
 export function setCardWidth(db: Db, user: string, card: string, width: string | null): void {

@@ -1,0 +1,35 @@
+name: a-many-cards-wait
+title: Several cards wait at once, each saying its kind, and are answered one by one
+why: >
+  UI standardisation step 5 (Kenil, 30 Nov; row 34, U43): Needs you becomes a list once many cards
+  wait at once, so this journey makes three wait together (two decisions and an email to send),
+  each saying what kind it is, and answers them one by one until none is left. On recorded answers
+  (journeys/fixtures/gmail), never a real account.
+steps:
+  - connect: { connector: gmail, account: owner@example.com }
+    checks:
+      - rows_in: { table: Mail, count: 6 }
+  - say: >
+      I have three things for you, each on its own card. Should we bid for the Canary Wharf fit-out
+      at $1,250,000? I would send the bid myself by 5 December 2026. Should we order the new oven
+      for $4,000? I would order it myself by 15 December 2026. And write Priya
+      (priya@harborcapital.example) a short email asking for the CIM, then send it.
+    checks:
+      - card: { words: 'Canary', decision: true }
+      - card: { words: 'oven', decision: true }
+      - card: { gate: leaves_world, words: 'priya@harborcapital\.example' }
+      - cards_waiting: 3
+      - connector_calls: { words: 'Gmail: send', count: 0 }
+  - answer: { choice: 'Yes' }
+    checks:
+      - cards_waiting: 2
+  - answer: { choice: 'Yes' }
+    checks:
+      - cards_waiting: 1
+  - answer: { choice: 'Yes' }
+    checks:
+      - cards_waiting: 0
+      - task_like: { title: 'Canary', due: '2026-12-05', count: 1 }
+      - task_like: { title: 'oven', due: '2026-12-15', count: 1 }
+      - connector_calls: { words: 'Gmail: send', count: 1 }
+      - errors: 0

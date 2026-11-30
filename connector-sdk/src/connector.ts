@@ -114,6 +114,18 @@ export interface TableSpec {
   // one tool, which leaves the world (outward). A table that declares none is never written back:
   // a person's value on it is a correction kept in Alpha.
   writes?: { fields: string[]; action: string }
+  // Its card on a person's Home, when they add it (ui-rules O4): the number it leads with (rows
+  // new since the person last opened the table, or today's by its date field), how a line reads
+  // (one field, then a second under it), and the rows it counts. None: it is not offered on Home.
+  home?: HomeCard
+}
+
+export interface HomeCard {
+  name?: string // the card's name, when not its table's (Events reads Calendar)
+  counts: 'new' | 'today'
+  date?: string // the field its lines are ordered by, and today's is read from
+  line: [string] | [string, string]
+  only?: Record<string, string> // the rows it counts: these fields holding these values
 }
 
 export interface Item {

@@ -26,6 +26,7 @@ export function Assistant({
 }) {
   return (
     <SidePanel
+      stays
       title={title}
       onClose={onClose}
       width={width}
