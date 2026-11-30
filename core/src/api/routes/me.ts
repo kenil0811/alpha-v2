@@ -151,7 +151,13 @@ export function registerMe(ctx: Ctx): void {
         records: z
           .record(
             z.string(),
-            z.object({ hidden: z.array(z.string()), tabs: z.array(z.string()) }).nullable(),
+            z
+              .object({
+                hidden: z.array(z.string()),
+                tabs: z.array(z.string()),
+                away: z.array(z.string()).optional(),
+              })
+              .nullable(),
           )
           .optional(),
         // each module named is kept on its own (none forgets it); modules not named stay as they are

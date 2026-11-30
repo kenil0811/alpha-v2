@@ -81,6 +81,45 @@ export const TextSpec = z
       'A table written as text either measures a table (measures, field, test, value) or sets terms (sets).',
   })
 
+// A tab on a table's rows (kit API 6, tabs on every row): its lasting key, the table it sits on (one
+// of the module's own by name, or another module's it uses, on), the page that draws it, its maker
+// when it has one, and where it shows: a tab on the module's own table shows on every row unless
+// when says which (a field is a value, or is filled or empty); a tab on another module's table
+// shows only on the rows this module's own rows link to, through linked_by (calls 35-37).
+export const Tab = z
+  .object({
+    key: z.string().regex(/^[a-z][a-z0-9-]*$/, 'a tab key: small letters, digits and dashes'),
+    title: z.string().min(1),
+    table: z.string().min(1).optional(),
+    on: z
+      .object({
+        kit: z.string().min(1).optional(),
+        module: z.string().min(1).optional(),
+        table: z.string().min(1),
+      })
+      .refine((o) => !!o.kit !== !!o.module, {
+        message: 'on names a kit or a module, one of them.',
+      })
+      .optional(),
+    group: z.string().min(1).optional(),
+    page: z.string().min(1), // a page in pages/, by its file's name without .html
+    maker: z.string().min(1).optional(), // a script in scripts/, made and kept (tabs step 2)
+    when: z
+      .object({
+        field: z.string().min(1),
+        is: z.union([z.string(), z.enum(['filled', 'empty'])]),
+      })
+      .optional(),
+    linked_by: z.object({ table: z.string().min(1), field: z.string().min(1) }).optional(),
+  })
+  .refine((t) => !!t.table !== !!t.on, {
+    message: 'A tab sits on one of the module’s tables (table) or another module’s (on).',
+  })
+  .refine((t) => !t.on || !!t.linked_by, {
+    message:
+      'A tab on another module’s table says which of this module’s fields links to it (linked_by).',
+  })
+
 export const Manifest = z.object({
   name: z.string().min(1),
   version: z.string().min(1),
@@ -204,6 +243,9 @@ export const Manifest = z.object({
     )
     .default([]),
   network: z.array(z.string()).default([]),
+  // tabs on a table's rows (kit API 6): kept beside the tables, which the core writes back on
+  // every change, so they are listed here rather than under each table
+  tabs: z.array(Tab).default([]),
 })
 
 // A setup row: its values by field name, and the ones the kit only assumes, each with what the
@@ -227,4 +269,5 @@ export const Setup = z.record(
 )
 
 export type KitManifest = z.infer<typeof Manifest>
+export type KitTab = z.infer<typeof Tab>
 export type TextSpec = z.infer<typeof TextSpec>

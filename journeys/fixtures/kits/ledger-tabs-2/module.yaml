@@ -9,33 +9,27 @@ business_case:
   decides: What each client is told about their month.
 tables:
   - name: Clients
-    key: clients
     about: A client of the firm.
     fields:
       - { name: Client, key: client, kind: text, about: The client's name. }
       - { name: Books, key: books, kind: choice, choices: [Kept, Not kept], default: Kept, about: Whether the firm keeps this client's books. }
-    tabs:
-      - key: report
-        title: Report
-        group: Books
-        page: pages/report.html
-        maker: scripts/report/run.js
-        when: { field: books, is: Kept }
-        choosers:
-          - { key: month, label: Month, kind: field, field: months.month }
-        relies_on:
-          fields: [months.revenue, months.costs]
-      - key: overview
-        title: Overview
-        group: Books
-        page: pages/overview.html
-        maker: scripts/overview/run.js
-        relies_on:
-          fields: [months.revenue]
   - name: Months
-    key: months
     about: One month of one client's books.
     fields:
-      - { name: Client, key: client, kind: relation, to: Clients, about: Whose month it is. }
+      - { name: Client, key: client, kind: relation, relates_to: Clients, about: Whose month it is. }
       - { name: Month, key: month, kind: text, about: The month, as "October 2026". }
       - { name: Costs, key: costs, kind: money, about: What the client spent that month. }
+tabs:
+  - key: report
+    title: Report
+    table: Clients
+    group: Books
+    page: report
+    maker: report/run.js
+    when: { field: Books, is: Kept }
+  - key: overview
+    title: Overview
+    table: Clients
+    group: Books
+    page: overview
+    maker: overview/run.js

@@ -3,6 +3,7 @@ import { dropFieldSql, dropTableSql, junctionName, lit, quote } from '../ddl.ts'
 import { append } from '../journal.ts'
 import { type FieldKind, Refused } from '../kinds.ts'
 import { forgetField, forgetTable } from '../table-prefs.ts'
+import { forgetTabsOnTable } from '../tabs/store.ts'
 import { ViewConfig } from '../views.ts'
 import { asks } from './asks.ts'
 import { writeManifest } from './manifest.ts'
@@ -65,6 +66,7 @@ export function removeTable(shape: Shape, tableId: string, ctx: WriteCtx): void 
     const sums = dropSummaries(shape, table.id, undefined, ctx)
     run(shape.db, 'DELETE FROM views WHERE table_id = ?', table.id)
     forgetTable(shape.db, table.id)
+    forgetTabsOnTable(shape.db, table.id)
     run(shape.db, 'DELETE FROM fields WHERE table_id = ?', table.id)
     run(shape.db, 'DELETE FROM tables WHERE id = ?', table.id)
     tombstone(shape, table.module.id, 'table', table.key ?? table.name, ctx)

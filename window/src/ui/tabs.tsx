@@ -1,7 +1,8 @@
 // A screen's own pages: a pill switch in the bar, or, where the screen has no bar of its own (a
 // page opened beside) or the tabs belong under a record's head, one row of tabs: every label in
 // full, a table's row count beside its name, the chosen tab underlined in the accent; a row too
-// long scrolls sideways, never folds a label to an icon or cuts it short.
+// long scrolls sideways, never folds a label to an icon or cuts it short. Tabs in a group (a row's
+// tabs from one module, Books) follow a small label with the group's name.
 import type { TableSummary } from '@alpha/core/api'
 import { type DragEvent, type MouseEvent, type ReactNode, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -25,6 +26,7 @@ export type Tab = {
   onPick?: (() => void) | undefined // a tab kept on the page, not in the address
   onMenu?: ((at: { x: number; y: number }) => void) | undefined // its right-click: Pin, Unpin
   drag?: boolean // dragged to a new place among the others that drag (onMove)
+  group?: string | null | undefined // the group it is in, said once before its first tab
 }
 
 export function Tabs({
@@ -50,7 +52,15 @@ export function Tabs({
       aria-label={label}
       className="scroll-quiet flex shrink-0 gap-0.5 overflow-x-auto overflow-y-hidden border-line border-b px-5 pt-1.5"
     >
-      {tabs.map((t) => (
+      {tabs.map((t, i) => [
+        t.group && t.group !== tabs[i - 1]?.group && (
+          <span
+            key={`group:${t.group}:${t.key}`}
+            className="flex shrink-0 items-center whitespace-nowrap pr-0.5 pl-3 text-ink-3 text-xs"
+          >
+            {t.group}
+          </span>
+        ),
         <Maybe key={t.key} tab={t}>
           {(on) => (
             <button
@@ -97,8 +107,8 @@ export function Tabs({
               )}
             </button>
           )}
-        </Maybe>
-      ))}
+        </Maybe>,
+      ])}
     </div>
   )
 }

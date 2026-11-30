@@ -82,4 +82,5 @@ export interface TabsKept {
 export interface RecordKept {
   hidden: string[]
   tabs: string[]
+  away?: string[] | undefined // the tabs on its rows the person hid (tabs on every row, call 24)
 }

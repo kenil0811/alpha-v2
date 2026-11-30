@@ -8,6 +8,7 @@ import type {
   RowAround,
   RowFileView,
   RowPageView,
+  RowTab,
   RuleView,
   TasksView,
 } from '@alpha/core/api'
@@ -37,7 +38,8 @@ interface Around {
   tasks: number
   around: RowAround | null
   rules: RuleView[]
-  module: ModuleView | null // for its pages drawn for this row
+  tabs: RowTab[] // the tabs this row shows (tabs on every row), only the ones it is about
+  modules: Record<string, ModuleView> // each tab's module, which its page is drawn in
 }
 
 export function RowPage({
@@ -74,16 +76,21 @@ export function RowPage({
       api.get<TasksView>(`/api/tasks?row=${id}`).catch(() => null),
       api.get<RowAround>(`/api/rows/${id}/around`).catch(() => null),
       api.get<RuleView[]>(`/api/rules?module=${encodeURIComponent(moduleId)}`).catch(() => []),
-      api.get<ModuleView>(`/api/modules/${moduleId}`).catch(() => null),
-    ]).then(([files, tasks, around, rules, module]) =>
+      api.get<RowTab[]>(`/api/rows/${id}/tabs`).catch(() => []),
+    ]).then(async ([files, tasks, around, rules, tabs]) => {
+      const ids = [...new Set(tabs.map((t) => t.module.id))]
+      const got = await Promise.all(
+        ids.map((m) => api.get<ModuleView>(`/api/modules/${m}`).catch(() => null)),
+      )
       setNear({
         files: files.length,
         tasks: tasks?.lines.length ?? 0,
         around,
         rules: rules.filter((r) => !r.offAt),
-        module,
-      }),
-    )
+        tabs,
+        modules: Object.fromEntries(got.flatMap((m) => (m ? [[m.id, m]] : []))),
+      })
+    })
   }, [tableId, moduleId, id, version])
   useEffect(() => {
     onPlace(
@@ -183,20 +190,23 @@ export function RowPage({
       {Object.values(view.row.sources).some((s) => s?.open) && part('read')}
     </div>
   )
-  // the module's pages drawn for one record of this table: a report on each client
-  const mine = near?.module
-  const pages: Block[] = mine
-    ? mine.pages
-        .filter((p) => p.record === view.table.id)
-        .map((p) => {
-          const drawn = (
-            <Framed>
-              <PageView m={mine} page={p} version={version} record={id} />
-            </Framed>
-          )
-          return { key: `page:${p.name}`, title: p.title, full: drawn } // its own tab, never on Summary
-        })
-    : []
+  // the tabs this row shows: a module's page drawn for this row, in its own tab, never on Summary
+  const pages: Block[] = (near?.tabs ?? []).flatMap((t) => {
+    const m = near?.modules[t.module.id]
+    const page = m?.pages.find((p) => p.name === t.page) ?? {
+      name: t.page,
+      title: t.title,
+      front: false,
+      record: view.table.id,
+    }
+    if (!m) return []
+    const drawn = (
+      <Framed>
+        <PageView m={m} page={page} version={version} record={id} />
+      </Framed>
+    )
+    return [{ key: t.key, title: t.title, group: t.group, hideable: true, full: drawn }]
+  })
   const blocks: Block[] = [
     ...pages,
     ...(notes ? [{ key: 'notes', title: notes.name, short: part('notes'), wide: true }] : []),

@@ -121,6 +121,8 @@
 
   window.alpha = {
     rows: (table) => ask('rows', { table }),
+    // the row a tab is drawn for: its values, its relations by name, and what links to it
+    row: () => ask('row', { record: window.alphaRecord ?? '' }),
     history: (table, field) => ask('history', { table, field }),
     input,
     open: (target) => post({ alpha: 'open', target }),

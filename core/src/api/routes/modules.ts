@@ -197,11 +197,11 @@ export function registerModules(ctx: Ctx): void {
     return { ...page, html: pageDocument(m, name, undefined, row) }
   })
   app.post('/api/modules/:id/pages/:name/ask', async (req) => {
-    const { id } = z.object({ id: z.string(), name: z.string() }).parse(req.params)
+    const { id, name } = z.object({ id: z.string(), name: z.string() }).parse(req.params)
     const { op, args } = z
       .object({ op: z.string(), args: z.record(z.string(), z.unknown()).default({}) })
       .parse(req.body)
-    return { value: pageAnswer(world, pageModule(id), op, args) }
+    return { value: pageAnswer(world, pageModule(id), op, args, name) }
   })
   app.post('/api/modules/:id/pages/:name/pdf', async (req, reply) => {
     const { id, name } = z.object({ id: z.string(), name: z.string() }).parse(req.params)

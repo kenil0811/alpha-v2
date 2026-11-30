@@ -5,6 +5,7 @@ import { all, now, one, run, tx } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Module, WriteCtx } from '../../world/shape/index.ts'
 import { setBusinessCase } from '../../world/shape/manifest.ts'
+import { syncAllTabs } from '../../world/tabs/store.ts'
 import type { TextSpec } from '../../world/text.ts'
 import type { World } from '../../world/world.ts'
 import { syncAutomations } from '../automations.ts'
@@ -109,6 +110,9 @@ export async function install(
   takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
   // its automations again, now that the agents they name to wake are here
   syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
+  // its tabs, and any other module's that sit on its tables (kit API 6)
+  for (const said of syncAllTabs(world))
+    world.line({ actor: ctx.actor, kind: 'tab_left_out', words: said })
   return module
 }
 
@@ -303,6 +307,8 @@ export async function update(
   // its own lines by their keys: the firm's untouched, one switched off kept off (kit API 4)
   takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
   syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
+  for (const said of syncAllTabs(world))
+    world.line({ actor: ctx.actor, kind: 'tab_left_out', words: said })
   return report
 }
 

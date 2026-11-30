@@ -10,7 +10,7 @@ import { type DragEvent, useEffect, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { fileHref } from '../FileView.tsx'
 import { openLink } from '../opened.ts'
-import { RecordPages } from '../RecordPages.tsx'
+import { RowTabs } from '../RecordPages.tsx'
 import { TaskList } from '../TaskLine.tsx'
 import { NewTask } from '../Tasks.tsx'
 import { dayWords } from '../time.ts'
@@ -30,6 +30,13 @@ import { Notes } from './Notes.tsx'
 import { RowButtonBar } from './RowButtons.tsx'
 import { useSources } from './sources.ts'
 import { EMPTY_WORDS, show } from './values.ts'
+
+// A number that changes whenever a row's values do, so a tab drawn for it is drawn again.
+const changeOf = (values: Record<string, unknown>) => {
+  let h = 0
+  for (const c of JSON.stringify(values)) h = (h * 31 + c.charCodeAt(0)) | 0
+  return Math.abs(h)
+}
 
 // The side panel's way in: the row's view, with Open full to its own page.
 // A row's address, its table's number then its own (1.3.4), where both have one.
@@ -58,8 +65,10 @@ export function RowPanel({
       onClose={onClose}
       full={`#/row/${row.id}`}
     >
-      <RowBody {...rest} row={row} />
-      <RecordPages row={row.id} />
+      {/* the row's tabs, the same as its own page's, with Details first (tabs on every row) */}
+      <RowTabs row={row.id} table={rest.tableId} version={changeOf(row.values)}>
+        <RowBody {...rest} row={row} />
+      </RowTabs>
     </SidePanel>
   )
 }

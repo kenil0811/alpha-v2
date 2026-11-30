@@ -35,10 +35,12 @@ export interface TabsKept {
 
 // A record page as one person keeps it, for every record of a table (record:<table id>), or of
 // People's and Organizations' (record:person, record:company): the properties hidden from it (field
-// ids) and the blocks pinned as its tabs, in the order the person put them.
+// ids), the blocks pinned as its tabs, in the order the person put them, and the tabs on its rows
+// the person hid (tabs on every row, call 24).
 export interface RecordKept {
   hidden: string[]
   tabs: string[]
+  away?: string[] | undefined
 }
 
 const ORDER = 'list_order:'
@@ -118,7 +120,12 @@ export const keptRecords = (db: Db, user: string) => kept<RecordKept>(db, user, 
 // How this person keeps a record page for a table (or person, company); none, or nothing in it,
 // forgets it.
 export function setRecord(db: Db, user: string, scope: string, r: RecordKept | null): void {
-  keep(db, user, RECORD + scope, r && (r.hidden.length || r.tabs.length) ? r : null)
+  keep(
+    db,
+    user,
+    RECORD + scope,
+    r && (r.hidden.length || r.tabs.length || r.away?.length) ? r : null,
+  )
 }
 
 // Every record page kept, its hidden properties and tabs each filtered: what goes leaves them.

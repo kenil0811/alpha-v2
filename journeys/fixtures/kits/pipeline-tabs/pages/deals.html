@@ -1,9 +1,16 @@
 <!doctype html>
 <title>Deals</title>
-<meta name="alpha-tab" content="ledger.clients.deals">
 <script>
 alpha.page(async () => {
   const row = await alpha.row()
-  return [{ table: { columns: [{ field: 'Deal' }, { field: 'Value' }], rows: row.links.Deals } }]
+  const deals = (row.links.Deals ?? []).map((d) => d.values)
+  return [
+    {
+      table: {
+        columns: [{ field: 'deal', label: 'Deal' }, { field: 'value', label: 'Value' }],
+        rows: deals,
+      },
+    },
+  ]
 })
 </script>

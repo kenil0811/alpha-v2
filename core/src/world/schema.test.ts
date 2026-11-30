@@ -38,11 +38,26 @@ const columns = (t: string) =>
 
 describe('the world’s shape', () => {
   it('is schema.sql and its migrations, and a fresh world is exactly schema.sql', () => {
-    expect(MIGRATIONS).toHaveLength(13)
-    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(MIGRATIONS).toHaveLength(14)
+    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 14 })
     expect(made('table')).toEqual(named('TABLE'))
     expect(made('index')).toEqual(named('INDEX'))
     expect(made('trigger')).toEqual(named('TRIGGER'))
+  })
+
+  it('gives a world made before migration 14 its tabs on rows', async () => {
+    const file = join(home, 'tabs.sqlite')
+    const old = new DatabaseSync(file)
+    old.exec(SCHEMA.replace(/-- A tab on a table's rows[\s\S]*$/, ''))
+    old.exec('PRAGMA user_version = 13')
+    old.close()
+    const again = new DatabaseSync(file)
+    const has = () => !!again.prepare("SELECT name FROM sqlite_master WHERE name = 'tabs'").get()
+    expect(has()).toBe(false)
+    const { migrate } = await import('./schema.ts')
+    expect(await migrate(again as never, file, join(home, 'backups'))).toBe(MIGRATIONS.length)
+    expect(has()).toBe(true)
+    again.close()
   })
 
   it('gives a world made before migration 13 what a card recommends and a decision', async () => {

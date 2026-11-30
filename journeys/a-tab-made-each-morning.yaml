@@ -4,7 +4,8 @@ why: >
   Tabs on every row, scenario 9 and calls 26, 27 and 29 (Kenil's yes, 27 and 30 Nov): Ledger's
   Make the overview runs at 05:00 and makes the Overview tab for every client, row by row; the next
   morning a client whose months did not change is skipped. The spend counts on that tab. Every
-  check waits on the tabs build; a made-up kit (journeys/fixtures/kits/ledger-tabs).
+  check waits on the tabs build; a made-up kit (journeys/fixtures/kits/ledger-tabs), whose
+  automation Make the overview comes with step 3, where an automation's makes is built.
 steps:
   - kit: { from: journeys/fixtures/kits/ledger-tabs, automations: on }
   - say: >

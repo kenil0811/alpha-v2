@@ -4,9 +4,11 @@
 // every record of its table (a tab's or a block heading's right-click: Pin to the tabs or Unpin,
 // as the rail's Pin to top). Summary has the properties across the width, then each block's start;
 // a block's All opens it whole, as a tab while it is open. A block that holds nothing shows nowhere.
+// A tab on the row (tabs on every row) is always in the line, under its group's name, unless the
+// person hid it: a right-click hides it, and any tab's right-click shows a hidden one again.
 
 import type { SayAbout } from '@alpha/core/api'
-import { MessageSquare, Pin, PinOff } from 'lucide-react'
+import { Eye, EyeOff, MessageSquare, Pin, PinOff } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { askAbout } from './ask.ts'
 import { NO_RECORD, useLayout } from './layout.ts'
@@ -27,6 +29,8 @@ export interface Block {
   short?: ReactNode // its start, on Summary; none: only its tab, always in the tab row (a module's page)
   full?: ReactNode // the whole of it, on its tab; none: Summary shows all of it, and it has no tab
   wide?: boolean // the whole width on Summary (the note)
+  group?: string | null // a tab on the row: the group its module puts it in
+  hideable?: boolean // a tab on the row: the person may hide it from their line
 }
 
 export function RecordPage({
@@ -58,7 +62,9 @@ export function RecordPage({
   const kept = layout.records[scope] ?? NO_RECORD
   const keep = (tabs: string[]) => change({ records: { [scope]: { ...kept, tabs } } })
   const pinned = (key: string) => kept.tabs.includes(key)
-  const shown = blocks.filter((b) => b.count !== 0)
+  const away = kept.away ?? []
+  const hidden = blocks.filter((b) => b.hideable && away.includes(b.key))
+  const shown = blocks.filter((b) => b.count !== 0 && !(b.hideable && away.includes(b.key)))
   const open = shown.find((b) => b.key === tab && b.full)
   // a module's page always has its tab; another block once pinned; in the order the person
   // dragged them to (kept in the pins), and one opened from its All while it is open
@@ -75,6 +81,14 @@ export function RecordPage({
   }
   const toggle = (key: string) =>
     keep(pinned(key) ? kept.tabs.filter((k) => k !== key) : [...kept.tabs, key])
+  const hide = (key: string, on: boolean) => {
+    change({
+      records: {
+        [scope]: { ...kept, away: on ? [...away, key] : away.filter((k) => k !== key) },
+      },
+    })
+    if (on && tab === key) setTab('summary')
+  }
   const menuOf = (key: string) => (at: { x: number; y: number }) => setMenu({ key, ...at })
   const here = window.location.hash
   return (
@@ -103,6 +117,7 @@ export function RecordPage({
                 label: 'Summary',
                 sel: !open,
                 onPick: () => setTab('summary'),
+                ...(hidden.length ? { onMenu: menuOf('summary') } : {}),
               },
               ...tabs.map((b) => ({
                 key: b.key,
@@ -111,8 +126,9 @@ export function RecordPage({
                 count: b.count,
                 sel: open?.key === b.key,
                 drag: inTabs.includes(b),
+                group: b.group,
                 onPick: () => setTab(b.key),
-                ...(b.short ? { onMenu: menuOf(b.key) } : {}),
+                ...(b.short || b.hideable || hidden.length ? { onMenu: menuOf(b.key) } : {}),
               })),
             ]}
           />
@@ -171,7 +187,7 @@ export function RecordPage({
         )}
       </div>
       <Popover point={menu && { x: menu.x, y: menu.y }} open={!!menu} onClose={() => setMenu(null)}>
-        {menu && (
+        {menu && blocks.find((b) => b.key === menu.key)?.short && (
           <MenuItem
             onClick={() => {
               toggle(menu.key)
@@ -186,6 +202,30 @@ export function RecordPage({
             {pinned(menu.key) ? 'Unpin from the tabs' : 'Pin to the tabs'}
           </MenuItem>
         )}
+        {menu && blocks.find((b) => b.key === menu.key)?.hideable && (
+          <MenuItem
+            onClick={() => {
+              hide(menu.key, true)
+              setMenu(null)
+            }}
+          >
+            <EyeOff className="size-3.5 text-ink-3" />
+            Hide this tab
+          </MenuItem>
+        )}
+        {menu &&
+          hidden.map((b) => (
+            <MenuItem
+              key={b.key}
+              onClick={() => {
+                hide(b.key, false)
+                setMenu(null)
+              }}
+            >
+              <Eye className="size-3.5 text-ink-3" />
+              Show {b.title}
+            </MenuItem>
+          ))}
       </Popover>
     </div>
   )

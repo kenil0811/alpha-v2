@@ -4,22 +4,22 @@
 name: Pipeline
 version: 0.1.0
 api: 6
-uses: [ledger]
+uses:
+  - { kit: Ledger, tables: [Clients] }
 business_case:
   for: A small bookkeeping firm.
   keeps: The extra work it is offering its clients.
   decides: Which offers to follow up.
 tables:
   - name: Deals
-    key: deals
     about: An offer of extra work to a client.
     fields:
       - { name: Deal, key: deal, kind: text, about: What is offered. }
-      - { name: Client, key: client, kind: relation, to: Ledger / Clients, about: The client it is for. }
+      - { name: Client, key: client, kind: relation, relates_to: Clients, about: The client it is for. }
       - { name: Value, key: value, kind: money, about: What it is worth. }
-  - on: ledger.clients
-    tabs:
-      - key: deals
-        title: Deals
-        page: pages/deals.html
-        linked_by: deals.client
+tabs:
+  - key: deals
+    title: Deals
+    on: { kit: Ledger, table: Clients }
+    page: deals
+    linked_by: { table: Deals, field: Client }

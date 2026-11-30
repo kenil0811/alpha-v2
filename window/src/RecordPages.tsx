@@ -1,32 +1,91 @@
-// in a row's side panel, its module's pages drawn for that row (a
-// client's report on the client), as the row's own page shows them as blocks.
-import type { ModuleView, RowPageView } from '@alpha/core/api'
-import { useEffect, useState } from 'react'
+// A row's tabs in the table's side panel (tabs on every row, call 23): the same tabs its own page
+// has, under its group's name, the person's hidden ones left out; Details first, which is the row
+// itself. Only the tabs this row is about show, as the core says. A tab's page is drawn for this
+// row, and drawn again when the world changes.
+import type { ModuleView, RowTab } from '@alpha/core/api'
+import { type ReactNode, useEffect, useState } from 'react'
 import { api } from './api.ts'
+import { NO_RECORD, useLayout } from './layout.ts'
 import { PageView } from './PageView.tsx'
+import { Tabs } from './ui/tabs.tsx'
 
-export function RecordPages({ row }: { row: string }) {
-  const [found, setFound] = useState<{ m: ModuleView; table: string } | null>(null)
+export function RowTabs({
+  row,
+  table,
+  version,
+  children,
+}: {
+  row: string
+  table: string // whose tabs the person keeps: the row's table
+  version: number
+  children: ReactNode // the row's own details
+}) {
+  const [tabs, setTabs] = useState<RowTab[]>([])
+  const [modules, setModules] = useState<Record<string, ModuleView>>({})
+  const [open, setOpen] = useState('details')
+  const { layout } = useLayout()
+  const away = (layout.records[table] ?? NO_RECORD).away ?? []
   useEffect(() => {
-    setFound(null)
-    api
-      .get<RowPageView>(`/api/rows/${row}`)
-      .then(async (v) => ({
-        m: await api.get<ModuleView>(`/api/modules/${v.table.module.id}`),
-        table: v.table.id,
-      }))
-      .then(setFound, () => undefined)
-  }, [row])
-  if (!found) return null
-  const { m, table } = found
-  return m.pages
-    .filter((p) => p.record === table)
-    .map((p) => (
-      <section key={p.name} className="flex flex-col border-hair border-t pt-3">
-        <h3 className="px-4.5 font-semibold text-ink-3 text-sm">{p.title}</h3>
-        {/* ponytail: version 0, so the frame does not ask again on a change; pass the world's
-            version when the panel has it */}
-        <PageView m={m} page={p} version={0} record={row} />
-      </section>
-    ))
+    if (version < 0) return
+    api.get<RowTab[]>(`/api/rows/${row}/tabs`).then(
+      async (t) => {
+        setTabs(t)
+        const ids = [...new Set(t.map((x) => x.module.id))]
+        const got = await Promise.all(
+          ids.map((m) => api.get<ModuleView>(`/api/modules/${m}`).catch(() => null)),
+        )
+        setModules(Object.fromEntries(got.flatMap((m) => (m ? [[m.id, m]] : []))))
+      },
+      () => setTabs([]),
+    )
+  }, [row, version])
+  useEffect(() => setOpen('details'), [row])
+  const shown = tabs.filter((t) => !away.includes(t.key))
+  const tab = shown.find((t) => t.key === open)
+  const m = tab && modules[tab.module.id]
+  if (!shown.length) return <>{children}</>
+  return (
+    <>
+      <div className="-mt-1 [&>[role=tablist]]:px-3">
+        <Tabs
+          under
+          label="This row’s tabs"
+          tabs={[
+            {
+              key: 'details',
+              href: window.location.hash,
+              label: 'Details',
+              sel: !tab,
+              onPick: () => setOpen('details'),
+            },
+            ...shown.map((t) => ({
+              key: t.key,
+              href: window.location.hash,
+              label: t.title,
+              group: t.group,
+              sel: tab?.key === t.key,
+              onPick: () => setOpen(t.key),
+            })),
+          ]}
+        />
+      </div>
+      {tab && m ? (
+        <PageView
+          m={m}
+          page={
+            m.pages.find((p) => p.name === tab.page) ?? {
+              name: tab.page,
+              title: tab.title,
+              front: false,
+              record: table,
+            }
+          }
+          version={version}
+          record={row}
+        />
+      ) : (
+        children
+      )}
+    </>
+  )
 }

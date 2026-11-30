@@ -262,7 +262,7 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
       saw: kept ? `${tokens} tokens, $${usd.toFixed(4)}` : 'no spend kept',
     }
   }
-  if ('row_tab' in check) return judgeTab(check)
+  if ('row_tab' in check) return judgeTab(world, check)
   if ('tab' in check) {
     const t = world.shape.table(check.tab.table)
     const is = !!t?.tab

@@ -11,6 +11,7 @@ export interface Health {
 }
 
 export type { HomeAppView } from '../modules/home-apps.ts'
+export type { RowTab } from '../world/tabs/store.ts'
 export type { ActingView, CardView, DecisionView, ReviewView } from './card-types.ts'
 export type {
   AccountLine,

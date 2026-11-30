@@ -40,6 +40,7 @@ import { fold, verify } from './world/audit.ts'
 import { readManifests } from './world/backups.ts'
 import { setHomeRegion } from './world/phones.ts'
 import { expire } from './world/records/index.ts'
+import { syncAllTabs } from './world/tabs/store.ts'
 import { tenantDir, World } from './world/world.ts'
 
 const home = process.env.ALPHA_HOME
@@ -429,6 +430,8 @@ try {
       for (const said of await plugins.keepKits(ctx)) console.log(said)
       // a signed kit's files as they were signed (rules M3)
       for (const said of checkSigned(world, user.id)) console.log(said)
+      // every module's tabs on rows, as their module.yaml lists them (kit API 6)
+      for (const said of syncAllTabs(world)) console.log(said)
     } catch (err) {
       console.error(
         `Setting up the kits did not finish: ${err instanceof Error ? err.message : err}`,

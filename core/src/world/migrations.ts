@@ -173,4 +173,23 @@ export const MIGRATIONS: (string | ((db: Db) => void))[] = [
     for (const c of ['recommends', 'why', 'decision'])
       if (!cols.includes(c)) db.exec(`ALTER TABLE cards ADD COLUMN ${c} TEXT`)
   },
+  // 14, 30 Nov 2026: tabs on a table's rows, as each module lists them (tabs on every row, step 1);
+  // a world made from schema.sql has the table already
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS tabs (
+      id TEXT PRIMARY KEY,
+      module_id TEXT NOT NULL REFERENCES modules (id),
+      table_id TEXT NOT NULL REFERENCES tables (id),
+      key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      grp TEXT,
+      place INTEGER NOT NULL,
+      page TEXT NOT NULL,
+      maker TEXT,
+      shows_when TEXT,
+      linked_field TEXT,
+      UNIQUE (module_id, key)
+    )`)
+    db.exec('CREATE INDEX IF NOT EXISTS tabs_table ON tabs (table_id)')
+  },
 ]

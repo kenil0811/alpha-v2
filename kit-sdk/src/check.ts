@@ -229,6 +229,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
           `pages/${f} belongs to the records of ${record}, which the kit has no table called.`,
         )
     }
+  problems.push(...tabProblems(dir, m))
   const gated = new Set(CALLS.filter((c) => c.effect).map((c) => c.name))
   // a skill is a how-to the model follows, never code: that is a script (the definitions, 27 Nov)
   for (const f of codeIn(join(dir, 'skills'), 'skills'))
@@ -355,4 +356,50 @@ function oldAgentFolders(dir: string): string[] {
   const agents = join(dir, 'agents')
   if (!existsSync(agents)) return []
   return readdirSync(agents).filter((a) => existsSync(join(agents, a, 'schedules')))
+}
+
+// Tabs on a table's rows (kit API 6): each key once, on a table the kit has or names in uses, drawn
+// by a page it has, made by a script it has, shown by a field that is there; one on another kit's
+// table names the kit's own relation to it that decides which rows show it (calls 35-37).
+function tabProblems(dir: string, m: KitManifest): string[] {
+  if (!m.tabs.length) return []
+  const problems: string[] = []
+  if ((m.api ?? 0) < 6) problems.push('module.yaml lists tabs, which needs api: 6.')
+  const seen = new Set<string>()
+  const tableOf = (name: string) => m.tables.find((t) => t.name === name)
+  const has = (t: { fields: { name: string; key?: string | undefined }[] }, f: string) =>
+    t.fields.some((x) => x.name === f || x.key === f)
+  for (const tab of m.tabs) {
+    const at = `The tab ${tab.key}`
+    if (seen.has(tab.key)) problems.push(`Two tabs are keyed ${tab.key}.`)
+    seen.add(tab.key)
+    if (!existsSync(join(dir, 'pages', `${tab.page}.html`)))
+      problems.push(`${at} is drawn by pages/${tab.page}.html, which the kit does not have.`)
+    if (tab.maker && !existsSync(join(dir, 'scripts', tab.maker)))
+      problems.push(`${at} is made by scripts/${tab.maker}, which the kit does not have.`)
+    if (tab.table) {
+      const t = tableOf(tab.table)
+      if (!t) problems.push(`${at} sits on ${tab.table}, which the kit has no table called.`)
+      else if (tab.when && !has(t, tab.when.field))
+        problems.push(
+          `${at} shows by ${tab.table}'s ${tab.when.field}, which is not one of its fields.`,
+        )
+    }
+    if (tab.on) {
+      const used = m.uses.find((u) => u.kit === tab.on?.kit)
+      if (!used)
+        problems.push(
+          `${at} sits on ${tab.on.kit}'s ${tab.on.table}; the kit names no ${tab.on.kit} in uses.`,
+        )
+      const by = tab.linked_by && tableOf(tab.linked_by.table)
+      const f = by?.fields.find(
+        (x) => x.name === tab.linked_by?.field || x.key === tab.linked_by?.field,
+      )
+      if (!f || f.kind !== 'relation' || f.relates_to !== tab.on.table)
+        problems.push(
+          `${at} shows on the ${tab.on.table} rows ${tab.linked_by?.table ?? 'a table'}'s ${tab.linked_by?.field ?? 'field'} links to: that must be one of the kit's relations to ${tab.on.table}.`,
+        )
+    }
+  }
+  return problems
 }

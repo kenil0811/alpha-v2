@@ -4,22 +4,18 @@ why: >
   Tabs on every row, scenario 11 as Kenil's note changed it, and calls 36 and 37 (30 Nov):
   Pipeline adds a Deals tab to Ledger's Clients, shown only on a client a deal names. Of three
   clients, the one with a deal has the tab; the others show nothing about it. When its only deal
-  goes, so does the tab. Every check waits on the tabs build; made-up kits
+  goes, so does the tab. Every check holds from tabs step 1; made-up kits
   (journeys/fixtures/kits/ledger-tabs, pipeline-tabs).
 steps:
   - kit: { from: journeys/fixtures/kits/ledger-tabs }
   - kit: { from: journeys/fixtures/kits/pipeline-tabs }
   - say: >
-      Add three clients: Harbor Dental, Ridgeway Physio and Lakeside Vets. Then add a deal for
-      Harbor Dental: payroll set-up, worth $450.
+      Add three clients: Harbor Dental, Ridgeway Physio and Lakeside Vets, all with their books
+      kept. Then add a deal called "Payroll set-up" for Harbor Dental, worth $450.
     checks:
       - row_tab: { table: Clients, row: Harbor Dental, tab: deals, shows: true }
-        waits: tabs step 1
       - row_tab: { table: Clients, row: Ridgeway Physio, tab: deals, shows: false }
-        waits: tabs step 1
-  - remove: { table: Deals, row: payroll set-up }
+  - remove: { table: Deals, row: Payroll set-up }
     checks:
       - row_tab: { table: Clients, row: Harbor Dental, tab: deals, shows: false }
-        waits: tabs step 1
       - errors: 0
-        waits: tabs step 1

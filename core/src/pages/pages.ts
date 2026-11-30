@@ -7,7 +7,8 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { renderPage } from '@alpha/connector-sdk'
 import { Refused } from '../world/kinds.ts'
-import type { Module } from '../world/shape/index.ts'
+import type { Module, Table } from '../world/shape/index.ts'
+import { tabsOn } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
 
 export interface PageInfo {
@@ -68,18 +69,75 @@ function tableNamed(world: World, module: Module, wanted: string) {
 
 // A module's pages as the window lists them: a record's page names its table by id.
 export function pagesFor(world: World, module: Module): PageInfo[] {
+  // a page one of the module's tabs draws is drawn for that tab's rows, never a tab of the module
+  const tabTable = (name: string) =>
+    (
+      world.db
+        .prepare('SELECT table_id FROM tabs WHERE module_id = ? AND page = ? ORDER BY place')
+        .get(module.id, name) as { table_id: string } | undefined
+    )?.table_id ?? null
   return pagesOf(module).map((p) => ({
     ...p,
-    record: p.record ? (tableNamed(world, module, p.record)?.id ?? null) : null,
+    record: p.record ? (tableNamed(world, module, p.record)?.id ?? null) : tabTable(p.name),
   }))
 }
 
-// The record a page is drawn for: one row of the table it names, else refused.
+// The record a page is drawn for: one row of the table it names, or a row one of the module's tabs
+// shows on, drawn by this page (tabs on every row), else refused.
 export function pageRecord(world: World, module: Module, name: string, row: string): string {
   const page = pagesFor(world, module).find((p) => p.name === name)
-  if (!page?.record || world.records.tableOf(row)?.id !== page.record)
-    throw new Refused(`${page?.title ?? name} is not drawn for that row.`)
+  const table = world.records.tableOf(row)?.id
+  // a page a tab draws, only for a row that tab shows on; a record page, for any row of its table
+  const byTab = world.db
+    .prepare('SELECT 1 FROM tabs WHERE module_id = ? AND page = ?')
+    .get(module.id, name)
+  const ok = byTab
+    ? tabsOn(world, row).some((t) => t.module.id === module.id && t.page === name)
+    : page?.record === table
+  if (!table || !ok) throw new Refused(`${page?.title ?? name} is not drawn for that row.`)
   return row
+}
+
+// One row as a page drawn for it reads it (tabs on every row): its values by field name, each
+// relation as the names of the rows it holds, and the rows of any table that link to it, by
+// table, each with its name and values the same way. Only the row the page is drawn for.
+export function oneRow(world: World, id: string) {
+  const got = world.records.get(id)
+  if (!got) throw new Refused('That row is not there.', 'gone')
+  const named = (ids: unknown) =>
+    (Array.isArray(ids) ? ids : ids ? [ids] : []).map((x) => {
+      const r = world.records.get(String(x))
+      return r ? world.rowName(r.table, r.record.values) || 'A row' : 'A row'
+    })
+  const shown = (t: Table, values: Record<string, unknown>) =>
+    Object.fromEntries(
+      t.fields.map((f) => {
+        const v = values[f.slug]
+        return [f.key ?? f.name, f.kind === 'relation' ? named(v).join(', ') : (v ?? null)]
+      }),
+    )
+  const links: Record<string, { id: string; name: string; values: Record<string, unknown> }[]> = {}
+  for (const t of world.shape.tables())
+    for (const f of t.fields.filter((x) => x.kind === 'relation' && x.relatesTo === got.table.id))
+      for (const rid of world.records.idsWhere(t.id, f.name, [id])) {
+        const r = world.records.get(rid)
+        if (!r) continue
+        links[t.name] = [
+          ...(links[t.name] ?? []),
+          {
+            id: rid,
+            name: world.rowName(t, r.record.values) || 'A row',
+            values: shown(t, r.record.values),
+          },
+        ]
+      }
+  return {
+    id,
+    table: got.table.name,
+    name: world.rowName(got.table, got.record.values) || 'A row',
+    values: shown(got.table, got.record.values),
+    links,
+  }
 }
 
 // The window's own fonts, carried inside the page, since the frame fetches nothing.
@@ -142,7 +200,13 @@ export function pageAnswer(
   module: Module,
   op: string,
   args: Record<string, unknown>,
+  page?: string, // the page asking, for one row it is drawn for
 ): unknown {
+  // the row a page is drawn for, and only that row (tabs on every row)
+  if (op === 'row') {
+    if (!page) throw new Refused('A page asks for its row only.')
+    return oneRow(world, pageRecord(world, module, page, String(args.record ?? '')))
+  }
   const table = tableNamed(world, module, String(args.table ?? ''))
   if (!table) throw new Refused(`${module.name} has no table called ${String(args.table)}.`)
   const nameOf = new Map(table.fields.map((f) => [f.slug, f.key ?? f.name]))
@@ -197,7 +261,7 @@ export function printPage(
     ask: async (question) => {
       try {
         const q = JSON.parse(question) as { op: string; args: Record<string, unknown> }
-        return JSON.stringify({ value: pageAnswer(world, module, q.op, q.args ?? {}) })
+        return JSON.stringify({ value: pageAnswer(world, module, q.op, q.args ?? {}, name) })
       } catch (err) {
         return JSON.stringify({ problem: err instanceof Error ? err.message : String(err) })
       }

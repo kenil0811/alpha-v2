@@ -10,8 +10,9 @@ import { Refused } from '../../world/kinds.ts'
 import type { Field, Shape, Table } from '../../world/shape/index.ts'
 import { rowNumber } from '../../world/shape/numbers.ts'
 import { summaryShows, summaryWords } from '../../world/shape/summary.ts'
+import { tabsOn } from '../../world/tabs/store.ts'
 import type { Ctx } from '../ctx.ts'
-import type { FieldView, RowAround, RowPageView } from '../types.ts'
+import type { FieldView, RowAround, RowPageView, RowTab } from '../types.ts'
 
 // A field as the window reads it: a summary as the kind it shows as, with what it is in words.
 export const fieldViews =
@@ -87,6 +88,13 @@ export function registerRows(ctx: Ctx): void {
       title: world.rowName(t, r.values) || 'A row',
       number: rowNumber(world.db, row),
     }
+  })
+
+  // the tabs a row shows, in their place: only the ones it is about (tabs on every row)
+  app.get('/api/rows/:row/tabs', async (req): Promise<RowTab[]> => {
+    const { row } = z.object({ row: z.string() }).parse(req.params)
+    if (!world.records.tableOf(row)) throw new Refused('That row is not there.', 'gone')
+    return tabsOn(world, row)
   })
 
   app.get('/api/rows/:row/around', async (req): Promise<RowAround> => {

@@ -11,6 +11,7 @@ import { all, run, tx } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
 import type { WriteCtx } from '../world/shape/index.ts'
 import { forgetModule } from '../world/table-prefs.ts'
+import { forgetTabsOfModule } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
 import { removeAgent } from './agents.ts'
 import { automations } from './automations.ts'
@@ -89,6 +90,7 @@ export async function deleteModule(
       )
       run(world.db, 'UPDATE documents SET module_id = NULL WHERE module_id = ?', m)
       forgetModule(world.db, m)
+      forgetTabsOfModule(world.db, m)
       run(world.db, 'DELETE FROM modules WHERE id = ?', m)
     }
   })

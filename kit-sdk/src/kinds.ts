@@ -1,11 +1,12 @@
 // The kinds and versions that are part of the kit API's contract: a kit cannot add one, and a
 // change to any is an API change.
 
-export const API_VERSION = 5
+export const API_VERSION = 6
 // 3 adds the agents a kit carries, in agents/; 4 adds the kit's own lines, in rules.yaml (a
 // boundary, Never or Ask first, and How to work); a kit of 2 or 3 still installs, with no lines;
-// 5 names the folder of a kit's (and an agent's) automations automations/, where it was schedules/
-export const API_VERSIONS_SERVED = [2, 3, 4, 5] as const
+// 5 names the folder of a kit's (and an agent's) automations automations/, where it was schedules/;
+// 6 adds tabs on a table's rows, in module.yaml's tabs: list (tabs on every row)
+export const API_VERSIONS_SERVED = [2, 3, 4, 5, 6] as const
 export const NODE_MAJOR = 26
 
 export const FIELD_KINDS = [

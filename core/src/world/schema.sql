@@ -756,3 +756,24 @@ CREATE TABLE computer_links (
   until TEXT NOT NULL,
   used_at TEXT
 );
+
+-- A tab on a table's rows, as its module's module.yaml lists it (kit API 6, tabs on every row): read
+-- again at install, update and every start, as automations are. table_id is the table it sits on,
+-- the module's own or another's it uses; a tab on another module's table shows only on the rows
+-- that linked_field's rows link to; one on the module's own shows on every row unless its
+-- condition (shows_when: {field, is}) says which (calls 35-37). Results come in step 2.
+CREATE TABLE tabs (
+  id TEXT PRIMARY KEY,
+  module_id TEXT NOT NULL REFERENCES modules (id),
+  table_id TEXT NOT NULL REFERENCES tables (id),
+  key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  grp TEXT,
+  place INTEGER NOT NULL,
+  page TEXT NOT NULL,
+  maker TEXT,
+  shows_when TEXT,
+  linked_field TEXT,
+  UNIQUE (module_id, key)
+);
+CREATE INDEX tabs_table ON tabs (table_id);

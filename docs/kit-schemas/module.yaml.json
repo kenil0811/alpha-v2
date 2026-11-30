@@ -599,6 +599,108 @@
       "items": {
         "type": "string"
       }
+    },
+    "tabs": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "table": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on": {
+            "type": "object",
+            "properties": {
+              "kit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "module": {
+                "type": "string",
+                "minLength": 1
+              },
+              "table": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "table"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maker": {
+            "type": "string",
+            "minLength": 1
+          },
+          "when": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "is": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "filled",
+                      "empty"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "is"
+            ]
+          },
+          "linked_by": {
+            "type": "object",
+            "properties": {
+              "table": {
+                "type": "string",
+                "minLength": 1
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "table",
+              "field"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "page"
+        ]
+      }
     }
   },
   "required": [
