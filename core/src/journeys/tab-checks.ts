@@ -57,8 +57,9 @@ export function judgeTab(world: World, check: Check) {
   const wrong: string[] = []
   if (c.state && v.state !== c.state)
     wrong.push(`it is ${v.state}${v.words ? ` (${v.words})` : ''}`)
-  if (c.says && !(v.words ?? '').toLowerCase().includes(c.says.toLowerCase()))
-    wrong.push(`it says ${JSON.stringify(v.words ?? '')}`)
+  const said = [v.words, v.needs].filter(Boolean).join(' ')
+  if (c.says && !said.toLowerCase().includes(c.says.toLowerCase()))
+    wrong.push(`it says ${JSON.stringify(said)}`)
   if (c.as_of !== undefined && !!v.made?.madeAt !== c.as_of)
     wrong.push(v.made ? `as of ${v.made.madeAt}` : 'nothing made, so no as-of time')
   for (const [k, want] of Object.entries(c.values ?? {})) {

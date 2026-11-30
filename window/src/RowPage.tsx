@@ -14,6 +14,7 @@ import type {
 } from '@alpha/core/api'
 import { useEffect, useState } from 'react'
 import { api, isGone, Problem, wordsOf } from './api.ts'
+import { KeptVersions, useKeptVersions } from './KeptVersions.tsx'
 import { MadeTab } from './MadeTab.tsx'
 import { PageView } from './PageView.tsx'
 import { type Block, Framed, RecordPage } from './RecordPage.tsx'
@@ -54,6 +55,7 @@ export function RowPage({
 }) {
   const [view, setView] = useState<RowPageView | null | undefined>(undefined)
   const [problem, setProblem] = useState<string | null>(null)
+  const kept = useKeptVersions(id, version)
   // what each made tab shows now, so Ask about this is about it (tabs on every row, step 4)
   const [shown, setShown] = useState<
     Record<string, { choice: Record<string, string>; version: string | null }>
@@ -247,6 +249,22 @@ export function RowPage({
   })
   const blocks: Block[] = [
     ...pages,
+    // saved versions of tabs a kit's update dropped, kept with the row, read-only (step 6)
+    ...(kept.length
+      ? [
+          {
+            key: 'kept-versions',
+            title: 'Kept versions',
+            count: kept.length,
+            short: <KeptVersions kept={kept} />,
+            full: (
+              <Framed>
+                <KeptVersions kept={kept} />
+              </Framed>
+            ),
+          },
+        ]
+      : []),
     ...(notes ? [{ key: 'notes', title: notes.name, short: part('notes'), wide: true }] : []),
     ...(around?.parts ?? []).map((p) => ({
       key: `part:${p.table.id}`,

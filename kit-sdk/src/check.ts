@@ -396,6 +396,21 @@ function tabProblems(dir: string, m: KitManifest): string[] {
       problems.push(
         `${at} has choosers but no maker: a choice is something its maker makes it for.`,
       )
+    // what it relies on is the kit's own, or a kit's or connector's it names in uses
+    const rel = tab.relies_on
+    for (const f of rel?.fields ?? []) {
+      const [table = '', field = ''] = f.split('.')
+      const t = tableOf(table)
+      const used = m.uses.some((u) => u.tables.includes(table))
+      if (!used && (!t || !has(t, field)))
+        problems.push(`${at} relies on ${f}, which the kit does not have.`)
+    }
+    for (const c of rel?.connections ?? [])
+      if (!m.uses.some((u) => u.connector === c))
+        problems.push(`${at} relies on the connection ${c}; the kit names no ${c} in uses.`)
+    for (const c of rel?.components ?? [])
+      if (!existsSync(join(dir, 'components', `${c}.js`)))
+        problems.push(`${at} relies on the component ${c}, which the kit does not ship.`)
     for (const c of tab.choosers) {
       const [table = '', field = ''] = (c.field ?? '').split('.')
       const t = tableOf(table)

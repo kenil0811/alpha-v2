@@ -39,3 +39,4 @@ tabs:
     group: Books
     page: overview
     maker: overview/run.js
+    relies_on: { components: [timeline] }

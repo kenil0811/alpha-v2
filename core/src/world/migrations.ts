@@ -293,4 +293,13 @@ export const MIGRATIONS: (string | ((db: Db) => void))[] = [
   PRIMARY KEY (tab_id, record_id, choice, user_id)
 )`)
   },
+  // 18: what a tab relies on, as its module.yaml says (tabs on every row, step 6)
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('tabs')").all() as {
+        name: string
+      }[]
+    ).map((c) => c.name)
+    if (!cols.includes('relies_on')) db.exec('ALTER TABLE tabs ADD COLUMN relies_on TEXT')
+  },
 ]

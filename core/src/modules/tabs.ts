@@ -9,6 +9,7 @@
 import { pageFile } from '../pages/pages.ts'
 import { newId, run } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
+import { missingOf, needsWords } from '../world/tabs/needs.ts'
 import { fingerprintOf } from '../world/tabs/reads.ts'
 import {
   type Choice,
@@ -75,6 +76,8 @@ export interface TabView {
   by: string | null // who made what is shown, in words (you, a name, an automation's name)
   // the person's own edits to its words, not saved as a version yet: which values, since when
   draft: { keys: string[]; at: string } | null
+  // what it relies on that is gone (step 6): it keeps its last result and makes nothing new
+  needs: string | null
 }
 
 // the person's draft on the result shown, as the view says it
@@ -95,6 +98,7 @@ export function byWords(world: World, by: string, me: string | null): string {
   const [kind, id = ''] = [by.slice(0, by.indexOf(':')), by.slice(by.indexOf(':') + 1)]
   if (kind === 'automation') return id
   if (kind === 'person') return id === me ? 'you' : (world.user(id)?.name ?? 'a person')
+  if (id === 'chief') return 'the Chief of staff'
   return world.agents.get(id)?.name ?? 'an agent'
 }
 
@@ -197,6 +201,7 @@ export function tabView(
     showing: saved ? saved.id : null,
     by: made ? byWords(world, made.madeBy, me) : null,
     draft: draftFor(world, tab, record, choice, saved?.id ?? null, me),
+    needs: needsWords(missingOf(world, tab.id)),
   }
 }
 
@@ -232,6 +237,8 @@ export function makeTab(
     const module = world.shape.module(tab.module_id)
     const got = world.records.get(record)
     if (!module || !got || !tab.maker) return 'failed'
+    // a tab that lacks what it relies on makes nothing new: it keeps its last (step 6)
+    if (missingOf(world, tab.id).length) return 'failed'
     const kept = currentOf(world.db, tab.id, record, choice)
     if (
       options.skipUnchanged &&
@@ -386,6 +393,7 @@ export function saveTabVersion(
     edited,
     by: v.by,
     page: pageFile(module, tab.page),
+    title: tab.title,
   })
 }
 

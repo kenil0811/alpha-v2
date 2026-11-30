@@ -7,6 +7,10 @@ business_case:
   for: A small bookkeeping firm.
   keeps: Its clients and each client's months.
   decides: What each client is told about their month.
+# Revenue is no longer the kit's: hidden on update, its rows kept
+history:
+  removed:
+    - { key: revenue, in: 0.2.0, table: Months }
 tables:
   - name: Clients
     about: A client of the firm.
@@ -36,3 +40,4 @@ tabs:
     group: Books
     page: overview
     maker: overview/run.js
+    relies_on: { components: [timeline] }

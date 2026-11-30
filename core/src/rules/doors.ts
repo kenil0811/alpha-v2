@@ -148,6 +148,8 @@ export const DOORS: Door[] = [
   // a file's import adds rows through the world's one import, as the window's does
   { name: 'alpha: file', by: 'alpha', changes: 'rows', where: ['tool file'], can: ['add'] },
   { name: 'alpha: task', by: 'alpha', changes: 'rows', where: ['tool task'], can: [] },
+  // a row's tab made again, or saved as a version with edits, as the person's window does (step 6)
+  { name: 'alpha: tab', by: 'alpha', changes: 'module', where: ['tool tab'], can: [] },
   {
     name: 'automation: a script',
     by: 'automation',
@@ -200,6 +202,7 @@ export const DOORS: Door[] = [
       'POST /api/tables/:id/about',
       'POST /api/tables/:id/name',
       'POST /api/tables/:id/fields',
+      'POST /api/tables/:id/fields/:field/delete', // a column deleted, its values kept for Bring back
       'POST /api/kept/*/fields', // a property on People or Organizations, in its one-row-per-person or per-organization table
       'POST /api/tables/:id/tab',
       'POST /api/tables/:id/sidebar',

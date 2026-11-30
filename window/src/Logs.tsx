@@ -285,9 +285,22 @@ function Undo({ run: r, onDone }: { run: RunView; onDone?: (() => void) | undefi
       </More>
       <Confirm
         open={open}
-        title={u.label === 'Revert' ? `Revert ${u.what}?` : 'Bring these rows back?'}
+        title={
+          u.label === 'Revert'
+            ? `Revert ${u.what}?`
+            : u.what === 'the removal'
+              ? 'Bring these rows back?'
+              : `Bring back ${u.what}?`
+        }
         yes={u.label}
-        done={{ words: u.label === 'Revert' ? `Reverted ${u.what}.` : 'The rows are back.' }}
+        done={{
+          words:
+            u.label === 'Revert'
+              ? `Reverted ${u.what}.`
+              : u.what === 'the removal'
+                ? 'The rows are back.'
+                : `${u.what.replace(/^t/, 'T')} is back.`,
+        }}
         busy={busy || !view?.can}
         onClose={() => setOpen(false)}
         onYes={yes}

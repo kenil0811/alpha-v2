@@ -17,6 +17,7 @@ import { JOB_FAILED } from '../../scheduler/scheduler.ts'
 import { Refused } from '../../world/kinds.ts'
 import { READ_BY_SHAPE } from '../../world/reads.ts'
 import { type Redo, redo } from '../../world/shape/index.ts'
+import { TAB_NEEDS } from '../../world/tabs/needs.ts'
 import type { Ctx } from '../ctx.ts'
 import type { CardView } from '../types.ts'
 
@@ -146,6 +147,23 @@ export function registerCards(ctx: Ctx): void {
           void runner.retry(input.automation, { user: user.id, turn: null }).catch(() => undefined)
         else runner.leave(input.automation, input.cursor)
         const out = world.cards.answer(id, answer, person)
+        live()
+        return cardOut(out)
+      }
+      // a tab that lacks what it relies on (tabs step 6): Ask Alpha to fix it is the ask, in the
+      // card's words, to the Chief of staff; Leave it leaves it
+      if (c?.call?.tool === TAB_NEEDS) {
+        const m = c.module ? world.shape.module(c.module) : undefined
+        const turn =
+          answer === c.options[0]
+            ? engine.say(user, `Fix this: ${c.words}`, m ? { id: m.id, name: m.name } : null)
+            : null
+        const out = world.cards.answer(
+          id,
+          answer,
+          person,
+          turn ? 'Asked Alpha to fix it.' : 'Left as it is.',
+        )
         live()
         return cardOut(out)
       }

@@ -11,6 +11,7 @@ import { EFFECTS, type Hands, type Here, type Tooling } from './common.ts'
 import { deskTools } from './desk.ts'
 import { rowTools } from './rows.ts'
 import { shapeTools } from './shape.ts'
+import { tabTools } from './tab.ts'
 import { taskTools } from './task.ts'
 
 export {
@@ -54,6 +55,7 @@ export function worldTools(
     ask,
     ...agentTools(t),
     ...taskTools(t),
+    ...tabTools(t),
     ...automationTools(t),
     ...rest,
     ...browseTools(t),

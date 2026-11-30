@@ -139,6 +139,7 @@ export function saveVersion(
     edited: boolean
     by: string // person:<id> or agent:<id>
     page: string // the page's html as it draws now
+    title?: string // the tab's title, kept so the version reads after a kit drops its tab
   },
 ): string {
   const id = newId('tr')
@@ -164,7 +165,13 @@ export function saveVersion(
       v.table,
       choiceKey(v.choice),
       v.name,
-      JSON.stringify({ values: v.values, reads: v.from.reads, savedAt: at, savedBy: v.by }),
+      JSON.stringify({
+        values: v.values,
+        reads: v.from.reads,
+        savedAt: at,
+        savedBy: v.by,
+        ...(v.title ? { title: v.title } : {}),
+      }),
       v.from.fingerprint,
       v.edited ? v.by : v.from.madeBy,
       v.edited ? at : v.from.madeAt,
@@ -482,4 +489,27 @@ export function resaveVersion(
     now(),
     id,
   )
+}
+
+// A row's saved versions of tabs no longer there (a kit's update dropped them, call 31): kept with
+// the row, read-only, until the row itself goes; each with its tab's title as it was saved
+export function keptVersionsOf(
+  db: Db,
+  record: string,
+): { id: string; name: string; tab: string; madeAt: string; values: Record<string, Sourced> }[] {
+  return all<{ id: string; name: string | null; data: string; made_at: string }>(
+    db,
+    `SELECT id, name, data, made_at FROM tab_results
+     WHERE record_id = ? AND kind = 'saved' AND tab_id NOT IN (SELECT id FROM tabs) ORDER BY rowid DESC`,
+    record,
+  ).map((r) => {
+    const data = JSON.parse(r.data) as { values?: Record<string, Sourced>; title?: string }
+    return {
+      id: r.id,
+      name: r.name ?? 'A saved version',
+      tab: data.title ?? 'A tab since removed',
+      madeAt: r.made_at,
+      values: data.values ?? {},
+    }
+  })
 }

@@ -128,6 +128,18 @@ export const Tab = z
         }),
       )
       .default([]),
+    // what it relies on (tabs step 6, call 16): fields as Table.field (by key or name), the
+    // connections it reads, the components its page draws. Checked at install, update and every
+    // start: when one is gone the tab keeps its last result, says what, and a card goes to Home
+    relies_on: z
+      .object({
+        fields: z
+          .array(z.string().regex(/^[^.]+\.[^.]+$/, 'a field it relies on: Table.field'))
+          .default([]),
+        connections: z.array(z.string().min(1)).default([]),
+        components: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).default([]),
+      })
+      .optional(),
   })
   .refine((t) => !!t.table !== !!t.on, {
     message: 'A tab sits on one of the module’s tables (table) or another module’s (on).',

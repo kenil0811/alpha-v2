@@ -32,6 +32,7 @@ import { partRows, partsOf, setPartOf, setSetup, setTab } from './parts.ts'
 import { perAllowed, setPer } from './per.ts'
 import {
   clearPointers,
+  deleteField,
   hiddenFields,
   hideField,
   pointersAt,
@@ -429,7 +430,8 @@ export class Shape {
     exceptId: string | null,
   ): string {
     const used = new Set<string>(OWN_COLUMNS)
-    for (const x of table.fields)
+    // a hidden field (a deleted column, one its kit no longer uses) keeps its columns and values
+    for (const x of [...table.fields, ...hiddenFields(this, table.id)])
       if (x.id !== exceptId) for (const c of columnsOf(spec(x))) used.add(c.name)
     const names = (slug: string) =>
       columnsOf({ id: '', slug, kind, many, indexed: false }).map((c) => c.name)
@@ -555,6 +557,9 @@ export class Shape {
   }
   hideField(tableId: string, field: string, ctx: WriteCtx): Table {
     return hideField(this, tableId, field, ctx)
+  }
+  deleteField(tableId: string, field: string, ctx: WriteCtx): Table {
+    return deleteField(this, tableId, field, ctx)
   }
   hiddenFields(tableId: string): (Field & { rows: number })[] {
     return hiddenFields(this, tableId)

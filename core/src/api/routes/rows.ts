@@ -20,7 +20,7 @@ import { Refused } from '../../world/kinds.ts'
 import type { Field, Shape, Table } from '../../world/shape/index.ts'
 import { rowNumber } from '../../world/shape/numbers.ts'
 import { summaryShows, summaryWords } from '../../world/shape/summary.ts'
-import { deleteVersion, dropDraft } from '../../world/tabs/results.ts'
+import { deleteVersion, dropDraft, keptVersionsOf } from '../../world/tabs/results.ts'
 import { tabsOn } from '../../world/tabs/store.ts'
 import type { Ctx } from '../ctx.ts'
 import type { FieldView, RowAround, RowPageView, RowTab } from '../types.ts'
@@ -141,7 +141,7 @@ export function registerRows(ctx: Ctx): void {
     // a saved version shown in place of the current result
     if (q.version) return tabView(world, t, row, asked(q.choice), q.version, user.id)
     const view = tabView(world, t, row, asked(q.choice), null, user.id)
-    if (view.state === 'none' && t.maker) {
+    if (view.state === 'none' && t.maker && !view.needs) {
       make(t, row, view.choice)
       return tabView(world, t, row, view.choice, null, user.id)
     }
@@ -172,6 +172,13 @@ export function registerRows(ctx: Ctx): void {
     const t = tabOf(row, tab)
     const id = saveTabVersion(world, t, row, { ...body, by: `person:${user.id}` })
     return tabView(world, t, row, body.choice, id, user.id)
+  })
+
+  // a row's saved versions of tabs no longer there, read-only (call 31)
+  app.get('/api/rows/:row/kept-versions', async (req) => {
+    const { row } = z.object({ row: z.string() }).parse(req.params)
+    if (!world.records.tableOf(row)) throw new Refused('That row is not there.', 'gone')
+    return keptVersionsOf(world.db, row)
   })
 
   // a saved version deleted for good, on the person's word; the journal says so

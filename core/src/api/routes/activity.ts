@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { revertAll } from '../../connectors/takeback.ts'
 import { one } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
+import { syncTabNeeds } from '../../world/tabs/needs.ts'
 import type { Ctx } from '../ctx.ts'
 import type { RunView, UndoTarget, UndoView } from '../types.ts'
 
@@ -85,6 +86,7 @@ export function registerActivity(ctx: Ctx): void {
       { actor: { kind: 'person', id: user.id }, user: user.id },
       e.undo.what,
     )
+    syncTabNeeds(world) // a column back: a tab that missed it has what it needs again
     engine.events.emit('event', { type: 'lines', user: user.id })
     return done
   })

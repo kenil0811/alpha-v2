@@ -11,6 +11,8 @@ import { now, one, parse, tx } from '../db.ts'
 import { append, type Line, lines, read } from '../journal.ts'
 import { type Provenance, Refused } from '../kinds.ts'
 import { actorName, type Table, type WriteCtx } from '../shape/index.ts'
+import { writeManifest } from '../shape/manifest.ts'
+import { columnAway, columnBack } from '../shape/removal.ts'
 import type { Records } from './records.ts'
 import { bringBack, inTrash, type Kept, putInTrash, tagVersions, takeOutAll } from './trash.ts'
 import type { Snapshot } from './types.ts'
@@ -55,11 +57,15 @@ function actionLines(records: Records, target: UndoTarget): Line[] {
 }
 const doneOf = (l: Line) => l.data.undo as Done
 
-// A line that wrote rows: a removal of a table or a field is a shape change, not one.
+// A line that wrote rows, or deleted a column (its values kept for Bring back): a removal of a
+// table, or of a field for good, is a shape change, not one.
 const isRowLine = (l: Line) =>
   ROW_KINDS.includes(l.kind) &&
   !l.data.unfold &&
-  ((l.kind !== 'removed' && l.kind !== 'wrote') || Array.isArray(l.data.records))
+  ((l.kind !== 'removed' && l.kind !== 'wrote') ||
+    Array.isArray(l.data.records) ||
+    (l.kind === 'removed' && l.data.deleted === true))
+type Column = { table: string; field: string }
 
 const forTarget = (t: UndoTarget) =>
   'run' in t ? { run: t.run } : { turn: (t as { turn: string }).turn }
@@ -91,6 +97,7 @@ const eq = (a: unknown, b: unknown) => stable(a) === stable(b)
 const n = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`
 const and = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+const columns = (names: string[]) => `the column${names.length === 1 ? '' : 's'} ${and(names)}`
 const ids = (v: unknown): string[] =>
   Array.isArray(v)
     ? v.map((x) => (typeof x === 'string' ? x : String((x as { id: string }).id)))
@@ -133,6 +140,21 @@ export function revert(
     const values = new Map<string, number>() // by table id
     const left = new Map<string, number>()
     const leave = (key: string) => left.set(key, (left.get(key) ?? 0) + 1)
+    // deleted columns that come back, and ones a revert brought back that go out again
+    const cols = {
+      back: [] as (Column & { name: string })[],
+      gone: [] as (Column & { name: string })[],
+    }
+    const colBack = (c: Column) => {
+      const r = columnBack(records.shape, c.table, c.field)
+      const t = records.shape.table(c.table)
+      if ('left' in r) leave(`column\t${t?.name ?? 'a table deleted since'}\t${r.left}`)
+      else cols.back.push({ ...c, name: r.name })
+    }
+    const colAway = (c: Column) => {
+      const name = columnAway(records.shape, c.table, c.field, ctx)
+      if (name) cols.gone.push({ ...c, name })
+    }
     const nameOf = (l: Line) =>
       records.shape.table(String(l.data.table ?? ''))?.name ?? 'a table deleted since'
 
@@ -261,6 +283,8 @@ export function revert(
         )
       } else if (l.kind === 'wrote') goAway(ids(d.records), l)
       else if (l.kind === 'changed') putBack(ids(d.records), l)
+      else if (l.kind === 'removed' && d.deleted)
+        colBack({ table: String(d.table), field: String(d.field) })
       else if (l.kind === 'removed') comeBack(ids(d.records), l)
       else if (l.kind === 'landed') {
         const x = (d.ids ?? {}) as { added?: string[]; changed?: string[] }
@@ -272,6 +296,9 @@ export function revert(
         putBack(ids(d.changed), l)
         goAway(ids(d.back), l, (d.from ?? {}) as Record<string, number>)
         comeBack(ids(d.gone), l)
+        const c = (d.columns ?? {}) as { back?: Column[]; gone?: Column[] }
+        for (const x of c.back ?? []) colAway(x)
+        for (const x of c.gone ?? []) colBack(x)
       }
     }
 
@@ -279,18 +306,38 @@ export function revert(
     // removal, and in neither count
     const gone = trash.filter((t) => !backFrom.has(t.id))
     const returned = back.filter((id) => !trash.some((t) => t.id === id))
-    const per = new Map<string, { name: string; gone: number; values: number; back: number }>()
+    type Per = {
+      name: string
+      gone: number
+      values: number
+      back: number
+      colsBack: string[]
+      colsGone: string[]
+    }
+    const per = new Map<string, Per>()
+    const entry = (t: Table): Per =>
+      per.get(t.id) ?? { name: t.name, gone: 0, values: 0, back: 0, colsBack: [], colsGone: [] }
     const tally = (id: string, k: 'gone' | 'back') => {
       const t = tableOf.get(id) as Table
-      const p = per.get(t.id) ?? { name: t.name, gone: 0, values: 0, back: 0 }
+      const p = entry(t)
       p[k]++
       per.set(t.id, p)
     }
+    for (const [k, xs] of [
+      ['colsBack', cols.back],
+      ['colsGone', cols.gone],
+    ] as const)
+      for (const c of xs) {
+        const t = records.shape.table(c.table) as Table
+        const p = entry(t)
+        p[k].push(c.name)
+        per.set(t.id, p)
+      }
     for (const t of gone) tally(t.id, 'gone')
     for (const id of returned) tally(id, 'back')
     for (const [tableId, k] of values) {
       const t = records.shape.table(tableId) as Table
-      const p = per.get(tableId) ?? { name: t.name, gone: 0, values: 0, back: 0 }
+      const p = entry(t)
       p.values = k
       per.set(tableId, p)
     }
@@ -307,6 +354,7 @@ export function revert(
         return `${n(c, 'row')} of ${table} ${c === 1 ? 'stays' : 'stay'}: its rows come and go with ${field}.`
       if (kind === 'forgood')
         return `${n(c, 'row')} of ${table} it deleted ${c === 1 ? 'is' : 'are'} gone for good.`
+      if (kind === 'column') return `A deleted column of ${table} stays out: ${field}.`
       if (kind === 'unfolded')
         return `${n(c, 'row')} of ${table} folded in ${c === 1 ? 'is' : 'are'} gone for good; what ${c === 1 ? 'it' : 'they'} held stays on the row ${c === 1 ? 'it was' : 'they were'} folded into.`
       return `${table} was deleted since, so it is left out.`
@@ -333,6 +381,12 @@ export function revert(
             p.back
               ? `${n(p.back, 'row')} ${past ? 'came back' : p.back === 1 ? 'comes back' : 'come back'}`
               : '',
+            p.colsBack.length
+              ? `${columns(p.colsBack)} ${past ? 'came back' : p.colsBack.length === 1 ? 'comes back' : 'come back'}`
+              : '',
+            p.colsGone.length
+              ? `${columns(p.colsGone)} ${past ? 'went' : p.colsGone.length === 1 ? 'goes' : 'go'}`
+              : '',
           ].filter(Boolean)
           return `in ${p.name}, ${and(bits)}`
         })
@@ -346,15 +400,18 @@ export function revert(
     if (!can) throw new Refused(`Nothing is left to put back. ${leftWords.join(' ')}`.trim())
 
     const bringing = 'line' in target && ls[0]?.kind === 'removed'
+    const column = bringing && ls[0]?.data.deleted === true
     const tables = [...per.keys()]
     const modules = new Set(tables.map((t) => records.shape.table(t)?.module.id))
     const line = append(db, {
       actor: ctx.actor,
       kind: 'reverted',
       words: `${
-        bringing
-          ? `Brought back ${n(returned.length, 'row')} to ${and([...per.values()].map((p) => p.name))}.`
-          : `Reverted ${what}: ${[per.size ? say(true) : '', ...takeBacks.map((t) => t.words)].filter(Boolean).join('; ')}.`
+        column
+          ? `Brought back ${columns(cols.back.map((c) => c.name))} to ${and([...per.values()].map((p) => p.name))}, with its values.`
+          : bringing
+            ? `Brought back ${n(returned.length, 'row')} to ${and([...per.values()].map((p) => p.name))}.`
+            : `Reverted ${what}: ${[per.size ? say(true) : '', ...takeBacks.map((t) => t.words)].filter(Boolean).join('; ')}.`
       }${leftWords.length ? ` ${leftWords.join(' ')}` : ''}`,
       data: {
         target,
@@ -366,6 +423,14 @@ export function revert(
         back: returned,
         from: Object.fromEntries(returned.map((id) => [id, backFrom.get(id)?.id])),
         takeBacks: takeBacks.map((t) => t.line),
+        ...(cols.back.length || cols.gone.length
+          ? {
+              columns: {
+                back: cols.back.map(({ table, field }) => ({ table, field })),
+                gone: cols.gone.map(({ table, field }) => ({ table, field })),
+              },
+            }
+          : {}),
         ...seal(db, [...changed, ...returned]),
       },
       user: ctx.user ?? null,
@@ -373,6 +438,11 @@ export function revert(
       run: ctx.run ?? null,
       module: modules.size === 1 ? ([...modules][0] ?? null) : null,
     })
+    // module.yaml says its columns again, once the work is kept (never for a preview)
+    for (const tableId of new Set([...cols.back, ...cols.gone].map((c) => c.table))) {
+      const t = records.shape.table(tableId)
+      if (t) writeManifest(records.shape, t.module)
+    }
     for (const t of trash)
       putInTrash(records, t.table, t.id, t.kept, t.to ?? backFrom.get(t.id) ?? line)
     tagVersions(records, versions, line.id)

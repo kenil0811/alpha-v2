@@ -104,12 +104,13 @@ export function syncTabs(world: World, module: Module): string[] {
       const id = had?.id ?? newId('tb')
       run(
         world.db,
-        `INSERT INTO tabs (id, module_id, table_id, key, title, grp, place, page, maker, shows_when, linked_field, choosers)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tabs (id, module_id, table_id, key, title, grp, place, page, maker, shows_when, linked_field, choosers, relies_on)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (module_id, key) DO UPDATE SET table_id = excluded.table_id,
            title = excluded.title, grp = excluded.grp, place = excluded.place,
            page = excluded.page, maker = excluded.maker, shows_when = excluded.shows_when,
-           linked_field = excluded.linked_field, choosers = excluded.choosers`,
+           linked_field = excluded.linked_field, choosers = excluded.choosers,
+           relies_on = excluded.relies_on`,
         id,
         module.id,
         table.id,
@@ -122,6 +123,7 @@ export function syncTabs(world: World, module: Module): string[] {
         showsWhen,
         linked,
         tab.choosers.length ? JSON.stringify(tab.choosers) : null,
+        tab.relies_on ? JSON.stringify(tab.relies_on) : null,
       )
       kept.push(id)
     }

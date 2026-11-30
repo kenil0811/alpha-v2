@@ -733,6 +733,35 @@
                 "kind"
               ]
             }
+          },
+          "relies_on": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^.]+\\.[^.]+$"
+                }
+              },
+              "connections": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "components": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                }
+              }
+            }
           }
         },
         "required": [

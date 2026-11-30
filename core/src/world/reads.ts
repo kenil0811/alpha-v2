@@ -130,6 +130,7 @@ function brokenTable(world: World, redo: Redo): Table | undefined {
     case 'rename':
       return world.shape.table(redo.args[0].table)
     case 'removeField':
+    case 'deleteField':
       return world.shape.table(redo.args[0])
     case 'removeTable':
       return world.shape.table(redo.args[0])

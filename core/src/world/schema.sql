@@ -776,6 +776,7 @@ CREATE TABLE tabs (
   shows_when TEXT,
   linked_field TEXT,
   choosers TEXT, -- each chooser, as module.yaml says it (step 2)
+  relies_on TEXT, -- the fields, connections and components it relies on (step 6)
   UNIQUE (module_id, key)
 );
 CREATE INDEX tabs_table ON tabs (table_id);

@@ -9,6 +9,7 @@ import type { WriteCtx } from '../../world/shape/index.ts'
 import { businessCase, setBusinessCase } from '../../world/shape/manifest.ts'
 import { notAPeriod } from '../../world/shape/naming.ts'
 import { drawnOf, setDrawn } from '../../world/table-prefs.ts'
+import { syncTabNeeds } from '../../world/tabs/needs.ts'
 import { namedConfig, ViewConfig } from '../../world/views.ts'
 import type { World } from '../../world/world.ts'
 import type { ToolEntry } from '../registry.ts'
@@ -25,6 +26,7 @@ const SHAPE_INPUT = {
     'set_choices',
     'set_default',
     'remove_table',
+    'remove_field',
     'save_view',
     'remove_view',
     'place_module',
@@ -85,6 +87,8 @@ export function describeShape(a: ShapeAction): string {
         : `start new rows of ${a.table} with no ${a.field}`
     case 'remove_table':
       return `remove the table ${a.table}`
+    case 'remove_field':
+      return `delete the column ${a.field} from ${a.table}`
     case 'describe':
       return `say what ${a.field ? `${a.field} in ${a.table}` : a.table} means`
     case 'part_of':
@@ -206,6 +210,16 @@ export function applyShape(world: World, a: ShapeAction, c: WriteCtx): string {
       const t = tableOf(world, table)
       world.shape.removeTable(t.id, c)
       return say(`Removed the table ${t.name}.`)
+    }
+    case 'remove_field': {
+      if (!a.field) throw new Refused('remove_field needs field: the column to delete.')
+      const t = tableOf(world, table)
+      const f = t.fields.find((x) => x.name.toLowerCase() === a.field?.toLowerCase())
+      world.shape.deleteField(t.id, f?.id ?? a.field, c)
+      syncTabNeeds(world)
+      return say(
+        `Deleted the column ${f?.name ?? a.field} from ${t.name}; its values are kept, and Bring back in Logs puts it back.`,
+      )
     }
     case 'save_view': {
       if (!a.field) throw new Refused('save_view needs field: the view’s name.')
@@ -335,6 +349,7 @@ export function shapeTools({ world, ctx }: Tooling): ToolEntry[] {
         'set_choices: give table, field and choices.',
         'set_default: give table, field and to, the choice a new row takes when it gives none (★, for everyone); no to clears it.',
         'remove_table: give table; if it holds the person’s own entries and they asked for it, asked_in quotes their words asking.',
+        'remove_field: give table and field: the column goes from the table, everywhere, its values kept so the person can bring it back from Logs; if it holds the person’s own entries and they asked for it, asked_in quotes their words asking. A summary reading it goes first.',
         'save_view: a saved view of a table, shared by everyone, shown as a tab over it; give table, field (the view’s name; to renames it), view and default (true to open the table on it). Read the view grammar with guide (about: views) before you save one.',
         'remove_view: give table and field (the view’s name).',
         'place_module: put a module inside another; give module and within (the module it goes inside; leave within out for the top level). A module never goes inside itself or one of its own.',

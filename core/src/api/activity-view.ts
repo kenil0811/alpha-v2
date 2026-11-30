@@ -164,13 +164,19 @@ export function activityView(
     // removals and reverts made outside a run or a turn: the person's, mostly
     const own = rowLines
       .filter((l) => !l.run && !l.turn && (l.kind === 'reverted' || l.kind === 'removed'))
-      .filter((l) => l.kind === 'reverted' || Array.isArray(l.data.records))
+      .filter(
+        (l) => l.kind === 'reverted' || Array.isArray(l.data.records) || l.data.deleted === true,
+      )
       .map((l) => {
         const who = byWords(`${l.actor.kind}:${l.actor.id ?? ''}`)
         return l.kind === 'removed'
           ? {
               ...lineOut(l, 'removal', who, l.module),
-              undo: undoOf({ line: l.id }, 'Bring back', 'the removal'),
+              undo: undoOf(
+                { line: l.id },
+                'Bring back',
+                l.data.deleted === true ? `the column ${String(l.data.name)}` : 'the removal',
+              ),
             }
           : {
               ...lineOut(l, 'revert', who, l.module),

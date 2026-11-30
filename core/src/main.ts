@@ -40,6 +40,7 @@ import { fold, verify } from './world/audit.ts'
 import { readManifests } from './world/backups.ts'
 import { setHomeRegion } from './world/phones.ts'
 import { expire } from './world/records/index.ts'
+import { syncTabNeeds } from './world/tabs/needs.ts'
 import { endStaleMakes } from './world/tabs/results.ts'
 import { syncAllTabs } from './world/tabs/store.ts'
 import { tenantDir, World } from './world/world.ts'
@@ -434,6 +435,7 @@ try {
       // every module's tabs on rows, as their module.yaml lists them (kit API 6); a make the core
       // stopped under says it did not finish
       for (const said of syncAllTabs(world)) console.log(said)
+      syncTabNeeds(world)
       endStaleMakes(world.db)
     } catch (err) {
       console.error(

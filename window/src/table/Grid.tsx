@@ -20,6 +20,7 @@ import {
   useState,
 } from 'react'
 import { api } from '../api.ts'
+import { Refusal, useAct } from '../ui/act.tsx'
 import { cn } from '../ui/cn.ts'
 import { Confirm } from '../ui/dialog.tsx'
 import { FoldMark } from '../ui/fold.tsx'
@@ -646,6 +647,8 @@ function Header({
 }) {
   const [open, setOpen] = useState(false)
   const [inserting, setInserting] = useState<'left' | 'right' | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const deletes = useAct()
   const [over, setOver] = useState<'left' | 'right' | null>(null)
   const menu = useRef<HTMLButtonElement>(null)
   const head = useRef<HTMLTableCellElement>(null)
@@ -790,9 +793,31 @@ function Header({
             close()
             setInserting(at)
           }}
+          onDelete={() => {
+            close()
+            setDeleting(true)
+          }}
           onClose={close}
         />
       </Popover>
+      <Confirm
+        open={deleting}
+        title={`Delete the column ${f.name}?`}
+        yes="Delete"
+        done={{
+          words: `${f.name} is deleted. Bring it back from`,
+          where: { label: 'Logs', href: '#/settings/logs' },
+        }}
+        onClose={() => setDeleting(false)}
+        onYes={() =>
+          deletes.act(() =>
+            api.post(`/api/tables/${tableId}/fields/${encodeURIComponent(f.id)}/delete`, {}),
+          )
+        }
+      >
+        It goes from the table and every view, with its values. It comes back from Logs.
+        <Refusal words={deletes.problem} />
+      </Confirm>
       <Popover anchor={head} open={inserting !== null} onClose={() => setInserting(null)}>
         <AddFieldForm
           tableId={tableId}

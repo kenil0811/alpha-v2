@@ -296,6 +296,8 @@ export class Gatekeeper {
     const effectOf = EFFECTS[name]
     const remove = name === 'change' ? ((input.remove as string[] | undefined) ?? []) : []
     const removingTable = name === 'shape' && input.action === 'remove_table'
+    // a column deleted holds its rows' values: asked as a table's removal is, though it comes back
+    const removingField = name === 'shape' && input.action === 'remove_field'
     const tableName = typeof input.table === 'string' ? input.table : ''
     const table = tableName ? this.world.shape.table(tableName) : undefined
     const removingTasks =
@@ -310,7 +312,7 @@ export class Gatekeeper {
       ? this.world.records.personsOwn(remove)
       : changing.length
         ? this.world.records.personsOwn(changing)
-        : removingTable && table
+        : (removingTable || removingField) && table
           ? this.world.records.personsOwn(this.world.records.list(table.id).map((r) => r.id))
           : removingTasks.length
             ? this.world.tasks.personsOwn(removingTasks)

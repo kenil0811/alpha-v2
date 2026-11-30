@@ -282,14 +282,21 @@ export function MadeTab({
       size="sm"
       variant="ghost"
       aria-label="Regenerate"
-      data-tip="Regenerate"
+      data-tip={view?.needs ?? 'Regenerate'}
+      disabled={!!view?.needs}
       busy={busy || making}
       onClick={regenerate}
     >
       {!(busy || making) && <RefreshCw className="size-3.5" />}
     </Button>
   ) : (
-    <Button size="sm" busy={busy || making} onClick={regenerate}>
+    <Button
+      size="sm"
+      busy={busy || making}
+      disabled={!!view?.needs}
+      data-tip={view?.needs ?? undefined}
+      onClick={regenerate}
+    >
       {!(busy || making) && <RefreshCw className="size-3.5" />}
       Regenerate
     </Button>
@@ -308,6 +315,8 @@ export function MadeTab({
         This saved version goes for good. The latest, and the other versions, stay as they are.
       </Confirm>
       <Refusal words={problem} />
+      {/* what it relies on is gone: it keeps its last result and makes nothing new (step 6) */}
+      {view?.needs && <p className="text-md text-warn">{view.needs}</p>}
       {!saved && view?.state === 'failed' ? (
         <Failed
           words={`Could not make this${view.at ? ` at ${dateWords(view.at, 'clock')}` : ''}: ${view.words ?? 'no reason given.'}`}

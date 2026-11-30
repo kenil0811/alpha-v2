@@ -3,8 +3,8 @@ title: "A kit update that takes away what a tab relies on: the tab says what, an
 why: >
   Tabs on every row, scenario 13 and call 16 (Kenil's yes, 27 Nov): Ledger 0.2.0 drops Revenue,
   which the Report and the Overview rely on. The Report keeps its last result and says it needs
-  Revenue, which Ledger 0.2.0 removed; one card waits on Home offering Ask Alpha to fix. Every
-  check waits on the tabs build; made-up kits (journeys/fixtures/kits/ledger-tabs, ledger-tabs-2).
+  Revenue, which Ledger 0.2.0 removed; one card waits on Home offering Ask Alpha to fix. On
+  made-up kits (journeys/fixtures/kits/ledger-tabs, ledger-tabs-2).
 steps:
   - kit: { from: journeys/fixtures/kits/ledger-tabs }
   - say: >
@@ -13,8 +13,5 @@ steps:
   - kit: { from: journeys/fixtures/kits/ledger-tabs-2, update: true }
     checks:
       - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, says: 'Needs Revenue', values: { revenue: 48200 } }
-        waits: tabs step 6
       - cards_waiting: 1
-        waits: tabs step 6
       - errors: 0
-        waits: tabs step 6

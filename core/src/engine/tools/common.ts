@@ -170,7 +170,7 @@ export const TASKS = [
 export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect> = {
   query: () => 'read',
   search: () => 'read',
-  shape: (i) => (i.action === 'remove_table' ? 'remove' : 'write'),
+  shape: (i) => (i.action === 'remove_table' || i.action === 'remove_field' ? 'remove' : 'write'),
   write: () => 'write',
   change: (i) => (Array.isArray(i.remove) && i.remove.length ? 'remove' : 'write'),
   file: (i) => (i.action === 'read' ? 'read' : 'write'),
@@ -183,6 +183,7 @@ export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect>
   answer: () => 'write',
   stop_agent: () => 'write',
   task: (i) => (i.action === 'remove' ? 'remove' : i.action === 'find' ? 'read' : 'write'),
+  tab: (i) => (i.action === 'list' || i.action === 'read' ? 'read' : 'write'),
   connect: () => 'sign_in',
   look: () => 'read',
   browse: () => 'read',

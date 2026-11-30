@@ -34,7 +34,7 @@ import { Button } from '../ui/button.tsx'
 import { Field, SEARCH_PAST, SearchLine, Select } from '../ui/field.tsx'
 import { Foot } from '../ui/foot.tsx'
 import { Choice } from '../ui/pill.tsx'
-import { MenuItem, MenuLine, SubMenu } from '../ui/popover.tsx'
+import { DeleteItem, MenuItem, MenuLine, SubMenu } from '../ui/popover.tsx'
 import { AboutEditor } from './AboutEditor.tsx'
 import {
   hide,
@@ -140,6 +140,7 @@ export function ColumnMenu({
   names,
   onConfig,
   onInsert,
+  onDelete,
   onClose,
 }: {
   tableId: string
@@ -152,6 +153,7 @@ export function ColumnMenu({
   names: Record<string, string>
   onConfig: (c: ViewConfig) => void
   onInsert: (side: 'left' | 'right') => void
+  onDelete: () => void // asked first, in the Confirm the header holds
   onClose: () => void
 }) {
   const fixed = useShapeFixed()
@@ -316,6 +318,14 @@ export function ColumnMenu({
         <MessageSquareText className="size-3.5 text-ink-3" />
         {field.aboutBy === 'person' ? 'Edit column description' : 'Add column description'}
       </MenuItem>
+      <MenuLine />
+      {/* the column out of the table, its values kept: Bring back in Logs puts it back */}
+      <DeleteItem
+        reason={fixed ?? (shown.length <= 1 ? 'A table keeps at least one column.' : undefined)}
+        onClick={onDelete}
+      >
+        Delete column
+      </DeleteItem>
     </div>
   )
 }

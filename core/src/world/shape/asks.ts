@@ -16,7 +16,7 @@ export type Redo = { words: string } & (
   | { method: 'setTones'; args: [string, string, Record<string, Tone>] }
   | { method: 'setDefault'; args: [string, string, string | null] }
   | { method: 'describe'; args: [{ table: string; field?: string }, string | null, AboutBy] }
-  | { method: 'setMany' | 'removeField'; args: [string, string] }
+  | { method: 'setMany' | 'removeField' | 'deleteField'; args: [string, string] }
   | { method: 'setPartOf'; args: [string, string, boolean] }
   | { method: 'setPer'; args: [string, string, boolean | 'person' | 'company'] }
   | { method: 'removeTable'; args: [string] }
@@ -97,6 +97,7 @@ export function redo(shape: Shape, r: Redo, ctx: WriteCtx): string {
       break
     case 'setMany':
     case 'removeField':
+    case 'deleteField':
       shape[r.method](r.args[0], r.args[1], c)
       break
     case 'setPartOf':

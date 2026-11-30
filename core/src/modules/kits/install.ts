@@ -6,6 +6,7 @@ import { all, now, one, run, tx } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Module, WriteCtx } from '../../world/shape/index.ts'
 import { setBusinessCase } from '../../world/shape/manifest.ts'
+import { syncTabNeeds } from '../../world/tabs/needs.ts'
 import { syncAllTabs } from '../../world/tabs/store.ts'
 import type { TextSpec } from '../../world/text.ts'
 import type { World } from '../../world/world.ts'
@@ -117,6 +118,8 @@ export async function install(
   takeKitComponents(world, kitDir)
   for (const said of syncAllTabs(world))
     world.line({ actor: ctx.actor, kind: 'tab_left_out', words: said })
+  // what each tab relies on, checked now: a card on Home for a tab that lacks something
+  syncTabNeeds(world)
   return module
 }
 
@@ -316,6 +319,8 @@ export async function update(
   takeKitComponents(world, kitDir)
   for (const said of syncAllTabs(world))
     world.line({ actor: ctx.actor, kind: 'tab_left_out', words: said })
+  // what each tab relies on, checked now: a card on Home for a tab that lacks something
+  syncTabNeeds(world)
   return report
 }
 

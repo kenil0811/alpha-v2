@@ -225,24 +225,106 @@ export function hiddenFields(shape: Shape, tableId: string): (Field & { rows: nu
       indexed: !!o.indexed,
       key: f.key,
     }
-    const rows =
-      field.kind === 'summary'
-        ? 0
-        : field.many
-          ? Number(
-              one<{ n: number }>(
-                shape.db,
-                `SELECT count(DISTINCT record_id) AS n FROM ${quote(junctionName(t.slug, f.slug))}`,
-              )?.n ?? 0,
-            )
-          : Number(
-              one<{ n: number }>(
-                shape.db,
-                `SELECT count(*) AS n FROM ${quote(t.slug)} WHERE ${quote(f.slug)} IS NOT NULL`,
-              )?.n ?? 0,
-            )
-    return { ...field, rows }
+    return { ...field, rows: valuesUnder(shape, t, field) }
   })
+}
+
+// How many rows hold a value under a field.
+function valuesUnder(shape: Shape, t: Table, f: Field): number {
+  if (f.kind === 'summary') return 0
+  const sql = f.many
+    ? `SELECT count(DISTINCT record_id) AS n FROM ${quote(junctionName(t.slug, f.slug))}`
+    : `SELECT count(*) AS n FROM ${quote(t.slug)} WHERE ${quote(f.slug)} IS NOT NULL`
+  return Number(one<{ n: number }>(shape.db, sql)?.n ?? 0)
+}
+
+const values = (k: number) => `${k} value${k === 1 ? '' : 's'}`
+
+// A column the person (or Alpha, on their word) deletes: out of the table everywhere, and out of a
+// kit's next update, its values kept under it, so Bring back in Logs puts it back as it was
+// (deleteField's line, world/records/revert.ts). A kit's module lists it with the fields it no
+// longer uses, where its values can be removed for good.
+export function deleteField(shape: Shape, tableId: string, field: string, ctx: WriteCtx): Table {
+  asks(
+    shape,
+    { table: tableId },
+    (t) => ({
+      words: `delete ${field} from ${t?.name}`,
+      method: 'deleteField',
+      args: [tableId, field],
+    }),
+    ctx,
+  )
+  return tx(shape.db, () => {
+    const table = shape.table(tableId)
+    if (!table) throw new Refused('That table is not there.')
+    const f = findField(table, field)
+    if (table.fields.length <= 1) throw new Refused('A table keeps at least one column.')
+    const reading = summariesReading(shape, table.id, f.id)
+    if (reading.length)
+      throw new Refused(
+        `${reading.map((x) => `${x.field.name} in ${x.table.name}`).join(' and ')} ${reading.length === 1 ? 'reads' : 'read'} ${f.name}; delete ${reading.length === 1 ? 'it' : 'them'} first.`,
+      )
+    const rows = valuesUnder(shape, table, f)
+    run(shape.db, 'UPDATE fields SET hidden = 1 WHERE id = ?', f.id)
+    tombstone(shape, table.module.id, 'field', f.key ?? f.name, ctx)
+    append(shape.db, {
+      actor: ctx.actor,
+      kind: 'removed',
+      words: `Deleted the column ${f.name} from ${table.name}, with its ${values(rows)}.`,
+      data: { table: table.id, field: f.id, name: f.name, rows, deleted: true },
+      user: ctx.user ?? null,
+      turn: ctx.turn ?? null,
+      module: table.module.id,
+      run: ctx.run ?? null,
+    })
+    writeManifest(shape, table.module)
+    return shape.table(table.id) as Table
+  })
+}
+
+// A deleted column back where it was, with its values, or out again (a revert of that revert);
+// back come its name, or why it stays as it is. No line of its own: the revert's line says it.
+export function columnBack(
+  shape: Shape,
+  tableId: string,
+  fieldId: string,
+): { name: string; rows: number } | { left: string } {
+  const table = shape.table(tableId)
+  const f = one<{ name: string; key: string | null; hidden: number }>(
+    shape.db,
+    'SELECT name, key, hidden FROM fields WHERE id = ? AND table_id = ?',
+    fieldId,
+    tableId,
+  )
+  if (!table || !f) return { left: 'its values were removed for good since' }
+  if (!f.hidden) return { left: 'it is there already' }
+  if (table.fields.some((x) => x.name.toLowerCase() === f.name.toLowerCase()))
+    return { left: `a column named ${f.name} is there now` }
+  run(shape.db, 'UPDATE fields SET hidden = 0 WHERE id = ?', fieldId)
+  run(
+    shape.db,
+    "DELETE FROM tombstones WHERE module_id = ? AND kind = 'field' AND key = ?",
+    table.module.id,
+    (f.key ?? f.name).toLowerCase(),
+  )
+  const back = shape.table(tableId) as Table
+  const field = back.fields.find((x) => x.id === fieldId) as Field
+  return { name: f.name, rows: valuesUnder(shape, back, field) }
+}
+
+export function columnAway(
+  shape: Shape,
+  tableId: string,
+  fieldId: string,
+  ctx: WriteCtx,
+): string | null {
+  const table = shape.table(tableId)
+  const f = table?.fields.find((x) => x.id === fieldId)
+  if (!table || !f) return null
+  run(shape.db, 'UPDATE fields SET hidden = 1 WHERE id = ?', f.id)
+  tombstone(shape, table.module.id, 'field', f.key ?? f.name, ctx)
+  return f.name
 }
 
 // A hidden field removed for good, with its values: through the deletes-own gate's words in
