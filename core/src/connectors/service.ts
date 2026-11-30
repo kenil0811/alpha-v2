@@ -189,8 +189,9 @@ export class ConnectorService {
       judgements: this.judgements(),
       ...(fixtures ? { fixtures } : {}),
       ...(effect !== 'read' ? { once: true } : {}),
-      // what Alpha never keeps, left out as it reads, wherever it runs (rules N1)
-      never: neverList(),
+      // what Alpha never keeps, left out as it reads, wherever it runs: a person's own things only,
+      // never a business system's records (rules N1)
+      ...(c.manifest.business ? {} : { never: neverList() }),
     }
     // a connector in its own process paces and retries there, by the same options
     // the computer it runs on, when a person's computer runs it (the Bridge)

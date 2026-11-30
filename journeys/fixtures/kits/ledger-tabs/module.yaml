@@ -1,0 +1,44 @@
+# A made-up kit for the tabs journeys (tabs on every row, step 0): a firm's clients and each
+# client's months, a Report tab on each client whose books it keeps, made from that client's month,
+# and an Overview tab made every morning by an automation. Kit API 6, as the tabs doc's call 45
+# writes it. Never a real client.
+name: Ledger
+version: 0.1.0
+api: 6
+business_case:
+  for: A small bookkeeping firm.
+  keeps: Its clients and each client's months.
+  decides: What each client is told about their month.
+tables:
+  - name: Clients
+    key: clients
+    about: A client of the firm.
+    fields:
+      - { name: Client, key: client, kind: text, about: The client's name. }
+      - { name: Books, key: books, kind: choice, choices: [Kept, Not kept], default: Kept, about: Whether the firm keeps this client's books. }
+    tabs:
+      - key: report
+        title: Report
+        group: Books
+        page: pages/report.html
+        maker: scripts/report/run.js
+        when: { field: books, is: Kept }
+        choosers:
+          - { key: month, label: Month, kind: field, field: months.month }
+        relies_on:
+          fields: [months.revenue, months.costs]
+      - key: overview
+        title: Overview
+        group: Books
+        page: pages/overview.html
+        maker: scripts/overview/run.js
+        relies_on:
+          fields: [months.revenue]
+  - name: Months
+    key: months
+    about: One month of one client's books.
+    fields:
+      - { name: Client, key: client, kind: relation, to: Clients, about: Whose month it is. }
+      - { name: Month, key: month, kind: text, about: The month, as "October 2026". }
+      - { name: Revenue, key: revenue, kind: money, about: What the client took in that month. }
+      - { name: Costs, key: costs, kind: money, about: What the client spent that month. }

@@ -1,7 +1,7 @@
 // The never-use list's matcher and the host that applies it (rules N1).
 import { describe, expect, it } from 'vitest'
 import type { Host, Item } from './connector.ts'
-import { itemOnList, onList, withNever } from './never.ts'
+import { itemOnList, onList, withNever, withoutNever } from './never.ts'
 
 const list = { words: ['loan', 'bank statement', 'divorce'], stems: ['bank'] }
 
@@ -63,5 +63,29 @@ describe('the never-use list', () => {
     ])
     // an empty list is the host as it was
     expect(withNever(host, { words: [], stems: [] })).toBe(host)
+  })
+
+  it('leaves matches out of what a live read hands back, and says how many', () => {
+    const answer = {
+      items: [{ subject: 'Your loan offer' }, { subject: 'Quote for the kitchen' }],
+      next: 'p2',
+    }
+    expect(withoutNever(answer, list)).toEqual({
+      value: { items: [{ subject: 'Quote for the kitchen' }], next: 'p2' },
+      left: 1,
+    })
+    // one record on its own, on the list: nothing is handed back
+    expect(withoutNever({ subject: 'Your bank statement' }, list)).toEqual({ value: null, left: 1 })
+    // a list of words: each word is an item
+    expect(withoutNever(['divorce papers', 'kitchen'], list)).toEqual({
+      value: ['kitchen'],
+      left: 1,
+    })
+    // nothing on it, or an empty list: as it was
+    expect(withoutNever({ subject: 'Quote' }, list)).toEqual({
+      value: { subject: 'Quote' },
+      left: 0,
+    })
+    expect(withoutNever(answer, { words: [], stems: [] })).toEqual({ value: answer, left: 0 })
   })
 })

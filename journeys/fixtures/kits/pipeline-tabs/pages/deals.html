@@ -1,0 +1,9 @@
+<!doctype html>
+<title>Deals</title>
+<meta name="alpha-tab" content="ledger.clients.deals">
+<script>
+alpha.page(async () => {
+  const row = await alpha.row()
+  return [{ table: { columns: [{ field: 'Deal' }, { field: 'Value' }], rows: row.links.Deals } }]
+})
+</script>

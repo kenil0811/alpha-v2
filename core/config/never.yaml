@@ -1,27 +1,17 @@
 # The never-use list Alpha ships (onboarding plan, 18 Nov, call 39; rules N1): what a connection
-# or a computer reads but Alpha never keeps. It is changed here alone, and never shown in Alpha
-# (Kenil, 19 Nov). A word matches a whole word of what is read ("loan" never
+# to a person's own things or a computer reads but Alpha never keeps; a business system's records
+# (a connector saying `business`, as QuickBooks does) are read whole (Kenil, 30 Nov). It is
+# changed here alone, and never shown in Alpha (Kenil, 19 Nov). A word matches a whole word of what is read ("loan" never
 # matches "loaned"), a phrase its words in a row, and a stem the inside of a word ("bank" matches
 # "bankofamerica"), and a shape a key or token by its form, anywhere in what is read (a regular
-# expression: hf_ and thirty letters or more). Words that are also everyday work words (chase,
-# hinge, court, statement) are left off: a match leaves the whole mail, event, file or request out.
+# expression: hf_ and thirty letters or more). A match leaves the whole mail, event, file or request out.
+# Kept very short on purpose (Kenil, 30 Nov: "very very basic and short, we will keep adding later"):
+# only what is plainly private wherever it comes up, never a word a firm's own work uses.
 
 kinds:
-  - key: banking
-    title: Banking
-    words: [banking, paypal, venmo, zelle, wellsfargo, hsbc, barclays, revolut, capitalone,
-      citibank, americanexpress, amex, iban, bank statement, wire transfer, routing number,
-      sort code, account statement]
-    stems: [bank, mortgage]
-  - key: health
-    title: Health and medical
-    words: [doctor, clinic, therapy, therapist, patient, prescription, diagnosis, dentist, dental,
-      pharmacy, mychart, webmd, test results, lab results]
-    stems: [health, medical, hospital, pharma]
   - key: credentials
-    title: Passwords and credentials
-    words: [passcode, credentials, otp, 2fa, mfa, two-factor, verification code, security code,
-      one-time code, sign-in code, login code, lastpass, 1password, bitwarden]
+    title: Passwords and sign-in codes
+    words: [passcode, otp, 2fa, verification code, one-time code, sign-in code, login code]
     stems: [password]
     # keys and tokens by their form: Hugging Face, OpenAI and Anthropic, GitHub, GitLab, AWS,
     # Google, Slack, Stripe, a private key, a signed web token
@@ -37,17 +27,11 @@ kinds:
       - '\b[rs]k_live_[A-Za-z0-9]{20,}'
       - '-----BEGIN [A-Z ]*PRIVATE KEY-----'
       - '\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
-  - key: legal
-    title: Legal matters
-    words: [lawsuit, attorney, lawyer, solicitor, subpoena, litigation, divorce, custody,
-      court date, legal notice, cease and desist]
+  - key: statements
+    title: Bank and pay statements
+    words: [bank statement, account statement, routing number, payslip, paystub, tax return]
     stems: []
-  - key: dating
-    title: Dating
-    words: [tinder, bumble, okcupid, grindr]
-    stems: [dating]
-  - key: money
-    title: Personal money
-    words: [payslip, paystub, salary, pension, 401k, tax return, credit card, credit score,
-      creditkarma, loan, loans, robinhood, coinbase, binance, crypto, bitcoin]
+  - key: medical
+    title: Medical results
+    words: [lab results, medical records]
     stems: []

@@ -44,6 +44,32 @@ const textsOf = (v: unknown): string[] =>
 export const itemOnList = (item: Item, list: NeverList): boolean =>
   textsOf(item.values).some((t) => onList(t, list))
 
+// What a read hands back, with what is on the list left out: each item of a list that holds a word
+// on it, and a whole answer that is one record (no list inside it) when it does; anything else is
+// walked into. Says how many it left out.
+export function withoutNever(value: unknown, list: NeverList): { value: unknown; left: number } {
+  if (!list.words.length && !list.stems.length && !list.shapes?.length) return { value, left: 0 }
+  let left = 0
+  const hasList = (v: unknown): boolean =>
+    Array.isArray(v) || (!!v && typeof v === 'object' && Object.values(v).some(hasList))
+  const on = (v: unknown) => textsOf(v).some((t) => onList(t, list))
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v))
+      return v.flatMap((x) => {
+        if (!hasList(x) && on(x)) {
+          left += 1
+          return []
+        }
+        return [walk(x)]
+      })
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+    return v
+  }
+  if (!hasList(value) && on(value)) return { value: null, left: 1 }
+  return { value: walk(value), left }
+}
+
 // A host that leaves out what is on the list before it lands or keeps it, and says how many.
 export function withNever(host: Host, list: NeverList): Host {
   if (!list.words.length && !list.stems.length && !list.shapes?.length) return host

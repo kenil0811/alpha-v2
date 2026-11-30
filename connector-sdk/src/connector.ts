@@ -56,6 +56,11 @@ export interface Manifest {
   reaches?: string[]
   // It reads sites the person chooses: a host it was refused can be allowed beside the refusal.
   chosenSites?: boolean
+  // A business system the firm keeps its records in (QuickBooks): read whole, the never-use list
+  // never applied, since its accounts and clients carry its words as everyday work (Bank fees,
+  // Harbor Dental). None: a person's own mail, calendar, contacts, files or computer, where the list
+  // applies (rules N1, Kenil 30 Nov).
+  business?: boolean
 }
 
 // The kinds a table's fields can have: the kit API's list, said again here so a connector imports

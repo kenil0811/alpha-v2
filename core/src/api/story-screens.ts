@@ -44,7 +44,7 @@ export interface StoryRoom {
 // one sentence, no list or switch.
 export const PROMISES = [
   'I only look at what you give me permission to.',
-  'I never keep anything about banking, health, passwords, legal matters, dating or personal money.',
+  'I never keep passwords, sign-in codes, bank or pay statements, or medical results.',
   'Nothing about you is saved without your approval.',
 ]
 

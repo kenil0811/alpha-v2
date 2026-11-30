@@ -7,6 +7,8 @@ reports are in git history. `docs/design.md` says what they are for. `pnpm journ
 (`--times N` runs it N times, each on a fresh world), `pnpm journeys` runs them all, and a
 client's run from its own repository with `--from ../<client>/journeys`.
 
+A `row_tab` step uses a tab on a row as the person does (open, refresh, edit, save, discard, change a figure at its source), and a `row_tab` check reads whether the row shows it, where it stands, what it says and what it holds; both wait on the tabs build (tabs on every row) until it lands.
+
 The person's own steps in the window go through its routes: `edit` (a value typed over a row's),
 `remove` and `reset`, each naming a row by its name or its own key. A `site` named again with a
 `state` serves the pages in its `states/<state>/` folder at the same address. A check with

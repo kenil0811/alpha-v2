@@ -11,13 +11,28 @@ const Row = { table: z.string(), row: z.string() }
 export const Edit = z.object({ ...Row, field: z.string(), to: z.unknown() })
 export const Remove = z.object(Row)
 export const Reset = z.object({ ...Row, field: z.string() })
+// a tab on a row, as the person uses it (tabs on every row): opened, refreshed, its words edited and
+// saved as a version, or a figure changed at its source (the tabs doc's call 39)
+export const RowTab = z.object({
+  ...Row,
+  tab: z.string(),
+  choice: z.record(z.string(), z.string()).optional(),
+  act: z.enum(['open', 'refresh', 'edit', 'save', 'discard', 'change_source']),
+  words: z.string().optional(), // the words an edit writes, or the value a source takes
+  name: z.string().optional(), // a saved version's
+})
 
 export interface WindowStep {
   edit?: z.infer<typeof Edit> | undefined
   remove?: z.infer<typeof Remove> | undefined
   reset?: z.infer<typeof Reset> | undefined
+  row_tab?: z.infer<typeof RowTab> | undefined
   ask_before_sites?: boolean | undefined
 }
+
+// Whether a step is one the person takes in the window.
+export const isWindowStep = (s: WindowStep) =>
+  !!(s.edit || s.remove || s.reset || s.row_tab || s.ask_before_sites !== undefined)
 
 // What the step did, in words. A row that is not there fails the journey; a refusal is said in the
 // window's own words and judged by the step's checks, as some refusals are the point (D8).
@@ -26,6 +41,7 @@ export async function inWindow(
   world: World,
   step: WindowStep,
 ): Promise<{ ok: boolean; what: string }> {
+  if (step.row_tab) throw new Error('Tabs on rows are not built yet.')
   if (step.ask_before_sites !== undefined) {
     const on = step.ask_before_sites
     const url = '/api/rules/ask-before-sites'

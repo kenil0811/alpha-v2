@@ -16,6 +16,7 @@ import { CellChecks, cellCheck } from './cell-checks.ts'
 import { InterviewChecks } from './interview-checks.ts'
 import { LineChecks, lineCheck } from './line-checks.ts'
 import { StoryChecks } from './story-steps.ts'
+import { judgeTab, TabChecks } from './tab-checks.ts'
 import { SiteRequests, StepPictures, WebCalls } from './web-checks.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
@@ -69,6 +70,7 @@ export const Check = z.union([
   }),
   // a table kept as a tab of its module, wherever it sits
   z.object({ tab: z.object({ table: z.string(), is: z.boolean() }) }),
+  ...TabChecks, // a tab on a row (tab-checks.ts)
   // what the model's own views say: how many rows a query gives, or words its rows hold
   z.object({
     query: z.object({
@@ -260,6 +262,7 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
       saw: kept ? `${tokens} tokens, $${usd.toFixed(4)}` : 'no spend kept',
     }
   }
+  if ('row_tab' in check) return judgeTab(check)
   if ('tab' in check) {
     const t = world.shape.table(check.tab.table)
     const is = !!t?.tab

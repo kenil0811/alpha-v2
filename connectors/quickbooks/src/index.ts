@@ -147,6 +147,8 @@ export const quickbooks: Connector = {
     setup: { sub: 'A client company’s books, read only, through your firm’s own Intuit app' },
     pace: { perMinute: 120 },
     reaches: ['quickbooks.api.intuit.com', 'sandbox-quickbooks.api.intuit.com'],
+    // the firm's books: read whole, the never-use list never applied (rules N1)
+    business: true,
   },
   guide: readFileSync(new URL('../GUIDE.md', import.meta.url), 'utf8'),
   module: 'QuickBooks',

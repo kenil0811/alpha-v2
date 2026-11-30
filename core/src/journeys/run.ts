@@ -51,7 +51,7 @@ import { type Site, serve } from './site.ts'
 import { spentIn } from './spent.ts'
 import { storyCheck, storyStep } from './story-steps.ts'
 import { webCheck } from './web-checks.ts'
-import { inWindow } from './window.ts'
+import { inWindow, isWindowStep } from './window.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 
@@ -389,7 +389,7 @@ export async function runOne(
       else site = await serve(dir, state)
       fillSite(answers, site.url)
       what = `Served the made-up site ${step.site.from}${state ? ` in its ${state} state` : ''} at ${site.url}`
-    } else if (step.edit || step.remove || step.reset || step.ask_before_sites !== undefined) {
+    } else if (isWindowStep(step)) {
       const took = await inWindow(page(), world, step)
       passed &&= took.ok
       what = took.what

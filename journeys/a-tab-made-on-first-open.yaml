@@ -1,0 +1,27 @@
+name: a-tab-made-on-first-open
+title: "A client's Report is made the first time it is opened, and kept with its as-of time"
+why: >
+  Tabs on every row, scenarios 1 and 2 (Kenil's yes, 27 and 30 Nov): the first open of a client's
+  Report for October makes it, from that client's October in Months, with the model's three
+  sentences on what moved; opening it again shows the kept one at once. Its words are rewritten
+  only by Refresh (call 7). Every check waits on the tabs build; a made-up kit
+  (journeys/fixtures/kits/ledger-tabs).
+steps:
+  - kit: { from: journeys/fixtures/kits/ledger-tabs }
+  - say: >
+      Add Harbor Dental as a client. Its October 2026 month took in $48,200 and spent $31,900.
+    checks:
+      - rows_in: { table: Months, count: 1 }
+        waits: tabs step 2
+  - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: open }
+    checks:
+      - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, state: made, as_of: true, values: { revenue: 48200, costs: 31900 } }
+        waits: tabs step 2
+      - spent: { module: Ledger }
+        waits: tabs step 2
+  - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, act: open }
+    checks:
+      - row_tab: { table: Clients, row: Harbor Dental, tab: report, choice: { month: October 2026 }, state: made, versions: 0 }
+        waits: tabs step 2
+      - errors: 0
+        waits: tabs step 2

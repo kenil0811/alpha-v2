@@ -1,12 +1,16 @@
 // One of a connector's reads through one connection, for a module's script whose kit names the
 // connector (the kit API's connections.read), as the person the run is for: only a read (the effect its tool says for this
-// input); anything else is refused. A read that finds the sign-in gone says so on the connection,
+// input); anything else is refused. What it hands back passes the never-use list as a landed read
+// does, unless the connector is a business system's (rules N1); what is left out is counted on the
+// connection, never said. A read that finds the sign-in gone says so on the connection,
 // as a failed sync does; one that works after a failure says the connection works again.
-import { Problem } from '@alpha/connector-sdk'
+import { Problem, withoutNever } from '@alpha/connector-sdk'
 import { z } from 'zod'
 import { Refused } from '../world/kinds.ts'
+import { addRead } from '../world/read-totals.ts'
 import type { World } from '../world/world.ts'
 import { onlyItsPerson } from './computers.ts'
+import { neverList } from './never.ts'
 import { type ConnectorService, mcpName } from './service.ts'
 
 export async function readThrough(
@@ -42,7 +46,26 @@ export async function readThrough(
         `${c.manifest.title} for ${conn.account} works again.`,
         { actor: { kind: 'connector', id: c.manifest.name } },
       )
-    return out
+    if (c.manifest.business) return out
+    const { value, left } = withoutNever(out, neverList())
+    if (left)
+      addRead(
+        world.db,
+        id,
+        {
+          [`read:${read}`]: {
+            name: read,
+            read: left,
+            added: 0,
+            changed: 0,
+            same: 0,
+            skipped: 0,
+            leftOut: left,
+          },
+        },
+        false,
+      )
+    return value
   } catch (err) {
     if (err instanceof Problem && ['sign_in', 'waiting'].includes(err.kind)) service.failed(id, err)
     throw err

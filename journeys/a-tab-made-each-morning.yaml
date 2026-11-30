@@ -1,0 +1,27 @@
+name: a-tab-made-each-morning
+title: "An automation makes every client's Overview in the morning, skipping those that did not change"
+why: >
+  Tabs on every row, scenario 9 and calls 26, 27 and 29 (Kenil's yes, 27 and 30 Nov): Ledger's
+  Make the overview runs at 05:00 and makes the Overview tab for every client, row by row; the next
+  morning a client whose months did not change is skipped. The spend counts on that tab. Every
+  check waits on the tabs build; a made-up kit (journeys/fixtures/kits/ledger-tabs).
+steps:
+  - kit: { from: journeys/fixtures/kits/ledger-tabs, automations: on }
+  - say: >
+      Add three clients: Harbor Dental, Ridgeway Physio and Lakeside Vets. Each took in $40,000 in
+      October 2026 and spent $30,000.
+  - due: { days: 1 }
+    checks:
+      - row_tab: { table: Clients, row: Harbor Dental, tab: overview, state: made }
+        waits: tabs step 3
+      - row_tab: { table: Clients, row: Lakeside Vets, tab: overview, state: made }
+        waits: tabs step 3
+      - spent: { automation: Make the overview }
+        waits: tabs step 3
+  - say: Ridgeway Physio's October revenue was $41,500, not $40,000.
+  - due: { days: 1 }
+    checks:
+      - told: { matches: 'made 1 of 3' }
+        waits: tabs step 3
+      - errors: 0
+        waits: tabs step 3
