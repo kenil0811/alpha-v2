@@ -17,6 +17,7 @@ import { useAgents } from './Agents.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { openLink } from './opened.ts'
 import { type Box, InPlace, WordsInPlace } from './PageEditors.tsx'
+import { TabValuePanel } from './TabValuePanel.tsx'
 import { SourcePanel } from './table/SourcePanel.tsx'
 import { canEdit, readValue, rowsGone, show, whyFixed } from './table/values.ts'
 import { Button } from './ui/button.tsx'
@@ -112,9 +113,8 @@ export function PageView({
   under,
   saved,
   onEdited,
-  onTabValue,
+  tabValueUrl,
   tabWords,
-  beside,
   rowTable,
   onRan,
   about,
@@ -131,12 +131,12 @@ export function PageView({
   under?: ReactNode
   saved?: string | null | undefined // a saved version of a made tab: drawn with its own page
   onEdited?: (() => void) | undefined // a value changed from the page: a made tab is made again
-  onTabValue?: ((key: string) => void) | undefined // a made tab's value clicked: where it came from
+  // a made tab's value clicked: where it came from, beside the page (its panel's address by key)
+  tabValueUrl?: ((key: string) => string) | undefined
   // a made tab's value double-clicked: edited in place, kept as the person's draft
   tabWords?:
     | { of: (key: string) => string | null; save: (key: string, text: string) => Promise<boolean> }
     | undefined
-  beside?: ReactNode // a made tab's value's side panel, where the page's own source panel goes
   // the table of the row it is drawn for: a page's form sets that row's fields, and its buttons
   // run the automations that row's own buttons run (tabs on every row, step 4)
   rowTable?: string | undefined
@@ -163,6 +163,8 @@ export function PageView({
   } | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const [words, setWords] = useState<{ key: string; box: Box } | null>(null)
+  // a made tab's value whose source shows beside the page (its key), in place of a row's source
+  const [tabValue, setTabValue] = useState<string | null>(null)
   // a row's value right-clicked in the page: that row's menu where the pointer is, and its Delete
   const [rowMenu, setRowMenu] = useState<{ target: Target; x: number; y: number } | null>(null)
   const [removing, setRemoving] = useState<Target | null>(null)
@@ -173,6 +175,7 @@ export function PageView({
   useEffect(() => {
     setHtml(null)
     setProblem(null)
+    setTabValue(null) // another month or version: the panel beside the page was the last one's
     const q = [
       record && `record=${encodeURIComponent(record)}`,
       picked && `choice=${encodeURIComponent(picked)}`,
@@ -231,22 +234,32 @@ export function PageView({
         }
       } else if (msg.alpha === 'height' && typeof msg.height === 'number') {
         setHeight(Math.max(120, msg.height))
-      } else if (msg.alpha === 'open' && msg.target?.tab && onTabValue) {
-        onTabValue(msg.target.tab)
+      } else if (msg.alpha === 'open' && msg.target?.tab && tabValueUrl) {
+        // one side panel at a time; the same value clicked again closes it (Kenil, 30 Nov)
+        const key = msg.target.tab
+        setSource(null)
+        setTabValue((was) => (was === key ? null : key))
       } else if (msg.alpha === 'edit' && msg.target?.tab && tabWords && isBox(msg.box)) {
         setWords({ key: msg.target.tab, box: msg.box })
       } else if (msg.alpha === 'open' && msg.target) {
         const target = msg.target
         const t = tableOf(m, target)
-        // one value of one row: its source beside the page; anything else opens the table
+        // one value of one row: its source beside the page, the one panel there is, and the same
+        // value clicked again closes it; anything else opens the table
         if (t && target.row && target.field) {
           try {
             const table = await api.get<TableData>(`/api/tables/${t.id}`)
             const want = target.field.toLowerCase()
             const field = table.fields.find((f) => f.name.toLowerCase() === want || f.slug === want)
-            if (field && table.rows.some((r) => r.id === target.row))
-              setSource({ table, row: target.row, field: field.slug })
-            else openTarget(m, target)
+            const row = target.row
+            if (field && table.rows.some((r) => r.id === row)) {
+              setTabValue(null)
+              setSource((was) =>
+                was && was.row === row && was.field === field.slug
+                  ? null
+                  : { table, row, field: field.slug },
+              )
+            } else openTarget(m, target)
           } catch (err) {
             setProblem(wordsOf(err))
           }
@@ -497,7 +510,13 @@ export function PageView({
           </div>
         )}
       </div>
-      {beside}
+      {tabValue && tabValueUrl && (
+        <TabValuePanel
+          url={tabValueUrl(tabValue)}
+          version={version}
+          onClose={() => setTabValue(null)}
+        />
+      )}
       <Popover point={rowMenu} open={!!rowMenu} onClose={() => setRowMenu(null)}>
         <div className="flex min-w-40 flex-col p-1">
           <MenuItem

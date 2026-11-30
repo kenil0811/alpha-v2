@@ -3,7 +3,16 @@
 <script>
 alpha.page(async () => {
   const t = await alpha.tab()
+  const row = await alpha.row()
+  // the client's months along a line (its own component, timeline)
+  const when = (m) => Date.parse(`1 ${m.values.month}`) || 0
+  const months = [...(row.links.Months ?? [])].sort((a, b) => when(a) - when(b)).map((m) => ({
+    label: m.values.month,
+    value: m.values.revenue,
+    open: { table: 'Months', row: m.id, field: 'revenue' },
+  }))
   return [
+    { timeline: { items: months } },
     { stats: [{ label: 'Revenue, last three months', value: t.revenue }] },
     { text: t.line },
     { button: { label: 'Add the next month', runs: 'Add the next month' } },

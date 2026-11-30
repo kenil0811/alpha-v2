@@ -1,12 +1,14 @@
 // Make this a kit: a module made in a conversation leaves as a kit in one action. Its module.yaml already mirrors its shape (shape.writeManifest: tables,
 // fields, choices, relations, keys, views, documents, people, where it sits, its network); the kit
 // adds a version, the kit API it was written for, a description from its notes and what it uses
-// of other kits and connectors. Its notes, automations, skills and pages go with it; its rows never.
+// of other kits and connectors. Its notes, automations, skills and pages go with it, with the
+// Alpha's components its pages use; its rows never.
 // The folder is checked as `pnpm kit check` does and packed as `pnpm kit pack` does. On a module
 // that came from a kit the same action packs the kit as it is now, its version kept.
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -17,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { API_VERSIONS_SERVED, checkKit } from '@alpha/kit-sdk'
 import { parse, stringify } from 'yaml'
+import { componentsUsedBy } from '../pages/components.ts'
 import { one } from '../world/db.ts'
 import { append } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
@@ -101,6 +104,15 @@ function stage(world: World, module: Module, fromKit: boolean): string {
       recursive: true,
       filter: (src) => !/(^|\/)(\.git|\.claude|\.DS_Store|node_modules)(\/|$)/.test(src),
     })
+  }
+  // the Alpha's components its pages use go along, so the kit draws the same on another Alpha
+  const pagesDir = join(dir, 'pages')
+  const pages = existsSync(pagesDir)
+    ? readdirSync(pagesDir).map((f) => readFileSync(join(pagesDir, f), 'utf8'))
+    : []
+  for (const c of componentsUsedBy(world, pages)) {
+    mkdirSync(join(dir, 'components'), { recursive: true })
+    writeFileSync(join(dir, 'components', `${c.name}.js`), c.code)
   }
   const kept = (parse(readFileSync(join(module.dir, 'module.yaml'), 'utf8')) ?? {}) as Record<
     string,

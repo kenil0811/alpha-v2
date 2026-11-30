@@ -17,7 +17,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { NO_RECORD, useLayout } from './layout.ts'
 import { PageView } from './PageView.tsx'
-import { TabValuePanel } from './TabValuePanel.tsx'
 import { typedMoney } from './table/values.ts'
 import { dateWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
@@ -57,7 +56,6 @@ export function MadeTab({
   const [view, setView] = useState<TabView | null>(null)
   const [saved, setSaved] = useState<string | null>(null) // a saved version shown
   const [naming, setNaming] = useState<string | null>(null) // Save version's name, being typed
-  const [value, setValue] = useState<string | null>(null) // a value's side panel, by its key
   const [drawn, setDrawn] = useState(0) // the person's own edits: the page asks again
   const remake = useRef(false) // a button ran an automation on the row: made again once it changes
   // a saved version to delete, from a right-click on its line in Version; asked in a dialog (R3)
@@ -104,7 +102,6 @@ export function MadeTab({
   const choice = view?.choice ?? picks
   const pick = (key: string, v: string) => {
     setSaved(null)
-    setValue(null)
     change({
       records: {
         [table]: { ...kept, picks: { ...kept.picks, [tab.id]: { ...picks, [key]: v } } },
@@ -158,7 +155,6 @@ export function MadeTab({
     if (!deleting) return false
     const v = await api.post<TabView>(`${base}/versions/${deleting.id}/delete`, { choice })
     if (saved === deleting.id) setSaved(null)
-    setValue(null)
     edited(v)
     return true
   }
@@ -196,7 +192,6 @@ export function MadeTab({
             value={saved ?? ''}
             aria-label="Version"
             onChange={(e) => {
-              setValue(null)
               setDeleting(null)
               setSaved(e.target.value || null)
             }}
@@ -335,7 +330,7 @@ export function MadeTab({
         head={head}
         acts={acts}
         under={under}
-        onTabValue={setValue}
+        tabValueUrl={(key) => `${base}/values/${encodeURIComponent(key)}?${q}`}
         rowTable={table}
         onRan={() => {
           remake.current = true
@@ -343,15 +338,6 @@ export function MadeTab({
         // a page's ask button: about this tab, as the person sees it
         about={{ kind: 'tab', row, tab: tab.id, choice, ...(saved ? { version: saved } : {}) }}
         tabWords={{ of: words, save: saveWords }}
-        beside={
-          value && (
-            <TabValuePanel
-              url={`${base}/values/${encodeURIComponent(value)}?${q}`}
-              version={version + drawn}
-              onClose={() => setValue(null)}
-            />
-          )
-        }
       />
     )
   // nothing made yet for this choice: the same head line, and the page's place says why

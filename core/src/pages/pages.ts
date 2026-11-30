@@ -11,6 +11,7 @@ import type { Module, Table } from '../world/shape/index.ts'
 import { type Choice, currentOf, shownValues, versionOf } from '../world/tabs/results.ts'
 import { tabsOn } from '../world/tabs/store.ts'
 import type { World } from '../world/world.ts'
+import { componentsOf } from './components.ts'
 
 export interface PageInfo {
   name: string // the file's name without .html
@@ -205,6 +206,7 @@ export function pageDocument(
   // a saved version shown: its id for alpha.tab(), and the page it was saved with, drawn in place
   // of the page as it is now
   version?: { id: string; html: string },
+  components: { name: string; code: string }[] = [], // the Alpha's custom components (components.ts)
 ): string {
   const inner = (version?.html ?? fileOf(module, name))
     .replace(/<!doctype[^>]*>/gi, '')
@@ -230,6 +232,8 @@ export function pageDocument(
     `<script>${asset('kit.js')}</script>`,
     `<script>${asset('doc.js')}</script>`,
     `<script>${asset('chart3d.js')}</script>`,
+    // the Alpha's custom components, each registering one kind of block on the kit
+    ...components.map((c) => `<script>${c.code.replace(/<\/script/gi, '<\\/script')}</script>`),
     `</head><body>${inner}</body></html>`,
   ].join('')
 }

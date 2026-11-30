@@ -58,3 +58,29 @@ export function pageLookProblems(name: string, html: string): string[] {
         problems.add(`${name} says “${words.trim().slice(0, 40)}”: Alpha says ${instead}.`)
   return [...problems]
 }
+
+// What is wrong with a module's custom component (components/<name>.js, tabs on every row step 5),
+// in plain sentences: it registers the one block its file is named for, draws with the kit's look
+// alone (the page walls; place() is its one way to say where and how big), and reaches nothing.
+export function componentProblems(file: string, js: string): string[] {
+  const name = (file.split('/').pop() ?? '').replace(/\.js$/, '')
+  const problems = new Set<string>()
+  if (!/^[a-z][a-z0-9-]*$/.test(name))
+    problems.add(`${file}: a component's name is small letters, digits and dashes.`)
+  if (!new RegExp(`alphaKit\\.component\\(\\s*['"\`]${name}['"\`]`).test(js))
+    problems.add(`${file} must register its block as alphaKit.component('${name}', …).`)
+  for (const [re, what] of LOOK)
+    if (re.test(js))
+      problems.add(
+        `${file} has ${what}: a component draws with the page kit's look alone, and says where and how big with place().`,
+      )
+  if (/\bstyle\s*:/.test(js))
+    problems.add(
+      `${file} sets a style: a component draws with the page kit's look alone, and says where and how big with place().`,
+    )
+  if (/\b(?:fetch|XMLHttpRequest|WebSocket|importScripts)\b|\bimport\s*\(/.test(js))
+    problems.add(
+      `${file} reaches outside its page: a component draws what the page hands it, nothing more.`,
+    )
+  return [...problems]
+}

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { pageLookProblems } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
+import { keepComponent } from '../pages/components.ts'
 import { Refused } from '../world/kinds.ts'
 import { maintainerOf, refuseManaged } from '../world/maintained.ts'
 import { asks } from '../world/shape/asks.ts'
@@ -15,7 +16,7 @@ import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
 import { inScripts, isCode } from './scripts.ts'
 
-const PLACES = ['scripts/', 'skills/', 'automations/', 'pages/', 'files/']
+const PLACES = ['scripts/', 'skills/', 'automations/', 'pages/', 'components/', 'files/']
 
 // A path inside the module, in one of its places; module.yaml and setup rows change by other ways.
 export function placeOf(path: string): string {
@@ -46,6 +47,7 @@ function check(module: Module, rel: string, text: string): string | null {
     const problems = pageLookProblems(rel, text)
     if (problems.length) throw new Refused(problems.join(' '))
   }
+
   if (/^skills\/[^/]+\/SKILL\.md$/.test(rel)) {
     const m = /^---\n([\s\S]*?)\n---/.exec(text)
     const front = (m ? parse(m[1] as string) : null) as { name?: unknown; description?: unknown }
@@ -77,6 +79,24 @@ export async function keep(
   ctx: WriteCtx,
 ): Promise<string> {
   const rel = placeOf(path)
+  // a custom component is the whole Alpha's, never one module's: kept in the shared set, held by
+  // the page walls (tabs on every row, step 5)
+  if (rel.startsWith('components/')) {
+    const name = /^components\/([^/]+)\.js$/.exec(rel)?.[1]
+    if (!name)
+      throw new Refused(`A component is one file, components/<name>.js; ${rel} is not one.`)
+    if (content === undefined) throw new Refused(`Give ${rel}'s code to keep it.`)
+    keepComponent(world, name, content)
+    world.line({
+      actor: ctx.actor,
+      kind: 'wrote',
+      words: `Kept the component ${name}, for every module's pages.`,
+      data: { component: name },
+      user: ctx.user ?? null,
+      turn: ctx.turn ?? null,
+    })
+    return `Kept the component ${name}; any module's page draws it as { ${name}: … }.`
+  }
   const full = join(module.dir, rel)
   const text = content ?? (existsSync(full) ? readFileSync(full, 'utf8') : null)
   if (text === null) throw new Refused(`${rel} is not in ${module.name} yet: give its words.`)

@@ -10,7 +10,7 @@ import { AutomationFront, triggersOf } from './automation.ts'
 import { CALLS } from './index.ts'
 import { API_VERSIONS_SERVED } from './kinds.ts'
 import { type KitManifest, Manifest, Setup } from './manifest.ts'
-import { pageLookProblems } from './page-look.ts'
+import { componentProblems, pageLookProblems } from './page-look.ts'
 import { rulesProblems } from './rules.ts'
 
 export interface CheckOptions {
@@ -229,6 +229,15 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
           `pages/${f} belongs to the records of ${record}, which the kit has no table called.`,
         )
     }
+  // a custom component is held by the same walls (tabs on every row, step 5)
+  const componentsDir = join(dir, 'components')
+  if (existsSync(componentsDir))
+    for (const f of readdirSync(componentsDir))
+      problems.push(
+        ...(f.endsWith('.js')
+          ? componentProblems(`components/${f}`, readFileSync(join(componentsDir, f), 'utf8'))
+          : [`components/${f}: a component is a .js file.`]),
+      )
   problems.push(...tabProblems(dir, m))
   const gated = new Set(CALLS.filter((c) => c.effect).map((c) => c.name))
   // a skill is a how-to the model follows, never code: that is a script (the definitions, 27 Nov)

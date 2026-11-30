@@ -70,7 +70,8 @@
   function el(tag, attrs = {}, children = []) {
     const node = document.createElement(tag)
     for (const [k, v] of Object.entries(attrs)) {
-      if (v == null || v === false) continue
+      // never a look of its own: a component says where and how big with place() (step 5)
+      if (v == null || v === false || k === 'style') continue
       if (k === 'text') node.textContent = v
       else if (k === 'onclick') node.addEventListener('click', v)
       else if (k === 'ondblclick') node.addEventListener('dblclick', v)
@@ -693,6 +694,19 @@
         text: String(plain(b.text) ?? ''),
       })
     for (const [name, draw] of Object.entries(EXTRA)) if (b[name]) return draw(b[name], width)
+    // a module's own component (components/<name>.js), drawn only when no standard block fits
+    for (const [name, draw] of Object.entries(COMPONENTS))
+      if (b[name] != null) {
+        try {
+          return draw(b[name], { ...componentKit, width }) ?? null
+        } catch (err) {
+          return el('div', { class: 'ak-card ak-problem' }, [
+            el('p', {
+              text: `The ${name} component could not draw itself: ${err?.message ?? err}`,
+            }),
+          ])
+        }
+      }
     return el('p', {
       class: 'ak-empty',
       text: `A block the kit does not know: ${Object.keys(b).join(', ')}`,
@@ -770,8 +784,58 @@
     } else root.replaceChildren(...[chooser, ...nodes].filter(Boolean))
   }
 
+  // A module's custom components (tabs on every row, step 5): each a file components/<name>.js that
+  // registers one kind of block, used as a standard block is ({ timeline: { ... } }). It draws with
+  // the kit's own parts, so its values open, edit and right-click as any other; its look is the
+  // kit's: the page walls hold it (no colours, fonts or styles of its own), and place() alone sets
+  // where and how big a thing is.
+  const COMPONENTS = {}
+  const LAYOUT = new Set([
+    'width',
+    'height',
+    'minWidth',
+    'maxWidth',
+    'minHeight',
+    'maxHeight',
+    'left',
+    'top',
+    'right',
+    'bottom',
+    'flex',
+    'flexBasis',
+    'gap',
+    'gridColumn',
+    'gridRow',
+    'gridTemplateColumns',
+    'gridTemplateRows',
+  ])
+  const CHOICES = {
+    position: ['relative', 'absolute'],
+    display: ['block', 'flex', 'grid', 'inline-block', 'none'],
+    flexDirection: ['row', 'column'],
+    alignItems: ['start', 'center', 'end', 'stretch', 'baseline'],
+    justifyContent: ['start', 'center', 'end', 'space-between'],
+  }
+  const SIZE =
+    /^(-?\d+(\.\d+)?(px|%|fr|rem|em)?|auto|repeat\(\d+, *[\d.]+fr\)|\d+ *\/ *\d+|span \d+)$/
+  function place(node, props) {
+    for (const [k, v] of Object.entries(props ?? {})) {
+      const value = typeof v === 'number' ? `${v}px` : String(v)
+      if (CHOICES[k] ? CHOICES[k].includes(value) : LAYOUT.has(k) && SIZE.test(value))
+        node.style[k] = value
+      else throw new Error(`place() sets where and how big, never ${k}: ${value}`)
+    }
+    return node
+  }
+  const componentKit = { el, svg, fmt, money, num, plain, opener, sourceOf, tone, place }
+  function component(name, draw) {
+    if (!/^[a-z][a-z0-9-]*$/.test(String(name)) || typeof draw !== 'function') return
+    COMPONENTS[name] = draw
+  }
+
   window.alphaKit = {
     draw,
+    component,
     fmt,
     money,
     // for doc.js's blocks

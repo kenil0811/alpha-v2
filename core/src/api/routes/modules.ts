@@ -7,6 +7,7 @@ import { installedKits, unseenChanges } from '../../modules/kits/index.ts'
 import { deleteModule } from '../../modules/remove.ts'
 import { moduleNetwork } from '../../modules/runs/index.ts'
 import { scriptsOf } from '../../modules/scripts.ts'
+import { componentsOf } from '../../pages/components.ts'
 import { pageAnswer, pageDocument, pageRecord, pagesFor, printPage } from '../../pages/pages.ts'
 import { Refused } from '../../world/kinds.ts'
 import { readersOf, readsOf } from '../../world/reads.ts'
@@ -214,7 +215,15 @@ export function registerModules(ctx: Ctx): void {
     const picked = choice ? (JSON.parse(choice) as Record<string, string>) : undefined
     return {
       ...page,
-      html: pageDocument(m, name, undefined, row, picked, savedDrawing(row, version)),
+      html: pageDocument(
+        m,
+        name,
+        undefined,
+        row,
+        picked,
+        savedDrawing(row, version),
+        componentsOf(world),
+      ),
     }
   })
   app.post('/api/modules/:id/pages/:name/ask', async (req) => {

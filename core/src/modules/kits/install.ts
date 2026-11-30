@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
+import { refuseComponentClashes, takeKitComponents } from '../../pages/components.ts'
 import { all, now, one, run, tx } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Module, WriteCtx } from '../../world/shape/index.ts'
@@ -28,6 +29,7 @@ export async function install(
   const { manifest, setup, files } = readKit(kitDir)
   const agents = join(kitDir, 'agents')
   refuseClashes(world, agents, null, manifest.name)
+  refuseComponentClashes(world, kitDir, manifest.name)
   // the kit's module by its lasting key, so a renamed one is still this kit's
   const known = world.shape.ownModule(manifest.name) ?? world.shape.module(manifest.name)
   const isKit = !!known && !!one(world.db, 'SELECT 1 FROM kits WHERE module_id = ?', known.id)
@@ -111,6 +113,8 @@ export async function install(
   // its automations again, now that the agents they name to wake are here
   syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
   // its tabs, and any other module's that sit on its tables (kit API 6)
+  // its components join the Alpha's shared set (step 5)
+  takeKitComponents(world, kitDir)
   for (const said of syncAllTabs(world))
     world.line({ actor: ctx.actor, kind: 'tab_left_out', words: said })
   return module
@@ -135,6 +139,7 @@ export async function update(
 ): Promise<UpdateReport> {
   checked(kitDir, world)
   const { manifest, setup, files } = readKit(kitDir)
+  refuseComponentClashes(world, kitDir, manifest.name)
   // by the kit's name (its lasting key) or the module's name as it is now
   const module = world.shape.ownModule(moduleName) ?? world.shape.module(moduleName)
   if (!module) throw new Refused(`There is no module called ${moduleName}.`)
@@ -307,6 +312,8 @@ export async function update(
   // its own lines by their keys: the firm's untouched, one switched off kept off (kit API 4)
   takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
   syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
+  // its components join the Alpha's shared set (step 5)
+  takeKitComponents(world, kitDir)
   for (const said of syncAllTabs(world))
     world.line({ actor: ctx.actor, kind: 'tab_left_out', words: said })
   return report
