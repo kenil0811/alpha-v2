@@ -1,8 +1,10 @@
 // The context layers. The system prompt is in config; this builds the start layer
 // (at session start and after compaction) and the per-turn layer (on each message). Everything
 // else the model fetches.
+
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { TOPIC_NAMES } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { config } from '../config.ts'
 import { automations } from '../modules/automations.ts'
@@ -128,7 +130,7 @@ export function startLayer(
       )
   }
   parts.push(
-    'A table’s fields and what each means come with your first query, write or change of it; ask for a grammar (scripts, pages, views, tasks) with guide.',
+    `A table’s fields and what each means come with your first query, write or change of it. Before you write a part of a module, read what it is and when to use it with guide: ${TOPIC_NAMES.join(', ')}; and tasks.`,
   )
   const docs = world.files.documents()
   if (docs.length) {

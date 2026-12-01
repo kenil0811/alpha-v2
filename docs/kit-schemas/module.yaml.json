@@ -4,59 +4,73 @@
   "properties": {
     "name": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "The kit's lasting name, by which updates and other kits find it."
     },
     "version": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "Its version, as 1.2.3: an update installs only a newer one."
     },
     "api": {
+      "description": "The kit API it was written for; this core says which it serves.",
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
     },
     "uses": {
       "default": [],
+      "description": "What it reads through: see A source.",
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "kit": {
+            "description": "Another kit, by name.",
             "type": "string",
             "minLength": 1
           },
           "module": {
+            "description": "Another module made in this Alpha, by name (a kit never names one).",
             "type": "string",
             "minLength": 1
           },
           "connector": {
+            "description": "A connector, by name (quickbooks).",
             "type": "string",
             "minLength": 1
           },
           "min": {
+            "description": "The kit's version it needs at least.",
             "type": "string"
           },
           "tables": {
             "default": [],
+            "description": "The tables of that kit or module it reads, relates to or runs on, by name.",
             "type": "array",
             "items": {
               "type": "string"
             }
           }
-        }
+        },
+        "title": "A source",
+        "description": "Another kit's or module's tables the module's fields relate to, its scripts read or its automations run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9)."
       }
     },
     "maintainer": {
+      "description": "Whose kit it is to keep; left out, the firm's own.",
       "type": "object",
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Who keeps it."
         },
         "address": {
           "type": "string",
           "format": "email",
-          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "description": "Where changes the firm makes are reported."
         }
       },
       "required": [
@@ -65,37 +79,51 @@
       ]
     },
     "managed": {
+      "description": "Changed only by a newer pack signed by Kenil's key (rule M1); counts only from a signed pack.",
       "type": "boolean"
     },
     "core": {
+      "description": "Alpha's own kit: installed and kept up to date by the core, never uninstalled; its automations can still be paused.",
       "type": "boolean"
     },
     "people": {
+      "description": "The module People and Organizations live in, as its tabs.",
+      "type": "boolean"
+    },
+    "hidden": {
+      "description": "Kept off the rail for everyone; it opens from its link and from search (⌘K).",
       "type": "boolean"
     },
     "title": {
+      "description": "The module's name as the person sees it, when it differs from the kit's lasting name.",
       "type": "string",
       "minLength": 1
     },
     "history": {
+      "description": "What changed between versions, so an update renames in place and leaves a removal removed.",
       "type": "object",
       "properties": {
         "renamed": {
           "default": [],
+          "description": "Fields renamed, so an update renames in place and keeps their rows.",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "from": {
-                "type": "string"
+                "type": "string",
+                "description": "The field's key before."
               },
               "to": {
-                "type": "string"
+                "type": "string",
+                "description": "Its name now."
               },
               "in": {
-                "type": "string"
+                "type": "string",
+                "description": "The version that renamed it."
               },
               "table": {
+                "description": "Its table; left out, any of the kit's.",
                 "type": "string"
               }
             },
@@ -108,17 +136,21 @@
         },
         "removed": {
           "default": [],
+          "description": "Fields the kit no longer uses: hidden on update, their rows kept.",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "key": {
-                "type": "string"
+                "type": "string",
+                "description": "The field's key."
               },
               "in": {
-                "type": "string"
+                "type": "string",
+                "description": "The version that stopped using it."
               },
               "table": {
+                "description": "Its table.",
                 "type": "string"
               }
             },
@@ -131,22 +163,27 @@
       }
     },
     "description": {
+      "description": "One line on the kit, for the kit directory.",
       "type": "string"
     },
     "business_case": {
+      "description": "What the module is for: who it is for, what it keeps track of, and the decisions it serves. Read by Alpha before anything in it, shown at the top of Setup.",
       "type": "object",
       "properties": {
         "for": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Who it is for."
         },
         "keeps": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "What it keeps track of."
         },
         "decides": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The decisions it serves."
         }
       },
       "required": [
@@ -156,28 +193,35 @@
       ]
     },
     "within": {
+      "description": "The module it sits inside, by name, in the rail.",
       "type": "string",
       "minLength": 1
     },
     "tables": {
       "default": [],
+      "description": "Its tables: see A table.",
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "What the person calls it: plural, as the rail says it (Invoices)."
           },
           "about": {
+            "description": "One sentence on what a row of it is. Read by the model before it queries the table.",
             "type": "string"
           },
           "setup": {
+            "description": "What the module's automations read (its sources, goals, rules), shown under Setup rather than as a tab of the module.",
             "type": "boolean"
           },
           "tab": {
+            "description": "A part or a setup table kept as a tab of the module too, every row of it; the person's choice stands.",
             "type": "boolean"
           },
           "added_on": {
+            "description": "The word the person answers on a card (Add) before Alpha adds a row: never written on a hunch.",
             "type": "string",
             "minLength": 1
           },
@@ -187,7 +231,8 @@
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "What the person calls it, as the column says it."
                 },
                 "kind": {
                   "type": "string",
@@ -205,15 +250,18 @@
                     "phone",
                     "notes",
                     "summary"
-                  ]
+                  ],
+                  "description": "What it holds: one of the field kinds below."
                 },
                 "choices": {
+                  "description": "A choice's words, in the order the person meets them.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "tones": {
+                  "description": "A colour for some of the choices: good, warn, bad or accent, by choice.",
                   "type": "object",
                   "propertyNames": {
                     "type": "string"
@@ -229,21 +277,27 @@
                   }
                 },
                 "default": {
+                  "description": "The choice a new row takes when it gives none (★), one of its choices.",
                   "type": "string"
                 },
                 "relates_to": {
+                  "description": "A relation's table: the table its rows link to.",
                   "type": "string"
                 },
                 "many": {
+                  "description": "A relation that holds a list of rows, or a choice that holds several (tags).",
                   "type": "boolean"
                 },
                 "summary": {
+                  "description": "A summary field's sum: see A summary.",
                   "type": "object",
                   "properties": {
                     "of": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The table whose rows it sums up: rows that point at this row."
                     },
                     "through": {
+                      "description": "The field of that table that points at this row; left out, its one relation to this table.",
                       "type": "string"
                     },
                     "op": {
@@ -254,19 +308,24 @@
                         "min",
                         "max",
                         "latest"
-                      ]
+                      ],
+                      "description": "What it does with those rows: count them, or take the sum, the least (min), the most (max) or the latest of a field."
                     },
                     "field": {
+                      "description": "The field it takes the sum, least, most or latest of; a count needs none.",
                       "type": "string"
                     },
                     "by": {
+                      "description": "The date that says which row is the latest; left out, the row added last.",
                       "type": "string"
                     },
                     "where": {
+                      "description": "One condition the rows must meet to be counted.",
                       "type": "object",
                       "properties": {
                         "field": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The field of those rows the condition reads."
                         },
                         "op": {
                           "type": "string",
@@ -289,9 +348,11 @@
                             "none_of",
                             "empty",
                             "not_empty"
-                          ]
+                          ],
+                          "description": "How it compares, in the words of a list's filter: is, is_not, contains, gt, lt, between, before, after, in, empty, not_empty and the rest; none relative to today."
                         },
                         "value": {
+                          "description": "What it compares with.",
                           "type": [
                             "string",
                             "number",
@@ -299,6 +360,7 @@
                           ]
                         },
                         "value2": {
+                          "description": "The other end of a between.",
                           "type": [
                             "string",
                             "number",
@@ -306,6 +368,7 @@
                           ]
                         },
                         "values": {
+                          "description": "The choices an in, all_of or none_of takes.",
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -321,9 +384,11 @@
                   "required": [
                     "of",
                     "op"
-                  ]
+                  ],
+                  "title": "A summary"
                 },
                 "per": {
+                  "description": "On a person field: its table holds one row per person (or company). A second row for the same one is refused, and a merge of two people folds their rows into one.",
                   "type": "string",
                   "enum": [
                     "person",
@@ -331,28 +396,37 @@
                   ]
                 },
                 "part_of": {
+                  "description": "On a relation to one row: its rows are part of that row, shown there, removed and brought back with it, never empty, and no tab of their own.",
                   "type": "boolean"
                 },
                 "indexed": {
+                  "description": "An index on it, so lists filtered on it stay quick.",
                   "type": "boolean"
                 },
                 "sensitive": {
+                  "description": "Its values never reach a journal line: \"(kept out)\" there instead.",
                   "type": "boolean"
                 },
                 "key": {
+                  "description": "The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out.",
                   "type": "string"
                 },
                 "about": {
+                  "description": "One sentence on what the field means: its unit, where it comes from, what empty means. Read by the model before it queries the table.",
                   "type": "string"
                 }
               },
               "required": [
                 "name",
                 "kind"
-              ]
-            }
+              ],
+              "title": "A field",
+              "description": "One column of a table, of one kind, with one sentence on what it means."
+            },
+            "description": "Its fields: see A field."
           },
           "documents": {
+            "description": "The kinds of document its rows take, filed on a row (a deal's teaser, CIM, NDA).",
             "type": "array",
             "items": {
               "type": "string",
@@ -360,9 +434,11 @@
             }
           },
           "text": {
+            "description": "A setup table written as text: see A table written as text.",
             "type": "object",
             "properties": {
               "heading": {
+                "description": "The choice field that each heading sets on the rows read from its lines.",
                 "type": "string"
               },
               "headings": {
@@ -372,28 +448,36 @@
                 },
                 "additionalProperties": {
                   "type": "string"
-                }
+                },
+                "description": "Each heading the person writes lines under, with the value it sets in heading (or its own words again when there is no heading field)."
               },
               "measures": {
+                "description": "The table its lines check: one of the module's own tables, by name.",
                 "type": "string"
               },
               "field": {
+                "description": "The field that holds the name of the measured table's field a line checks.",
                 "type": "string"
               },
               "test": {
+                "description": "The choice field that holds the test a line makes. Its choices include the tests code knows: At most, At least, Is one of, Is not one of, Mentions, Does not mention.",
                 "type": "string"
               },
               "value": {
+                "description": "The field that holds the value a line tests against.",
                 "type": "string"
               },
               "sets": {
+                "description": "The fields a line of terms fills: 'We charge a fee of 2%' sets Fee to 2.",
                 "type": "object",
                 "properties": {
                   "term": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The field that holds which term a line sets (Fee)."
                   },
                   "value": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The field that holds its value (2)."
                   }
                 },
                 "required": [
@@ -402,60 +486,77 @@
                 ]
               },
               "judge": {
+                "description": "The test's choice for a line no test of code can hold: Alpha judges it on each row from the row's own words.",
                 "type": "string"
               },
               "judged_by": {
+                "description": "One of the kit's agents, by key, that judges its judged lines instead of Alpha.",
                 "type": "string"
               },
               "words": {
+                "description": "The field that shows the line's own words.",
                 "type": "string"
               },
               "found": {
+                "description": "The field the measuring script fills with what it last found of a line.",
                 "type": "string"
               },
               "leads": {
+                "description": "The measured table's field an effect of the check leads with (the row it names first).",
                 "type": "string"
               }
             },
             "required": [
               "headings"
-            ]
+            ],
+            "title": "A table written as text"
           },
           "people": {
+            "description": "How its rows name people: see Rows that are people, and Rows that are exchanges.",
             "anyOf": [
               {
                 "type": "object",
                 "properties": {
                   "each": {
                     "type": "string",
-                    "const": "person"
+                    "const": "person",
+                    "description": "Each row is a person."
                   },
                   "name": {
+                    "description": "The field holding their name; left out, their name comes from wherever else they are known.",
                     "type": "string"
                   },
                   "emails": {
+                    "description": "The field holding their email addresses.",
                     "type": "string"
                   },
                   "phones": {
+                    "description": "The field holding their phone numbers.",
                     "type": "string"
                   },
                   "profile": {
+                    "description": "The field holding their profile on the web.",
                     "type": "string"
                   },
                   "company": {
+                    "description": "The field holding where they work.",
                     "type": "string"
                   },
                   "title": {
+                    "description": "The field holding their job title.",
                     "type": "string"
                   },
                   "you": {
+                    "description": "Which row is the person's own card: its field holds this value.",
                     "type": "object",
                     "properties": {
                       "field": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The field."
                       },
                       "is": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The value that marks the person themselves."
                       }
                     },
                     "required": [
@@ -466,44 +567,55 @@
                 },
                 "required": [
                   "each"
-                ]
+                ],
+                "title": "Rows that are people",
+                "description": "How a table whose every row is a person (a contact card, a connection) names them, by its fields' names, so they join People."
               },
               {
                 "type": "object",
                 "properties": {
                   "each": {
                     "type": "string",
-                    "const": "exchange"
+                    "const": "exchange",
+                    "description": "Each row is an exchange with people."
                   },
                   "channel": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What kind: mail, meeting."
                   },
                   "at": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The field holding when it happened."
                   },
                   "from": {
+                    "description": "The field holding who wrote it.",
                     "type": "string"
                   },
                   "to": {
+                    "description": "The fields holding whom it went to.",
                     "type": "array",
                     "items": {
                       "type": "string"
                     }
                   },
                   "with": {
+                    "description": "The fields holding everyone at it: a meeting's attendees.",
                     "type": "array",
                     "items": {
                       "type": "string"
                     }
                   },
                   "sent": {
+                    "description": "Which rows are the person's own: its field holds this value.",
                     "type": "object",
                     "properties": {
                       "field": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The field."
                       },
                       "is": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The value that marks one the person sent."
                       }
                     },
                     "required": [
@@ -512,12 +624,15 @@
                     ]
                   },
                   "by": {
+                    "description": "The field holding who started it: a meeting's organiser.",
                     "type": "string"
                   },
                   "about": {
+                    "description": "The field holding what it was about: a subject, a title.",
                     "type": "string"
                   },
                   "you": {
+                    "description": "The field holding the person's own address in it.",
                     "type": "string"
                   }
                 },
@@ -525,11 +640,14 @@
                   "each",
                   "channel",
                   "at"
-                ]
+                ],
+                "title": "Rows that are exchanges",
+                "description": "How a table whose every row is an exchange with people (a message, a meeting) names them, by its fields' names; its fields hold addresses as a message writes them: Name <address>."
               }
             ]
           },
           "view": {
+            "description": "How the table first opens, until a person picks a layout of their own: a layout (kind) and the keys only it reads (by, until, group, measure; see A list).",
             "type": "object",
             "properties": {
               "kind": {
@@ -543,7 +661,8 @@
                   "chart",
                   "form",
                   "map"
-                ]
+                ],
+                "description": "Its layout: see The layouts, under A list."
               }
             },
             "required": [
@@ -553,14 +672,17 @@
           },
           "views": {
             "default": [],
+            "description": "Saved lists by field name: each a name, whether the table opens on it, the question it answers, then the keys of A list.",
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "What the list is called."
                 },
                 "kind": {
+                  "description": "Its layout.",
                   "type": "string",
                   "enum": [
                     "table",
@@ -574,9 +696,11 @@
                   ]
                 },
                 "default": {
+                  "description": "The table opens on it.",
                   "type": "boolean"
                 },
                 "about": {
+                  "description": "The question the list answers.",
                   "type": "string"
                 }
               },
@@ -590,11 +714,14 @@
         "required": [
           "name",
           "fields"
-        ]
+        ],
+        "title": "A table",
+        "description": "Rows of one kind of thing the module keeps, with their fields: a real table in the world, each value with where it came from."
       }
     },
     "network": {
       "default": [],
+      "description": "The sites its scripts may read with no card, by host (example.com covers its subdomains).",
       "type": "array",
       "items": {
         "type": "string"
@@ -602,36 +729,44 @@
     },
     "tabs": {
       "default": [],
+      "description": "Tabs on its tables' rows (kit API 6): see A tab. Listed here, beside the tables, which the core writes back on every change.",
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*$"
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "Its lasting name: small letters, digits and dashes."
           },
           "title": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "What the tab says on the row: Report, Statement, Visits."
           },
           "table": {
+            "description": "The module's own table whose rows it sits on, by name.",
             "type": "string",
             "minLength": 1
           },
           "on": {
+            "description": "Another module's table it sits on instead (one this module names in uses): shown only on the rows this module's own rows link to, through linked_by.",
             "type": "object",
             "properties": {
               "kit": {
+                "description": "The other kit, by name.",
                 "type": "string",
                 "minLength": 1
               },
               "module": {
+                "description": "The other module made here, by name.",
                 "type": "string",
                 "minLength": 1
               },
               "table": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Its table, by name."
               }
             },
             "required": [
@@ -639,23 +774,28 @@
             ]
           },
           "group": {
+            "description": "A heading the row's tabs are gathered under.",
             "type": "string",
             "minLength": 1
           },
           "page": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The page in pages/ that draws it, by its file name without .html."
           },
           "maker": {
+            "description": "A script in scripts/ that makes what the tab shows for one row, kept with its date.",
             "type": "string",
             "minLength": 1
           },
           "when": {
+            "description": "Which rows it shows on: those whose field holds a value, or is filled or empty. Left out, every row.",
             "type": "object",
             "properties": {
               "field": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "A field of the row."
               },
               "is": {
                 "anyOf": [
@@ -669,7 +809,8 @@
                       "empty"
                     ]
                   }
-                ]
+                ],
+                "description": "A value it holds, or filled, or empty."
               }
             },
             "required": [
@@ -678,15 +819,18 @@
             ]
           },
           "linked_by": {
+            "description": "For a tab on another module's table: this module's relation that says which of those rows show it.",
             "type": "object",
             "properties": {
               "table": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "This module's table that links to the other."
               },
               "field": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Its relation to the other table."
               }
             },
             "required": [
@@ -696,30 +840,36 @@
           },
           "choosers": {
             "default": [],
+            "description": "What the person picks to make it for (a month): each pick made and kept on its own. A chooser needs a maker.",
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "key": {
                   "type": "string",
-                  "pattern": "^[a-z][a-z0-9-]*$"
+                  "pattern": "^[a-z][a-z0-9-]*$",
+                  "description": "Its lasting name."
                 },
                 "label": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "description": "What the person reads beside it: Month."
                 },
                 "kind": {
                   "type": "string",
                   "enum": [
                     "field",
                     "list"
-                  ]
+                  ],
+                  "description": "Where its options come from: a field's values (field), or a list of its own (list)."
                 },
                 "field": {
+                  "description": "For a field chooser: Table.Field, whose values on the rows that link to this row are its options, newest first.",
                   "type": "string",
                   "pattern": "^[^.]+\\.[^.]+$"
                 },
                 "options": {
+                  "description": "For a list chooser: its options.",
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -735,10 +885,12 @@
             }
           },
           "relies_on": {
+            "description": "What it relies on, checked at install, update and every start (Alpha also counts every field its results were made from): when one is gone, the tab keeps its last result, says what is gone, makes nothing new, and a card waits on Home until it is back.",
             "type": "object",
             "properties": {
               "fields": {
                 "default": [],
+                "description": "Fields it reads, as Table.field (by key or name).",
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -747,6 +899,7 @@
               },
               "connections": {
                 "default": [],
+                "description": "The connectors its maker reads through.",
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -755,6 +908,7 @@
               },
               "components": {
                 "default": [],
+                "description": "The components its page draws.",
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -768,12 +922,16 @@
           "key",
           "title",
           "page"
-        ]
+        ],
+        "title": "A tab",
+        "description": "A page drawn on each row of a table, beside the row's own fields: from the row and what links to it, or from what its maker made for the row, which the person can edit in place and save as a version."
       }
     }
   },
   "required": [
     "name",
     "version"
-  ]
+  ],
+  "title": "module.yaml",
+  "description": "A module's heart: its name and version, what it is for, its tables, its tabs, the sites its scripts read and what it reads of other modules. A kit is a module with no person's rows; a module made in Alpha has one too, written by the core."
 }

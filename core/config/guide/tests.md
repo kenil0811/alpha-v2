@@ -1,0 +1,42 @@
+<!-- Made from kit-sdk by pnpm kit-api: never edited by hand. -->
+Tests: a module's tests, on made-up rows and recorded answers, and what each run should leave.
+
+A test: tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: an automation or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. A refusal by a wall fails it. Use it when the module promises something that can be shown on made-up rows: each line of how we'll know it works that a test can hold.
+- automation (words, optional): The automation it runs, by name (run as its author asking, so a paused one runs).
+- script (words, optional): Or a script it runs, by path: scripts/<name>/run.js.
+- input (a map of names to any value): What the run is handed in alpha.input.
+- rows (a map of names to list of map of names to any values): Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows.
+- pages (a map of names to any value): By address: what browser.open or browser.extract gets there; { fail, kind } fails as a site would (blocked, sign_in, gone). Use it when the run reads the web.
+- connections (a list of the keys below): Connections it makes, each with its reads answered from what is recorded; a read with no answer fails the case. Use it when the run reads through a connector the kit names in uses.
+- connections[].connector (words): The connector, by name.
+- connections[].account (words): The account it is, as the firm calls it.
+- connections[].state (one of `connected`, `needs_sign_in`, `broken`, `paused`, `waiting`, optional): Its state; connected when left out.
+- connections[].reads (a list of the keys below): What its reads give.
+- connections[].reads[].read (words): One of the connector's reads, by name.
+- connections[].reads[].input (a map of names to any value, optional): The input it answers, as far as it says; left out, any.
+- connections[].reads[].answer (any value): What that read gives.
+- answers (a list of the keys below): The model's answers, recorded once with --record and replayed from then on. Use it when the run asks the model (documents.extract, judge, words).
+- answers[].key (words): Which question, as `pnpm kit test --record` wrote it.
+- answers[].about (words): The start of the question, to read.
+- answers[].answer (any value): The model's answer, as recorded.
+- expect (the keys below): What the run should leave: its end, its words, its result and the rows it holds.
+- expect.state (one of `ok`, `failed`, `stopped`): How the run ends: ok, failed or stopped; ok when left out.
+- expect.words (words, optional): A pattern (a regular expression) the run's words match.
+- expect.result (any value, optional): What the script returns, as it returns it.
+- expect.rows (a map of names to list of map of names to any values): Rows the run leaves, by table: each found by the values given, which it must hold.
+- then (a list of the keys below): Runs after the first, in the same world: each with what the sites and connections show by then, what the person did in between, and what it should leave. Use it when the second run matters: a reader meeting a new listing, a changed one, one gone, or a row the person changed.
+- then[].input (a map of names to any value, optional): Its input, when it differs.
+- then[].pages (a map of names to any value): What the sites show by then.
+- then[].reads (a map of names to list of the keys belows, optional): What the connections' reads give by then, by account; left out, as before.
+- then[].reads.*.read (words): One of the connector's reads, by name.
+- then[].reads.*.input (a map of names to any value, optional): The input it answers, as far as it says; left out, any.
+- then[].reads.*.answer (any value): What that read gives.
+- then[].change (a map of names to list of the keys belows): Values the person typed over rows before this run, by table.
+- then[].change.*.row (a map of names to any value): The row, by values it holds.
+- then[].change.*.set (a map of names to any value): The values the person typed.
+- then[].remove (a map of names to list of map of names to any values): Rows the person removed before this run, by table.
+- then[].expect (the keys below): What the run should leave: its end, its words, its result and the rows it holds.
+- then[].expect.state (one of `ok`, `failed`, `stopped`): How the run ends: ok, failed or stopped; ok when left out.
+- then[].expect.words (words, optional): A pattern (a regular expression) the run's words match.
+- then[].expect.result (any value, optional): What the script returns, as it returns it.
+- then[].expect.rows (a map of names to list of map of names to any values): Rows the run leaves, by table: each found by the values given, which it must hold.

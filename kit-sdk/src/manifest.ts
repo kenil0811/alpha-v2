@@ -1,301 +1,636 @@
 // module.yaml and setup.yaml as the kit API says them: what a kit is, its tables and fields,
 // where it sits, what it uses of other kits, who keeps it, and how its shape changed between
-// versions. The core installs by this schema; `alpha kit check` reads it.
+// versions. The core installs by this schema; `alpha kit check` reads it. Every part and every key
+// carries its words (words.ts), from which docs/kit-format.md and the guide topics are made.
 import { z } from 'zod'
 import { CONDITION_OPS, FIELD_KINDS, SUMMARY_OPS, VIEW_KINDS } from './kinds.ts'
+import { key, part } from './words.ts'
 
 export const TONES = ['good', 'warn', 'bad', 'accent'] as const
 export type Tone = (typeof TONES)[number]
 
-// A summary field: the rows of `of` that point at this row through `through` (the
-// one relation they have to this table when left out), counted, or their `field` summed, the
-// least, the most or the latest (by the date `by`, or when added), where one condition holds,
-// in the words of a view's filter. Worked out when read; never written.
 const value = z.union([z.string(), z.number()]).nullable().optional()
-export const Summary = z.object({
-  of: z.string(),
-  through: z.string().optional(),
-  op: z.enum(SUMMARY_OPS),
-  field: z.string().optional(),
-  by: z.string().optional(),
-  where: z
-    .object({
-      field: z.string(),
-      op: z.enum(CONDITION_OPS),
-      value,
-      value2: value,
-      values: z.array(z.string()).optional(),
-    })
-    .optional(),
-})
-
-const Field = z.object({
-  name: z.string(),
-  kind: z.enum(FIELD_KINDS),
-  choices: z.array(z.string()).optional(),
-  tones: z.record(z.string(), z.enum(TONES)).optional(),
-  default: z.string().optional(), // a choice a new row takes when it gives none (★), one of its choices
-  relates_to: z.string().optional(),
-  many: z.boolean().optional(), // a relation holding a list of rows, a choice holding several
-  summary: Summary.optional(), // a summary field's: what it sums up
-  // a person field whose table holds one row per person: a second is refused, and
-  // a merge of two people folds their rows into one
-  per: z.enum(['person', 'company']).optional(),
-  // a relation to one row whose rows are part of it: shown there, removed and brought back with
-  // it, never empty, and no tab of its own
-  part_of: z.boolean().optional(),
-  indexed: z.boolean().optional(), // an index on it, for a field filtered on often
-  // its values never reach a journal line (an SSN, a bank account): "(kept out)" there
-  sensitive: z.boolean().optional(),
-  key: z.string().optional(), // the kit's stable name for the field; its name at install when absent
-  about: z.string().optional(), // one sentence on what the field means (the semantic layer)
-})
-
-// How a setup table is written as text. Its lines either measure a table or set terms (29 Nov:
-// a module's settings are lines among its rules, never a sentence of their own). headings: each
-// heading's words, with the value it sets in heading (a choice field), when there is one. A table
-// that measures names the table its checks measure and the fields a reading fills: the measured
-// field's name, the test (a choice field whose choices include the tests code knows: At most, At
-// least, Is one of, Is not one of, Mentions, Does not mention) and the value; judge is the test's
-// choice for a line Alpha judges from a row's own words (or judged_by, one of the kit's agents by
-// key, judges them); found is what the measuring script last found of it; leads is the measured
-// table's field an effect leads with. A table of terms names in sets the field holding which term
-// a line sets (Fee) and the field holding its value (2). words shows the line.
-export const TextSpec = z
-  .object({
-    heading: z.string().optional(),
-    headings: z.record(z.string(), z.string()),
-    measures: z.string().optional(),
-    field: z.string().optional(),
-    test: z.string().optional(),
-    value: z.string().optional(),
-    sets: z.object({ term: z.string(), value: z.string() }).optional(),
-    judge: z.string().optional(),
-    judged_by: z.string().optional(), // one of the kit's agents, by key, that judges its judged lines
-    words: z.string().optional(),
-    found: z.string().optional(),
-    leads: z.string().optional(),
-  })
-  .refine((s) => !!s.sets !== !!(s.measures && s.field && s.test && s.value), {
-    message:
-      'A table written as text either measures a table (measures, field, test, value) or sets terms (sets).',
-  })
-
-// A tab on a table's rows (kit API 6, tabs on every row): its lasting key, the table it sits on (one
-// of the module's own by name, or another module's it uses, on), the page that draws it, its maker
-// when it has one, and where it shows: a tab on the module's own table shows on every row unless
-// when says which (a field is a value, or is filled or empty); a tab on another module's table
-// shows only on the rows this module's own rows link to, through linked_by (calls 35-37).
-export const Tab = z
-  .object({
-    key: z.string().regex(/^[a-z][a-z0-9-]*$/, 'a tab key: small letters, digits and dashes'),
-    title: z.string().min(1),
-    table: z.string().min(1).optional(),
-    on: z
-      .object({
-        kit: z.string().min(1).optional(),
-        module: z.string().min(1).optional(),
-        table: z.string().min(1),
-      })
-      .refine((o) => !!o.kit !== !!o.module, {
-        message: 'on names a kit or a module, one of them.',
-      })
-      .optional(),
-    group: z.string().min(1).optional(),
-    page: z.string().min(1), // a page in pages/, by its file's name without .html
-    maker: z.string().min(1).optional(), // a script in scripts/, made and kept (tabs step 2)
-    when: z
-      .object({
-        field: z.string().min(1),
-        is: z.union([z.string(), z.enum(['filled', 'empty'])]),
-      })
-      .optional(),
-    linked_by: z.object({ table: z.string().min(1), field: z.string().min(1) }).optional(),
-    // what the person picks to make it for (a month): each choice made and kept on its own. A
-    // field's: the values of a field (Months.Month) on the rows that link to this row, newest
-    // first; a list's: its own options (tabs step 2)
-    choosers: z
-      .array(
-        z.object({
-          key: z.string().regex(/^[a-z][a-z0-9-]*$/),
-          label: z.string().min(1),
-          kind: z.enum(['field', 'list']),
-          field: z
-            .string()
-            .regex(/^[^.]+\.[^.]+$/, 'a chooser’s field: Table.Field')
-            .optional(),
-          options: z.array(z.string().min(1)).optional(),
-        }),
-      )
-      .default([]),
-    // what it relies on (tabs step 6, call 16): fields as Table.field (by key or name), the
-    // connections it reads, the components its page draws. Checked at install, update and every
-    // start: when one is gone the tab keeps its last result, says what, and a card goes to Home
-    relies_on: z
-      .object({
-        fields: z
-          .array(z.string().regex(/^[^.]+\.[^.]+$/, 'a field it relies on: Table.field'))
-          .default([]),
-        connections: z.array(z.string().min(1)).default([]),
-        components: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).default([]),
-      })
-      .optional(),
-  })
-  .refine((t) => !!t.table !== !!t.on, {
-    message: 'A tab sits on one of the module’s tables (table) or another module’s (on).',
-  })
-  .refine((t) => !t.on || !!t.linked_by, {
-    message:
-      'A tab on another module’s table says which of this module’s fields links to it (linked_by).',
-  })
-
-export const Manifest = z.object({
-  name: z.string().min(1),
-  version: z.string().min(1),
-  // the kit API it was written for; core says which it serves
-  api: z.number().int().positive().optional(),
-  // the other kits, or the connectors, whose tables it reads, relates to or triggers on: a kit by
-  // name and the version it needs at least, a connector by name; a module made here names another
-  // made here by its name (module), which a kit never does
-  uses: z
-    .array(
+export const Summary = part(
+  z.object({
+    of: key(z.string(), 'The table whose rows it sums up: rows that point at this row.'),
+    through: key(
+      z.string().optional(),
+      'The field of that table that points at this row; left out, its one relation to this table.',
+      'that table has more than one relation to this one.',
+    ),
+    op: key(
+      z.enum(SUMMARY_OPS),
+      'What it does with those rows: count them, or take the sum, the least (min), the most (max) or the latest of a field.',
+    ),
+    field: key(
+      z.string().optional(),
+      'The field it takes the sum, least, most or latest of; a count needs none.',
+    ),
+    by: key(
+      z.string().optional(),
+      'The date that says which row is the latest; left out, the row added last.',
+      'op is latest and the rows carry a date of their own (an invoice date, a visit).',
+    ),
+    where: key(
       z
         .object({
-          kit: z.string().min(1).optional(),
-          module: z.string().min(1).optional(),
-          connector: z.string().min(1).optional(),
-          min: z.string().optional(),
-          tables: z.array(z.string()).default([]),
+          field: key(z.string(), 'The field of those rows the condition reads.'),
+          op: key(
+            z.enum(CONDITION_OPS),
+            "How it compares, in the words of a list's filter: is, is_not, contains, gt, lt, between, before, after, in, empty, not_empty and the rest; none relative to today.",
+          ),
+          value: key(value, 'What it compares with.'),
+          value2: key(value, 'The other end of a between.'),
+          values: key(
+            z.array(z.string()).optional(),
+            'The choices an in, all_of or none_of takes.',
+          ),
         })
-        .refine((u) => [u.kit, u.module, u.connector].filter(Boolean).length === 1, {
-          message: 'A use names a kit, a module or a connector, one of them.',
-        }),
-    )
-    .default([]),
-  // whose kit it is to keep; none means the person's own
-  maintainer: z.object({ name: z.string().min(1), address: z.string().email() }).optional(),
-  // changed only by a newer pack signed by Kenil's key (rules M1): counts only from a signed pack
-  managed: z.boolean().optional(),
-  // Alpha's own kit: installed and kept up to date by the core, never uninstalled;
-  // its automations can still be paused
-  core: z.boolean().optional(),
-  // the module People and Organizations live in, as its tabs: Network's
-  people: z.boolean().optional(),
-  // the module's name as the person sees it, when it is not the kit's name (its lasting key)
-  title: z.string().min(1).optional(),
-  // what changed between versions, so an update renames in place and leaves a removal removed
-  history: z
+        .optional(),
+      'One condition the rows must meet to be counted.',
+      'only some of the rows count: the open jobs, the unpaid invoices.',
+    ),
+  }),
+  {
+    title: 'A summary',
+    description:
+      'A field worked out from the rows of another table that point at this row: how many there are, or a field of theirs summed, its least, its most or its latest, where one condition holds. Worked out when read, never written.',
+    when: "a row should show a figure about the rows linked to it (a customer's open jobs, a supplier's total this year) that would otherwise be counted by hand.",
+  },
+)
+
+export const Field = part(
+  z.object({
+    name: key(z.string(), 'What the person calls it, as the column says it.'),
+    kind: key(z.enum(FIELD_KINDS), 'What it holds: one of the field kinds below.'),
+    choices: key(
+      z.array(z.string()).optional(),
+      "A choice's words, in the order the person meets them.",
+    ),
+    tones: key(
+      z.record(z.string(), z.enum(TONES)).optional(),
+      'A colour for some of the choices: good, warn, bad or accent, by choice.',
+      'a choice is a state the person should notice at a glance (Overdue as bad, Paid as good).',
+    ),
+    default: key(
+      z.string().optional(),
+      'The choice a new row takes when it gives none (★), one of its choices.',
+      'most new rows start in one state (New, Open).',
+    ),
+    relates_to: key(z.string().optional(), "A relation's table: the table its rows link to."),
+    many: key(
+      z.boolean().optional(),
+      'A relation that holds a list of rows, or a choice that holds several (tags).',
+      'one row can link to several (a job with several plumbers), or carry several tags at once.',
+    ),
+    summary: key(Summary.optional(), "A summary field's sum: see A summary."),
+    per: key(
+      z.enum(['person', 'company']).optional(),
+      'On a person field: its table holds one row per person (or company). A second row for the same one is refused, and a merge of two people folds their rows into one.',
+      'a table is one row for each person or company (a client file, a supplier card) rather than one row per event.',
+    ),
+    part_of: key(
+      z.boolean().optional(),
+      'On a relation to one row: its rows are part of that row, shown there, removed and brought back with it, never empty, and no tab of their own.',
+      "its rows mean nothing without the row they belong to: an invoice's lines, a deal's documents.",
+    ),
+    indexed: key(
+      z.boolean().optional(),
+      'An index on it, so lists filtered on it stay quick.',
+      'a large table is filtered on it often.',
+    ),
+    sensitive: key(
+      z.boolean().optional(),
+      'Its values never reach a journal line: "(kept out)" there instead.',
+      'it holds what should not sit in a history: a bank account, a tax number, a health detail.',
+    ),
+    key: key(
+      z.string().optional(),
+      "The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out.",
+      "always, in a kit: scripts read fields by key, so a person's rename breaks nothing (rule M5).",
+    ),
+    about: key(
+      z.string().optional(),
+      'One sentence on what the field means: its unit, where it comes from, what empty means. Read by the model before it queries the table.',
+    ),
+  }),
+  {
+    title: 'A field',
+    description: 'One column of a table, of one kind, with one sentence on what it means.',
+    when: 'a table keeps one more fact about each row. A passing fact about one row is a memory about that row instead; a figure the module filters, sums or acts on is a field.',
+  },
+)
+
+// How a setup table is written as text. Its lines either measure a table or set terms (29 Nov:
+// a module's settings are lines among its rules, never a sentence of their own).
+export const TextSpec = part(
+  z
     .object({
-      renamed: z
-        .array(
-          z.object({
-            from: z.string(),
-            to: z.string(),
-            in: z.string(),
-            table: z.string().optional(),
-          }),
-        )
-        .default([]),
-      removed: z
-        .array(z.object({ key: z.string(), in: z.string(), table: z.string().optional() }))
-        .default([]),
-    })
-    .optional(),
-  description: z.string().optional(),
-  // what the module is for: who it is for, what it keeps track of, and the decisions
-  // it serves; read by Alpha before anything in it, shown at the top of Automations and notes
-  business_case: z
-    .object({ for: z.string().min(1), keeps: z.string().min(1), decides: z.string().min(1) })
-    .optional(),
-  // the module it sits inside, by name; made empty when there is none
-  within: z.string().min(1).optional(),
-  tables: z
-    .array(
-      z.object({
-        name: z.string(),
-        about: z.string().optional(), // one sentence on what a row of it is
-        // what the module's automations read (sources, goals, rules): under Automations and notes, not a tab
-        setup: z.boolean().optional(),
-        // a part or a setup table kept as a tab too, every row of it; the person's choice stands
-        tab: z.boolean().optional(),
-        // Alpha adds a row only once the person has answered this word on a card (Add): a row
-        // that should be looked at and shown first (a source's page), never written on a hunch
-        added_on: z.string().min(1).optional(),
-        fields: z.array(Field),
-        // the kinds of document its rows take (a deal's teaser, CIM, NDA), filed on a row
-        documents: z.array(z.string().min(1)).optional(),
-        // a setup table written as text (step 3, 28 Nov): the person writes lines under the kit's
-        // headings, each read into one row; the rows are only Alpha's reading of them
-        text: TextSpec.optional(),
-        // how its rows name people, by its fields' names (world/shape.ts PeopleMap)
-        people: z
-          .union([
-            z.object({
-              each: z.literal('person'),
-              name: z.string().optional(),
-              emails: z.string().optional(),
-              phones: z.string().optional(),
-              profile: z.string().optional(),
-              company: z.string().optional(),
-              title: z.string().optional(),
-              you: z.object({ field: z.string(), is: z.string() }).optional(),
-            }),
-            z.object({
-              each: z.literal('exchange'),
-              channel: z.string(),
-              at: z.string(),
-              from: z.string().optional(),
-              to: z.array(z.string()).optional(),
-              with: z.array(z.string()).optional(),
-              sent: z.object({ field: z.string(), is: z.string() }).optional(),
-              by: z.string().optional(),
-              about: z.string().optional(),
-              you: z.string().optional(),
-            }),
-          ])
+      heading: key(
+        z.string().optional(),
+        'The choice field that each heading sets on the rows read from its lines.',
+        'the headings mean something the module reads (a check that only warns, one that stops).',
+      ),
+      headings: key(
+        z.record(z.string(), z.string()),
+        'Each heading the person writes lines under, with the value it sets in heading (or its own words again when there is no heading field).',
+      ),
+      measures: key(
+        z.string().optional(),
+        "The table its lines check: one of the module's own tables, by name.",
+        'the lines are checks of rows (an invoice over 5,000 needs approval).',
+      ),
+      field: key(
+        z.string().optional(),
+        "The field that holds the name of the measured table's field a line checks.",
+      ),
+      test: key(
+        z.string().optional(),
+        'The choice field that holds the test a line makes. Its choices include the tests code knows: At most, At least, Is one of, Is not one of, Mentions, Does not mention.',
+      ),
+      value: key(z.string().optional(), 'The field that holds the value a line tests against.'),
+      sets: key(
+        z
+          .object({
+            term: key(z.string(), 'The field that holds which term a line sets (Fee).'),
+            value: key(z.string(), 'The field that holds its value (2).'),
+          })
           .optional(),
-        // how the table first opens, until a person picks a view of their own: a layout and the
-        // fields only it reads, by name (kind, by, until, group, measure)
-        view: z.looseObject({ kind: z.enum(VIEW_KINDS) }).optional(),
-        // saved views by field name: name, default, then the view (world/views.ts ViewConfig)
-        views: z
+        "The fields a line of terms fills: 'We charge a fee of 2%' sets Fee to 2.",
+        "the lines are the module's terms, read by its scripts: fees, rates, days to pay.",
+      ),
+      judge: key(
+        z.string().optional(),
+        "The test's choice for a line no test of code can hold: Alpha judges it on each row from the row's own words.",
+        'some lines will be judgements (a supplier we have had trouble with) rather than figures.',
+      ),
+      judged_by: key(
+        z.string().optional(),
+        "One of the kit's agents, by key, that judges its judged lines instead of Alpha.",
+        "judging the lines needs that agent's own knowledge of the work.",
+      ),
+      words: key(z.string().optional(), "The field that shows the line's own words."),
+      found: key(
+        z.string().optional(),
+        'The field the measuring script fills with what it last found of a line.',
+        'the person should see, beside each line, what it caught last time.',
+      ),
+      leads: key(
+        z.string().optional(),
+        "The measured table's field an effect of the check leads with (the row it names first).",
+      ),
+    })
+    .refine((s) => !!s.sets !== !!(s.measures && s.field && s.test && s.value), {
+      message:
+        'A table written as text either measures a table (measures, field, test, value) or sets terms (sets).',
+    }),
+  {
+    title: 'A table written as text',
+    description:
+      "A setup table the person writes as lines under the module's headings, each line read into one row, so the module's scripts read rows as before. Its lines either check another table's rows (measures, field, test, value) or set the module's terms (sets).",
+    when: "the module decides on criteria the person should state in their own words: what needs approval, what counts as late, the fees it charges. Its lines show under Rules on the module's Setup.",
+  },
+)
+
+// A tab on a table's rows (kit API 6, tabs on every row).
+export const Tab = part(
+  z
+    .object({
+      key: key(
+        z.string().regex(/^[a-z][a-z0-9-]*$/, 'a tab key: small letters, digits and dashes'),
+        'Its lasting name: small letters, digits and dashes.',
+      ),
+      title: key(z.string().min(1), 'What the tab says on the row: Report, Statement, Visits.'),
+      table: key(
+        z.string().min(1).optional(),
+        "The module's own table whose rows it sits on, by name.",
+      ),
+      on: key(
+        z
+          .object({
+            kit: key(z.string().min(1).optional(), 'The other kit, by name.'),
+            module: key(z.string().min(1).optional(), 'The other module made here, by name.'),
+            table: key(z.string().min(1), 'Its table, by name.'),
+          })
+          .refine((o) => !!o.kit !== !!o.module, {
+            message: 'on names a kit or a module, one of them.',
+          })
+          .optional(),
+        "Another module's table it sits on instead (one this module names in uses): shown only on the rows this module's own rows link to, through linked_by.",
+        "the tab is this module's view of another module's rows: a Jobs module's Work done tab on each Customer.",
+      ),
+      group: key(
+        z.string().min(1).optional(),
+        "A heading the row's tabs are gathered under.",
+        'a row carries several tabs that belong together.',
+      ),
+      page: key(
+        z.string().min(1),
+        'The page in pages/ that draws it, by its file name without .html.',
+      ),
+      maker: key(
+        z.string().min(1).optional(),
+        'A script in scripts/ that makes what the tab shows for one row, kept with its date.',
+        "the tab shows figures worked out or fetched for the row (a month's report), rather than the row's own fields as they are now.",
+      ),
+      when: key(
+        z
+          .object({
+            field: key(z.string().min(1), 'A field of the row.'),
+            is: key(
+              z.union([z.string(), z.enum(['filled', 'empty'])]),
+              'A value it holds, or filled, or empty.',
+            ),
+          })
+          .optional(),
+        'Which rows it shows on: those whose field holds a value, or is filled or empty. Left out, every row.',
+        'the tab only means something on some rows (a Statement only on clients with an account).',
+      ),
+      linked_by: key(
+        z
+          .object({
+            table: key(z.string().min(1), "This module's table that links to the other."),
+            field: key(z.string().min(1), 'Its relation to the other table.'),
+          })
+          .optional(),
+        "For a tab on another module's table: this module's relation that says which of those rows show it.",
+      ),
+      choosers: key(
+        z
           .array(
-            z.looseObject({
-              name: z.string(),
-              kind: z.enum(VIEW_KINDS).optional(),
-              default: z.boolean().optional(),
-              about: z.string().optional(), // the question the view answers
+            z.object({
+              key: key(z.string().regex(/^[a-z][a-z0-9-]*$/), 'Its lasting name.'),
+              label: key(z.string().min(1), 'What the person reads beside it: Month.'),
+              kind: key(
+                z.enum(['field', 'list']),
+                "Where its options come from: a field's values (field), or a list of its own (list).",
+              ),
+              field: key(
+                z
+                  .string()
+                  .regex(/^[^.]+\.[^.]+$/, 'a chooser’s field: Table.Field')
+                  .optional(),
+                'For a field chooser: Table.Field, whose values on the rows that link to this row are its options, newest first.',
+              ),
+              options: key(
+                z.array(z.string().min(1)).optional(),
+                'For a list chooser: its options.',
+              ),
             }),
           )
           .default([]),
-      }),
-    )
-    .default([]),
-  network: z.array(z.string()).default([]),
-  // tabs on a table's rows (kit API 6): kept beside the tables, which the core writes back on
-  // every change, so they are listed here rather than under each table
-  tabs: z.array(Tab).default([]),
-})
-
-// A setup row: its values by field name, and the ones the kit only assumes, each with what the
-// assumption rests on (a thesis's financing, say), so they show as assumed until the person says.
-// In a table written as text, a row is a line instead: its words under one of the kit's headings,
-// with the kit's own reading of it in its values (the measured field, the test and the value, by
-// the text's field names), assumed when the kit only suggests it. A line with no reading is judged
-// by Alpha on its own, or waits to be read.
-export const Setup = z.record(
-  z.string(),
-  z.array(
-    z.object({
-      key: z.string(),
-      values: z.record(z.string(), z.unknown()).default({}),
-      assumed: z.record(z.string(), z.string()).optional(),
-      line: z.string().min(1).optional(),
-      under: z.string().min(1).optional(),
-      suggested: z.boolean().optional(),
+        'What the person picks to make it for (a month): each pick made and kept on its own. A chooser needs a maker.',
+        'the same tab is made for several periods or cases of one row (each month, each project).',
+      ),
+      relies_on: key(
+        z
+          .object({
+            fields: key(
+              z
+                .array(z.string().regex(/^[^.]+\.[^.]+$/, 'a field it relies on: Table.field'))
+                .default([]),
+              'Fields it reads, as Table.field (by key or name).',
+            ),
+            connections: key(
+              z.array(z.string().min(1)).default([]),
+              'The connectors its maker reads through.',
+            ),
+            components: key(
+              z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).default([]),
+              'The components its page draws.',
+            ),
+          })
+          .optional(),
+        'What it relies on, checked at install, update and every start (Alpha also counts every field its results were made from): when one is gone, the tab keeps its last result, says what is gone, makes nothing new, and a card waits on Home until it is back.',
+        "the tab reads another module's fields or a connection, which can go away without this module changing.",
+      ),
+    })
+    .refine((t) => !!t.table !== !!t.on, {
+      message: 'A tab sits on one of the module’s tables (table) or another module’s (on).',
+    })
+    .refine((t) => !t.on || !!t.linked_by, {
+      message:
+        'A tab on another module’s table says which of this module’s fields links to it (linked_by).',
     }),
-  ),
+  {
+    title: 'A tab',
+    description:
+      "A page drawn on each row of a table, beside the row's own fields: from the row and what links to it, or from what its maker made for the row, which the person can edit in place and save as a version.",
+    when: 'each row needs something its fields cannot show: a report, a statement, a summary of what links to it. For the whole table at once, a page instead; to scan and sort rows, a list.',
+  },
 )
+
+const sides = (what: string) => key(z.string().optional(), `The field holding ${what}.`)
+
+export const PersonRows = part(
+  z.object({
+    each: key(z.literal('person'), 'Each row is a person.'),
+    name: key(
+      z.string().optional(),
+      'The field holding their name; left out, their name comes from wherever else they are known.',
+    ),
+    emails: sides('their email addresses'),
+    phones: sides('their phone numbers'),
+    profile: sides('their profile on the web'),
+    company: sides('where they work'),
+    title: sides('their job title'),
+    you: key(
+      z
+        .object({
+          field: key(z.string(), 'The field.'),
+          is: key(z.string(), 'The value that marks the person themselves.'),
+        })
+        .optional(),
+      "Which row is the person's own card: its field holds this value.",
+    ),
+  }),
+  {
+    title: 'Rows that are people',
+    description:
+      "How a table whose every row is a person (a contact card, a connection) names them, by its fields' names, so they join People.",
+    when: 'the table is a list of people the firm knows.',
+  },
+)
+
+export const ExchangeRows = part(
+  z.object({
+    each: key(z.literal('exchange'), 'Each row is an exchange with people.'),
+    channel: key(z.string(), 'What kind: mail, meeting.'),
+    at: key(z.string(), 'The field holding when it happened.'),
+    from: key(z.string().optional(), 'The field holding who wrote it.'),
+    to: key(z.array(z.string()).optional(), 'The fields holding whom it went to.'),
+    with: key(
+      z.array(z.string()).optional(),
+      "The fields holding everyone at it: a meeting's attendees.",
+    ),
+    sent: key(
+      z
+        .object({
+          field: key(z.string(), 'The field.'),
+          is: key(z.string(), 'The value that marks one the person sent.'),
+        })
+        .optional(),
+      "Which rows are the person's own: its field holds this value.",
+    ),
+    by: key(z.string().optional(), "The field holding who started it: a meeting's organiser."),
+    about: key(z.string().optional(), 'The field holding what it was about: a subject, a title.'),
+    you: key(z.string().optional(), "The field holding the person's own address in it."),
+  }),
+  {
+    title: 'Rows that are exchanges',
+    description:
+      "How a table whose every row is an exchange with people (a message, a meeting) names them, by its fields' names; its fields hold addresses as a message writes them: Name <address>.",
+    when: "the table is mail, meetings or calls with people, so each person's page shows them.",
+  },
+)
+
+export const Table = part(
+  z.object({
+    name: key(z.string(), 'What the person calls it: plural, as the rail says it (Invoices).'),
+    about: key(
+      z.string().optional(),
+      'One sentence on what a row of it is. Read by the model before it queries the table.',
+    ),
+    setup: key(
+      z.boolean().optional(),
+      "What the module's automations read (its sources, goals, rules), shown under Setup rather than as a tab of the module.",
+      'the rows configure the work rather than being the work: the suppliers to watch, the targets, the lines it checks.',
+    ),
+    tab: key(
+      z.boolean().optional(),
+      "A part or a setup table kept as a tab of the module too, every row of it; the person's choice stands.",
+      'the person will want to scan those rows on their own as well.',
+    ),
+    added_on: key(
+      z.string().min(1).optional(),
+      'The word the person answers on a card (Add) before Alpha adds a row: never written on a hunch.',
+      'a row should be looked at and shown to the person before it exists (a new source to read).',
+    ),
+    fields: key(z.array(Field), 'Its fields: see A field.'),
+    documents: key(
+      z.array(z.string().min(1)).optional(),
+      "The kinds of document its rows take, filed on a row (a deal's teaser, CIM, NDA).",
+      'rows carry documents the person or a script files on them, and it matters which kind each is.',
+    ),
+    text: key(
+      TextSpec.optional(),
+      'A setup table written as text: see A table written as text.',
+      'the person should state its rows as lines in their own words.',
+    ),
+    people: key(
+      z.union([PersonRows, ExchangeRows]).optional(),
+      'How its rows name people: see Rows that are people, and Rows that are exchanges.',
+      'its rows are people, or exchanges with people, that People should gather.',
+    ),
+    view: key(
+      z
+        .looseObject({
+          kind: key(z.enum(VIEW_KINDS), 'Its layout: see The layouts, under A list.'),
+        })
+        .optional(),
+      'How the table first opens, until a person picks a layout of their own: a layout (kind) and the keys only it reads (by, until, group, measure; see A list).',
+      'its rows are best seen one way first: a board by stage, a calendar by date, a map.',
+    ),
+    views: key(
+      z
+        .array(
+          z.looseObject({
+            name: key(z.string(), 'What the list is called.'),
+            kind: key(z.enum(VIEW_KINDS).optional(), 'Its layout.'),
+            default: key(z.boolean().optional(), 'The table opens on it.'),
+            about: key(z.string().optional(), 'The question the list answers.'),
+          }),
+        )
+        .default([]),
+      'Saved lists by field name: each a name, whether the table opens on it, the question it answers, then the keys of A list.',
+      'people will ask the same question of the table again and again (Overdue, This week, Mine).',
+    ),
+  }),
+  {
+    title: 'A table',
+    description:
+      'Rows of one kind of thing the module keeps, with their fields: a real table in the world, each value with where it came from.',
+    when: 'the module keeps many of one kind of thing (jobs, invoices, suppliers). One kind of thing is one table, never a table per month or per person; a list of the same table answers that.',
+  },
+)
+
+export const Use = part(
+  z
+    .object({
+      kit: key(z.string().min(1).optional(), 'Another kit, by name.'),
+      module: key(
+        z.string().min(1).optional(),
+        'Another module made in this Alpha, by name (a kit never names one).',
+      ),
+      connector: key(z.string().min(1).optional(), 'A connector, by name (quickbooks).'),
+      min: key(z.string().optional(), "The kit's version it needs at least."),
+      tables: key(
+        z.array(z.string()).default([]),
+        'The tables of that kit or module it reads, relates to or runs on, by name.',
+      ),
+    })
+    .refine((u) => [u.kit, u.module, u.connector].filter(Boolean).length === 1, {
+      message: 'A use names a kit, a module or a connector, one of them.',
+    }),
+  {
+    title: 'A source',
+    description:
+      "Another kit's or module's tables the module's fields relate to, its scripts read or its automations run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9).",
+    when: "the module's work reads rows another module keeps (Jobs reading Customers), or a system the firm already runs (QuickBooks).",
+  },
+)
+
+export const Manifest = part(
+  z.object({
+    name: key(
+      z.string().min(1),
+      "The kit's lasting name, by which updates and other kits find it.",
+    ),
+    version: key(z.string().min(1), 'Its version, as 1.2.3: an update installs only a newer one.'),
+    api: key(
+      z.number().int().positive().optional(),
+      'The kit API it was written for; this core says which it serves.',
+    ),
+    uses: key(
+      z.array(Use).default([]),
+      'What it reads through: see A source.',
+      "the module's work reads rows another module keeps, or a system the firm already runs.",
+    ),
+    maintainer: key(
+      z
+        .object({
+          name: key(z.string().min(1), 'Who keeps it.'),
+          address: key(z.string().email(), 'Where changes the firm makes are reported.'),
+        })
+        .optional(),
+      "Whose kit it is to keep; left out, the firm's own.",
+      "someone outside the firm keeps the kit and should hear of the firm's changes to it.",
+    ),
+    managed: key(
+      z.boolean().optional(),
+      "Changed only by a newer pack signed by Kenil's key (rule M1); counts only from a signed pack.",
+      'the firm relies on it working exactly as shipped and should not change it.',
+    ),
+    core: key(
+      z.boolean().optional(),
+      "Alpha's own kit: installed and kept up to date by the core, never uninstalled; its automations can still be paused.",
+      "it is Alpha's own kit, shipped in core/kits/.",
+    ),
+    people: key(
+      z.boolean().optional(),
+      'The module People and Organizations live in, as its tabs.',
+      "it is the one kit that is the firm's People.",
+    ),
+    hidden: key(
+      z.boolean().optional(),
+      'Kept off the rail for everyone; it opens from its link and from search (⌘K).',
+      'the module only serves others (a list another module reads) and nobody works in it directly.',
+    ),
+    title: key(
+      z.string().min(1).optional(),
+      "The module's name as the person sees it, when it differs from the kit's lasting name.",
+      "the name the firm reads should not be the kit's key.",
+    ),
+    history: key(
+      z
+        .object({
+          renamed: key(
+            z
+              .array(
+                z.object({
+                  from: key(z.string(), "The field's key before."),
+                  to: key(z.string(), 'Its name now.'),
+                  in: key(z.string(), 'The version that renamed it.'),
+                  table: key(z.string().optional(), "Its table; left out, any of the kit's."),
+                }),
+              )
+              .default([]),
+            'Fields renamed, so an update renames in place and keeps their rows.',
+          ),
+          removed: key(
+            z
+              .array(
+                z.object({
+                  key: key(z.string(), "The field's key."),
+                  in: key(z.string(), 'The version that stopped using it.'),
+                  table: key(z.string().optional(), 'Its table.'),
+                }),
+              )
+              .default([]),
+            'Fields the kit no longer uses: hidden on update, their rows kept.',
+          ),
+        })
+        .optional(),
+      'What changed between versions, so an update renames in place and leaves a removal removed.',
+      'a newer version renames or stops using a field.',
+    ),
+    description: key(z.string().optional(), 'One line on the kit, for the kit directory.'),
+    business_case: key(
+      z
+        .object({
+          for: key(z.string().min(1), 'Who it is for.'),
+          keeps: key(z.string().min(1), 'What it keeps track of.'),
+          decides: key(z.string().min(1), 'The decisions it serves.'),
+        })
+        .optional(),
+      'What the module is for: who it is for, what it keeps track of, and the decisions it serves. Read by Alpha before anything in it, shown at the top of Setup.',
+      "always: Alpha writes one before a module's first table.",
+    ),
+    within: key(
+      z.string().min(1).optional(),
+      'The module it sits inside, by name, in the rail.',
+      'it is one part of a larger piece of work the firm keeps as one module.',
+    ),
+    tables: key(z.array(Table).default([]), 'Its tables: see A table.'),
+    network: key(
+      z.array(z.string()).default([]),
+      'The sites its scripts may read with no card, by host (example.com covers its subdomains).',
+      'its scripts read known sites: a supplier portal, a public register.',
+    ),
+    tabs: key(
+      z.array(Tab).default([]),
+      "Tabs on its tables' rows (kit API 6): see A tab. Listed here, beside the tables, which the core writes back on every change.",
+      'a row needs a page of its own beside its fields.',
+    ),
+  }),
+  {
+    title: 'module.yaml',
+    description:
+      "A module's heart: its name and version, what it is for, its tables, its tabs, the sites its scripts read and what it reads of other modules. A kit is a module with no person's rows; a module made in Alpha has one too, written by the core.",
+    when: 'always: a module is a folder with module.yaml in it.',
+  },
+)
+
+// A line of setup.yaml.
+export const SetupRow = part(
+  z.object({
+    key: key(z.string(), 'Its lasting name, by which an update finds it.'),
+    values: key(
+      z.record(z.string(), z.unknown()).default({}),
+      "Its values by field name; for a line, the kit's own reading of it (the measured field, the test and the value).",
+    ),
+    assumed: key(
+      z.record(z.string(), z.string()).optional(),
+      'The values the kit only assumes, each with what the assumption rests on, so they show as assumed until the person says.',
+      "a value is a fair guess for most firms but not known for this one (a thesis's financing).",
+    ),
+    line: key(z.string().min(1).optional(), "In a table written as text: the line's own words."),
+    under: key(z.string().min(1).optional(), 'The heading the line sits under.'),
+    suggested: key(
+      z.boolean().optional(),
+      'A line the kit only suggests, shown for the person to keep or drop.',
+      "the line suits many firms but should be the person's choice.",
+    ),
+  }),
+  {
+    title: 'A setup row',
+    description:
+      "A row the kit ships in one of its setup tables (setup.yaml, by table name): its values, or in a table written as text, a line with the kit's reading of it. A line with no reading is judged by Alpha, or waits to be read. On an update, a line the firm never changed takes the kit's new words; one it changed stays, the kit's new wording offered beside it.",
+    when: 'the module needs rows to start from: the sources it reads, the targets it measures, the checks it makes.',
+  },
+)
+
+export const Setup = z.record(z.string(), z.array(SetupRow))
 
 export type KitManifest = z.infer<typeof Manifest>
 export type KitTab = z.infer<typeof Tab>

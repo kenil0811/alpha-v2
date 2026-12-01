@@ -7,32 +7,75 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
+import { key, part } from './words.ts'
 
 export const KIT_RULES = 'rules.yaml'
 export const KIT_DOES = ['read', 'change', 'remove', 'send', 'reach', 'sign_in'] as const
 
-const key = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a key is lower case, digits and dashes')
+const lineKey = key(
+  z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a key is lower case, digits and dashes'),
+  'Its lasting name, by which an update replaces it.',
+)
 
-export const KitBoundarySpec = z.strictObject({
-  key,
-  side: z.enum(['never', 'ask']), // a May is the firm's to give
-  does: z.array(z.enum(KIT_DOES)).min(1),
-  through: z.array(z.string()).optional(), // tools or connectors
-  to_inside: z.array(z.string()).optional(), // domains
-  to_outside: z.array(z.string()).optional(),
-  to: z.array(z.string()).optional(), // whole addresses
-  sites: z.array(z.string()).optional(),
-  tables: z.array(z.string()).optional(), // the kit's own, by name
-  fields: z.array(z.string()).optional(), // the kit's own, by name
-  on_its_own: z.boolean().optional(),
-})
+const names = (what: string) => key(z.array(z.string()).optional(), what)
 
-export const KitHowSpec = z.strictObject({ key, words: z.string().trim().min(1) })
+export const KitBoundarySpec = part(
+  z.strictObject({
+    key: lineKey,
+    side: key(
+      z.enum(['never', 'ask']),
+      "never: refused before it runs, naming the line. ask: a card in its words first, even where no gate would ask (never for a plain read). A May stays the firm's to give.",
+    ),
+    does: key(
+      z.array(z.enum(KIT_DOES)).min(1),
+      'What it covers: read, change, remove, send, reach (open a site), sign_in (sign in to an account).',
+    ),
+    through: names('The tools or connectors it covers (gmail, browse); left out, any.'),
+    to_inside: names('Domains inside the firm it covers, for a send.'),
+    to_outside: names('Domains outside the firm it covers, for a send.'),
+    to: names('Whole addresses it covers, for a send.'),
+    sites: names('Sites it covers, by host.'),
+    tables: names("The kit's own tables it covers, by name."),
+    fields: names("The kit's own fields it covers, by name: a change to them alone (does change)."),
+    on_its_own: key(
+      z.boolean().optional(),
+      "Only what Alpha does on its own: an automation's run, its script, the task it woke and any task that one handed on; never the person's own asks.",
+      'the person may do it when they ask, but Alpha should not do it unasked.',
+    ),
+  }),
+  {
+    title: 'A boundary',
+    description:
+      "One of the kit's lines in rules.yaml: Never or Ask first, for what code can match of a call (what it does, through what, to whom, which sites, tables and fields, and whether on its own). It never names a row's values: that is a rule of the module.",
+    when: 'the module does something that leaves the firm or cannot be undone (sends mail, pays, deletes), and the person should be asked first or it should never happen.',
+  },
+)
 
-export const KitRules = z.strictObject({
-  boundaries: z.array(KitBoundarySpec).default([]),
-  how: z.array(KitHowSpec).default([]),
-})
+export const KitHowSpec = part(
+  z.strictObject({
+    key: lineKey,
+    words: key(z.string().trim().min(1), 'The line, in plain words Alpha follows.'),
+  }),
+  {
+    title: 'A How to work line',
+    description:
+      "One of the kit's lines in rules.yaml: how the work is done, in words Alpha follows in that place. Nothing in code holds it.",
+    when: "the module's work has a way the firm wants it done that no table or check can say: a tone for letters, what to look at first.",
+  },
+)
+
+export const KitRules = part(
+  z.strictObject({
+    boundaries: key(z.array(KitBoundarySpec).default([]), 'Its boundaries: see A boundary.'),
+    how: key(z.array(KitHowSpec).default([]), 'Its How to work lines: see A How to work line.'),
+  }),
+  {
+    title: 'rules.yaml',
+    description:
+      "A kit's own lines (kit API 4), beside module.yaml for the module and in an agent's folder for that agent. An install puts them in, switched on; an update replaces each by its key and never touches the firm's own; the firm switches one off, never deletes it.",
+    when: 'the module ships boundaries or How to work lines of its own.',
+  },
+)
 
 export type KitBoundarySpec = z.infer<typeof KitBoundarySpec>
 export type KitRules = z.infer<typeof KitRules>

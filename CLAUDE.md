@@ -14,8 +14,9 @@ below on proposing changes to Kenil and on the log.
   holds Alpha's own modules (none in the clean base), `core/agents/` its own agents (the Module
   builder), `core/config/` its prompts, models and limits
 - `window/`: the web app the core serves
-- `kit-sdk/`: the kit contract; `docs/kit-api.md` is generated from it (`pnpm kit-api`), never
-  edited by hand
+- `kit-sdk/`: the kit contract, every part with its words; `docs/kit-api.md`, `docs/kit-format.md`
+  and the guide topics in `core/config/guide/` are made from it (`pnpm kit-api`), never edited by
+  hand
 - `connector-sdk/`, `connectors/<name>/` and `connectors-extra/`: the connectors
 - `desktop/`: the Tauri app for the Mac and Windows (each one's parts in their own files);
   `release/` and `scripts/`: the installers, the releases and the walls

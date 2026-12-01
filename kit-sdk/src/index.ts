@@ -18,10 +18,15 @@ import {
 export * from './agent.ts'
 export * from './automation.ts'
 export * from './check.ts'
+export * from './format.ts'
 export * from './kinds.ts'
 export * from './manifest.ts'
+export * from './page.ts'
 export * from './page-look.ts'
 export * from './rules.ts'
+export * from './tests.ts'
+export * from './views.ts'
+export * from './words.ts'
 
 // What a call may do beyond the world: the gates read it. A call with none stays inside.
 export type CallEffect = 'leaves_world' | 'sign_in' | null
@@ -359,6 +364,81 @@ export const CALLS: Call[] = [
 
 export const CALL_NAMES = CALLS.map((c) => c.name)
 
+// What a script shapes its answer with, on the same `alpha` but never sent to the core (the
+// script host defines them, core/src/scripts/host.ts; a test holds it to these).
+export const HELPERS: { name: string; signature: string; words: string }[] = [
+  {
+    name: 'tab.made',
+    signature: 'alpha.tab.made({ name: value })',
+    words:
+      "a tab's maker's answer: what the tab shows, each value plain, from alpha.source, or what alpha.words wrote",
+  },
+  {
+    name: 'tab.cannot',
+    signature: 'alpha.tab.cannot(words, step)',
+    words:
+      "a tab's maker's answer when the tab cannot be made for this row: why, and the step it stopped at",
+  },
+  {
+    name: 'source.row',
+    signature: 'alpha.source.row(row, field)',
+    words:
+      "a row's field (a row as rows.one or rows.list gave it) with where it came from, so a click opens it and an edit changes it at its source",
+  },
+  {
+    name: 'source.sum',
+    signature: 'alpha.source.sum(rows, field)',
+    words:
+      'a field summed over rows, with the rows it came from; Alpha works it out again from them when the tab is kept',
+  },
+  {
+    name: 'source.average',
+    signature: 'alpha.source.average(rows, field)',
+    words: 'a field averaged over rows, with the rows it came from',
+  },
+  {
+    name: 'source.count',
+    signature: 'alpha.source.count(rows, field)',
+    words: 'how many of the rows hold the field, with the rows it came from',
+  },
+  {
+    name: 'source.min',
+    signature: 'alpha.source.min(rows, field)',
+    words: "a field's least over rows, with the rows it came from",
+  },
+  {
+    name: 'source.max',
+    signature: 'alpha.source.max(rows, field)',
+    words: "a field's most over rows, with the rows it came from",
+  },
+  {
+    name: 'source.fetched',
+    signature: 'alpha.source.fetched(value, from, url)',
+    words: 'a value read from a connection or the web, with where, said beside it',
+  },
+]
+
+// What a run is handed in alpha.input, by what started it.
+export const INPUTS: { name: string; words: string }[] = [
+  {
+    name: 'alpha.input.<setting>',
+    words:
+      "each of its automation's settings (input in its front matter), the person's value or the default",
+  },
+  {
+    name: 'alpha.input.filed',
+    words:
+      'woken by a filing: the documents filed or placed since it last looked, each with file, name, kind and rows',
+  },
+  {
+    name: 'alpha.input.row',
+    words:
+      "run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name)",
+  },
+  { name: 'alpha.input.choice', words: "a tab's maker: each chooser's pick by its key" },
+  { name: 'alpha.input.decided', words: 'after drafts: what became of each, sent or not and why' },
+]
+
 export function callNamed(name: string): Call | undefined {
   return CALLS.find((c) => c.name === name)
 }
@@ -397,6 +477,20 @@ export function reference(): string {
     '| --- | --- | --- | --- | --- |',
     ...rows,
     '',
+    '## What a run is handed',
+    '',
+    '| | What it is |',
+    '| --- | --- |',
+    ...INPUTS.map((i) => `| \`${i.name}\` | ${i.words} |`),
+    '',
+    '## How a tab\u2019s maker answers',
+    '',
+    'On the same `alpha`, never sent to the core:',
+    '',
+    '| Helper | What it gives |',
+    '| --- | --- |',
+    ...HELPERS.map((h) => `| \`${h.signature}\` | ${h.words} |`),
+    '',
     '## The rest of the contract',
     '',
     `- Field kinds: ${FIELD_KINDS.join(', ')}.`,
@@ -404,28 +498,9 @@ export function reference(): string {
     `- Trigger kinds: ${TRIGGER_KINDS.join(', ')}.`,
     `- Card kinds: ${CARD_KINDS.join(', ')}.`,
     `- The sandbox runs Node ${NODE_MAJOR}.`,
-    '',
-    "## A kit's own lines (api 4)",
-    '',
-    "`rules.yaml` beside `module.yaml` holds the module's lines, and one in an agent's folder (`agents/<key>/rules.yaml`) holds that agent's. Each line has a lasting `key`: an update replaces the kit's lines by key, puts a new one in and takes out one it no longer ships; the firm's own lines are never touched, and a kit's line the firm switched off stays off.",
-    '',
-    "- `boundaries`: `side` (`never` or `ask`; a May is the firm's to give), `does` (read, change, remove, send, reach, sign_in), and what narrows it: `through`, `to_inside`, `to_outside`, `to`, `sites`, `tables` and `fields` (the kit's own, by name), `on_its_own`.",
-    '- `how`: How to work lines, `words` Alpha follows in that place.',
-    "- A table written as text ships its lines in `setup.yaml` (`line`, `under`, and the kit's reading in `values`): one the firm never changed is replaced on update; one it changed stays, with the kit's new wording offered beside it. Its lines are checks of another table (`measures`, `field`, `test`, `value`) or terms the module uses (`sets: { term, value }`: 'We charge a fee of 2%' sets Fee to 2).",
     '- A call with an effect goes through a gate before it leaves the world; a call that is going away keeps working for two minor releases and is said once in Logs.',
     '',
-    '## Tabs on a table’s rows (api 6)',
-    '',
-    "`module.yaml`'s `tabs:` lists them: each a lasting `key`, a `title`, the `table` it sits on (or `on: { kit, table }`, another kit's, shown only on the rows `linked_by` links to), the `page` that draws it, a `group`, `when` it applies, `choosers`, and a `maker` under `scripts/`.",
-    '',
-    "- A maker is handed `alpha.input.row` (its id, table, name and values by field name) and `alpha.input.choice` (a chooser's pick by its key). It returns `alpha.tab.made({ name: value })`, each value plain, or `alpha.source.row(row, field)` (a row's field, which a click opens and an edit changes at its source), or what `alpha.words` wrote; or `alpha.tab.cannot(words, step)` when the tab cannot be made for this row.",
-    '- A page drawn for a tab reads `alpha.row()` (the row, its relations by name, and the rows that link to it) and, for a made tab, `alpha.tab()` (what its maker made, as of when).',
-    '- An automation makes a tab with `makes: { tab, where?, choice? }` in place of `runs`: Alpha runs its maker row by row in one run (every row the tab shows on, or those whose fields hold what `where` gives; a chooser’s `last` is the newest it offers), skips a row whose maker read nothing that changed since its kept result, and at its minutes stops and carries on from there next time.',
-    '- Alpha keeps what a maker read of the module’s rows (`alpha.rows.one`, and `alpha.rows.list` with what its rows hold) with what it made, so the tab says when its figures changed; a maker that read anything else (a connection, a document) is never skipped or said to be unchanged.',
-    '- A page drawn for a row may act on it: `{button: {label, runs}}` runs what the row’s own button of that name runs (an automation with a `row` trigger), `{form: {fields: [...], label?}}` sets those fields of the row, and `{form: {adds: table, fields: [...]}}` adds a row to a table that links to it, linked to it, both as the person who pressed, through the window’s doors; a page’s `{button: {says}}` asks Alpha about the tab as it shows.',
-    '- A tab may say what it relies on: `relies_on: { fields: [Table.field], connections: [name], components: [name] }`, which `pnpm kit check` holds the kit to. Alpha also counts every field a tab\u2019s results were made from. When one is gone (a kit\u2019s update removed it, a connection is not connected) the tab keeps its last result, says what is gone, makes nothing new, and one card waits on Home until it is back.',
-    "- A kit may ship custom components, `components/<name>.js`, each registering one block with `alphaKit.component('<name>', (data, kit) => node)`, used in a page as a standard block is (`{ <name>: data }`), only where no standard block fits. It draws with the kit\u2019s parts and classes, says where and how big with `kit.place()` alone, and never a colour, font or style of its own; `pnpm kit check` holds it to the page walls. Components are one set for the whole Alpha: a kit\u2019s join it on install (one whose name another already has, with other code, is refused), and any module\u2019s page may use any.",
-    '- A person can edit anything a tab shows, in place, and save it as a version under a name; the edit lives in that version alone, never on the rows the value came from, and a later make (Regenerate, an automation) leaves saved versions as they were. A saved version is drawn and printed with the page it was saved with.',
+    'Every other part of a kit (module.yaml, its tables, tabs, pages and blocks, components, automations, rules.yaml, agents and tests) is in `docs/kit-format.md`, made from the same kit-sdk.',
     '',
   ].join('\n')
 }

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkKit } from '@alpha/kit-sdk'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { PAGE } from '../engine/tools/common.ts'
+import { guideTopic } from '../config.ts'
 
 let kit: string
 beforeEach(() => {
@@ -42,6 +42,6 @@ it('lets a page belong to its own table’s records, and refuses one naming a ta
 })
 
 it('tells the model that draws a page how one belongs to a table’s records', () => {
-  expect(PAGE).toMatch(/<meta name="alpha-record" content="<table>">/)
-  expect(PAGE).toMatch(/alpha\.record/)
+  expect(guideTopic('pages')).toMatch(/<meta name="alpha-record" content="<table>">/)
+  expect(guideTopic('pages')).toMatch(/alpha\.record/)
 })

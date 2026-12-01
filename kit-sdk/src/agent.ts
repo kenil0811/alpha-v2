@@ -7,18 +7,36 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { AutomationFront, triggersOf } from './automation.ts'
+import { key, part } from './words.ts'
 
-export const AgentHead = z.object({
-  // its lasting name in its source, so an update finds it; the folder's name when none is given
-  key: z
-    .string()
-    .regex(/^[a-z0-9][a-z0-9-]*$/)
-    .optional(),
-  name: z.string().min(1),
-  title: z.string().min(1),
-  description: z.string().min(1), // when to use it: every agent reads this to decide whom to ask
-  model: z.string().optional(), // one Alpha knows; none is the desk's
-})
+export const AgentHead = part(
+  z.object({
+    key: key(
+      z
+        .string()
+        .regex(/^[a-z0-9][a-z0-9-]*$/)
+        .optional(),
+      "Its lasting name in its source, so an update finds it; left out, its folder's name.",
+    ),
+    name: key(z.string().min(1), 'What people call it, as its avatar says it.'),
+    title: key(z.string().min(1), 'Its job in a few words: Learns how you work.'),
+    description: key(
+      z.string().min(1),
+      'When to use it: every agent reads this to decide whom to ask.',
+    ),
+    model: key(
+      z.string().optional(),
+      "The model it runs on, one Alpha knows; left out, the desk's.",
+      'its work needs a different model from the rest (a quick reader, a careful judge).',
+    ),
+  }),
+  {
+    title: 'An agent',
+    description:
+      "One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock) and rules.yaml (its own lines). Alpha's own agents ship the same way.",
+    when: "the kit's work needs a teammate with knowledge of its own, asked by others or woken by the module's automations. Work that only needs judgement wakes the Chief of staff instead.",
+  },
+)
 export type AgentHead = z.infer<typeof AgentHead>
 
 export interface ShippedAgent {

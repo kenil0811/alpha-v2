@@ -5,13 +5,15 @@
 // refuses such a page when it is kept, and `pnpm kit check` reports one a kit ships. The frame
 // stays open to inline styles (Kenil, 29 Nov): this check is the wall.
 
+import { BLOCK_NAMES } from './page.ts'
+
 // Alpha's own words a page says as the window does: the parts of the window's list
 // (window/src/vocabulary.ts) that are never a business's word too
-const NEVER_ON_A_PAGE: [RegExp, string][] = [
-  [/\bkits?\b/i, 'module'],
-  [/\bcoming soon\b/i, 'nothing until it can'],
-  [/\blog (?:out|in)\b/i, 'Sign out, Sign in'],
-  [/\bRead now\b/, 'Sync'],
+const NEVER_ON_A_PAGE: [RegExp, string, string][] = [
+  [/\bkits?\b/i, 'kit', 'module'],
+  [/\bcoming soon\b/i, 'coming soon', 'nothing until it can'],
+  [/\blog (?:out|in)\b/i, 'log in, log out', 'Sign out, Sign in'],
+  [/\bRead now\b/, 'Read now', 'Sync'],
 ]
 
 const LOOK: [RegExp, string][] = [
@@ -45,6 +47,18 @@ function said(text: string): string[] {
   ]
 }
 
+// What a page never has, and the words it never says, for the guide and the docs.
+export const LOOK_WORDS: { name: string; words: string }[] = [
+  ...[...new Set(LOOK.map(([, what]) => what))].map((what) => ({
+    name: what,
+    words: "never: a page draws with the page kit's look alone, and is refused when kept with one",
+  })),
+  ...NEVER_ON_A_PAGE.map(([, said, instead]) => ({
+    name: `“${said}”`,
+    words: `never said of Alpha on a page: Alpha says ${instead}`,
+  })),
+]
+
 // What is wrong with a page's look, in plain sentences; none when it draws with Alpha's.
 export function pageLookProblems(name: string, html: string): string[] {
   const text = bare(html)
@@ -53,7 +67,7 @@ export function pageLookProblems(name: string, html: string): string[] {
     if (re.test(text))
       problems.add(`${name} has ${what}: a page draws with the page kit's look alone.`)
   for (const words of said(text))
-    for (const [re, instead] of NEVER_ON_A_PAGE)
+    for (const [re, , instead] of NEVER_ON_A_PAGE)
       if (re.test(words))
         problems.add(`${name} says “${words.trim().slice(0, 40)}”: Alpha says ${instead}.`)
   return [...problems]
@@ -67,6 +81,11 @@ export function componentProblems(file: string, js: string): string[] {
   const problems = new Set<string>()
   if (!/^[a-z][a-z0-9-]*$/.test(name))
     problems.add(`${file}: a component's name is small letters, digits and dashes.`)
+  // the page kit draws its own block first, so a component by a block's name would never be drawn
+  if ((BLOCK_NAMES as string[]).includes(name))
+    problems.add(
+      `${file}: ${name} is one of the page kit's own blocks, which a page uses as it is; a component needs a name of its own.`,
+    )
   if (!new RegExp(`alphaKit\\.component\\(\\s*['"\`]${name}['"\`]`).test(js))
     problems.add(`${file} must register its block as alphaKit.component('${name}', …).`)
   for (const [re, what] of LOOK)

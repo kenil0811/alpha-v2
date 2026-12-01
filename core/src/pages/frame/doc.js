@@ -1,12 +1,7 @@
-// Alpha's page kit, the blocks a document reads best with: rows of a label and its value, a few
-// items as bars with their share, and a paragraph set apart. Drawn in either look, from the
-// window's variables, like every other block (kit.js).
-//
-//   {pairs: {title?, note?, items: [{label, value, unit?, note?, tone?, change?, open?}]}}
-//   {bars: {title?, note?, items: [{label, value, unit?, note?, change?, open?}]}}
-//   {callout: {title?, text, note?}}              text may be a list of paragraphs
-//   {flow: {title?, note?, steps: [{label, note?, tone?, open?}]}}
-//                                                 steps in order, each joined to the next
+// Alpha's page kit, the blocks a document reads best with: rows of a label and its value (pairs), a
+// few items as bars with their share (bars), a paragraph set apart (callout) and steps in order
+// (flow). Drawn in either look, from the window's variables, like every other block (kit.js); their
+// keys are the kit format's (kit-sdk/src/page.ts).
 ;(() => {
   const kit = window.alphaKit
   if (!kit) return

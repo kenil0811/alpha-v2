@@ -48,7 +48,7 @@ interface in `core/src/platform/`, and `pnpm check` refuses a Mac call anywhere 
 | --- | --- |
 | `core/` | The service, its `config/` of prompts, models, limits and words, and the journeys runner |
 | `window/` | The web app the core serves |
-| `kit-sdk/` | The kit contract, from which `docs/kit-api.md` is generated |
+| `kit-sdk/` | The kit contract, every part with what it is and when to use it, from which `docs/kit-api.md`, `docs/kit-format.md` and the guide topics are made |
 | `connector-sdk/`, `connectors/`, `connectors-extra/` | What connectors are built on, the set that ships, and those added by hand |
 | `bridge/` | The Bridge, run on a person's own computer to lend Alpha what they turn on there |
 | `plugin-sdk/`, `plugins/` | The seam for first-party plugins, each on only where an Alpha's `alpha.yaml` names it: `interviews` today |

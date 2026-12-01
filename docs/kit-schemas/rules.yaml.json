@@ -4,20 +4,23 @@
   "properties": {
     "boundaries": {
       "default": [],
+      "description": "Its boundaries: see A boundary.",
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "description": "Its lasting name, by which an update replaces it."
           },
           "side": {
             "type": "string",
             "enum": [
               "never",
               "ask"
-            ]
+            ],
+            "description": "never: refused before it runs, naming the line. ask: a card in its words first, even where no gate would ask (never for a plain read). A May stays the firm's to give."
           },
           "does": {
             "minItems": 1,
@@ -32,51 +35,60 @@
                 "reach",
                 "sign_in"
               ]
-            }
+            },
+            "description": "What it covers: read, change, remove, send, reach (open a site), sign_in (sign in to an account)."
           },
           "through": {
+            "description": "The tools or connectors it covers (gmail, browse); left out, any.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "to_inside": {
+            "description": "Domains inside the firm it covers, for a send.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "to_outside": {
+            "description": "Domains outside the firm it covers, for a send.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "to": {
+            "description": "Whole addresses it covers, for a send.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "sites": {
+            "description": "Sites it covers, by host.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "tables": {
+            "description": "The kit's own tables it covers, by name.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "fields": {
+            "description": "The kit's own fields it covers, by name: a change to them alone (does change).",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "on_its_own": {
+            "description": "Only what Alpha does on its own: an automation's run, its script, the task it woke and any task that one handed on; never the person's own asks.",
             "type": "boolean"
           }
         },
@@ -85,31 +97,40 @@
           "side",
           "does"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "title": "A boundary",
+        "description": "One of the kit's lines in rules.yaml: Never or Ask first, for what code can match of a call (what it does, through what, to whom, which sites, tables and fields, and whether on its own). It never names a row's values: that is a rule of the module."
       }
     },
     "how": {
       "default": [],
+      "description": "Its How to work lines: see A How to work line.",
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "description": "Its lasting name, by which an update replaces it."
           },
           "words": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The line, in plain words Alpha follows."
           }
         },
         "required": [
           "key",
           "words"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "title": "A How to work line",
+        "description": "One of the kit's lines in rules.yaml: how the work is done, in words Alpha follows in that place. Nothing in code holds it."
       }
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "title": "rules.yaml",
+  "description": "A kit's own lines (kit API 4), beside module.yaml for the module and in an agent's folder for that agent. An install puts them in, switched on; an update replaces each by its key and never touches the firm's own; the firm switches one off, never deletes it."
 }

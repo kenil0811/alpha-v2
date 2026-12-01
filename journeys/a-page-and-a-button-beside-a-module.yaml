@@ -1,0 +1,25 @@
+name: a-page-and-a-button-beside-a-module
+title: 'Asked in a chat, a page and a button on each row, in a module beside one that has them'
+why: >
+  The Module builder redesign, step 1 (1 Dec): on Kenil's Mac, asked for a page with a chart of
+  costs by month and a button on each client, the Chief of staff read how Ledger's files look and
+  wrote Books' page, automation and script with its shell, never through keep, so the button never
+  came to exist while its reply said each client had it. The guide topics, made from the kit
+  format's words, now say how each part goes in. On a made-up kit (journeys/fixtures/kits/
+  ledger-tabs) and made-up clients.
+steps:
+  - kit: { from: journeys/fixtures/kits/ledger-tabs }
+  - say: >-
+      Keep my studio's clients and each client's months in a new module called Books, apart from
+      Ledger. Quarry Labs took in $12,400 and spent $8,100 in October 2026, and took in $13,900 and
+      spent $8,700 in November 2026. Fern and Hollow took in $6,200 and spent $4,950 in October
+      2026, and took in $7,050 and spent $5,300 in November 2026.
+    checks:
+      - errors: 0
+  - say: >-
+      In Books, make a page with a chart of costs by month, and put a button on each client that
+      adds the next month.
+    checks:
+      - errors: 0
+      - permission_cards: 0
+      - module_buttons: { module: Books, count: 1, state: on }

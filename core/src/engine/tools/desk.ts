@@ -2,8 +2,9 @@
 // connect, look (a page, a module, a row), keep (a file in a module) and run (an automation or a
 // script, for a try).
 
+import { TOPIC_NAMES, TOPICS } from '@alpha/kit-sdk'
 import { z } from 'zod'
-import { config } from '../../config.ts'
+import { config, guideTopic } from '../../config.ts'
 import { FILING, type Filing } from '../../files/intake.ts'
 import { keepAgent, keepAgentFile } from '../../modules/agents.ts'
 import { automations } from '../../modules/automations.ts'
@@ -22,7 +23,8 @@ import { tabsOn } from '../../world/tabs/store.ts'
 import { keepFromCard, TEXT_LINE } from '../../world/text.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
-import { guard, guardAsync, ok, PAGE, SCRIPT, TASKS, tableOf, tool, VIEWS } from './common.ts'
+import { guard, guardAsync, ok, TASKS, tableOf, tool } from './common.ts'
+import { DOORS } from './doors.ts'
 import { CHANGE_ANSWERS, CHANGE_MEMORY, changeFromCard } from './memory.ts'
 import { proposeLine } from './rules-text.ts'
 import { within } from './waiting.ts'
@@ -346,10 +348,10 @@ export function deskTools(t: Tooling): ToolEntry[] {
     tool(
       'keep',
       [
-        'Keep a file in a module: a script, its code (scripts/<name>/run.js, with what it reads beside it), a skill, a how-to only (skills/<name>/SKILL.md with front matter name and description, never code), an automation (automations/<name>.md, running a script under scripts/), a page (pages/…) or NOTES.md. Give content, or leave it out to keep what you wrote there with Write. Each keep is a commit in the module’s folder.',
-        'An automation file: front matter `name`, `trigger` ({ every: hour | day | week, at: "07:00" }, { cron: "…" }, { changes: <table> } or { filed: true }, a document filed), and `runs: { script: <path in the module> }`, then its brief: what it does. Keep its script first. An automation kept here is on.',
+        'Keep a file in a module: a script, its code (scripts/<name>/run.js, with what it reads beside it), a skill, a how-to only (skills/<name>/SKILL.md with front matter name and description, never code), an automation (automations/<name>.md: its front matter, then its brief), a page (pages/…), a component (components/<name>.js) or NOTES.md. Give content, or leave it out to keep what you wrote there with Write. Each keep is a commit in the module’s folder.',
+        'Only what is kept is taken in: a file written into a module’s folder with Write or the shell and never kept does nothing (an automation not kept never runs and shows no button). An automation that runs a script needs its script kept first; one kept here is on.',
         'An agent: agent: its name, with define: { title (its job in a few words), description (when to use it; teammates decide from this), instructions (how it works and what a good answer looks like), model } makes it or changes it, and the Chief of staff alone makes one or changes another. agent with path skills/<name>/SKILL.md or files/… keeps a skill or file in that agent’s folder, and improve a skill you have before making another.',
-        'Before you write a page or a script, read its grammar with guide (about: pages, or scripts).',
+        'Before you write a page, a component, a script or an automation, read what it is and when to use each of its parts with guide (about: pages, components, scripts or automations).',
       ].join('\n'),
       {
         module: z.string().optional(),
@@ -383,18 +385,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
     ),
     tool(
       'guide',
-      'The grammar of what a turn is about to write, fetched when needed: scripts (what a module’s script may call on alpha), pages (what a page is and its blocks), views (a saved view’s filters, sorts, group, colours), tasks (a task’s place, due, repeat, owner, and the task actions).',
-      { about: z.enum(['scripts', 'pages', 'views', 'tasks']) },
+      `What a part of a module is and when to use it, from the kit format’s own words, fetched before a turn writes that part: ${TOPICS.map((t) => `${t.name} (${t.line})`).join('; ')}; and tasks (a task’s place, due, repeat, owner, and the task actions).`,
+      { about: z.enum(['tasks', ...TOPIC_NAMES]) },
+      // how Alpha takes the part in leads what the part is (doors.ts)
       async ({ about }) =>
-        ok(
-          about === 'scripts'
-            ? SCRIPT
-            : about === 'pages'
-              ? PAGE
-              : about === 'views'
-                ? VIEWS
-                : TASKS,
-        ),
+        ok(about === 'tasks' ? TASKS : `${DOORS[about] ?? ''}\n\n${guideTopic(about)}`.trim()),
       { alwaysLoad: true },
     ),
     tool(

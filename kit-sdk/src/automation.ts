@@ -1,6 +1,8 @@
 // An automation's file as the kit API says it: its front matter is declared here and enforced by the
 // core; the body stays the brief, prose for the model's judgement. A trigger may be one, or a list.
+// Every part and key carries its words (words.ts).
 import { z } from 'zod'
+import { key, part } from './words.ts'
 
 export const WEEK_DAYS = [
   'sunday',
@@ -12,89 +14,201 @@ export const WEEK_DAYS = [
   'saturday',
 ] as const
 
-export const Trigger = z.union([
+export const OnAClock = part(
   z.object({
-    every: z.enum(['hour', 'day', 'weekday', 'week', 'month', ...WEEK_DAYS]),
-    at: z
-      .string()
-      .regex(/^\d{2}:\d{2}$/)
-      .optional(),
+    every: key(
+      z.enum(['hour', 'day', 'weekday', 'week', 'month', ...WEEK_DAYS]),
+      'How often: every hour, day, weekday, week (Monday), month (the 1st) or a named day.',
+    ),
+    at: key(
+      z
+        .string()
+        .regex(/^\d{2}:\d{2}$/)
+        .optional(),
+      "The time, as 07:30, in the firm's own time; left out, the start of the hour or day.",
+    ),
   }),
-  z.object({ cron: z.string() }),
-  z.object({ changes: z.union([z.string(), z.array(z.string())]) }), // a row added or changed in a table
-  z.object({ filed: z.literal(true) }), // a document filed and read (an export dropped, say)
-  // a button on each row of a table (its ⋮ and its panel), pressed by a person: the run gets that
-  // row as input.row ({ id, table }); never due by itself (kit API 5)
-  z.object({ row: z.string(), button: z.string().min(1).max(40) }),
+  {
+    title: 'On a clock',
+    description: "A time the work needs, in the firm's own time zone.",
+    when: 'the work is due at a time whatever happens: a morning read, a weekly summary, a reminder before month end.',
+  },
+)
+
+export const OnAPattern = part(
+  z.object({ cron: key(z.string(), "A cron pattern, as */15 * * * *, in the firm's own time.") }),
+  {
+    title: 'On a pattern',
+    description: 'A time no simple clock says: every 15 minutes, the last Friday of each month.',
+    when: 'every, at and a named day cannot say the time.',
+  },
+)
+
+export const WhenARowChanges = part(
+  z.object({
+    changes: key(
+      z.union([z.string(), z.array(z.string())]),
+      'The table, or tables, whose rows added or changed start it.',
+    ),
+  }),
+  {
+    title: 'When a row changes',
+    description: 'A row added or changed in a table, by anyone: the run is handed what changed.',
+    when: 'the work follows from a change (a new invoice to check, a stage moved on), rather than from a time.',
+  },
+)
+
+export const WhenADocumentIsFiled = part(z.object({ filed: key(z.literal(true), 'true.') }), {
+  title: 'When a document is filed',
+  description:
+    'A document filed and read (an export dropped in, a file placed on a row): the run gets alpha.input.filed, each with its file, name, kind and rows.',
+  when: 'the work starts from a document arriving, such as a monthly export to read into rows.',
+})
+
+export const ARowsButton = part(
+  z.object({
+    row: key(z.string(), 'The table whose rows carry the button, by name.'),
+    button: key(z.string().min(1).max(40), 'Its words, as the button says them: Add next month.'),
+  }),
+  {
+    title: "A row's button",
+    description:
+      "A button on each row of a table (in its ⋮ and its panel), pressed by a person: the run gets that row as alpha.input.row ({ id, table }). Never due by itself (kit API 5). A page on the row's tab can press it too ({ button: { label, runs } }).",
+    when: 'a person should start the work for one row when they choose: add the next month, draft the reminder, check this one now.',
+  },
+)
+
+export const Trigger = z.union([
+  OnAClock,
+  OnAPattern,
+  WhenARowChanges,
+  WhenADocumentIsFiled,
+  ARowsButton,
 ])
 export type Trigger = z.infer<typeof Trigger>
 
 export const Runs = z.object({
-  script: z.string(),
-  input: z.record(z.string(), z.unknown()).optional(),
+  script: key(z.string(), 'Its script, as scripts/<name>/run.js.'),
+  input: key(
+    z.record(z.string(), z.unknown()).optional(),
+    'What the script is handed in alpha.input, besides its settings.',
+  ),
 })
 export type Runs = z.infer<typeof Runs>
 
 export const BUDGET = { minutes: 15, runs: 24 } as const
 
-export const AutomationFront = z
-  .object({
-    name: z.string().optional(),
-    description: z.string().optional(), // one line for Settings and the kit directory
-    trigger: z.union([Trigger, z.array(Trigger).min(1)]),
-    runs: Runs.optional(), // its script; an automation that wakes an agent may go without
-    // a tab its module puts on rows, made for each row it shows on (or those whose fields hold the
-    // values `where` gives), with the chooser's pick (`last`: the newest it offers), row by row in
-    // one run; a row whose maker read nothing that changed since its kept result is skipped, and at
-    // its minutes the run stops and carries on from there next time (api 6, tabs on every row)
-    makes: z
-      .object({
-        tab: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a tab key'),
-        where: z.record(z.string(), z.unknown()).optional(),
-        choice: z.record(z.string(), z.string()).optional(),
-      })
-      .optional(),
-    // it hands what it found to an agent, as a task: in a module, true (the Chief of staff, until
-    // a person picks another on Setup) or the key of one of its kit's agents; in an agent's own
-    // folder, true (that agent)
-    wakes: z
-      .union([z.boolean(), z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'an agent key')])
-      .default(false),
-    // the tables it may write: a wall. A file that names none writes its own module's tables, as a
-    // try from the chat does
-    touches: z.array(z.string()).optional(),
-    // the gated calls it may make (draft.email, browser.open); any other is refused before a
-    // card. A file that says nothing is an older one: allowed, and said in the run
-    effects: z.array(z.string()).optional(),
-    // what it depends on, checked at install and shown when missing
-    needs: z
-      .object({
-        connectors: z.array(z.string()).default([]),
-        tables: z.array(z.string()).default([]),
-      })
-      .default({ connectors: [], tables: [] }),
-    // its settings, each with a default, so Settings shows them as a form; a value may come from
-    // a setup row (its table, key and field)
-    input: z
-      .record(
-        z.string(),
-        z.object({
-          default: z.unknown().optional(),
-          about: z.string().optional(),
-          setup: z.object({ table: z.string(), key: z.string(), field: z.string() }).optional(),
-        }),
-      )
-      .optional(),
-    budget: z
-      .object({
-        minutes: z.number().positive().default(BUDGET.minutes),
-        runs: z.number().int().positive().default(BUDGET.runs),
-      })
-      .default({ minutes: BUDGET.minutes, runs: BUDGET.runs }),
-  })
-  .refine((f) => f.runs || f.wakes || f.makes, {
-    message: 'An automation runs a script, makes a tab or wakes an agent.',
-  })
+export const AutomationFront = part(
+  z
+    .object({
+      name: key(z.string().optional(), "What the person calls it; left out, its file's name."),
+      description: key(
+        z.string().optional(),
+        'One line on what it does, for Setup and the kit directory.',
+      ),
+      trigger: key(
+        z.union([Trigger, z.array(Trigger).min(1)]),
+        'When it runs: one of the triggers below, or a list of them.',
+      ),
+      runs: key(
+        Runs.optional(),
+        'Its script and what it is handed; an automation that wakes an agent or makes a tab may go without.',
+        'the work is the same every time and code can do it (read a list, land rows, work out a figure).',
+      ),
+      makes: key(
+        z
+          .object({
+            tab: key(
+              z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a tab key'),
+              "One of the module's tabs, by key.",
+            ),
+            where: key(
+              z.record(z.string(), z.unknown()).optional(),
+              'Only the rows whose fields hold these values.',
+            ),
+            choice: key(
+              z.record(z.string(), z.string()).optional(),
+              "Each chooser's pick by its key; last is the newest it offers.",
+            ),
+          })
+          .optional(),
+        'A tab it makes in place of a script: its maker run row by row in one run, a row whose maker read nothing that changed since its kept result skipped, and at its minutes it stops and carries on next time.',
+        "a tab should be ready before anyone opens it: last month's statement on each client, made on the 1st.",
+      ),
+      wakes: key(
+        z
+          .union([z.boolean(), z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'an agent key')])
+          .default(false),
+        "Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent.",
+        'the work needs judgement (words to weigh, a reply to write), which a script cannot do; its script, when it has one, only looks and says whether to wake.',
+      ),
+      touches: key(
+        z.array(z.string()).optional(),
+        "The tables it may write, a wall; left out, its own module's tables.",
+        'it writes a table of another module, or must be held to fewer than its own.',
+      ),
+      effects: key(
+        z.array(z.string()).optional(),
+        'The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run.',
+        'always, for a run that reads the web, a connection, or drafts mail.',
+      ),
+      needs: key(
+        z
+          .object({
+            connectors: key(z.array(z.string()).default([]), 'Connectors it needs connected.'),
+            tables: key(z.array(z.string()).default([]), 'Tables it needs, by name.'),
+          })
+          .default({ connectors: [], tables: [] }),
+        'What it depends on, checked at install and shown when missing.',
+        "it cannot run without a connection or another module's table.",
+      ),
+      input: key(
+        z
+          .record(
+            z.string(),
+            z.object({
+              default: key(z.unknown().optional(), 'Its value until the person changes it.'),
+              about: key(z.string().optional(), 'What it is, in a line.'),
+              setup: key(
+                z
+                  .object({
+                    table: key(z.string(), 'A setup table.'),
+                    key: key(z.string(), 'Its row, by key.'),
+                    field: key(z.string(), 'The field holding the value.'),
+                  })
+                  .optional(),
+                'The setup row its value comes from.',
+              ),
+            }),
+          )
+          .optional(),
+        'Its settings by name, each with a default, shown on Setup as a form; a value may come from a setup row.',
+        'a number the person may change sits in the work (days before due, an amount): never a constant in the script.',
+      ),
+      budget: key(
+        z
+          .object({
+            minutes: key(
+              z.number().positive().default(BUDGET.minutes),
+              'The longest one run may take.',
+            ),
+            runs: key(z.number().int().positive().default(BUDGET.runs), 'The most runs in a day.'),
+          })
+          .default({ minutes: BUDGET.minutes, runs: BUDGET.runs }),
+        `How long one run may take and how many a day: ${BUDGET.minutes} minutes and ${BUDGET.runs} runs when left out.`,
+        'a run reads a long list or makes a tab for many rows.',
+      ),
+    })
+    .refine((f) => f.runs || f.wakes || f.makes, {
+      message: 'An automation runs a script, makes a tab or wakes an agent.',
+    }),
+  {
+    title: 'An automation',
+    description:
+      'Work that runs by itself: automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief, what it does in plain words. It runs a script, makes a tab, or wakes an agent.',
+    when: 'the module should do something without being asked: read a source each morning, check what changed, make a tab, put a button on each row. A one-off is a run, not an automation.',
+  },
+)
 export type AutomationFrontMatter = z.infer<typeof AutomationFront>
 
 // A trigger, or a list of them, as a list.

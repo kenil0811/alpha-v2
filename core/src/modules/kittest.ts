@@ -16,7 +16,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { type BrowserEngine, Problem } from '@alpha/connector-sdk'
-import { Manifest } from '@alpha/kit-sdk'
+import { KitTestCase, Manifest, type TestReads } from '@alpha/kit-sdk'
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
 import { askModel } from '../engine/ask.ts'
@@ -28,76 +28,9 @@ import { automations } from './automations.ts'
 import { install } from './kits/index.ts'
 import { AutomationRunner } from './runs/index.ts'
 
-const Expect = z
-  .object({
-    state: z.enum(['ok', 'failed', 'stopped']).default('ok'),
-    words: z.string().optional(), // a regular expression over the run's words
-    result: z.unknown().optional(),
-    rows: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).default({}),
-  })
-  .default({ state: 'ok', rows: {} })
-
-const Rows = z.record(z.string(), z.array(z.record(z.string(), z.unknown())))
-
-// A connection a case makes, and what its reads give: each answer for a read by name, and the
-// input it was given, as far as `input` says (a report by its name, say)
-const Reads = z.array(
-  z.object({
-    read: z.string(),
-    input: z.record(z.string(), z.unknown()).optional(),
-    answer: z.unknown(),
-  }),
-)
-const Conn = z.object({
-  connector: z.string(),
-  account: z.string(),
-  state: z.enum(['connected', 'needs_sign_in', 'broken', 'paused', 'waiting']).optional(),
-  reads: Reads.default([]),
-})
-
-const Case = z.object({
-  automation: z.string().optional(),
-  script: z.string().optional(),
-  input: z.record(z.string(), z.unknown()).default({}),
-  rows: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).default({}),
-  // by url: what browser.extract or open gets; { fail, kind } makes the call fail as a site would
-  // (a timeout, a 403's blocked), so a reader's way with a failure can be tried
-  pages: z.record(z.string(), z.unknown()).default({}),
-  connections: z.array(Conn).default([]),
-  answers: z
-    .array(z.object({ key: z.string(), about: z.string(), answer: z.unknown() }))
-    .default([]),
-  expect: Expect,
-  // the runs after the first, in the same world: each with its own pages, and its input when it
-  // differs
-  // biome-ignore lint/suspicious/noThenProperty: the word a kit's author writes for a later run
-  then: z
-    .array(
-      z.object({
-        input: z.record(z.string(), z.unknown()).optional(),
-        pages: z.record(z.string(), z.unknown()).default({}),
-        // what the connections' reads give by then, by account; none: as before
-        reads: z.record(z.string(), Reads).optional(),
-        // what the person did before this run, by table: values typed over a row, and rows
-        // removed; a row is found by the values given for it
-        change: z
-          .record(
-            z.string(),
-            z.array(
-              z.object({
-                row: z.record(z.string(), z.unknown()),
-                set: z.record(z.string(), z.unknown()),
-              }),
-            ),
-          )
-          .default({}),
-        remove: Rows.default({}),
-        expect: Expect,
-      }),
-    )
-    .default([]),
-})
-export type KitTestCase = z.infer<typeof Case>
+// a case, with its words, is the kit format's (kit-sdk/src/tests.ts)
+const Case = KitTestCase
+type Reads = z.infer<typeof TestReads>
 
 export interface KitTestReport {
   passed: string[]
@@ -200,7 +133,7 @@ async function runCase(dir: string, file: string, record: boolean): Promise<void
     }
     const runner = new AutomationRunner(world, () => engine, { owner: null, ask, judge: ask })
     // the case's connections, each read answered from what it recorded
-    const reads = new Map<string, z.infer<typeof Reads>>()
+    const reads = new Map<string, Reads>()
     for (const k of c.connections) {
       const made = world.connections.add(k.connector, k.account, null, k.connector, ctx)
       if (k.state && k.state !== 'connected')

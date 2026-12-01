@@ -3,9 +3,11 @@
   "type": "object",
   "properties": {
     "name": {
+      "description": "What the person calls it; left out, its file's name.",
       "type": "string"
     },
     "description": {
+      "description": "One line on what it does, for Setup and the kit directory.",
       "type": "string"
     },
     "trigger": {
@@ -30,27 +32,34 @@
                     "thursday",
                     "friday",
                     "saturday"
-                  ]
+                  ],
+                  "description": "How often: every hour, day, weekday, week (Monday), month (the 1st) or a named day."
                 },
                 "at": {
+                  "description": "The time, as 07:30, in the firm's own time; left out, the start of the hour or day.",
                   "type": "string",
                   "pattern": "^\\d{2}:\\d{2}$"
                 }
               },
               "required": [
                 "every"
-              ]
+              ],
+              "title": "On a clock",
+              "description": "A time the work needs, in the firm's own time zone."
             },
             {
               "type": "object",
               "properties": {
                 "cron": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "A cron pattern, as */15 * * * *, in the firm's own time."
                 }
               },
               "required": [
                 "cron"
-              ]
+              ],
+              "title": "On a pattern",
+              "description": "A time no simple clock says: every 15 minutes, the last Friday of each month."
             },
             {
               "type": "object",
@@ -66,41 +75,51 @@
                         "type": "string"
                       }
                     }
-                  ]
+                  ],
+                  "description": "The table, or tables, whose rows added or changed start it."
                 }
               },
               "required": [
                 "changes"
-              ]
+              ],
+              "title": "When a row changes",
+              "description": "A row added or changed in a table, by anyone: the run is handed what changed."
             },
             {
               "type": "object",
               "properties": {
                 "filed": {
                   "type": "boolean",
-                  "const": true
+                  "const": true,
+                  "description": "true."
                 }
               },
               "required": [
                 "filed"
-              ]
+              ],
+              "title": "When a document is filed",
+              "description": "A document filed and read (an export dropped in, a file placed on a row): the run gets alpha.input.filed, each with its file, name, kind and rows."
             },
             {
               "type": "object",
               "properties": {
                 "row": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The table whose rows carry the button, by name."
                 },
                 "button": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 40
+                  "maxLength": 40,
+                  "description": "Its words, as the button says them: Add next month."
                 }
               },
               "required": [
                 "row",
                 "button"
-              ]
+              ],
+              "title": "A row's button",
+              "description": "A button on each row of a table (in its ⋮ and its panel), pressed by a person: the run gets that row as alpha.input.row ({ id, table }). Never due by itself (kit API 5). A page on the row's tab can press it too ({ button: { label, runs } })."
             }
           ]
         },
@@ -127,27 +146,34 @@
                       "thursday",
                       "friday",
                       "saturday"
-                    ]
+                    ],
+                    "description": "How often: every hour, day, weekday, week (Monday), month (the 1st) or a named day."
                   },
                   "at": {
+                    "description": "The time, as 07:30, in the firm's own time; left out, the start of the hour or day.",
                     "type": "string",
                     "pattern": "^\\d{2}:\\d{2}$"
                   }
                 },
                 "required": [
                   "every"
-                ]
+                ],
+                "title": "On a clock",
+                "description": "A time the work needs, in the firm's own time zone."
               },
               {
                 "type": "object",
                 "properties": {
                   "cron": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "A cron pattern, as */15 * * * *, in the firm's own time."
                   }
                 },
                 "required": [
                   "cron"
-                ]
+                ],
+                "title": "On a pattern",
+                "description": "A time no simple clock says: every 15 minutes, the last Friday of each month."
               },
               {
                 "type": "object",
@@ -163,54 +189,68 @@
                           "type": "string"
                         }
                       }
-                    ]
+                    ],
+                    "description": "The table, or tables, whose rows added or changed start it."
                   }
                 },
                 "required": [
                   "changes"
-                ]
+                ],
+                "title": "When a row changes",
+                "description": "A row added or changed in a table, by anyone: the run is handed what changed."
               },
               {
                 "type": "object",
                 "properties": {
                   "filed": {
                     "type": "boolean",
-                    "const": true
+                    "const": true,
+                    "description": "true."
                   }
                 },
                 "required": [
                   "filed"
-                ]
+                ],
+                "title": "When a document is filed",
+                "description": "A document filed and read (an export dropped in, a file placed on a row): the run gets alpha.input.filed, each with its file, name, kind and rows."
               },
               {
                 "type": "object",
                 "properties": {
                   "row": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The table whose rows carry the button, by name."
                   },
                   "button": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40
+                    "maxLength": 40,
+                    "description": "Its words, as the button says them: Add next month."
                   }
                 },
                 "required": [
                   "row",
                   "button"
-                ]
+                ],
+                "title": "A row's button",
+                "description": "A button on each row of a table (in its ⋮ and its panel), pressed by a person: the run gets that row as alpha.input.row ({ id, table }). Never due by itself (kit API 5). A page on the row's tab can press it too ({ button: { label, runs } })."
               }
             ]
           }
         }
-      ]
+      ],
+      "description": "When it runs: one of the triggers below, or a list of them."
     },
     "runs": {
+      "description": "Its script and what it is handed; an automation that wakes an agent or makes a tab may go without.",
       "type": "object",
       "properties": {
         "script": {
-          "type": "string"
+          "type": "string",
+          "description": "Its script, as scripts/<name>/run.js."
         },
         "input": {
+          "description": "What the script is handed in alpha.input, besides its settings.",
           "type": "object",
           "propertyNames": {
             "type": "string"
@@ -223,13 +263,16 @@
       ]
     },
     "makes": {
+      "description": "A tab it makes in place of a script: its maker run row by row in one run, a row whose maker read nothing that changed since its kept result skipped, and at its minutes it stops and carries on next time.",
       "type": "object",
       "properties": {
         "tab": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*$"
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "One of the module's tabs, by key."
         },
         "where": {
+          "description": "Only the rows whose fields hold these values.",
           "type": "object",
           "propertyNames": {
             "type": "string"
@@ -237,6 +280,7 @@
           "additionalProperties": {}
         },
         "choice": {
+          "description": "Each chooser's pick by its key; last is the newest it offers.",
           "type": "object",
           "propertyNames": {
             "type": "string"
@@ -252,6 +296,7 @@
     },
     "wakes": {
       "default": false,
+      "description": "Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent.",
       "anyOf": [
         {
           "type": "boolean"
@@ -263,12 +308,14 @@
       ]
     },
     "touches": {
+      "description": "The tables it may write, a wall; left out, its own module's tables.",
       "type": "array",
       "items": {
         "type": "string"
       }
     },
     "effects": {
+      "description": "The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run.",
       "type": "array",
       "items": {
         "type": "string"
@@ -279,10 +326,12 @@
         "connectors": [],
         "tables": []
       },
+      "description": "What it depends on, checked at install and shown when missing.",
       "type": "object",
       "properties": {
         "connectors": {
           "default": [],
+          "description": "Connectors it needs connected.",
           "type": "array",
           "items": {
             "type": "string"
@@ -290,6 +339,7 @@
         },
         "tables": {
           "default": [],
+          "description": "Tables it needs, by name.",
           "type": "array",
           "items": {
             "type": "string"
@@ -298,6 +348,7 @@
       }
     },
     "input": {
+      "description": "Its settings by name, each with a default, shown on Setup as a form; a value may come from a setup row.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -305,21 +356,28 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "default": {},
+          "default": {
+            "description": "Its value until the person changes it."
+          },
           "about": {
+            "description": "What it is, in a line.",
             "type": "string"
           },
           "setup": {
+            "description": "The setup row its value comes from.",
             "type": "object",
             "properties": {
               "table": {
-                "type": "string"
+                "type": "string",
+                "description": "A setup table."
               },
               "key": {
-                "type": "string"
+                "type": "string",
+                "description": "Its row, by key."
               },
               "field": {
-                "type": "string"
+                "type": "string",
+                "description": "The field holding the value."
               }
             },
             "required": [
@@ -336,15 +394,18 @@
         "minutes": 15,
         "runs": 24
       },
+      "description": "How long one run may take and how many a day: 15 minutes and 24 runs when left out.",
       "type": "object",
       "properties": {
         "minutes": {
           "default": 15,
+          "description": "The longest one run may take.",
           "type": "number",
           "exclusiveMinimum": 0
         },
         "runs": {
           "default": 24,
+          "description": "The most runs in a day.",
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
@@ -354,5 +415,7 @@
   },
   "required": [
     "trigger"
-  ]
+  ],
+  "title": "An automation",
+  "description": "Work that runs by itself: automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief, what it does in plain words. It runs a script, makes a tab, or wakes an agent."
 }

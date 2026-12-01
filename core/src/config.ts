@@ -166,6 +166,12 @@ function yamlOf<S extends z.ZodType>(schema: S, name: string) {
   }
 }
 
+// A guide topic: the kit format's words on one part of a module, made by pnpm kit-api from
+// kit-sdk (core/config/guide/<topic>.md), served by the guide tool without its made-by line.
+export function guideTopic(topic: string, dir = DIR): string {
+  return load(join('guide', `${topic}.md`), (t) => t.replace(/^<!--[^\n]*-->\n/, '').trim(), dir)
+}
+
 export const config = {
   models: (dir?: string) => load('models.yaml', yamlOf(Models, 'models.yaml'), dir),
   limits: (dir?: string) => load('limits.yaml', yamlOf(Limits, 'limits.yaml'), dir),

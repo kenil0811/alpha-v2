@@ -3,39 +3,9 @@
 //
 //   alpha.page(async () => [ ...blocks ])
 //
-//   {heading: 'This week', note?, level?: 1, aside?, asideNote?, open?, asideOpen?}
-//            a section's title; level 1 is the page's own title, aside its words at the right; its
-//            note sits in the ⓘ beside it (R10), printed under it
-//   {section: {title, note?, aside?, blocks: [...]}}   one card (L31): its name in the head, its
-//            note in the ⓘ there, the blocks inside it
-//   a table's or a list's rows past five fold under "All N ›" (L53); fold: false shows them all
-//   {text: '…'} or '…'                             a paragraph
-//   {stats: [{label, value, unit?, of?, change?: {value, unit?, label?, better?: 'up'|'down'},
-//             tone?, note?, open?}]}   change may be a list: on last month, on last year
-//   {chart: {title?, kind: 'line'|'bar', rows, x, series: [{field, label?, unit?}],
-//            target?: {value, label?}, note?, current?}}   current: the x whose bars stand out
-//   {table: {title?, note?, columns: [{field, label?, unit?}], rows}}
-//            a cell may be {value, of?, tone?, open?, note?}
-//   {list: {title?, items: [{text, tone?, open?}]}}
-//   {card: {title?, text}}
-//   {grid: {columns?, blocks}}
-//   {button: {label, says, agent?}}              asks Alpha, as the person, from this page; agent
-//                                                names one of the module's agents, asked instead
-//   {button: {label, runs}}                      on a row's tab: runs the module's row button runs
-//   {form: {fields: [Field…], label?}}           on a row's tab: sets those fields of the row
-//   {form: {adds: Table, fields: [Field…]}}      …or adds a row of a table that links to it
-//   {pairs: {title?, note?, items: [{label, value, unit?, note?, tone?, change?, open?}]}}
-//   {bars: {title?, note?, items: [{label, value, unit?, note?, change?, open?}]}}
-//   {callout: {title?, text, note?}}              text may be a list of paragraphs
-//   {flow: {title?, note?, steps: [{label, note?, tone?, open?}]}}   steps in order
-//   (pairs, bars, callout and flow are in doc.js)
-//
-// <meta name="alpha-look" content="document"> draws the page as a document, in the window's width
-// and theme: small section labels, soft tiles and bare tables; printed on white.
-//   a chart series may be {kind: 'bar'|'line', axis: 'right'} to mix bars and a line on two axes;
-//   a chart's stacked: true stacks its bars; its from and how (a series may have its own how) say
-//   where its values come from and how they were worked out, in every value's tip with its date;
-//   bars of two or more series (no line, no right axis) offer Flat or 3D beside them (chart3d.js)
+// What each block is, its keys and when to use it are the kit format's: kit-sdk/src/page.ts, made
+// into docs/kit-format.md and the pages guide topic. A test holds this file and doc.js to exactly
+// those blocks, so a block lands here and there together.
 //
 // A value is a number, words, a date ('2026-10-20') or money ({amount, currency}); `tone` is
 // good, warn or bad; `open` is what the window opens on a click: {table, rows: [ids]} or

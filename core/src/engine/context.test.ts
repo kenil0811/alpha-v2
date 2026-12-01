@@ -169,6 +169,11 @@ describe('a table on its first touch', () => {
     ).toEqual(['automation', 'connect', 'keep', 'list_agents', 'look', 'run', 'stop_agent', 'tab'])
     const guide = tools.find((x) => x.name === 'guide') as ToolEntry
     const views = await guide.handler({ about: 'views' })
-    expect((views.content[0] as { text: string }).text).toContain('view.kind: table, board')
+    // made from the kit format's own words (kit-sdk), every layout with when to use it
+    const text = (views.content[0] as { text: string }).text
+    // how Alpha takes a list in, then what a list is
+    expect(text).toMatch(/^Here, a list is saved with shape save_view[^\n]*\n\nLists: /)
+    for (const kind of ['table', 'board', 'calendar', 'chart', 'map'])
+      expect(text).toMatch(new RegExp(`\\n- ${kind}: .+ Use it when `))
   })
 })

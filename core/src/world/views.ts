@@ -3,8 +3,7 @@
 // views; given and shown by field name. Each change is journaled; removing a table removes its
 // views (shape.removeTable).
 import { createHash } from 'node:crypto'
-import { VIEW_KINDS } from '@alpha/kit-sdk'
-import { z } from 'zod'
+import { FILTER_OPS, TOTAL_OPS, VIEW_KINDS, ViewConfig } from '@alpha/kit-sdk'
 import { all, type Db, json, newId, now, one, parse, run, tx } from './db.ts'
 import { append } from './journal.ts'
 import { Refused } from './kinds.ts'
@@ -12,98 +11,8 @@ import { findPlace, placeHolds } from './places.ts'
 import { findField, type Shape, type Table, type WriteCtx } from './shape/index.ts'
 import { forgetList } from './table-prefs.ts'
 
-export { VIEW_KINDS }
-
-export const FILTER_OPS = [
-  'is',
-  'is_not',
-  'contains',
-  'not_contains',
-  'starts',
-  'ends',
-  'eq',
-  'ne',
-  'gt',
-  'lt',
-  'between',
-  'before',
-  'after',
-  'today',
-  'this_week',
-  'next_days',
-  'in',
-  'all_of', // a choice holding several (tags): has every one of these
-  'none_of', // has none of these
-  'empty',
-  'not_empty',
-] as const
-
-export const TOTAL_OPS = [
-  'sum',
-  'avg',
-  'min',
-  'max',
-  'count',
-  'empty',
-  'filled',
-  'unique',
-  'earliest',
-  'latest',
-] as const
-
-const Value = z.union([z.string(), z.number()]).nullable()
-
-export const ViewConfig = z.object({
-  // a timeline, dropped 20 Nov (ui-rules T25), is read as a table: a list saved as one opens so
-  kind: z.preprocess((k) => (k === 'timeline' ? 'table' : k), z.enum(VIEW_KINDS).default('table')),
-  search: z.string().default(''),
-  filters: z
-    .object({
-      match: z.enum(['all', 'any']).default('all'),
-      rules: z
-        .array(
-          z.object({
-            field: z.string(),
-            op: z.enum(FILTER_OPS),
-            value: Value.optional(),
-            value2: Value.optional(),
-            values: z.array(z.string()).optional(),
-          }),
-        )
-        .default([]),
-    })
-    .default({ match: 'all', rules: [] }),
-  sorts: z.array(z.object({ field: z.string(), dir: z.enum(['asc', 'desc']) })).default([]),
-  group: z.string().nullable().default(null), // a table's groups, a board's columns
-  by: z.string().nullable().default(null), // the date a calendar or chart is laid on
-  until: z.string().nullable().default(null), // the date a calendar's item ends, for its week and day
-  measure: z.string().nullable().default(null), // what a chart adds up (a number); none counts rows
-  hidden: z.array(z.string()).default([]),
-  rows: z.array(z.string()).max(5000).default([]), // a list keeping exactly these rows; none: all
-  away: z.array(z.string()).max(5000).default([]), // rows taken out of this list
-  order: z.array(z.string()).default([]),
-  widths: z.record(z.string(), z.number().min(48).max(1200)).default({}),
-  frozen: z.number().int().min(1).max(50).default(1), // columns that stay at the left as it scrolls across
-  wrap: z.array(z.string()).default([]), // fields whose words run onto more lines
-  overflow: z.array(z.string()).default([]), // fields whose long words run on into empty neighbours; the rest are cut at their edge
-  totals: z.record(z.string(), z.enum(TOTAL_OPS)).default({}),
-  colours: z
-    .object({
-      tint: z.string().nullable().default(null), // rows tinted by a choice's colours
-      when: z
-        .array(
-          z.object({
-            field: z.string(),
-            op: z.enum(['gt', 'lt', 'eq', 'before', 'after']),
-            value: Value,
-            tone: z.enum(['good', 'warn', 'bad', 'accent']),
-          }),
-        )
-        .default([]),
-    })
-    .default({ tint: null, when: [] }),
-})
-export type ViewConfig = z.infer<typeof ViewConfig>
+// what a list is, with its words, is the kit format's (kit-sdk/src/views.ts)
+export { FILTER_OPS, TOTAL_OPS, VIEW_KINDS, ViewConfig }
 
 export type MadeBy = 'person' | 'alpha' | 'kit'
 

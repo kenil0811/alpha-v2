@@ -42,6 +42,15 @@ export const BuildChecks = [
   }),
   // a table whose name fits a pattern: so many of them (at least one when no count)
   z.object({ table_like: z.object({ matches: z.string(), count: z.number().optional() }) }),
+  // the buttons on a table's rows a module keeps (its automations with a row's trigger, as Alpha
+  // took them in through keep): so many, each on or paused as said
+  z.object({
+    module_buttons: z.object({
+      module: z.string(),
+      count: z.number(),
+      state: z.enum(['on', 'paused']).optional(),
+    }),
+  }),
 ] as const
 
 type Saw = { check: string; ok: boolean; saw: string }
@@ -59,6 +68,22 @@ const checksIn = (text: string) =>
     .slice(0, 20)
 
 export function buildCheck(check: object, world: World): Saw | null {
+  if ('module_buttons' in check) {
+    const c = check.module_buttons as { module: string; count: number; state?: 'on' | 'paused' }
+    const m = world.shape.module(c.module)
+    const buttons = m
+      ? automations(world, m.id).filter((a) =>
+          (Array.isArray(a.trigger) ? a.trigger : [a.trigger]).some((t) => t && 'row' in t),
+        )
+      : []
+    return {
+      check: `${c.module} keeps ${c.count} button(s) on its rows${c.state ? `, ${c.state}` : ''}`,
+      ok: buttons.length === c.count && (!c.state || buttons.every((b) => b.state === c.state)),
+      saw: m
+        ? buttons.map((b) => `${b.name} (${b.state})`).join(', ') || 'none kept'
+        : `no module ${c.module}`,
+    }
+  }
   if ('module_tabs' in check) {
     const c = check.module_tabs as { table: string; at_least: number }
     const t = world.shape.table(c.table)

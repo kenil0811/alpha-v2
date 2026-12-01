@@ -352,6 +352,8 @@ export function printPage(
     as: 'pdf' | 'png' | 'text'
   },
 ): Promise<Buffer> {
+  // with the Alpha's components, as the window draws it: a look or a PDF of a page that uses one
+  // would otherwise say it is a block the kit does not know
   const drawn = pageDocument(
     module,
     name,
@@ -359,6 +361,7 @@ export function printPage(
     opts.record,
     opts.choice,
     opts.version,
+    componentsOf(world),
   )
   // looked at before the person sees it (a picture): its forms and buttons drawn too, never pressed
   const html =
