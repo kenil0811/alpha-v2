@@ -9,6 +9,7 @@ import { AgentInstructions } from './AgentInstructions.tsx'
 import { api, isGone } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { useLayout } from './layout.ts'
+import { MemorySwitches, memorySub } from './Memory.tsx'
 import { shownScreens } from './plugin/screens.ts'
 import { Record } from './Record.tsx'
 import { MODEL_NAMES } from './Usage.tsx'
@@ -355,7 +356,8 @@ export function AgentPage({
             })
           }}
         >
-          Its memory and files go with it. Its conversations stay in Logs.
+          What it learned stays; what only it reads and its files go with it. Its conversations stay
+          in Logs.
         </Confirm>
       )}
     </Record>
@@ -397,8 +399,9 @@ function Sites({ id, sites, onChange }: { id: string; sites: string[]; onChange:
   )
 }
 
-// The agent's memory as the one short list (ui-rules R8): Add on the heading, a double-click edits a
-// line with the tick and the cross, ⋮ › Delete asks first; Always read and Everyone at its right.
+// What this agent knows, as the one short list (ui-rules R8): what it learned, which every agent
+// reads (Settings › Memory has them all), and what only it reads; Add writes one only it reads, a fact
+// about its own work. A double-click edits a line with the tick and the cross; Delete has Undo.
 function Memories({
   id,
   memories,
@@ -408,37 +411,20 @@ function Memories({
   memories: MemoryView[]
   onChange: () => void
 }) {
-  const { problem, act } = useAct(onChange)
+  const { problem } = useAct(onChange)
   return (
     <>
       <ShortList
-        title="Memory"
+        title="What it knows"
+        about="What it learned, which every agent reads, and what only it reads. Settings › Memory has all of Alpha’s memory."
         items={memories}
         keyOf={(m) => m.id}
         wordsOf={(m) => m.text}
-        addLabel="Add a memory"
+        subOf={(m) => memorySub(m)}
+        addLabel="Add a memory only this agent reads"
         onAdd={(text) => api.post(`/api/agents/${id}/memories`, { text }).then(onChange)}
         onEdit={(m, text) => api.post(`/api/memories/${m.id}`, { text }).then(onChange)}
-        controlsOf={(m) => (
-          <>
-            {m.firm && <span className="text-ink-3 text-sm">Everyone</span>}
-            <button
-              type="button"
-              aria-pressed={m.essential}
-              onClick={() =>
-                void act(() => api.post(`/api/memories/${m.id}`, { essential: !m.essential }))
-              }
-              data-tip={
-                m.essential
-                  ? 'Read at the start of every chat'
-                  : 'Found when it’s relevant; read it in every chat instead'
-              }
-              className={m.essential ? 'text-accent text-sm' : 'text-ink-3 text-sm hover:text-ink'}
-            >
-              Always read
-            </button>
-          </>
-        )}
+        controlsOf={(m) => <MemorySwitches m={m} onChange={onChange} />}
         remove={{
           done: 'The memory is deleted.',
           run: (m) => api.post(`/api/memories/${m.id}/remove`).then(onChange),

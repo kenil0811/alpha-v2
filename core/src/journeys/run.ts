@@ -49,7 +49,7 @@ import { kitStep } from './kit-step.ts'
 import { interview, press, turnEnds } from './plugin-steps.ts'
 import { type Site, serve } from './site.ts'
 import { spentIn } from './spent.ts'
-import { storyCheck, storyStep } from './story-steps.ts'
+import { personNamed, storyCheck, storyStep } from './story-steps.ts'
 import { webCheck } from './web-checks.ts'
 import { inWindow, isWindowStep } from './window.ts'
 
@@ -193,26 +193,26 @@ export async function runOne(
   const limit = config.limits().journey_step_minutes * 60_000
   for (const [i, step] of (passed ? journey.steps : []).entries()) {
     const t0 = Date.now()
-    // a said sentence and an answered question start a desk turn; an automation's draft answered does
-    // not, nor an answer with no card to answer, which is waited on no longer (it waited out the
-    // step's ten minutes)
+    // a sentence said and a question answered start a desk turn; a draft answered or an answer with
+    // no card to answer does not (it waited out the step's ten minutes)
     const first = step.answer ? world.cards.waiting(user.id)[0] : undefined
+    const speaker = personNamed(world, user, step.as) // the owner, or the member it names
     // a Save card approved in Permissions is answered as on the card, so its turn goes on too;
     // a maintained kit's card is answered on its own (rules M4), with no turn after it
     const noTurn = [DRAFT, MAINTAINED_SHAPE]
     const turns =
       !!step.say || !!step.approve_rule || (!!first && !noTurn.includes(first.call?.tool ?? ''))
-    const done = turns ? idle() : Promise.resolve(true)
+    const done = turns ? idle(speaker.id) : Promise.resolve(true)
     let what: string
     if (step.say) {
       const words = site ? step.say.replaceAll('{site}', site.url) : step.say
       const m = step.in ? world.shape.module(step.in) : undefined
       if (step.in && !m) throw new Error(`Step ${i + 1}: no module ${step.in} to say it in.`)
-      what = `Said “${words}”${m ? ` in ${m.name}` : ''}`
+      what = `Said “${words}”${m ? ` in ${m.name}` : ''}${step.as ? ` as ${step.as}` : ''}`
       const agent = step.to ? world.agents.byName(step.to) : undefined
       if (step.to && !agent) throw new Error(`Step ${i + 1}: no agent ${step.to} to say it to.`)
       const named = (step.named ?? []).map((n) => world.agents.byName(n)?.id ?? n)
-      engine.say(user, words, m ? { id: m.id, name: m.name } : null, agent?.id, named)
+      engine.say(speaker, words, m ? { id: m.id, name: m.name } : null, agent?.id, named)
     } else if (step.answer) {
       const card = world.cards.waiting(user.id)[0]
       // no card to answer fails the journey, and the journeys after it still run
@@ -512,9 +512,9 @@ export async function runOne(
       w++
     )
       await new Promise((ok) => setTimeout(ok, 200))
-    const reply = world.lines({ user: user.id, kinds: ['replied', 'error'] }).at(-1)
+    const reply = world.lines({ user: speaker.id, kinds: ['replied', 'error'] }).at(-1)
     const steps = world
-      .lines({ user: user.id, kinds: ['call'] })
+      .lines({ user: speaker.id, kinds: ['call'] })
       .filter((l) => l.turn === reply?.turn)
     // what the world spent so far: Claude Code's own cost
     const tokens = spentIn(world).words
@@ -533,7 +533,7 @@ export async function runOne(
         (await storyCheck(check, storyHere)) ??
         (await accountCheck(check, storyHere)) ??
         (await interviewCheck(check, { world, user, app: () => page(), plugins: on.plugins })) ??
-        (await judge(world, user, check))
+        (await judge(world, speaker, check))
       passed &&= check.waits ? !o.ok : o.ok
       const mark = !check.waits
         ? o.ok

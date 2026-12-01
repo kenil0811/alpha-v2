@@ -10,6 +10,7 @@ import type { ConnectorService } from '../connectors/service.ts'
 import { instructionsOf } from '../modules/agents.ts'
 import { type AgentAsk, askOfTurn, OPEN } from '../world/agents/asks.ts'
 import { agentReach, CHIEF } from '../world/agents/index.ts'
+import { firmWork, type Reader } from '../world/agents/memory.ts'
 import type { Card } from '../world/cards.ts'
 import type { Actor } from '../world/journal.ts'
 import type { User, World } from '../world/world.ts'
@@ -82,6 +83,7 @@ export class Desk {
   private knownTeam = new Map<string, string>()
   private reports = { after: 0 } // what its scheduled work last told it, in its own chat
   private heardUpTo = 0
+  private reader: Reader // who reads memory: this person's, or the firm's alone (memory step 1)
 
   constructor(world: World, user: User, options: DeskOptions = {}) {
     this.world = world
@@ -104,6 +106,8 @@ export class Desk {
       bus: options.bus,
     }
     this.bus = options.bus
+    this.here.firmOnly = firmWork(world.db, this.lane)
+    this.reader = { agent: this.agentId, user: this.here.firmOnly ? null : user.id }
     const given = options.provider
     const own = given
       ? null
@@ -153,7 +157,7 @@ export class Desk {
 
   // What this session is told once: its memory, its team and its folder.
   private whoLayers(): string[] {
-    const memory = memoryLayer(this.world, this.agentId, this.user.id)
+    const memory = memoryLayer(this.world, this.reader)
     this.knownMemories = new Set(memory.ids)
     const team = teamOf(this.world, this.agentId)
     this.knownTeam = new Map(team.map((t) => [t.id, t.stamp]))
@@ -179,14 +183,13 @@ export class Desk {
     const heard = heardDirectly(this.world, this.user.id, this.named, this.heardUpTo)
     this.heardUpTo = heard.upTo
     const known = { memories: this.knownMemories, team: this.knownTeam, reports: this.reports }
-    return [...newsOf(this.world, this.agentId, this.user.id, known), ...heard.said]
+    return [...newsOf(this.world, this.agentId, this.reader, known), ...heard.said]
   }
 
   // The tools the model has: the world's and every connector's, one registry.
   registry(): Registry {
     return new Registry(
-      // the nine small tools are in the model's hands from the start; connect, look, keep and
-      // run are found when a turn needs them
+      // the small tools are in hand from the start; connect, look, keep and run found when needed
       [
         ...worldTools(this.world, this.here, this.hands, this.connectors ?? undefined),
         ...(this.connectors?.entries() ?? []),
@@ -194,8 +197,7 @@ export class Desk {
     )
   }
 
-  // The folders the person granted changed: the next turn starts the session again (resumed),
-  // so its sandbox reads them.
+  // The person's granted folders changed: the next turn starts the session again, to read them.
   setGranted(folders: string[]): void {
     if (folders.join('\n') === this.granted.join('\n')) return
     this.granted = folders
@@ -211,8 +213,7 @@ export class Desk {
     return this.running !== null || this.queue.length > 0
   }
 
-  // The person's sentence: journaled at once, answered in order. Asked from a module (Ask, ⌘J),
-  // the line carries the module and the turn's context says so.
+  // The person's sentence, journaled at once and answered in order; asked from a module, it says so
   say(
     words: string,
     from: { id: string; name: string } | null = null,
@@ -457,8 +458,7 @@ export class Desk {
         },
         compacted: () => lastWords(this.world, this.user.id, this.agentId),
       },
-      // the route's file tools: reads in the desk's folder, the modules and the granted folders;
-      // writes in the first two only
+      // file tools read the desk's folder, the modules and granted folders; write the first two
       files: (tool, input) => fileWall(tool, input, deskDir, modules, this.granted),
       prompt: this.prompt,
     })

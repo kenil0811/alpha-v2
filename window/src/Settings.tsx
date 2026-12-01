@@ -12,6 +12,7 @@ import { Connections } from './Connections.tsx'
 import { HowToWork } from './HowToWork.tsx'
 import { KeptFiles } from './KeptFiles.tsx'
 import { Logs } from './Logs.tsx'
+import { MemoryPage } from './Memory.tsx'
 import { when } from './Modules.tsx'
 import { modelHelp } from './model-help.ts'
 import { ReadReport } from './ReadReport.tsx'
@@ -58,6 +59,7 @@ const GROUPS: { name: string; parts: [string, string][] }[] = [
     name: 'Intelligence',
     parts: [
       ['usage', 'Usage'],
+      ['memory', 'Memory'],
       ['model', 'Models'],
       ['automations', 'Automations'],
       ['connections', 'Connections'],
@@ -126,6 +128,7 @@ export function Settings({
     setup: <SetUpPart />,
     alpha: <AlphaPart me={me} />,
     usage: <UsageSection />,
+    memory: <MemoryPage version={version} />,
     model: <ModelSection />,
     automations: <Automations version={version} />,
     connections: (

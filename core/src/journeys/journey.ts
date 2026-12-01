@@ -21,6 +21,7 @@ export const Journey = z.object({
   steps: z.array(
     z.object({
       say: z.string().optional(),
+      as: z.string().optional(), // said by this member, by name, not the owner (memory step 1)
       in: z.string().optional(), // say it in this module's Conversation
       to: z.string().optional(), // say it to this agent, in its own conversation
       named: z.array(z.string()).optional(), // the agents picked with @ in the message

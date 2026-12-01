@@ -35,7 +35,8 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       'search',
       'Search the journal, the tables and the documents by words. Returns the best hits with where each was found.',
       { words: z.string() },
-      async ({ words }) => guard(() => ok(world.search(words))),
+      async ({ words }) =>
+        guard(() => ok(world.search(words, 20, here.firmOnly ? null : here.current.user.id))),
       { alwaysLoad: true },
     ),
     tool(

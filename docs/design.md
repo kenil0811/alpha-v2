@@ -166,8 +166,13 @@ One request stops at 8 asks or tasks given, or 4 hops in a chain, then waits for
 counts these, not the model. What an agent does for a teammate stays out of that agent's chat. A
 message naming one agent goes straight to it, and its answer is the reply.
 
-**Memory** is short facts written during a conversation, read at session start, and shown on the
-agent's page. How-to knowledge is skills, which agents can write for themselves.
+**Memory** is short facts written during a conversation: the firm's or one person's, read by every
+agent, each saying which agent learned it or which person wrote it (memory step 1, 1 Dec). One may
+be read by a single agent alone, a fact about its own work. A person's own are read only in their
+own work and never seen by another member, the owner included; a module's automation reads the
+firm's alone. The essential ones are read at session start, the rest by search; Settings › Memory
+shows all a person may read, and an agent's page what it learned. How-to knowledge is skills, which
+agents can write for themselves; how the person wants things done is How to work.
 
 ## Tasks and automations
 

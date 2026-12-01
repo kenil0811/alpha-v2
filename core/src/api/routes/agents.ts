@@ -29,6 +29,7 @@ import { STATE_WORDS } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
 import type { AgentDetail, AgentView, MemoryView } from '../types.ts'
 import { automationOut } from './automations.ts'
+import { memoryView } from './memories.ts'
 
 export function registerAgents(ctx: Ctx): void {
   const { app, world, engine, user } = ctx
@@ -67,15 +68,9 @@ export function registerAgents(ctx: Ctx): void {
     dir: world.agents.dirOf(id),
   })
   const sitesOf = (id: string) => moduleNetwork(placeOf(id))
+  // what this agent learned and what only it reads, of what this person may see
   const memoriesOf = (id: string): MemoryView[] =>
-    world.memories.list(id, user.id).map((m) => ({
-      id: m.id,
-      text: m.text,
-      essential: m.essential,
-      yours: m.origin === 'person',
-      firm: m.user === null,
-      at: m.updatedAt,
-    }))
+    world.memories.ofAgent(id, user.id).map((m) => memoryView(world, m, user.id))
 
   app.get(
     '/api/agents',
@@ -222,7 +217,8 @@ export function registerAgents(ctx: Ctx): void {
     return { ok: true }
   })
 
-  // A memory a person writes is theirs: the agent reads it and cannot change it.
+  // A memory a person writes on an agent's page: one only that agent reads, a fact about its own
+  // work; the firm's unless they say it is their own. Theirs to keep: the agent cannot change it.
   app.post('/api/agents/:id/memories', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     known(id)
@@ -230,47 +226,21 @@ export function registerAgents(ctx: Ctx): void {
       .object({
         text: z.string().trim().min(1),
         essential: z.boolean().default(false),
-        firm: z.boolean().default(false),
+        firm: z.boolean().default(true),
       })
       .parse(req.body)
     const m = world.memories.save({
-      agent: id,
       user: b.firm ? null : user.id,
       text: b.text,
       essential: b.essential,
       origin: 'person',
+      learnedBy: null,
+      onlyAgent: id,
       saidBy: user.id,
       turn: null,
     })
     live()
     return { id: m.id }
-  })
-
-  app.post('/api/memories/:id', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params)
-    const b = z
-      .object({ text: z.string().trim().min(1).optional(), essential: z.boolean().optional() })
-      .parse(req.body)
-    world.memories.edit(id, {
-      ...(b.text !== undefined ? { text: b.text } : {}),
-      ...(b.essential !== undefined ? { essential: b.essential } : {}),
-    })
-    live()
-    return { ok: true }
-  })
-
-  app.post('/api/memories/:id/remove', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params)
-    world.memories.forget(id, 'person')
-    live()
-    return { ok: true }
-  })
-  // Undo of that delete, from the notice at the window's foot
-  app.post('/api/memories/:id/back', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params)
-    world.memories.back(id)
-    live()
-    return { ok: true }
   })
 
   app.post('/api/agents/:id/undo', async (req) => {

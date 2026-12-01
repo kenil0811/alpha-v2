@@ -25,6 +25,15 @@ export interface MemoryView {
   yours: boolean // a person wrote or edited it: the agent cannot change it
   firm: boolean // for everyone here, not only this person
   at: string
+  learnedBy: string | null // the agent that learned it, by name; none when a person wrote it
+  writtenBy: string | null // the person who wrote or changed it, by name
+  onlyFor: string | null // the one agent that reads it, by name; none: every agent
+}
+
+// The Memory page: the firm's and this person's own
+export interface MemoriesView {
+  firm: MemoryView[]
+  yours: MemoryView[]
 }
 
 export interface AgentDetail extends AgentView {

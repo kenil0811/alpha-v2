@@ -110,6 +110,39 @@ export function SearchLine({ words, onWords }: { words: string; onWords: (w: str
   )
 }
 
+// A page's search box (a list's own words narrowed as they are typed): the one look a table's
+// search has, the magnifier inside it; Escape clears it.
+export function SearchBox({
+  words,
+  onWords,
+  label = 'Search',
+}: {
+  words: string
+  onWords: (w: string) => void
+  label?: string
+}) {
+  return (
+    <label
+      className={cn(
+        'flex h-7.5 w-64 min-w-24 items-center gap-1.75 rounded-md border border-line bg-surface px-2.5 text-ink-3',
+        FOCUS_WITHIN,
+      )}
+    >
+      <Search className="size-3.25 shrink-0" />
+      <input
+        value={words}
+        onChange={(e) => onWords(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onWords('')
+        }}
+        placeholder={label}
+        aria-label={label}
+        className="min-w-0 flex-1 bg-transparent text-ink text-md outline-none placeholder:text-ink-3"
+      />
+    </label>
+  )
+}
+
 export type Adds = { what: string; send: (words: string) => Promise<unknown> }
 
 // Add new… at a list's foot, one part wherever a list can grow: one line naming the new one, sent

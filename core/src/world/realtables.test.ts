@@ -156,7 +156,10 @@ describe('the shape changing under rows', () => {
   it("keeps the wall: the file's own tables stay closed under a view's name, JSON tables open", () => {
     const { deals } = shop()
     expect(world.sql.query('SELECT name FROM deals').total).toBe(2)
+    // a table named as the person sees it, in any case, as SQLite takes it (1 Dec)
+    expect(world.sql.query('SELECT Name FROM Deals').total).toBe(2)
     expect(() => world.sql.query('SELECT made_by FROM main.deals')).toThrow(/views only/)
+    expect(() => world.sql.query('SELECT made_by FROM MAIN.Deals')).toThrow(/views only/)
     expect(() => world.sql.query('SELECT source FROM main.provenance')).toThrow(/views only/)
     expect(() => world.sql.query('SELECT data FROM main.journal')).toThrow(/views only/)
     expect(world.sql.query("SELECT value FROM json_each('[1, 2]')").total).toBe(2)

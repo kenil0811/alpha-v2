@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { instructionsOf } from '../modules/agents.ts'
 import { fromOf } from '../modules/shipped.ts'
+import { CHIEF } from '../world/agents/index.ts'
 import type { World } from '../world/world.ts'
 
 type Saw = { check: string; ok: boolean; saw: string }
@@ -10,7 +11,17 @@ type Saw = { check: string; ok: boolean; saw: string }
 // how many agents, what one remembers, what its instructions say, where it came from
 export const AgentChecks = [
   z.object({ agents: z.number() }),
-  z.object({ memory: z.object({ agent: z.string(), matches: z.string() }) }),
+  // a memory Alpha keeps (memory step 1): by its words; learned by an agent, or the firm's, when
+  // said; as one person sees it (the owner unless as names another); never: no such memory
+  z.object({
+    memory: z.object({
+      matches: z.string(),
+      agent: z.string().optional(),
+      firm: z.boolean().optional(),
+      as: z.string().optional(),
+      never: z.boolean().optional(),
+    }),
+  }),
   z.object({ instructions: z.object({ agent: z.string(), matches: z.string() }) }),
   z.object({ agent_from: z.object({ agent: z.string(), from: z.string() }) }), // its source's label
 ] as const
@@ -22,13 +33,27 @@ export function agentCheck(check: object, world: World, user: string): Saw | nul
     return { check: `agents: ${want}`, ok: n === want, saw: String(n) }
   }
   if ('memory' in check) {
-    const m = check.memory as { agent: string; matches: string }
-    const a = world.agents.byName(m.agent)
-    const texts = a ? world.memories.list(a.id, user).map((x) => x.text) : []
+    const m = check.memory as {
+      matches: string
+      agent?: string
+      firm?: boolean
+      as?: string
+      never?: boolean
+    }
+    const who = m.as ? world.users().find((u) => u.name === m.as)?.id : user
+    const a = m.agent
+      ? /^chief( of staff)?$/i.test(m.agent)
+        ? { id: CHIEF }
+        : world.agents.byName(m.agent)
+      : undefined
+    const kept = (who ? world.memories.seen(who) : [])
+      .filter((x) => !m.agent || (a && (x.learnedBy === a.id || x.onlyAgent === a.id)))
+      .filter((x) => m.firm === undefined || (x.user === null) === m.firm)
+    const found = kept.some((x) => new RegExp(m.matches, 'i').test(x.text))
     return {
-      check: `${m.agent} remembers ${m.matches}`,
-      ok: texts.some((t) => new RegExp(m.matches, 'i').test(t)),
-      saw: texts.join(' | ') || 'nothing',
+      check: `${m.as ?? 'the owner'} ${m.never ? 'sees no' : 'sees a'}${m.firm ? ' firm' : ''} memory${m.agent ? ` ${m.agent} learned` : ''} matching ${m.matches}`,
+      ok: m.never ? !found : found,
+      saw: kept.map((x) => x.text).join(' | ') || 'nothing',
     }
   }
   if ('instructions' in check) {

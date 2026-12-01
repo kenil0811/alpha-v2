@@ -183,7 +183,8 @@ export class Agents {
 
   remove(id: string): void {
     run(this.db, 'DELETE FROM agents WHERE id = ?', id)
-    run(this.db, 'DELETE FROM agent_memories WHERE agent_id = ?', id)
+    // what it learned stays the firm's or the person's; the ones only it read go with it
+    run(this.db, 'DELETE FROM agent_memories WHERE only_agent = ?', id)
     run(this.db, 'DELETE FROM desk_sessions WHERE agent_id = ?', id)
   }
 

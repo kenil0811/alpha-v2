@@ -97,8 +97,11 @@ export class ModelSql {
     if (/alpha_up_/i.test(text)) throw new Refused('That name is taken by the world’s own views.')
     this.refreshViews()
     const read = new Set<string>()
+    // SQLite takes a table's name in any case (FROM Clients for the view clients), and hands the
+    // authorizer the name as written: views are known by their names in lower case
+    const view = (name: string | null) => !!name && this.views.has(name.toLowerCase())
     this.db.setAuthorizer((action, arg1, column, db, triggerOrView) => {
-      if (action === constants.SQLITE_READ && arg1 && this.views.has(arg1)) read.add(arg1)
+      if (action === constants.SQLITE_READ && arg1 && view(arg1)) read.add(arg1.toLowerCase())
       if (action === constants.SQLITE_SELECT || action === constants.SQLITE_RECURSIVE)
         return constants.SQLITE_OK
       if (action === constants.SQLITE_FUNCTION) return constants.SQLITE_OK
@@ -106,11 +109,10 @@ export class ModelSql {
         // a read a view's own SQL makes, a temp view by name, or SQLite's JSON tables; never a
         // column of a table of the file itself, even under a view's name (main.deals). A read
         // with no column (count(*) over a view) carries no value and passes under the view's name.
-        if (triggerOrView && (this.views.has(triggerOrView) || triggerOrView === 'alpha_up_'))
+        if (triggerOrView && (view(triggerOrView) || triggerOrView === 'alpha_up_'))
           return constants.SQLITE_OK
         if (arg1 === 'json_each' || arg1 === 'json_tree') return constants.SQLITE_OK
-        if (arg1 && this.views.has(arg1) && (db === 'temp' || column === ''))
-          return constants.SQLITE_OK
+        if (arg1 && view(arg1) && (db === 'temp' || column === '')) return constants.SQLITE_OK
         return constants.SQLITE_DENY
       }
       return constants.SQLITE_DENY

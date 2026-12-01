@@ -7,8 +7,13 @@ import type { AutomationRunner } from '../modules/runs/index.ts'
 import { CHIEF } from '../world/agents/index.ts'
 import type { User, World } from '../world/world.ts'
 
-export function idleOf(engine: Engine, user: string, limit: number): () => Promise<boolean> {
-  return () =>
+export function idleOf(
+  engine: Engine,
+  owner: string,
+  limit: number,
+): (user?: string) => Promise<boolean> {
+  // the owner's turns unless a member's are named (a step said as them)
+  return (user = owner) =>
     new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => {
         engine.events.off('event', on)

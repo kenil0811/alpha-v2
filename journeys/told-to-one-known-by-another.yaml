@@ -1,0 +1,21 @@
+name: told-to-one-known-by-another
+title: A fact told to the Chief of staff is known by another agent in a new chat, though that agent saved nothing
+why: >
+  Memory step 1 (Kenil's calls of 1 Dec): a memory is the firm's or one person's, read by every
+  agent, saying which agent learned it. Before, a fact the Chief of staff learned stayed with it,
+  and every other agent never knew. The made-up kit Sourcing brings its agent Sourcer.
+steps:
+  - kit: { from: journeys/fixtures/kits/sourcing }
+    checks:
+      - agents: 1
+  - say: Remember that the broker for the Harbor deal is Priya Shah.
+    checks:
+      - memory: { matches: 'Priya', agent: Chief of staff }
+      - errors: 0
+  - to: Sourcer
+    say: Who is the broker on the Harbor deal? Answer from what you already know, without asking anyone.
+    checks:
+      - reply_matches: 'Priya'
+      # it knew without saving it again itself
+      - memory: { matches: 'Priya', agent: Sourcer, never: true }
+      - errors: 0

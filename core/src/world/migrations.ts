@@ -302,4 +302,40 @@ export const MIGRATIONS: (string | ((db: Db) => void))[] = [
     ).map((c) => c.name)
     if (!cols.includes('relies_on')) db.exec('ALTER TABLE tabs ADD COLUMN relies_on TEXT')
   },
+  // 19: memory is the whole Alpha's (memory step 1, 1 Dec): a memory is the firm's or one person's,
+  // read by every agent, saying which agent learned it. Kenil's word: start clean, so the table is
+  // made anew in its new shape and nothing is carried over
+  (db) => {
+    db.exec(`DROP TRIGGER IF EXISTS agent_memories_indexed;
+DROP TRIGGER IF EXISTS agent_memories_gone;
+DROP TRIGGER IF EXISTS agent_memories_changed;
+DROP TABLE IF EXISTS agent_memories_fts;
+DROP INDEX IF EXISTS agent_memories_one;
+DROP TABLE IF EXISTS agent_memories;
+CREATE TABLE agent_memories (
+  id TEXT PRIMARY KEY,
+  user_id TEXT, -- whose: one person's; none, the firm's
+  text TEXT NOT NULL,
+  normalized TEXT NOT NULL,
+  essential INTEGER NOT NULL DEFAULT 0,
+  origin TEXT NOT NULL CHECK (origin IN ('agent', 'person')),
+  learned_by TEXT, -- the agent that saved it; none when a person wrote it
+  only_agent TEXT, -- read by this one agent alone: a fact about its own work
+  row_id TEXT, -- the row it is about (memory step 4)
+  until TEXT, -- the day after which it has ended (memory step 2)
+  replaced_by TEXT, -- the newer memory that took its place (memory step 2)
+  replaced_at TEXT,
+  said_by TEXT,
+  turn_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  removed_at TEXT -- deleted by a person: kept so Undo brings it back, never read again
+);
+CREATE UNIQUE INDEX agent_memories_one ON agent_memories (COALESCE(user_id, ''), COALESCE(only_agent, ''), normalized) WHERE removed_at IS NULL AND replaced_by IS NULL;
+CREATE INDEX agent_memories_learned ON agent_memories (learned_by);
+CREATE VIRTUAL TABLE agent_memories_fts USING fts5 (text, content = 'agent_memories', content_rowid = 'rowid', tokenize = 'porter unicode61');
+CREATE TRIGGER agent_memories_indexed AFTER INSERT ON agent_memories BEGIN INSERT INTO agent_memories_fts (rowid, text) VALUES (new.rowid, new.text); END;
+CREATE TRIGGER agent_memories_gone AFTER DELETE ON agent_memories BEGIN INSERT INTO agent_memories_fts (agent_memories_fts, rowid, text) VALUES ('delete', old.rowid, old.text); END;
+CREATE TRIGGER agent_memories_changed AFTER UPDATE OF text ON agent_memories BEGIN INSERT INTO agent_memories_fts (agent_memories_fts, rowid, text) VALUES ('delete', old.rowid, old.text); INSERT INTO agent_memories_fts (rowid, text) VALUES (new.rowid, new.text); END;`)
+  },
 ]

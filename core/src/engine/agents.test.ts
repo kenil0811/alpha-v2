@@ -135,12 +135,14 @@ describe('a desk per person and agent', () => {
   it('keeps a memory only when the turn finishes', async () => {
     const good = open(scout, async (d) => {
       await remember(d, 'They sign annual', { essential: true })
-      expect(world.memories.list(scout, user.id)).toEqual([])
+      expect(world.memories.list({ agent: scout, user: user.id })).toEqual([])
       return reply('done')
     })
     await good.say('remember that')
     good.desk.close()
-    expect(world.memories.list(scout, user.id).map((m) => m.text)).toEqual(['They sign annual'])
+    expect(world.memories.list({ agent: scout, user: user.id }).map((m) => m.text)).toEqual([
+      'They sign annual',
+    ])
     expect(world.lines({ user: user.id, agent: scout, kinds: ['noted'] }).at(-1)?.words).toBe(
       'Noted: They sign annual',
     )
@@ -150,12 +152,14 @@ describe('a desk per person and agent', () => {
     })
     await bad.say('try')
     bad.desk.close()
-    expect(world.memories.list(scout, user.id).map((m) => m.text)).toEqual(['They sign annual'])
+    expect(world.memories.list({ agent: scout, user: user.id }).map((m) => m.text)).toEqual([
+      'They sign annual',
+    ])
   })
 
   it('starts again after an edit, with the conversation so far and its memory', async () => {
     world.memories.save({
-      agent: scout,
+      learnedBy: scout,
       user: user.id,
       text: 'Dana approves',
       essential: true,
@@ -182,7 +186,7 @@ describe('a desk per person and agent', () => {
     const a = open(scout, async () => reply('ok'))
     await a.say('one')
     world.memories.save({
-      agent: scout,
+      learnedBy: scout,
       user: null,
       text: 'Fiscal year ends in June',
       essential: true,

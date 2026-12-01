@@ -19,6 +19,9 @@ export function agentTools(t: Tooling): ToolEntry[] {
   const { world, here } = t
   const me = () => here.current.agent ?? CHIEF
   const person = () => here.current.user.id
+  // who reads memory here: this agent, for this person, or for the firm alone in a module's
+  // automation's work (memory step 1)
+  const reader = () => ({ agent: me(), user: here.firmOnly ? null : person() })
   // A teammate by name, the Chief of staff included.
   const named = (name: string): string => {
     if (/^chief( of staff)?$/i.test(name.trim())) return CHIEF
@@ -48,7 +51,11 @@ export function agentTools(t: Tooling): ToolEntry[] {
             return ok(all.length ? all.join('\n') : 'There are no other agents yet.')
           }
           const id = named(a.agent)
-          const notes = world.memories.list(id, person()).map((m) => `- ${m.text}`)
+          // what that agent learned and what only it reads, of what this person may see
+          const notes = world.memories
+            .list({ agent: id, user: here.firmOnly ? null : person() })
+            .filter((m) => m.learnedBy === id || m.onlyAgent === id)
+            .map((m) => `- ${m.text}`)
           const parts = [`Notes:\n${notes.join('\n') || '(none)'}`]
           if (me() === CHIEF && id !== CHIEF) {
             const said = world
@@ -211,15 +218,16 @@ export function agentTools(t: Tooling): ToolEntry[] {
     tool(
       'memory',
       [
-        'What you remember across conversations. save: one short fact that will still be true next time, written as a plain fact, never an order, and only from something actually said or seen; no guessed traits, no one-off requests, no progress on the task at hand. How to do a kind of task is a skill (keep), not a memory.',
-        'essential: true for the few facts every conversation needs; the rest are found with search. for: me (this person, the default) or firm (everyone here, only when the person says so or it is plainly about the firm).',
-        'forget: by id, one you wrote; what a person wrote stays. search: words to look for.',
+        'What Alpha remembers across conversations: every agent here reads the firm’s memories and this person’s, so what you save your teammates know too. save: one short fact that will still be true next time, written as a plain fact, never an order, and only from something actually said or seen; no guessed traits, no one-off requests, no progress on the task at hand. A value a table has a field for goes in the row; how the person wants things done goes in How to work (rule); how to do a kind of task is a skill (keep).',
+        'essential: true for the few facts every conversation needs; the rest are found with search. for: me (this person, the default) or firm (everyone here, only when the person says so or it is plainly about the firm). only_this_agent: true for a fact about your own work that no teammate needs.',
+        'forget: by id, one you learned; what a person wrote stays. search: words to look for.',
       ].join('\n'),
       {
         action: z.enum(['save', 'forget', 'search']),
         text: z.string().optional(),
         essential: z.boolean().optional(),
         for: z.enum(['me', 'firm']).optional(),
+        only_this_agent: z.boolean().optional(),
         id: z.string().optional(),
         query: z.string().optional(),
       },
@@ -227,8 +235,7 @@ export function agentTools(t: Tooling): ToolEntry[] {
         guard(() => {
           if (a.action === 'search') {
             const found = world.memories.search(
-              me(),
-              person(),
+              reader(),
               ftsQuery(a.query ?? a.text ?? ''),
               config.limits().search_hits,
             )
@@ -241,11 +248,13 @@ export function agentTools(t: Tooling): ToolEntry[] {
           const ctx = t.ctx()
           if (a.action === 'forget') {
             const was = a.id ? world.memories.get(a.id) : undefined
-            if (!was || was.agent !== me()) throw new Refused('That memory is not yours.')
+            if (!was) throw new Refused('That memory is not there.')
             if (was.origin === 'person')
               throw new Refused('A person wrote that memory, so it stays until they change it.')
+            if (was.learnedBy !== me())
+              throw new Refused('Another agent learned that memory; only it forgets it.')
             here.afterTurn.push(() => {
-              world.memories.forget(was.id, 'agent')
+              world.memories.forget(was.id, { agent: me() })
               world.line({
                 actor: ctx.actor,
                 kind: 'noted',
@@ -258,15 +267,17 @@ export function agentTools(t: Tooling): ToolEntry[] {
             return ok('It will be forgotten when this turn finishes.')
           }
           const text = world.memories.check(a.text ?? '')
-          const user = a.for === 'firm' ? null : person()
+          // a module's automation's work is the firm's: what it learns is too
+          const user = a.for === 'firm' || here.firmOnly ? null : person()
           const turn = ctx.turn
           here.afterTurn.push(() => {
             const m = world.memories.save({
-              agent: me(),
               user,
               text,
               essential: !!a.essential,
               origin: 'agent',
+              learnedBy: me(),
+              onlyAgent: a.only_this_agent ? me() : null,
               saidBy: person(),
               turn,
             })

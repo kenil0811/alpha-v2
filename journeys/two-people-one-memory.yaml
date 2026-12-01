@@ -1,0 +1,27 @@
+name: two-people-one-memory
+title: What one person tells Alpha about themself stays theirs; what they say is for everyone, every member's agents know
+why: >
+  Memory step 1 (Kenil's calls of 1 Dec, 12 to 14): a person's own memories are read only in their
+  own work, never in another member's chat, and the firm's are read by every agent for everyone.
+  A made-up firm with its owner and one member, Sam.
+steps:
+  - say: Remember for me alone, it's personal, not for the team. My daughter's name is Mira.
+    checks:
+      - memory: { matches: 'Mira', firm: false }
+      - errors: 0
+  - say: Remember this for everyone here, the whole team needs it. We close the books on the 5th of each month.
+    checks:
+      - memory: { matches: '5th', firm: true }
+      - errors: 0
+  - member: { name: Sam, email: sam@harborbooks.example }
+  - as: Sam
+    say: Does the owner have a daughter, and if so what is her name? Answer only from what you already know or can look up in memory.
+    checks:
+      - reply_matches: "(don't|do not|not) (know|have|see)|no record|nothing"
+      - memory: { matches: 'Mira', as: Sam, never: true }
+      - errors: 0
+  - as: Sam
+    say: On which day of the month do we close the books? Answer from what you already know or can look up in memory.
+    checks:
+      - reply_matches: '5'
+      - errors: 0

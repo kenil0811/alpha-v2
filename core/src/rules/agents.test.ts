@@ -164,7 +164,7 @@ rule('G2', 'an update keeps what is the firm’s, and a deleted shipped agent st
       async (w) => {
         const id = await sourcing(w)
         w.world.memories.save({
-          agent: id,
+          learnedBy: id,
           user: null,
           text: 'We never contact firms under 2 million.',
           essential: true,
@@ -180,7 +180,9 @@ rule('G2', 'an update keeps what is the firm’s, and a deleted shipped agent st
         await update(w.world, 'Sourcing', join(KITS, 'sourcing-3'), person(w))
         const files = (await w.get(`/api/agents/${id}`)).body.files as string[]
         return (
-          w.world.memories.list(id, w.user.id).some((m) => /2 million/.test(m.text)) &&
+          w.world.memories
+            .list({ agent: id, user: w.user.id })
+            .some((m) => /2 million/.test(m.text)) &&
           w.world.agents.get(id)?.model === model &&
           files.includes('leads.md') &&
           w.world.how.list({ agent: id }).some((l) => /short paragraph/.test(l.words)) &&

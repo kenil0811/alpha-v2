@@ -200,10 +200,13 @@ export class Accounts {
         id,
       )
       run(this.db, 'DELETE FROM sessions WHERE user_id = ?', id)
+      // their own memories go with them; the firm's they gave stay, saying who said them
+      const own = all(this.db, 'SELECT id FROM agent_memories WHERE user_id = ?', id).length
+      run(this.db, 'DELETE FROM agent_memories WHERE user_id = ?', id)
       append(this.db, {
         actor: ctx.actor,
         kind: 'account',
-        words: `Removed ${r.name} from this Alpha.`,
+        words: `Removed ${r.name} from this Alpha${own ? `, with their ${own} own memor${own === 1 ? 'y' : 'ies'}` : ''}.`,
         data: { person: id },
         user: ctx.user ?? null,
       })

@@ -37,6 +37,9 @@ export interface Here {
   // what a turn keeps only if it finishes: a turn that fails saves nothing
   afterTurn: (() => void)[]
   bus?: AgentBus | undefined // reaches the other agents' desks
+  // a module's automation's work, which a whole team may read: it reads and saves the firm's
+  // memories only, never one person's own (memory step 1, call 14)
+  firmOnly?: boolean
   picture?: string // the last browse step's picture, by its hash, for its step's line
 }
 

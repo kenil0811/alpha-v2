@@ -34,6 +34,7 @@ import { registerFiles } from './routes/files.ts'
 import { registerHome } from './routes/home.ts'
 import { registerKits } from './routes/kits.ts'
 import { registerMe } from './routes/me.ts'
+import { registerMemories } from './routes/memories.ts'
 import { registerModules } from './routes/modules.ts'
 import { registerPeople } from './routes/people.ts'
 import { registerReadReport } from './routes/read-report.ts'
@@ -245,6 +246,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerReadReport(ctx)
   registerSignIn(ctx)
   registerAgents(ctx)
+  registerMemories(ctx)
   registerAutomations(ctx)
   registerKits(ctx)
   registerModules(ctx)

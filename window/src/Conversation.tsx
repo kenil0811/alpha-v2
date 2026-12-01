@@ -344,7 +344,12 @@ const Entry = memo(function Entry({
             <StreamedWords text={part.text} streaming={streaming && i === parts.length - 1} />
           </div>
         ) : (
-          <Steps key={i} steps={part.steps} active={working && i === parts.length - 1} />
+          <Steps
+            key={i}
+            steps={part.steps}
+            active={working && i === parts.length - 1}
+            last={i === parts.length - 1}
+          />
         ),
       )}
       {item.error && (
@@ -499,10 +504,11 @@ function StepRow({ step }: { step: Step }) {
 
 // The steps between two pieces of text: what is happening while they run, then one quiet line
 // that opens to each of them.
-function Steps({ steps, active }: { steps: Step[]; active: boolean }) {
+function Steps({ steps, active, last }: { steps: Step[]; active: boolean; last: boolean }) {
   if (active) return <div className="truncate text-ink-3">{steps.at(-1)?.words}</div>
-  // a step that failed on the way and was got past is in the list, not on the line
-  const failed = steps.at(-1)?.ok === false
+  // a step that failed on the way and was got past is in the list, not on the line: got past when
+  // the turn went on to say something after it (Kenil, 1 Dec: an answer under "Failed")
+  const failed = last && steps.at(-1)?.ok === false
   return (
     <Fold
       summary={

@@ -98,29 +98,33 @@ describe('an agent', () => {
     expect(words).toMatch(/Kept skills\/a\/SKILL.md/)
   })
 
-  it('goes with its memories, and the Chief of staff never goes', async () => {
+  it('goes, keeping what it learned and taking what only it read; the Chief of staff never goes', async () => {
     await keepAgent(world, 'Scout', scout, ctx, null)
     const a = world.agents.byName('Scout')?.id as string
-    world.memories.save({
-      agent: a,
+    const learned = {
+      learnedBy: a,
       user: null,
-      text: 'They sign annual',
       essential: true,
-      origin: 'agent',
+      origin: 'agent' as const,
       saidBy: null,
       turn: null,
-    })
+    }
+    world.memories.save({ ...learned, text: 'They sign annual' })
+    world.memories.save({ ...learned, text: 'The census is the second sheet', onlyAgent: a })
     removeAgent(world, a, ctx)
     expect(world.agents.get(a)).toBeUndefined()
-    expect(world.memories.list(a, 'u_1')).toEqual([])
+    expect(world.memories.list({ agent: CHIEF, user: 'u_1' }).map((m) => m.text)).toEqual([
+      'They sign annual',
+    ])
+    expect(world.memories.seen('u_1').map((m) => m.text)).toEqual(['They sign annual'])
     expect(() => removeAgent(world, CHIEF, ctx)).toThrow(/always here/)
   })
 })
 
-describe('an agent’s memory', () => {
+describe('what Alpha remembers', () => {
   const save = (over = {}) =>
     world.memories.save({
-      agent: 'a1',
+      learnedBy: 'a1',
       user: 'u_1',
       text: 'They sign annual',
       essential: false,
@@ -130,43 +134,91 @@ describe('an agent’s memory', () => {
       ...over,
     })
 
-  it('is one short fact, and the same fact twice is one', () => {
+  it('is one short fact, and the same fact twice is one, whichever agent learned it', () => {
     expect(() => save({ text: 'x'.repeat(501) })).toThrow(/one short fact/)
     const a = save()
-    const b = save({ text: '  they   SIGN annual ', essential: true })
+    const b = save({ learnedBy: 'a2', text: '  they   SIGN annual ', essential: true })
     expect(b.id).toBe(a.id)
     expect(b.essential).toBe(true)
+    expect(b.learnedBy).toBe('a1')
   })
 
-  it('keeps one person’s from another, and the firm’s for everyone', () => {
+  it('is read by every agent: the firm’s and this person’s, never another person’s', () => {
     save()
     save({ user: null, text: 'Dana approves' })
     save({ user: 'u_2', text: 'Likes it short' })
-    expect(
-      world.memories
-        .list('a1', 'u_1')
-        .map((m) => m.text)
-        .sort(),
-    ).toEqual(['Dana approves', 'They sign annual'])
+    for (const agent of ['a1', 'a2', CHIEF])
+      expect(
+        world.memories
+          .list({ agent, user: 'u_1' })
+          .map((m) => m.text)
+          .sort(),
+      ).toEqual(['Dana approves', 'They sign annual'])
+    // a module's automation reads the firm's alone
+    expect(world.memories.list({ agent: 'a2', user: null }).map((m) => m.text)).toEqual([
+      'Dana approves',
+    ])
+  })
+
+  it('keeps an agent’s own facts to that agent', () => {
+    save({ text: 'The census is the second sheet', onlyAgent: 'a1' })
+    expect(world.memories.list({ agent: 'a1', user: 'u_1' }).map((m) => m.text)).toEqual([
+      'The census is the second sheet',
+    ])
+    expect(world.memories.list({ agent: 'a2', user: 'u_1' })).toEqual([])
+    expect(world.memories.ofAgent('a1', 'u_1')).toHaveLength(1)
   })
 
   it('loads essentials within the budget, newest first, and finds the rest by search', () => {
     save({ text: 'Old essential', essential: true })
     save({ text: 'New essential', essential: true })
     save({ text: 'Searchable pricing fact' })
-    expect(world.memories.essentials('a1', 'u_1', 13).map((m) => m.text)).toEqual(['New essential'])
-    expect(world.memories.search('a1', 'u_1', '"pricing"', 5).map((m) => m.text)).toEqual([
+    const reader = { agent: 'a2', user: 'u_1' }
+    expect(world.memories.essentials(reader, 13).map((m) => m.text)).toEqual(['New essential'])
+    expect(world.memories.search(reader, '"pricing"', 5).map((m) => m.text)).toEqual([
       'Searchable pricing fact',
     ])
   })
 
-  it('leaves what a person wrote alone', () => {
+  it('leaves what a person wrote alone, and an agent forgets only what it learned', () => {
     const m = save({ origin: 'person' })
-    expect(() => world.memories.forget(m.id, 'agent')).toThrow(/person wrote/)
+    expect(() => world.memories.forget(m.id, { agent: 'a1' })).toThrow(/person wrote/)
     const e = save({ text: 'Agent wrote this' })
-    world.memories.edit(e.id, { text: 'A person changed this' })
+    expect(() => world.memories.forget(e.id, { agent: 'a2' })).toThrow(/Another agent/)
+    world.memories.edit(e.id, 'u_1', { text: 'A person changed this' })
     expect(world.memories.get(e.id)?.origin).toBe('person')
-    expect(world.memories.forget(m.id, 'person').id).toBe(m.id)
+    expect(world.memories.forget(m.id, { user: 'u_1' }).id).toBe(m.id)
+  })
+
+  it('is never another person’s to see or change', () => {
+    const theirs = save({ user: 'u_2', text: 'Likes it short' })
+    expect(() => world.memories.edit(theirs.id, 'u_1', { text: 'x' })).toThrow(/not there/)
+    expect(() => world.memories.forget(theirs.id, { user: 'u_1' })).toThrow(/not there/)
+    expect(world.memories.seen('u_1')).toEqual([])
+  })
+
+  it('keeps another person’s lines out of a search for this person', () => {
+    const say = (user: string | null, words: string) =>
+      world.line({ actor: { kind: 'person', id: user ?? 'x' }, kind: 'said', words, user })
+    say('u_2', 'My daughter Mira starts school')
+    say(null, 'The firm moved to Mira Street')
+    const words = (user?: string | null) =>
+      world
+        .search('Mira', 20, user)
+        .filter((h) => h.what === 'journal')
+        .map((h) => h.words)
+    expect(words('u_1')).toEqual(['The firm moved to Mira Street'])
+    expect(words('u_2').sort()).toEqual([
+      'My daughter Mira starts school',
+      'The firm moved to Mira Street',
+    ])
+    expect(words(null)).toEqual(['The firm moved to Mira Street'])
+  })
+
+  it('moves between the firm and a person on their word', () => {
+    const m = save()
+    expect(world.memories.edit(m.id, 'u_1', { firm: true }).user).toBeNull()
+    expect(world.memories.list({ agent: 'a9', user: 'u_2' }).map((x) => x.id)).toEqual([m.id])
   })
 })
 
