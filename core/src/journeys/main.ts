@@ -1,5 +1,5 @@
 // The journeys runner's command, each journey on a fresh tenant with the real model:
-//   node src/journeys/main.ts <name> [--times [N]] [--appended] [--keep] [--from <folder of journeys>]
+//   node src/journeys/main.ts <name> [<name> …] [--times [N]] [--appended] [--keep] [--from <folder>]
 //   node src/journeys/main.ts --all [--times [N]] [--from <folder of journeys>]   (pnpm journeys)
 // --times runs each N times, each on a fresh world (N from limits.yaml journey_times when not
 // given), and says how many passed; --all runs every journey in the folder, a few at once
@@ -20,11 +20,10 @@ async function main(): Promise<void> {
         .filter((f) => f.endsWith('.yaml'))
         .map((f) => f.replace(/\.yaml$/, ''))
         .sort()
-    : [
-        args.find(
-          (a, i) => !a.startsWith('--') && args[i - 1] !== '--from' && args[i - 1] !== '--times',
-        ),
-      ]
+    : // one journey, or a few named together, as one round with its summary
+      args.filter(
+        (a, i) => !a.startsWith('--') && args[i - 1] !== '--from' && args[i - 1] !== '--times',
+      )
   if (!names[0]) throw new Error('Name a journey: node src/journeys/run.ts track-what-i-eat')
   // every run of every journey, a few at once, each on its own world: the next starts as one ends
   type Run = { passed: boolean; report: string; seconds: number; usd: number | null }

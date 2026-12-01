@@ -1,0 +1,23 @@
+name: a-built-module-has-a-tab-on-each-row
+title: "A module built from a year of jobs keeps a Report tab on each customer, drawn on a real row"
+why: >
+  Module builder redesign, step 0 (Kenil's yes, 1 Dec, calls 6 and 14): what each customer needs
+  that its fields cannot show is a tab on that customer, written through the module tool and
+  looked at on a real row before Ready. The jobs are brought in with Import on New module, a
+  made-up year of a plumbing firm's (journeys/fixtures/builds/jobs).
+alpha_agents: true
+steps:
+  - build:
+      words: >-
+        Here are this year's jobs. Keep our customers and their jobs, and on each customer show
+        me a report of their jobs this year, what we charged them and what is still to invoice.
+      files: journeys/fixtures/builds/jobs
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: 'Turn it on'
+    checks:
+      - rows_in: { table: Customers, at_least: 4 }
+      - module_tabs: { table: Customers, at_least: 1 }
+        waits: builder step 3
+      # a Report shows on the customer today too, as the customer's own page; a tab is counted above
+      - row_tab: { table: Customers, row: Lakeside Dental, tab: Report, shows: true }
+      - errors: 0

@@ -1,0 +1,21 @@
+name: the-builder-looks-it-up
+title: "Unsure how a van's stock is usually counted, the person gets a brief that says what the builder found and where"
+why: >
+  Module builder redesign, step 0 (Kenil's note on call 9: the builder researches the best way when
+  the person may not know it): before it asks, the builder looks up how firms like theirs count
+  stock on their vans, with searches that carry the kind of work and never the firm's name, and
+  the brief says what it found and where. The one builder journey that searches the real web.
+alpha_agents: true
+steps:
+  - build:
+      words: >-
+        I run Harbor Plumbing (made-up). We stock our three vans with fittings and parts, and we
+        never know what's on which van. I don't know how firms like ours usually count van stock,
+        so help me set something up.
+      until: 'Build it|meet your need'
+    checks:
+      - tables: 0
+      - build: { searched: { at_least: 1, never: 'harbor' } }
+      - build: { brief: true, brief_says: ['found|looked|usually|research', 'https?://|\.(com|org|co\.uk)'] }
+        waits: builder step 3
+      - errors: 0

@@ -2,6 +2,7 @@
 // own action or the scheduler's, with the checks on the world after it (run.ts runs them).
 import { z } from 'zod'
 import { AccountPress } from './account-steps.ts'
+import { Build } from './build-steps.ts'
 import { Check } from './checks.ts'
 import { Interview, PluginPress } from './plugin-steps.ts'
 import { MemberAdd, StoryPress } from './story-steps.ts'
@@ -18,6 +19,9 @@ export const Journey = z.object({
   // unset: the Alpha starts with no way to Claude, as a fresh one does, until the story's Claude
   // chapter is given the runner's own token ({claude}); otherwise the runner's token from the start
   claude: z.literal('unset').optional(),
+  // Alpha's own agents (the Module builder) kept at the start, as a started Alpha keeps them
+  // (main.ts); none otherwise, so the journeys written before them count only the firm's agents
+  alpha_agents: z.boolean().optional(),
   steps: z.array(
     z.object({
       say: z.string().optional(),
@@ -117,6 +121,8 @@ export const Journey = z.object({
       plugin: PluginPress.optional(),
       // an agent's cards answered one at a time as they come, as the person answers them
       interview: Interview.optional(),
+      // a build on New module: the words sent to the Module builder, its cards answered (build-steps.ts)
+      build: Build.optional(),
       // Set up Alpha pressed through its own routes, as the person goes through it (story-steps.ts)
       story: StoryPress.optional(),
       // Disconnect or Delete on an account line, through the window's routes

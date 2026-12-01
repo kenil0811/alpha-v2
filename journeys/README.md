@@ -36,3 +36,20 @@ unset` starts the Alpha with no way to Claude until its Claude chapter is given 
 token as `{claude}`, which no report shows. The `story` check reads where a person's story
 stands (its chapters, where it is, done, Home's row), `story_says` what a chapter's screen says
 and never says, and `needs_you` how many cards wait on the person.
+
+A `build` step makes a module on New module as the person does (the Module builder redesign,
+step 0): the files of a folder brought in with Import (`files`), the words sent as Send gives
+them to the Module builder, as a task whose work runs in its own thread, and the builder's cards
+answered one at a time as they come, each by the first answer whose pattern fits a line of its
+words, detail or answers, and otherwise with what the card recommends, as a person who takes the
+builder's advice would; `until` stops at a card and leaves it waiting, and a `build` with no words
+goes on with the newest build. The `build` check reads that build from the world: its questions
+before the brief (and that none asks about tables or fields), its brief (the card answered with
+Build it) and what it says, its steps and whether each is ticked, its Ready card (answered with
+Turn it on) and whether it lists every check of the brief, whether the automations it made are
+paused or on, what the builder said in it and what it searched the web for. `module_tabs` counts
+a table's tabs, `module_tests` the checks a module keeps and how many failed when they last ran,
+and `table_like` the tables whose names fit a pattern. A journey that needs the Module builder says
+`alpha_agents: true`, keeping Alpha's own agents at its start as a started Alpha does; the
+journeys before it count only the firm's agents. `pnpm journey <name> <name> …` runs a few as one
+round, with its summary.

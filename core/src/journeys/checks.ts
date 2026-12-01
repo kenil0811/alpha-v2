@@ -12,6 +12,7 @@ import type { User, World } from '../world/world.ts'
 import { AccountChecks } from './account-steps.ts'
 import { AgentChecks, agentCheck } from './agent-checks.ts'
 import { AutomationChecks, automationCheck } from './automation-checks.ts'
+import { BuildChecks } from './build-checks.ts'
 import { CellChecks, cellCheck } from './cell-checks.ts'
 import { InterviewChecks } from './interview-checks.ts'
 import { LineChecks, lineCheck } from './line-checks.ts'
@@ -59,8 +60,7 @@ export const Check = z.union([
   z.object({
     place: z.object({ table: z.string(), is: z.enum(['main', 'part', 'setup', 'people']) }),
   }),
-  // what the model's use cost, kept: under a module (Alpha's, asked on Home),
-  // an automation or a model, more than nothing
+  // the model's use cost, kept under a module (Alpha's on Home), an automation or a model
   z.object({
     spent: z.object({
       module: z.string().optional(),
@@ -71,6 +71,7 @@ export const Check = z.union([
   // a table kept as a tab of its module, wherever it sits
   z.object({ tab: z.object({ table: z.string(), is: z.boolean() }) }),
   ...TabChecks, // a tab on a row (tab-checks.ts)
+  ...BuildChecks, // a build on New module, and a module's tabs and checks (build-checks.ts)
   // what the model's own views say: how many rows a query gives, or words its rows hold
   z.object({
     query: z.object({
@@ -87,8 +88,7 @@ export const Check = z.union([
       equals: z.number().optional(),
     }),
   }),
-  // the rows of a table that name someone, through any merge: each under their
-  // own id, and so many of them
+  // the rows of a table that name someone, through any merge, each under their own id: so many
   z.object({
     person_rows: z.object({ table: z.string(), person: z.string(), count: z.number().optional() }),
   }),

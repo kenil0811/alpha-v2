@@ -1,0 +1,17 @@
+# A made-up kit for the Module builder's journeys (step 0): a plumbing firm's supplier invoices,
+# each over 5,000 flagged for the owner's approval by a script, with a check the kit keeps
+# (tests/). Never a client's.
+name: Invoices
+version: 0.1.0
+api: 6
+business_case:
+  for: A small plumbing firm.
+  keeps: The invoices its suppliers send.
+  decides: Which invoices need the owner's approval before they are paid.
+tables:
+  - name: Invoices
+    about: One invoice from a supplier.
+    fields:
+      - { name: Supplier, kind: text, about: Who sent it. }
+      - { name: Amount, kind: money, about: What it asks for. }
+      - { name: Approval, kind: choice, choices: [Needs approval, Fine], about: Whether the owner approves it before it is paid. }

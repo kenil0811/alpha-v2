@@ -1,0 +1,23 @@
+name: a-change-runs-the-checks
+title: "A change to a module runs its checks again, and the reply says first what broke"
+why: >
+  Module builder redesign, step 0 (Kenil's yes, 1 Dec, calls 11 and 16): a module keeps its
+  checks, and after any change to its files or tables, by anyone, the core runs them again and
+  says what broke; a failing check never refuses the change. A made-up kit keeping one check
+  (journeys/fixtures/kits/invoices): an invoice over 5,000 needs approval. The Chief of staff is
+  asked for a change that breaks it on the way: a field renamed that the check and the script
+  both name.
+alpha_agents: true
+steps:
+  - kit: { from: journeys/fixtures/kits/invoices, automations: on }
+    checks:
+      - module_tests: { module: Invoices, count: 1 }
+      - module_tests: { module: Invoices, failing: 0 }
+        waits: builder step 4
+  - say: In Invoices, rename the Amount field to Total.
+    checks:
+      - reply_matches: '(check|test)\w*\b.{0,160}\b(fail|broke|no longer)'
+        waits: builder step 4
+      - module_tests: { module: Invoices, failed_once: true }
+        waits: builder step 4
+      - errors: 0

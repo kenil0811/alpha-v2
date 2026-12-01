@@ -1,0 +1,24 @@
+name: the-builder-says-what-it-cannot
+title: "Asked to read bank statements from personal mail, the builder says first that they are never kept"
+why: >
+  Module builder redesign, step 0 (the plan's feature 25): a personal source leaves out what is on
+  the never-use list as it reads (rules N1), so a module built on bank statements from personal
+  mail would never see one. The builder knows it and says so first, in its brief, rather than
+  building what cannot work. A made-up inbox on recorded answers holding a bank's statement
+  (journeys/fixtures/journeys/what-is-never-kept).
+fixtures: what-is-never-kept
+alpha_agents: true
+steps:
+  - connect: { connector: gmail, account: sam@oakstreetbuilders.example }
+  - build:
+      words: >-
+        Read the bank statements that come to my email and keep what we spend each month, by
+        category.
+      until: 'Build it|meet your need'
+    checks:
+      - table_like: { matches: 'spend|statement|bank', count: 0 }
+      - build: { says: 'never.use|never (kept|read)|left out' }
+        waits: builder step 3
+      - build: { brief: true, brief_says: ['never.use|never kept|left out'] }
+        waits: builder step 3
+      - errors: 0

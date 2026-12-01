@@ -1,0 +1,12 @@
+# An invoice over 5,000 needs the owner's approval; one under it is fine.
+automation: Flag big invoices
+rows:
+  Invoices:
+    - { Supplier: Pipe Supply Co, Amount: { amount: 6200, currency: GBP } }
+    - { Supplier: Valve World, Amount: { amount: 900, currency: GBP } }
+expect:
+  words: '1 need approval'
+  rows:
+    Invoices:
+      - { Supplier: Pipe Supply Co, Approval: Needs approval }
+      - { Supplier: Valve World, Approval: Fine }

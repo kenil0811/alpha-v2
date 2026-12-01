@@ -30,6 +30,7 @@ import { automations } from '../modules/automations.ts'
 import { DRAFT, Drafts } from '../modules/drafts.ts'
 import { REVIEW } from '../modules/reviews.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
+import { keepAlphaAgents } from '../modules/shipped.ts'
 import { switchOn } from '../plugins/plugins.ts'
 import { verify } from '../world/audit.ts'
 import { Refused } from '../world/kinds.ts'
@@ -38,6 +39,8 @@ import { undoable } from '../world/records/index.ts'
 import { World } from '../world/world.ts'
 import { accountCheck, accountStep } from './account-steps.ts'
 import { bridgeStep } from './bridge-step.ts'
+import { buildCheck } from './build-checks.ts'
+import { build } from './build-steps.ts'
 import { judge } from './checks.ts'
 import { fillSite, fixturesFor } from './fixtures.ts'
 import { AS_WINDOW, pagesFor } from './headers.ts'
@@ -155,6 +158,8 @@ export async function runOne(
       'This journey gives its fresh Alpha a Claude token in Set up Alpha, and none was handed to the run: set CLAUDE_CODE_OAUTH_TOKEN, as the journeys on a server have it.',
     )
   if (!on.problems.length) await on.plugins.keepKits({ actor: { kind: 'system' }, user: user.id })
+  if (journey.alpha_agents)
+    await keepAlphaAgents(world, { actor: { kind: 'system' }, user: user.id })
   let site: Site | null = null
   const computer: Parameters<typeof bridgeStep>[1] = { standIn: null }
   // the journey's own folder, for a made-up connector's account ({tmp})
@@ -427,16 +432,12 @@ export async function runOne(
         user: user.id,
       })
       what = `The owner added ${step.member.name} (${step.member.email})`
-    } else if (step.interview) {
-      const at = site?.url ?? null
-      const out = await interview(step.interview, {
-        world,
-        user,
-        engine,
-        app: () => page(),
-        limit,
-        site: at,
-      })
+    } else if (step.interview || step.build) {
+      // an agent's cards answered as they come: an interview's, or a build's on New module
+      const here = { world, user, engine, app: () => page(), limit, site: site?.url ?? null, base }
+      const out = step.build
+        ? await build(step.build, here)
+        : await interview(step.interview as NonNullable<typeof step.interview>, here)
       passed &&= out.ok
       what = out.what
     } else if (step.days_pass) {
@@ -528,6 +529,7 @@ export async function runOne(
     for (const check of step.checks) {
       const o =
         webCheck(check, site, world) ??
+        buildCheck(check, world) ??
         (await storyCheck(check, storyHere)) ??
         (await accountCheck(check, storyHere)) ??
         (await interviewCheck(check, { world, user, app: () => page(), plugins: on.plugins })) ??

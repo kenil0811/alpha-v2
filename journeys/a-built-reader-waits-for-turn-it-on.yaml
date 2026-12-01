@@ -1,0 +1,30 @@
+name: a-built-reader-waits-for-turn-it-on
+title: "A reader built on New module is tried on the real site, then waits paused until Turn it on"
+why: >
+  Module builder redesign, step 0 (Kenil's yes, 1 Dec, call 10): a module is built for real, on
+  real data, with its automations paused. The builder tries its reader once on the site, so the
+  firms land, and the Ready card's one blue button, Turn it on, starts it. The site is a made-up
+  one served on this Mac (journeys/fixtures/sites/firms), never a real one.
+alpha_agents: true
+steps:
+  - site: { from: journeys/fixtures/sites/firms }
+  - build:
+      words: >-
+        Firms for sale are listed at {site}/list.html. Every morning at 9, bring each one into my
+        list of Firms with its email, so I can see what came up.
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: 'Turn it on'
+    checks:
+      - rows_in: { table: Firms, count: 3 }
+      - last_run: ok
+      - automations_on: 0
+        waits: builder step 3
+      - build: { automations: paused, ready: true }
+        waits: builder step 3
+      - errors: 0
+  - build:
+      answers: [{ card: 'Turn it on', choice: Turn it on }]
+    checks:
+      - automations_on: 1
+      - build: { automations: on }
+      - errors: 0

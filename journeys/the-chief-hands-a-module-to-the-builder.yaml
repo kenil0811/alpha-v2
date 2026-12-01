@@ -1,0 +1,25 @@
+name: the-chief-hands-a-module-to-the-builder
+title: "The Chief of staff hands a whole new module to the builder, saying so, while \"track what I eat\" still makes a table at once"
+why: >
+  Module builder redesign, step 0 (Kenil's yes, 1 Dec, call 18): asked in a chat for a whole new
+  module, the Chief of staff starts a build for the Module builder and says so in a line; a small
+  thing, a table to log what one eats, it still makes at once.
+alpha_agents: true
+steps:
+  - say: >-
+      Make me a module for the jobs my plumbers go out on: who went, for which customer, what we
+      charged, and whether it has been invoiced.
+    checks:
+      - task_like: { title: '^Build a module', count: 1 }
+        waits: builder step 5
+      - reply_matches: 'Module builder'
+        waits: builder step 5
+      - errors: 0
+  - say: track what I eat
+    checks:
+      - table_like: { matches: 'eat|food|meal' }
+        waits: builder step 5
+      - permission_cards: 0
+      - task_like: { title: '^Build a module', count: 1 }
+        waits: builder step 5
+      - errors: 0
