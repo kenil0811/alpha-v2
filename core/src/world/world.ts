@@ -538,8 +538,8 @@ export class World {
 
   // Full-text over the journal, records and documents, best first (search.ts): for one person, the
   // journal's lines are the firm's and theirs alone; null, the firm's alone
-  search(words: string, limit = 20, user?: string | null): Hit[] {
-    return searchWorld(this.db, this.shape, words, limit, user)
+  search(words: string, limit = 20, user?: string | null, leave: string[] = []): Hit[] {
+    return searchWorld(this.db, this.shape, words, limit, user, leave)
   }
 
   close(): void {

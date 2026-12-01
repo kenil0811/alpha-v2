@@ -1,4 +1,4 @@
-// What Alpha remembers, as an agent saves, forgets and finds it (memory steps 1 and 2). Every save
+// What Alpha remembers, as an agent saves, forgets and finds it (memory steps 1 to 3). Every save
 // says whose it is, keeps secrets and orders out and names its days (memory-walls.ts), and answers
 // with the closest memories the agent already has, so a fact that changes takes the old one's place
 // (replaces) rather than sitting beside it. What a person wrote, an agent changes only on their
@@ -6,12 +6,13 @@
 // a line in the conversation says so.
 import { z } from 'zod'
 import { config } from '../../config.ts'
-import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
+import { CHIEF } from '../../world/agents/index.ts'
 import type { Memory } from '../../world/agents/memory.ts'
 import { agentSaveWalls } from '../../world/agents/memory-walls.ts'
 import type { Card } from '../../world/cards.ts'
 import { Refused } from '../../world/kinds.ts'
 import { ftsQuery, type World } from '../../world/world.ts'
+import { memoryWords, notedWords } from '../memory-words.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guard, ok, tool } from './common.ts'
@@ -22,31 +23,6 @@ export const CHANGE_ANSWERS = { yes: 'Change it', no: 'Leave it' } as const
 
 // The near matches a save is answered with.
 const NEAR = 3
-
-const agentName = (world: World, id: string) =>
-  id === CHIEF ? CHIEF_CARD.name : (world.agents.get(id)?.name ?? 'an agent')
-
-// A day a memory was noted or ends, as it reads: 12 Nov 2026.
-const shortDay = (at: string) =>
-  new Date(at.length === 10 ? `${at}T12:00:00Z` : at).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    ...(at.length === 10 ? { timeZone: 'UTC' } : {}),
-  })
-
-// Its Noted line, saying whose it is ("Noted for everyone: …"), its last day, and what it replaced.
-export function notedWords(world: World, m: Memory, replaced?: Memory | null): string {
-  const whose = m.onlyAgent
-    ? `for ${agentName(world, m.onlyAgent)}’s own work`
-    : m.user
-      ? 'for you'
-      : 'for everyone'
-  const until = m.until ? ` (until ${shortDay(m.until)})` : ''
-  // its own words without their full stop, so what follows reads on
-  const bare = (t: string) => t.replace(/[.\s]+$/, '')
-  return `Noted ${whose}: ${bare(m.text)}${until}${replaced ? `, in place of: ${bare(replaced.text)}` : ''}`
-}
 
 // A person's Change it on that card: the new words theirs, the old ones kept, replaced.
 export function changeFromCard(world: World, card: Card, user: string): void {
@@ -87,8 +63,7 @@ export function memoryTool(t: Tooling): ToolEntry {
   // who reads memory here: this agent, for this person, or for the firm alone in a module's
   // automation's work (memory step 1)
   const reader = () => ({ agent: me(), user: here.firmOnly ? null : person() })
-  const known = (m: Memory) =>
-    `- ${m.id} · noted ${shortDay(m.updatedAt)}${m.until ? ` · until ${shortDay(m.until)}` : ''} · ${m.onlyAgent ? 'your own work' : m.user ? 'this person’s' : 'everyone’s'}: ${m.text}`
+  const known = (m: Memory) => `- ${m.id}: ${memoryWords(world, m, true)}`
   return tool(
     'memory',
     [
@@ -96,7 +71,7 @@ export function memoryTool(t: Tooling): ToolEntry {
       'for, on every save: firm (everyone here: facts about the firm, its clients and its work) or me (this person alone: facts about them). only_this_agent: true for a fact about your own work that no teammate needs. essential: true for the few facts every conversation needs; the rest are found with search.',
       'Write days as dates (7 to 13 December 2026), never "next week": it is read long after. until: the last day a fact holds, as 2026-12-13, for one that ends (someone away, an offer that runs out); after it, nothing reads it.',
       'A save answers with what you already know that is closest. When yours changes one of them, save it again with replaces: that one’s id, of the same whose; the old one is kept and no longer read. One a person wrote is theirs: replacing it asks them on a card.',
-      'forget: by id, one you learned; what a person wrote stays. search: words to look for.',
+      'forget: by id, one you learned; what a person wrote stays. search: words to look for; with include: replaced, also the ones replaced or past their last day, for what was thought before.',
     ].join('\n'),
     {
       action: z.enum(['save', 'forget', 'search']),
@@ -108,6 +83,7 @@ export function memoryTool(t: Tooling): ToolEntry {
       replaces: z.string().optional(),
       id: z.string().optional(),
       query: z.string().optional(),
+      include: z.enum(['replaced']).optional(),
     },
     async (a) =>
       guard(() => {
@@ -116,12 +92,9 @@ export function memoryTool(t: Tooling): ToolEntry {
             reader(),
             ftsQuery(a.query ?? a.text ?? ''),
             config.limits().search_hits,
+            a.include === 'replaced',
           )
-          return ok(
-            found.length
-              ? found.map((m) => `${m.id}: ${m.text}`).join('\n')
-              : 'Nothing remembered about that.',
-          )
+          return ok(found.length ? found.map(known).join('\n') : 'Nothing remembered about that.')
         }
         const ctx = t.ctx()
         if (a.action === 'forget') {

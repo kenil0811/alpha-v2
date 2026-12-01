@@ -1,8 +1,7 @@
 // The desk: each user's one long-lived session, the only session that speaks to them. It speaks to
 // the model through a provider: Claude Code through the Agent SDK on the person's subscription or a
 // key; the tools are the registry's, and every call goes through the gate adapter before it runs.
-// Longer work runs as the route's background subagents where it has them; their outcomes come back
-// here and the desk says them in its own words.
+// Longer work runs as the route's background subagents, whose outcomes the desk says in its words.
 
 import { realpathSync } from 'node:fs'
 import { config } from '../config.ts'
@@ -450,6 +449,7 @@ export class Desk {
             this.here.current.message,
             this.here.current.from ?? null,
             [...pickedLine(this.world, this.here.current.named ?? []), ...this.news()],
+            this.reader,
           ),
         takeFresh: () => {
           const was = this.fresh

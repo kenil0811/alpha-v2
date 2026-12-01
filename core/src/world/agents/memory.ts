@@ -366,16 +366,19 @@ export class Memories {
     return out
   }
 
-  search(reader: Reader, query: string, limit: number): Memory[] {
+  // What this reader may read that shares words with the query, best first; with past, the ones
+  // replaced or past their last day too (what was thought before), never a deleted one.
+  search(reader: Reader, query: string, limit: number, past = false): Memory[] {
     return query
       ? all<MemoryRow>(
           this.db,
           `SELECT m.* FROM agent_memories_fts f JOIN agent_memories m ON m.rowid = f.rowid
-           WHERE agent_memories_fts MATCH ? AND m.removed_at IS NULL AND m.replaced_by IS NULL
-             AND (m.until IS NULL OR m.until >= ?)
+           WHERE agent_memories_fts MATCH ? AND m.removed_at IS NULL
+             AND (? OR (m.replaced_by IS NULL AND (m.until IS NULL OR m.until >= ?)))
              AND (m.user_id IS NULL OR m.user_id = ?) AND (m.only_agent IS NULL OR m.only_agent = ?)
            ORDER BY bm25(agent_memories_fts) LIMIT ?`,
           query,
+          past ? 1 : 0,
           this.today(),
           ...readArgs(reader),
           limit,

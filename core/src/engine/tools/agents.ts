@@ -5,6 +5,7 @@ import { kitInstructions } from '../../modules/shipped.ts'
 import { askOfTurn } from '../../world/agents/asks.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
+import { memoryWords } from '../memory-words.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guard, ok, tool } from './common.ts'
@@ -50,7 +51,7 @@ export function agentTools(t: Tooling): ToolEntry[] {
           const notes = world.memories
             .list({ agent: id, user: here.firmOnly ? null : person() })
             .filter((m) => m.learnedBy === id || m.onlyAgent === id)
-            .map((m) => `- ${m.text}`)
+            .map((m) => `- ${memoryWords(world, m)}`)
           const parts = [`Notes:\n${notes.join('\n') || '(none)'}`]
           if (me() === CHIEF && id !== CHIEF) {
             const said = world

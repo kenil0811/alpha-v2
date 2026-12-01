@@ -12,6 +12,7 @@ export function searchWorld(
   words: string,
   limit = 20,
   user?: string | null,
+  leave: string[] = [], // the journal's kinds left out (the hint leaves out what Alpha noted)
 ): Hit[] {
   const q = ftsQuery(words)
   if (!q) return []
@@ -25,9 +26,11 @@ export function searchWorld(
   for (const r of all<{ id: number; words: string; kind: string; rank: number }>(
     db,
     `SELECT j.id, j.words, j.kind, bm25(journal_fts) AS rank FROM journal_fts
-     JOIN journal j ON j.id = journal_fts.rowid WHERE journal_fts MATCH ? ${whose} ORDER BY rank LIMIT ?`,
+     JOIN journal j ON j.id = journal_fts.rowid WHERE journal_fts MATCH ? ${whose}
+       ${leave.length ? `AND j.kind NOT IN (${leave.map(() => '?').join(', ')})` : ''} ORDER BY rank LIMIT ?`,
     q,
     ...(user ? [user] : []),
+    ...leave,
     limit,
   ))
     hits.push({ what: 'journal', id: String(r.id), words: r.words, where: r.kind, rank: r.rank })

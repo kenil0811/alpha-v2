@@ -177,7 +177,10 @@ closest memories it already has; a fact that changes is saved again with replace
 is kept, replaced, read by nothing; one past its last day has ended, kept and read by nothing
 (Replaced and Ended, folded on the Memory page). Walls refuse a secret, an order (How to work) and
 "next week" (step 2). What a person wrote an agent changes only on their Change it, on a card,
-and what a person changes on the page every agent hears on its next turn.
+and what a person changes on the page every agent hears on its next turn. Wherever an agent reads
+a memory (at a session's start, in each message's hint, where its own lines come first, in a
+search) it reads when it was noted, who learned it and its last day; a search may ask for the
+replaced and ended ones too, and an agent hears when one it was given is no longer read (step 3).
 How-to knowledge is skills, which agents can write for themselves; how the person wants things
 done is How to work.
 

@@ -36,6 +36,7 @@ const Limits = z.object({
   messages_after_compaction: z.number().int().min(0),
   search_hits: z.number().int().positive(),
   hint_lines: z.number().int().positive(),
+  memory_hint_lines: z.number().int().min(0),
   judging_tokens: z.number().int().positive(), // the most row text one call of Alpha's judging takes
   changed_lines: z.number().int().positive(),
   document_page_chunks: z.number().int().positive(),

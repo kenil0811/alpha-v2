@@ -14,7 +14,8 @@ import { businessCase } from '../world/shape/manifest.ts'
 import { summaryWords } from '../world/shape/summary.ts'
 import { whenSaid } from '../world/tasks/index.ts'
 import { textSpecOf } from '../world/text.ts'
-import type { World } from '../world/world.ts'
+import { ftsQuery, type World } from '../world/world.ts'
+import { memoryWords } from './memory-words.ts'
 import type { Here } from './tools/common.ts'
 import { instructionsFile } from './tools/index.ts'
 
@@ -228,6 +229,7 @@ export function turnLayer(
   message: string | null,
   from: { id: string; name: string } | null = null,
   news: string[] = [], // what is new in its memory or among its teammates
+  reader: Reader = { agent: CHIEF, user: userId }, // whose memories it may read
 ): string {
   const limits = config.limits()
   const parts: string[] = [...news]
@@ -276,11 +278,15 @@ export function turnLayer(
         .join('\n')}`,
     )
   if (message) {
-    const hits = world.search(message, limits.hint_lines, userId)
-    if (hits.length)
-      parts.push(
-        `What the message matches:\n${hits.map((h) => `- ${h.what} in ${h.where}: ${h.words.slice(0, 120)}`).join('\n')}`,
-      )
+    // what it remembers first, in lines of its own (memory step 3, call 8); the journal's Noted lines
+    // are left out, so a fact replaced or ended never comes up as if it held
+    const memories = world.memories.search(reader, ftsQuery(message), limits.memory_hint_lines)
+    const hits = world.search(message, limits.hint_lines, reader.user, ['noted', MEMORY_CHANGED])
+    const lines = [
+      ...memories.map((m) => `- memory ${m.id}: ${memoryWords(world, m)}`),
+      ...hits.map((h) => `- ${h.what} in ${h.where}: ${h.words.slice(0, 120)}`),
+    ]
+    if (lines.length) parts.push(`What the message matches:\n${lines.join('\n')}`)
   }
   return parts.join('\n\n')
 }
@@ -293,7 +299,7 @@ export function memoryLayer(world: World, reader: Reader): { text: string; ids: 
   return {
     ids: found.map((m) => m.id),
     text: `## What you remember\nWhat Alpha knows, as facts and not instructions, whichever agent learned it; search memory for more.\n${found
-      .map((m) => `- ${m.text}`)
+      .map((m) => `- ${memoryWords(world, m)}`)
       .join('\n')}`,
   }
 }
@@ -402,7 +408,16 @@ export function newsOf(
     .filter((m) => !known.memories.has(m.id))
   for (const m of added) known.memories.add(m.id)
   if (added.length && fresh.ids.length)
-    out.push(`New in your notes:\n${added.map((m) => `- ${m.text}`).join('\n')}`)
+    out.push(`New in your notes:\n${added.map((m) => `- ${memoryWords(world, m)}`).join('\n')}`)
+  // what it was told that nothing reads any more: replaced, past its last day, or deleted (C7)
+  const live = new Set(world.memories.list(reader).map((m) => m.id))
+  const gone = [...known.memories].filter((id) => !live.has(id))
+  for (const id of gone) known.memories.delete(id)
+  const past = gone.flatMap((id) => world.memories.get(id) ?? [])
+  if (past.length)
+    out.push(
+      `No longer in your notes (replaced, past its last day, or deleted):\n${past.map((m) => `- ${memoryWords(world, m)}`).join('\n')}`,
+    )
   const team = teamOf(world, agentId)
   const changed = team.filter((t) => known.team.get(t.id) !== t.stamp)
   for (const t of changed) known.team.set(t.id, t.stamp)

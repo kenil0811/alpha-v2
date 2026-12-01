@@ -9,6 +9,10 @@ search_hits: 20
 
 # Lines in the matches hint on each message (three).
 hint_lines: 3
+
+# Memories in that hint, in lines of their own ahead of the three (memory step 3, Kenil's call 8 of
+# 1 Dec): with three lines in all, memories would rarely show.
+memory_hint_lines: 3
 # how much row text one call of Alpha's judging takes, in tokens (about four characters each): rows are
 # packed into calls by size, never by a count (Kenil, 29 Nov)
 judging_tokens: 30000

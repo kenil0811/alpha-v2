@@ -10,8 +10,9 @@ import { instructionsOf, keepAgent } from '../modules/agents.ts'
 import type { Card } from '../world/cards.ts'
 import type { User } from '../world/world.ts'
 import { World } from '../world/world.ts'
-import { lastWords, turnLayer } from './context.ts'
+import { lastWords, newsOf, turnLayer } from './context.ts'
 import { Desk, type QueryFn } from './desk.ts'
+import { memoryWords } from './memory-words.ts'
 import { CHANGE_MEMORY, changeFromCard } from './tools/memory.ts'
 
 let home: string
@@ -183,7 +184,7 @@ describe('a desk per person and agent', () => {
     await a.say('remember these')
     a.desk.close()
     expect(answers[0]).toMatch(/Say whose it is/)
-    expect(answers[1]).toContain(`${old.id} · noted`)
+    expect(answers[1]).toContain(`${old.id}: Acme signs annual contracts (noted`)
     expect(answers[2]).toMatch(/Write the date, not “next week”/)
     expect(world.memories.get(old.id)?.replacedBy).toBeTruthy()
     expect(world.lines({ user: user.id, agent: scout, kinds: ['noted'] }).at(-1)?.words).toBe(
@@ -232,6 +233,65 @@ describe('a desk per person and agent', () => {
     const told = turnLayer(world, user.id, seen, null)
     expect(told).toContain('Kenil deleted from memory: Sam is away 7 to 13 December')
     expect(told).not.toContain('My dentist')
+  })
+
+  it('reads each memory with its date and who learned it, its own first in the hint', () => {
+    const save = (text: string, more = {}) =>
+      world.memories.save({
+        learnedBy: scout,
+        user: null,
+        text,
+        essential: false,
+        origin: 'agent',
+        saidBy: user.id,
+        turn: null,
+        ...more,
+      })
+    const old = save('Acme signs annual contracts')
+    save('Acme signs monthly contracts', { replaces: old.id, until: world.memories.today() })
+    world.line({
+      actor: { kind: 'alpha', id: scout },
+      kind: 'noted',
+      words: 'Noted for everyone: Acme signs annual contracts',
+      user: user.id,
+    })
+    const hint = turnLayer(world, user.id, 0, 'What contracts does Acme sign?')
+    const lines = hint.slice(hint.indexOf('What the message matches:')).split('\n')
+    expect(lines[1]).toMatch(
+      /^- memory mem_\w+: Acme signs monthly contracts \(noted .* by Scout; until /,
+    )
+    expect(hint).not.toContain('Noted for everyone')
+    expect(hint).not.toContain('annual')
+    // what was thought before, when asked for
+    const past = world.memories.search({ agent: scout, user: user.id }, '"acme"', 5, true)
+    expect(past.map((m) => m.text).sort()).toEqual([
+      'Acme signs annual contracts',
+      'Acme signs monthly contracts',
+    ])
+    expect(memoryWords(world, world.memories.get(old.id) ?? old)).toMatch(
+      /replaced .* by: Acme signs monthly contracts\)$/,
+    )
+  })
+
+  it('hears that an essential memory it was given is no longer read', () => {
+    const m = world.memories.save({
+      learnedBy: scout,
+      user: null,
+      text: 'Sam is away 7 to 13 December',
+      essential: true,
+      origin: 'agent',
+      saidBy: user.id,
+      turn: null,
+      until: world.memories.today(),
+    })
+    const known = { memories: new Set([m.id]), team: new Map(), reports: { after: Infinity } }
+    const reader = { agent: scout, user: user.id }
+    expect(newsOf(world, scout, reader, known).join('\n')).not.toContain('No longer')
+    world.daysOn = 1
+    expect(newsOf(world, scout, reader, known).join('\n')).toMatch(
+      /No longer in your notes .*\n- Sam is away 7 to 13 December \(noted .*; ended after /,
+    )
+    expect(newsOf(world, scout, reader, known).join('\n')).not.toContain('No longer')
   })
 
   it('starts again after an edit, with the conversation so far and its memory', async () => {
