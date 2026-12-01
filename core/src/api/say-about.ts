@@ -3,8 +3,10 @@
 // one that is not there, and fills config/about.yaml's line with today's names.
 import { z } from 'zod'
 import { config } from '../config.ts'
+import { memoryWords } from '../engine/memory-words.ts'
 import { agentName } from '../modules/automations.ts'
 import { choosersFor, tabDef } from '../modules/tabs.ts'
+import { CHIEF } from '../world/agents/index.ts'
 import { Refused } from '../world/kinds.ts'
 import { currentOf, shownValues, versionsOf } from '../world/tabs/results.ts'
 import { tabsOn } from '../world/tabs/store.ts'
@@ -39,6 +41,17 @@ export const About = z.discriminatedUnion('kind', [
 const fill = (line: string, v: Record<string, string>) =>
   Object.entries(v).reduce((s, [k, x]) => s.replaceAll(`{${k}}`, x), line)
 
+// What is remembered about a row, as this person's work reads it (memory step 4): after a row's
+// or a tab's line, or nothing.
+function rememberedOn(world: World, row: string, me: string | null): string {
+  const found = world.memories.onRow(row, { agent: CHIEF, user: me })
+  return found.length
+    ? `\n${fill(config.about().memories, {
+        memories: found.map((m) => `- ${memoryWords(world, m)}`).join('\n'),
+      })}`
+    : ''
+}
+
 // The line the model reads after the person's words.
 export function aboutLine(world: World, a: SayAbout, me: string | null = null): string {
   const lines = config.about()
@@ -69,12 +82,14 @@ export function aboutLine(world: World, a: SayAbout, me: string | null = null): 
       const r = world.records.get(a.row)
       if (!r) throw new Refused('That row is not there.')
       const card = a.card ? cardOf(a.card) : null
-      return fill(lines.row, {
-        row: world.records.describe(r.table, r.record.values) || a.row,
-        table: r.table.name,
-        id: a.row,
-        card: card ? `, on the card “${card.words}”` : '',
-      })
+      return (
+        fill(lines.row, {
+          row: world.records.describe(r.table, r.record.values) || a.row,
+          table: r.table.name,
+          id: a.row,
+          card: card ? `, on the card “${card.words}”` : '',
+        }) + rememberedOn(world, a.row, me)
+      )
     }
     case 'tab': {
       // the tab as the person sees it: its result (or the saved version shown), with their own
@@ -89,40 +104,42 @@ export function aboutLine(world: World, a: SayAbout, me: string | null = null): 
         : undefined
       const shown = shownValues(world.db, t.id, a.row, choice, version?.id ?? null, me)
       const made = currentOf(world.db, t.id, a.row, choice)
-      return fill(lines.tab, {
-        tab: t.title,
-        row: world.records.describe(r.table, r.record.values) || a.row,
-        table: r.table.name,
-        id: a.row,
-        version: [
-          Object.keys(choice).length ? `for ${Object.values(choice).join(', ')}` : '',
-          version
-            ? `the saved version “${version.name}”`
-            : made
-              ? `as of ${made.madeAt}`
-              : 'not made yet',
-        ]
-          .filter(Boolean)
-          .join(', '),
-        values: JSON.stringify(
-          Object.fromEntries(
-            Object.entries(shown ?? {}).flatMap(([k, v]) =>
-              typeof v === 'object'
-                ? [
-                    [
-                      k,
-                      {
-                        value: v.value,
-                        ...(v.source ? { source: v.source } : {}),
-                        ...(v.edited ? { edited: v.edited } : {}),
-                      },
-                    ],
-                  ]
-                : [],
+      return (
+        fill(lines.tab, {
+          tab: t.title,
+          row: world.records.describe(r.table, r.record.values) || a.row,
+          table: r.table.name,
+          id: a.row,
+          version: [
+            Object.keys(choice).length ? `for ${Object.values(choice).join(', ')}` : '',
+            version
+              ? `the saved version “${version.name}”`
+              : made
+                ? `as of ${made.madeAt}`
+                : 'not made yet',
+          ]
+            .filter(Boolean)
+            .join(', '),
+          values: JSON.stringify(
+            Object.fromEntries(
+              Object.entries(shown ?? {}).flatMap(([k, v]) =>
+                typeof v === 'object'
+                  ? [
+                      [
+                        k,
+                        {
+                          value: v.value,
+                          ...(v.source ? { source: v.source } : {}),
+                          ...(v.edited ? { edited: v.edited } : {}),
+                        },
+                      ],
+                    ]
+                  : [],
+              ),
             ),
-          ),
-        ).slice(0, 12_000),
-      })
+          ).slice(0, 12_000),
+        }) + rememberedOn(world, a.row, me)
+      )
     }
     case 'person': {
       const p = world.people.get(a.person)

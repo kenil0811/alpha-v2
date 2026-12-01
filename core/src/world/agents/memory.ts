@@ -3,7 +3,9 @@
 // single agent alone, a fact about its own work. A few essential ones are always loaded; the rest
 // are found by search. What a person wrote or edited is theirs, and an agent cannot change it.
 // Step 2: a fact that changes replaces the old one, which is kept and read by nothing; one that
-// ends has its last day (until), after which it has ended, kept and read by nothing.
+// ends has its last day (until), after which it has ended, kept and read by nothing. Step 4: one
+// may be about a row, and lives and dies with it: hidden while it is in the trash, back with it,
+// moved when it is folded into another, deleted when it goes for good.
 import { all, type Db, newId, now, one, run, tx } from '../db.ts'
 import { append } from '../journal.ts'
 import { Refused } from '../kinds.ts'
@@ -18,6 +20,7 @@ export interface Memory {
   learnedBy: string | null // the agent that saved it; none when a person wrote it
   onlyAgent: string | null // read by this agent alone
   saidBy: string | null
+  row: string | null // the row it is about
   until: string | null // its last day, when it ends (2026-12-13)
   replacedBy: string | null // the newer memory that took its place
   replacedAt: string | null
@@ -34,6 +37,7 @@ interface MemoryRow {
   learned_by: string | null
   only_agent: string | null
   said_by: string | null
+  row_id: string | null
   until: string | null
   replaced_by: string | null
   replaced_at: string | null
@@ -50,6 +54,7 @@ const toMemory = (r: MemoryRow): Memory => ({
   learnedBy: r.learned_by,
   onlyAgent: r.only_agent,
   saidBy: r.said_by,
+  row: r.row_id,
   until: r.until,
   replacedBy: r.replaced_by,
   replacedAt: r.replaced_at,
@@ -76,13 +81,16 @@ export interface NewMemory {
   saidBy: string | null
   turn: string | null
   until?: string | null // its last day; none, it holds until it changes
+  row?: string | null // the row it is about
   replaces?: string | null // the memory it takes the place of, of the same whose
 }
 
 // kept as one of its words: not deleted, not replaced (one per words, the index's own condition)
 const HELD = 'removed_at IS NULL AND replaced_by IS NULL'
 // what is read at all: held, and not ended before today (today is its first argument)
-const LIVE = `${HELD} AND (until IS NULL OR until >= ?)`
+// and not on a row in the trash (a row taken out leaves records at once, records/trash.ts)
+const LIVE = `${HELD} AND (until IS NULL OR until >= ?)
+  AND (row_id IS NULL OR row_id IN (SELECT id FROM records))`
 // what this reader may read: the firm's, this person's, and its own only-this-agent ones
 const READS = `(user_id IS NULL OR user_id = ?) AND (only_agent IS NULL OR only_agent = ?)`
 const readArgs = (r: Reader) => [r.user ?? '', r.agent]
@@ -180,9 +188,10 @@ export class Memories {
         const ended = !!twin.until && twin.until < this.today()
         run(
           this.db,
-          'UPDATE agent_memories SET essential = ?, until = ?, updated_at = ? WHERE id = ?',
+          'UPDATE agent_memories SET essential = ?, until = ?, row_id = ?, updated_at = ? WHERE id = ?',
           m.essential || twin.essential ? 1 : 0,
           until ?? (ended ? null : twin.until),
+          m.row ?? twin.row_id,
           now(),
           twin.id,
         )
@@ -191,8 +200,8 @@ export class Memories {
         run(
           this.db,
           `INSERT INTO agent_memories (id, user_id, text, normalized, essential, origin, learned_by,
-             only_agent, said_by, turn_id, until, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             only_agent, said_by, turn_id, until, row_id, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           id,
           m.user,
           text,
@@ -204,6 +213,7 @@ export class Memories {
           m.saidBy,
           m.turn,
           until,
+          m.row ?? null,
           at,
           at,
         )
@@ -375,6 +385,7 @@ export class Memories {
           `SELECT m.* FROM agent_memories_fts f JOIN agent_memories m ON m.rowid = f.rowid
            WHERE agent_memories_fts MATCH ? AND m.removed_at IS NULL
              AND (? OR (m.replaced_by IS NULL AND (m.until IS NULL OR m.until >= ?)))
+             AND (m.row_id IS NULL OR m.row_id IN (SELECT id FROM records))
              AND (m.user_id IS NULL OR m.user_id = ?) AND (m.only_agent IS NULL OR m.only_agent = ?)
            ORDER BY bm25(agent_memories_fts) LIMIT ?`,
           query,
@@ -384,6 +395,49 @@ export class Memories {
           limit,
         ).map(toMemory)
       : []
+  }
+
+  // What this reader may read about one row, newest first.
+  onRow(row: string, reader: Reader): Memory[] {
+    return all<MemoryRow>(
+      this.db,
+      `SELECT * FROM agent_memories WHERE row_id = ? AND ${LIVE} AND ${READS}
+       ORDER BY updated_at DESC, rowid DESC`,
+      row,
+      this.today(),
+      ...readArgs(reader),
+    ).map(toMemory)
+  }
+
+  // How many memories this reader may read on each of these rows (a list of many rows says only
+  // that), by row.
+  countOn(rows: string[], reader: Reader): Map<string, number> {
+    const out = new Map<string, number>()
+    for (let i = 0; i < rows.length; i += 500) {
+      const part = rows.slice(i, i + 500)
+      for (const r of all<{ row_id: string; n: number }>(
+        this.db,
+        `SELECT row_id, count(*) AS n FROM agent_memories WHERE row_id IN (${part.map(() => '?').join(', ')})
+           AND ${LIVE} AND ${READS} GROUP BY row_id`,
+        ...part,
+        this.today(),
+        ...readArgs(reader),
+      ))
+        out.set(r.row_id, r.n)
+    }
+    return out
+  }
+
+  // Rows gone for good (their trash emptied, their table removed): their memories go with them;
+  // the journal keeps their words. Back come how many went.
+  dropOnRows(where: string, ...args: (string | number)[]): number {
+    const n = all(
+      this.db,
+      `SELECT id FROM agent_memories WHERE row_id IN (${where})`,
+      ...args,
+    ).length
+    run(this.db, `DELETE FROM agent_memories WHERE row_id IN (${where})`, ...args)
+    return n
   }
 
   // What this reader already knows that shares words with a memory about to be saved, closest
@@ -413,6 +467,28 @@ export class Memories {
     run(this.db, 'DELETE FROM agent_memories WHERE user_id = ?', user)
     return n
   }
+}
+
+// The connection a row came from, by its values' sources: the connector, the account and who
+// connected it ("person:u_1"); none for a row no connection brought.
+export function connectionOfRow(
+  db: Db,
+  row: string,
+): { connector: string; account: string; madeBy: string } | null {
+  const src = one<{ connector: string; account: string }>(
+    db,
+    `SELECT json_extract(source, '$.connector') AS connector, json_extract(source, '$.account') AS account
+       FROM provenance WHERE record_id = ? AND json_extract(source, '$.connector') IS NOT NULL LIMIT 1`,
+    row,
+  )
+  if (!src) return null
+  const c = one<{ made_by: string }>(
+    db,
+    'SELECT made_by FROM connections WHERE connector = ? AND account = ?',
+    src.connector,
+    src.account,
+  )
+  return c ? { ...src, madeBy: c.made_by } : null
 }
 
 // A task's thread that is one run of a module's automation (no person asked for it): its work is

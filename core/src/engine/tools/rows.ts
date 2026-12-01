@@ -1,15 +1,42 @@
 import { z } from 'zod'
 import { importRows, readDocument } from '../../files/documents.ts'
+import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Table } from '../../world/shape/index.ts'
 import { textSpecOf } from '../../world/text.ts'
 import { firstTouch } from '../context.ts'
+import { memoryWords } from '../memory-words.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { cardsCited, guard, ok, Provenance, tableOf, tool } from './common.ts'
 import { addedOnAnswer } from './walls.ts'
 
 export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
+  // what Alpha remembers about the rows an answer holds (memory step 4): one row's memories come
+  // with it; a list of many says only how many have some, so answers stay short
+  const remembered = (rows: Record<string, unknown>[], result: ReturnType<typeof ok>) => {
+    const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === 'string')
+    const reader = {
+      agent: here.current.agent ?? CHIEF,
+      user: here.firmOnly ? null : here.current.user.id,
+    }
+    const [one] = ids
+    const words =
+      ids.length === 1 && one
+        ? world.memories
+            .onRow(one, reader)
+            .map((m) => `- ${memoryWords(world, m)}`)
+            .join('\n')
+        : ''
+    const counts = ids.length > 1 ? world.memories.countOn(ids, reader) : new Map()
+    if (words) result.content.push({ type: 'text', text: `Remembered about this row:\n${words}` })
+    else if (counts.size)
+      result.content.push({
+        type: 'text',
+        text: `${counts.size} of these rows ${counts.size === 1 ? 'has' : 'have'} memories (${[...counts.keys()].join(', ')}): read one by its id to see them.`,
+      })
+    return result
+  }
   // a table's fields and meanings, the first time this session touches it
   const briefed = (tables: Table[], result: ReturnType<typeof ok>) => {
     const brief = firstTouch(world, here, tables)
@@ -26,7 +53,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
           const { tables, ...result } = world.sql.query(sql, offset ?? 0)
           return briefed(
             tables.map((id) => world.shape.table(id)).filter((t): t is Table => !!t),
-            ok(result),
+            remembered(result.rows, ok(result)),
           )
         }),
       { alwaysLoad: true },

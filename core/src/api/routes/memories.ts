@@ -4,14 +4,21 @@
 // nothing reads any more, replaced or ended, and a memory's last day (until). Each change a person
 // makes is a line every agent hears on its next turn, so none says it has a memory that is gone.
 import { z } from 'zod'
+import { rowName } from '../../engine/memory-words.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import type { Memory } from '../../world/agents/memory.ts'
+import { Refused } from '../../world/kinds.ts'
 import type { World } from '../../world/world.ts'
 import type { Ctx } from '../ctx.ts'
 import type { MemoriesView, MemoryView } from '../types.ts'
 
 const agentName = (world: World, id: string) =>
   id === CHIEF ? CHIEF_CARD.name : (world.agents.get(id)?.name ?? null)
+
+const rowOf = (world: World, id: string) => {
+  const name = rowName(world, id)
+  return name ? { id, name } : null
+}
 
 // `me`: the person looking, whose own writing reads as "you"
 export function memoryView(world: World, m: Memory, me: string): MemoryView {
@@ -30,6 +37,7 @@ export function memoryView(world: World, m: Memory, me: string): MemoryView {
           ? 'you'
           : (world.user(m.saidBy ?? '')?.name ?? null),
     onlyFor: m.onlyAgent ? agentName(world, m.onlyAgent) : null,
+    row: m.row ? rowOf(world, m.row) : null,
     until: m.until,
     replacedBy: m.replacedBy ? (world.memories.get(m.replacedBy)?.text ?? null) : null,
     replacedAt: m.replacedAt,
@@ -116,6 +124,34 @@ export function registerMemories(ctx: Ctx): void {
     live()
     return { ok: true }
   })
+  // A row's memories, on its page (memory step 4): what this person may see about it; + adds one,
+  // the firm's.
+  app.get('/api/rows/:id/memories', async (req): Promise<MemoryView[]> => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    return world.memories
+      .onRow(id, { agent: CHIEF, user: user.id })
+      .map((m) => memoryView(world, m, user.id))
+  })
+  app.post('/api/rows/:id/memories', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const { text } = z.object({ text: z.string().trim().min(1) }).parse(req.body)
+    const name = rowName(world, id)
+    if (!name) throw new Refused('That row is not there.')
+    const m = world.memories.save({
+      user: null,
+      text,
+      essential: false,
+      origin: 'person',
+      learnedBy: null,
+      saidBy: user.id,
+      turn: null,
+      row: id,
+    })
+    tell(m, `${user.name} added to memory, about ${name}: ${m.text}`)
+    live()
+    return { id: m.id }
+  })
+
   // Undo of that delete, from the notice at the window's foot
   app.post('/api/memories/:id/back', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)

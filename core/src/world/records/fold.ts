@@ -104,7 +104,12 @@ interface Work {
   folded: { table: Table; keep: string; other: string; links: string[] }[]
   trash: { table: Table; id: string; kept: Kept }[]
   asks: { table: Table; row: string; field: Field; values: [unknown, unknown] }[]
-  moved: { files: [string, string, string][]; tasks: [string, string, string][] }
+  // what moved to the kept row, [what, from, to]: its files, its tasks, its memories
+  moved: {
+    files: [string, string, string][]
+    tasks: [string, string, string][]
+    memories?: [string, string, string][]
+  }
 }
 
 const fresh = (by: string): Work => ({
@@ -115,7 +120,7 @@ const fresh = (by: string): Work => ({
   folded: [],
   trash: [],
   asks: [],
-  moved: { files: [], tasks: [] },
+  moved: { files: [], tasks: [], memories: [] },
 })
 
 // A value to write on a row, its provenance kept unless given.
@@ -180,6 +185,12 @@ function foldRow(records: Records, w: Work, table: Table, keep: string, other: s
     other,
   ))
     w.moved.tasks.push([r.id, other, keep])
+  for (const r of all<{ id: string }>(
+    records.db,
+    'SELECT id FROM agent_memories WHERE row_id = ?',
+    other,
+  ))
+    w.moved.memories?.push([r.id, other, keep])
   w.folded.push({ table, keep, other, links })
 }
 
@@ -209,6 +220,8 @@ function write(records: Records, w: Work, ctx: WriteCtx) {
     )
   for (const [id, , to] of w.moved.tasks)
     run(records.db, 'UPDATE tasks SET record_id = ? WHERE id = ?', to, id)
+  for (const [id, , to] of w.moved.memories ?? [])
+    run(records.db, 'UPDATE agent_memories SET row_id = ? WHERE id = ?', to, id)
   for (const f of w.folded)
     for (const [id, k] of takeOut(records, f.table, [f.other], ctx).kept)
       w.trash.push({ table: f.table, id, kept: k })
@@ -364,6 +377,15 @@ export function unfoldPeople(records: Records, otherId: string, ctx: WriteCtx): 
   for (const [id, from, to] of moved.tasks)
     if (records.tableOf(from))
       run(records.db, 'UPDATE tasks SET record_id = ? WHERE id = ? AND record_id = ?', from, id, to)
+  for (const [id, from, to] of moved.memories ?? [])
+    if (records.tableOf(from))
+      run(
+        records.db,
+        'UPDATE agent_memories SET row_id = ? WHERE id = ? AND row_id = ?',
+        from,
+        id,
+        to,
+      )
   return [undone.words, ...undone.left].join(' ')
 }
 

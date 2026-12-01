@@ -46,6 +46,21 @@ describe('what a message is about', () => {
       /Leads's Boundaries.*module Leads/,
     )
     expect(aboutLine(world, { kind: 'row', row: row as string })).toMatch(/Oat Mill in Leads/)
+    // what is remembered about the row comes with it (memory step 4), this person's own included
+    world.memories.save({
+      user: owner.id,
+      text: 'The owner only takes calls',
+      essential: false,
+      origin: 'agent',
+      learnedBy: null,
+      saidBy: owner.id,
+      turn: null,
+      row: row as string,
+    })
+    expect(aboutLine(world, { kind: 'row', row: row as string }, owner.id)).toMatch(
+      /remembers about this row.*\n- The owner only takes calls \(noted .*; about .*Oat Mill\)/s,
+    )
+    expect(aboutLine(world, { kind: 'row', row: row as string }, 'u_other')).not.toMatch(/calls/)
     expect(aboutLine(world, { kind: 'choice', table: 'Leads', field: 'Region' })).toMatch(
       /new choice of Region in Leads/,
     )

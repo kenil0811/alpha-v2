@@ -9,7 +9,7 @@ import { AgentInstructions } from './AgentInstructions.tsx'
 import { api, isGone } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { useLayout } from './layout.ts'
-import { MemoryControls, memoryLines, memorySub } from './Memory.tsx'
+import { memoryLines, memorySub } from './Memory.tsx'
 import { shownScreens } from './plugin/screens.ts'
 import { Record } from './Record.tsx'
 import { MODEL_NAMES } from './Usage.tsx'
@@ -424,9 +424,6 @@ function Memories({
         addLabel="Add a memory only this agent reads"
         onAdd={(text) => api.post(`/api/agents/${id}/memories`, { text }).then(onChange)}
         onEdit={(m, text) => api.post(`/api/memories/${m.id}`, { text }).then(onChange)}
-        controlsOf={(m, act) => (
-          <MemoryControls m={m} act={(fn) => act(() => fn().then(onChange))} />
-        )}
         linesOf={(m) => memoryLines(m, onChange)}
         remove={{
           done: 'The memory is deleted.',

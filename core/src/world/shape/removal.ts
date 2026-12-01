@@ -59,6 +59,14 @@ export function removeTable(shape: Shape, tableId: string, ctx: WriteCtx): void 
       table.id,
     )
     run(shape.db, 'DELETE FROM text_lines WHERE table_id = ?', table.id)
+    // the memories on its rows, in the trash too; the journal keeps their words (memory step 4)
+    run(
+      shape.db,
+      `DELETE FROM agent_memories WHERE row_id IN (SELECT id FROM records WHERE table_id = ?)
+         OR row_id IN (SELECT record_id FROM removed_rows WHERE table_id = ?)`,
+      table.id,
+      table.id,
+    )
     run(shape.db, 'DELETE FROM records_fts WHERE table_id = ?', table.id)
     for (const sql of dropTableSql(table.slug, table.fields.map(spec))) shape.db.exec(sql)
     run(shape.db, 'DELETE FROM records WHERE table_id = ?', table.id)

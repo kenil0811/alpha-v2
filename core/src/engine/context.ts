@@ -282,9 +282,19 @@ export function turnLayer(
     // are left out, so a fact replaced or ended never comes up as if it held
     const memories = world.memories.search(reader, ftsQuery(message), limits.memory_hint_lines)
     const hits = world.search(message, limits.hint_lines, reader.user, ['noted', MEMORY_CHANGED])
+    // a row that comes up brings what is remembered about it (memory step 4)
+    const said = new Set(memories.map((m) => m.id))
+    const about = (h: { what: string; id: string }) =>
+      h.what !== 'record'
+        ? []
+        : world.memories
+            .onRow(h.id, reader)
+            .filter((m) => !said.has(m.id))
+            .slice(0, limits.memory_hint_lines)
+            .map((m) => `  remembered about it: ${memoryWords(world, m)}`)
     const lines = [
       ...memories.map((m) => `- memory ${m.id}: ${memoryWords(world, m)}`),
-      ...hits.map((h) => `- ${h.what} in ${h.where}: ${h.words.slice(0, 120)}`),
+      ...hits.flatMap((h) => [`- ${h.what} in ${h.where}: ${h.words.slice(0, 120)}`, ...about(h)]),
     ]
     if (lines.length) parts.push(`What the message matches:\n${lines.join('\n')}`)
   }

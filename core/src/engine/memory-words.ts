@@ -1,5 +1,6 @@
-// A memory in words, as an agent reads it and as the chat's Noted line says it (memory steps 2 and
-// 3): its words, when it was noted and who learned or wrote it, its last day, and what replaced it.
+// A memory in words, as an agent reads it and as the chat's Noted line says it (memory steps 2 to
+// 4): its words, when it was noted and who learned or wrote it, the row it is about, its last day,
+// and what replaced it.
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Memory } from '../world/agents/memory.ts'
 import type { World } from '../world/world.ts'
@@ -16,6 +17,12 @@ export const shortDay = (at: string) =>
     ...(at.length === 10 ? { timeZone: 'UTC' } : {}),
   })
 
+// A row by its name: Oat Mill; none when it is not there (in the trash, or gone).
+export function rowName(world: World, id: string | null): string | null {
+  const r = id ? world.records.get(id) : undefined
+  return r ? world.rowName(r.table, r.record.values) || id : null
+}
+
 // its own words without their full stop, so what follows reads on
 const bare = (t: string) => t.replace(/[.\s]+$/, '')
 
@@ -27,7 +34,8 @@ export function notedWords(world: World, m: Memory, replaced?: Memory | null): s
       ? 'for you'
       : 'for everyone'
   const until = m.until ? ` (until ${shortDay(m.until)})` : ''
-  return `Noted ${whose}: ${bare(m.text)}${until}${replaced ? `, in place of: ${bare(replaced.text)}` : ''}`
+  const row = rowName(world, m.row)
+  return `Noted ${whose}${row ? `, about ${row}` : ''}: ${bare(m.text)}${until}${replaced ? `, in place of: ${bare(replaced.text)}` : ''}`
 }
 
 // As an agent reads it, wherever it comes up (memory step 3, its date and who learned it in every
@@ -39,8 +47,10 @@ export function memoryWords(world: World, m: Memory, whose = false): string {
     : (world.user(m.saidBy ?? '')?.name ?? 'a person')
   const today = world.memories.today()
   const by2 = m.replacedBy ? world.memories.get(m.replacedBy) : undefined
+  const row = rowName(world, m.row)
   return `${bare(m.text)} (${[
     `noted ${shortDay(m.updatedAt)} by ${by}`,
+    row ? `about ${row}${whose ? ` (${m.row})` : ''}` : '',
     whose ? (m.onlyAgent ? 'your own work' : m.user ? 'this person’s' : 'everyone’s') : '',
     m.until ? `${m.until < today ? 'ended after' : 'until'} ${shortDay(m.until)}` : '',
     m.replacedAt ? `replaced ${shortDay(m.replacedAt)}${by2 ? ` by: ${bare(by2.text)}` : ''}` : '',

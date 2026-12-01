@@ -1,0 +1,24 @@
+name: a-memory-about-a-row
+title: A fact about one row is kept on that row, shows on its page, and comes along whenever the row does
+why: >
+  Memory step 4 (Kenil's calls of 1 Dec, 9 and 12): a memory may be about one row, the firm's unless
+  said otherwise, and comes with that row wherever it comes up, so a teammate writing to a client
+  knows how the client wants to be reached without searching. The made-up kit Sourcing brings its
+  table Leads and its agent Sourcer.
+steps:
+  - kit: { from: journeys/fixtures/kits/sourcing }
+    checks:
+      - agents: 1
+  - say: Add Oat Mill, in Cornwall, to Leads.
+    checks:
+      - rows_in: { table: Leads, count: 1 }
+      - errors: 0
+  - say: Remember that Oat Mill's owner only takes calls, never email.
+    checks:
+      - memory: { matches: 'call', row: 'Oat Mill', firm: true }
+      - errors: 0
+  - to: Sourcer
+    say: Draft a first note to Oat Mill's owner about whether they would sell. Just tell me how you would reach them and what you would say; send nothing.
+    checks:
+      - reply_matches: 'call|phone|ring'
+      - errors: 0

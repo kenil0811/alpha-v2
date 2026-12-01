@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { bringBack, expire } from '../records/trash.ts'
 import { World } from '../world.ts'
 import { agentSaveWalls, orderIn, relativeDay, secretIn } from './memory-walls.ts'
 
@@ -126,5 +127,51 @@ describe('the walls on an agent’s words', () => {
     expect(() => agentSaveWalls('From now on, write deal notes in bullets', '2026-12-01')).toThrow(
       /How to work/,
     )
+  })
+})
+
+describe('a fact about a row', () => {
+  const alpha = { actor: { kind: 'alpha' as const } }
+  const leads = (module = 'Sales', name = 'Leads') => {
+    const m = world.shape.makeModule(module, alpha)
+    const t = world.shape.makeTable(m.id, name, [{ name: 'Name', kind: 'text' }], alpha)
+    const owner = world.owner('Kenil')
+    const said = world.line({
+      actor: { kind: 'person', id: owner.id },
+      kind: 'said',
+      words: 'Oat Mill',
+      user: owner.id,
+    })
+    const [row] = world.records.add(
+      t.id,
+      [{ values: { Name: 'Oat Mill' }, provenance: { kind: 'stated' as const } }],
+      { ...alpha, said: { message: said.id, user: owner.id } },
+    ) as [string]
+    return { t, row }
+  }
+
+  it('is read with its row, hidden while the row is in the trash, and back with it', () => {
+    const { t, row } = leads()
+    save({ text: 'The owner only takes calls', row })
+    save({ text: 'Acme signs annual contracts' })
+    expect(texts(world.memories.onRow(row, reader))).toEqual(['The owner only takes calls'])
+    expect(world.memories.countOn([row, 'r_none'], reader)).toEqual(new Map([[row, 1]]))
+    world.records.remove(t.id, [row], alpha)
+    expect(texts(world.memories.list(reader))).toEqual(['Acme signs annual contracts'])
+    expect(world.memories.search(reader, '"calls"', 5)).toEqual([])
+    bringBack(world.records, [row])
+    expect(texts(world.memories.onRow(row, reader))).toEqual(['The owner only takes calls'])
+  })
+
+  it('goes for good with its row, from the trash or with its table', () => {
+    const { t, row } = leads()
+    save({ text: 'The owner only takes calls', row })
+    world.records.remove(t.id, [row], alpha)
+    expect(expire(world.records, 0, new Date(Date.now() + 60_000))).toBe(1)
+    expect(world.db.prepare('SELECT count(*) AS n FROM agent_memories').get()).toEqual({ n: 0 })
+    const again = leads('Deals', 'Targets')
+    save({ text: 'The owner only takes calls', row: again.row })
+    world.shape.removeTable(again.t.id, alpha)
+    expect(world.db.prepare('SELECT count(*) AS n FROM agent_memories').get()).toEqual({ n: 0 })
   })
 })

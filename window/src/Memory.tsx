@@ -1,25 +1,27 @@
 // What Alpha remembers, in Settings › Intelligence (memory step 1, call 11): every memory this
 // person may read, as two short lists (ui-rules R8), Everyone and Yours, with a search line at the
-// head. Each says when it was noted and who learned it, or who wrote it, and its last day when it
-// has one; Always read and Until are its controls at its right; a double-click changes its words;
-// its ⋮ (or a right-click) moves it to the other list or deletes it, each with Undo at the foot.
-// Every agent reads these, so what one learned the others know. Under them, folded (L53), what
-// nothing reads any more: Replaced, each saying what took its place, and Ended, each saying its
-// last day (memory step 2).
+// head. Each is its words and a light line saying, in plain words, when it was noted, who learned
+// or wrote it, the row it is about and its last day; nothing sits beside it (Kenil, 1 Dec). A
+// double-click changes its words; its ⋮ or a right-click makes it private or applies it for
+// everyone, sets or clears its expiry date (its last day), or deletes it, each with Undo at the
+// foot (Kenil's words, 1 Dec). Whether one is read in every chat is
+// the agents' to say, never shown (Kenil, 1 Dec). Every agent reads these, so what one learned the
+// others know. Under them, folded (L53), what nothing reads any more: Replaced, each saying what
+// took its place, and Ended, each saying its last day (memory step 2).
 import type { MemoriesView, MemoryView } from '@alpha/core/api'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
 import { dateWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
-import { Button } from './ui/button.tsx'
 import { DateField, parseDay } from './ui/date-field.tsx'
 import { SearchBox } from './ui/field.tsx'
 import { Fold } from './ui/fold.tsx'
 import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { notify } from './ui/notice.tsx'
-import { DeleteItem, Popover } from './ui/popover.tsx'
-import { ShortList } from './ui/shortlist.tsx'
+import { DeleteItem } from './ui/popover.tsx'
+import { type ListLine, ShortList } from './ui/shortlist.tsx'
+import { SaveCancel } from './ui/yes-no.tsx'
 
 // a last day, 2026-12-13, as it reads: 13 Dec
 const dayOf = (day: string) => dateWords(`${day}T12:00:00`, 'day')
@@ -27,106 +29,94 @@ const dayOf = (day: string) => dateWords(`${day}T12:00:00`, 'day')
 // An act on a memory: done, and the list loaded again; a refusal shows under the memory.
 type Act = (fn: () => Promise<unknown>) => Promise<boolean>
 
-// Its light line: when, and who learned or wrote it; the one agent that reads it, when only one
-// does; its last day, when it has one. With whose, whose it is too, where both kinds share a list
-// (an agent's page).
-export function memorySub(m: MemoryView, whose = false): string {
+// Its light line: when, and who learned or wrote it; the row it is about, a link that opens it
+// beside; the one agent that reads it, when only one does; its last day, when it has one. With
+// whose, the list it belongs to first, where both kinds share a list (an agent's page); with onRow,
+// no row (its own page).
+export function memorySub(m: MemoryView, whose = false, onRow = false): ReactNode {
   const who = m.learnedBy
     ? `learned by ${m.learnedBy}`
     : m.writtenBy
       ? `written by ${m.writtenBy}`
       : ''
-  return [
-    whose ? (m.firm ? 'For everyone' : 'Yours') : '',
+  const parts: ReactNode[] = [
+    whose ? (m.firm ? 'Everyone' : 'Yours') : '',
     `${whose ? 'noted' : 'Noted'} ${dateWords(m.at, 'day')}`,
     who,
+    m.row && !onRow ? (
+      <a key="row" href={`#/row/${m.row.id}`} className="hover:text-ink hover:underline">
+        {m.row.name}
+      </a>
+    ) : (
+      ''
+    ),
     m.onlyFor ? `only ${m.onlyFor} reads it` : '',
     m.until ? `until ${dayOf(m.until)}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter(Boolean)
+  return parts.flatMap((p, i) => (i ? [' · ', p] : [p]))
 }
 
-// Its line in ⋮ and on a right-click: to the other list, Undo at the foot moving it back.
-export function memoryLines(m: MemoryView, onChange: () => void) {
-  const move = (firm: boolean) => () => api.post(`/api/memories/${m.id}`, { firm }).then(onChange)
+// Its expiry date (its last day), under it: picked, or typed with Enter or ✓, today or later, and
+// kept at once; ✕ or Escape leaves it as it was.
+function LastDay({ m, close, act }: { m: MemoryView; close: () => void; act: Act }) {
+  const [day, setDay] = useState(m.until ?? '')
+  const keep = (to = day) =>
+    void act(() => api.post(`/api/memories/${m.id}`, { until: to || null })).then(
+      (ok) => ok && close(),
+    )
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape leaves the day as it was
+    <div
+      className="flex items-center gap-2"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') close()
+      }}
+    >
+      <span className="text-ink-3 text-sm">Expiry date</span>
+      <DateField
+        autoFocus
+        aria-label="Expiry date"
+        value={day}
+        from={parseDay('today') ?? ''}
+        onChange={(v) => {
+          setDay(v)
+          keep(v)
+        }}
+        className="w-40"
+      />
+      <SaveCancel onSave={() => keep()} onCancel={close} />
+    </div>
+  )
+}
+
+// Its lines in ⋮ and on a right-click: private or for everyone, and its expiry date set or
+// cleared; each change said at the foot with Undo.
+export function memoryLines(m: MemoryView, onChange: () => void): ListLine[] {
+  const post = (body: object) => () => api.post(`/api/memories/${m.id}`, body).then(onChange)
   return [
     {
-      label: m.firm ? 'Move to Yours' : 'Move to Everyone',
-      done: m.firm ? 'Moved to Yours.' : 'Moved to Everyone.',
-      run: move(!m.firm),
-      undo: () => void move(m.firm)(),
+      label: m.firm ? 'Make private' : 'Apply for everyone',
+      done: m.firm ? 'Made private: only your chats read it.' : 'Applied for everyone.',
+      run: post({ firm: !m.firm }),
+      undo: () => void post({ firm: m.firm })(),
     },
+    {
+      label: m.until ? 'Change expiry date…' : 'Set expiry date…',
+      opens: (close, act) => (
+        <LastDay m={m} close={close} act={(fn) => act(() => fn().then(onChange))} />
+      ),
+    },
+    ...(m.until
+      ? [
+          {
+            label: 'Clear expiry date',
+            done: 'The expiry date is cleared.',
+            run: post({ until: null }),
+            undo: () => void post({ until: m.until })(),
+          },
+        ]
+      : []),
   ]
-}
-
-// Its last day: picked on a small calendar or typed, today or later, or taken off with No end.
-function MemoryUntil({ m, act }: { m: MemoryView; act: Act }) {
-  const [open, setOpen] = useState(false)
-  const anchor = useRef<HTMLButtonElement>(null)
-  const set = (until: string | null) => {
-    setOpen(false)
-    void act(() => api.post(`/api/memories/${m.id}`, { until }))
-  }
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        aria-pressed={!!m.until}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        data-tip={
-          m.until
-            ? 'Its last day: after it, nothing reads it'
-            : 'Give it a last day, for a fact that ends'
-        }
-        className={m.until ? 'text-accent text-sm' : 'text-ink-3 text-sm hover:text-ink'}
-      >
-        {m.until ? `Until ${dayOf(m.until)}` : 'Until'}
-      </button>
-      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="end">
-        <div className="flex items-center gap-2 p-2">
-          <DateField
-            aria-label="Its last day"
-            value={m.until ?? ''}
-            from={parseDay('today') ?? ''}
-            onChange={(v) => set(v || null)}
-            className="w-40"
-          />
-          {m.until && (
-            <Button size="sm" onClick={() => set(null)}>
-              No end
-            </Button>
-          )}
-        </div>
-      </Popover>
-    </>
-  )
-}
-
-// Its controls at its right: read in every chat (Always read), and its last day (Until).
-export function MemoryControls({ m, act }: { m: MemoryView; act: Act }) {
-  return (
-    <>
-      <button
-        type="button"
-        aria-pressed={m.essential}
-        onClick={() =>
-          void act(() => api.post(`/api/memories/${m.id}`, { essential: !m.essential }))
-        }
-        data-tip={
-          m.essential
-            ? 'Read at the start of every chat'
-            : 'Found when it’s relevant; read it in every chat instead'
-        }
-        className={m.essential ? 'text-accent text-sm' : 'text-ink-3 text-sm hover:text-ink'}
-      >
-        Always read
-      </button>
-      <MemoryUntil m={m} act={act} />
-    </>
-  )
 }
 
 // What nothing reads any more, folded at the page's foot with its count: each with what replaced
@@ -221,7 +211,6 @@ export function MemoryPage({ version }: { version: number }) {
       addLabel={firm ? 'Add a memory for everyone' : 'Add a memory of your own'}
       onAdd={(text) => api.post('/api/memories', { text, firm }).then(load)}
       onEdit={(m, text) => api.post(`/api/memories/${m.id}`, { text }).then(load)}
-      controlsOf={(m, act) => <MemoryControls m={m} act={(fn) => act(() => fn().then(load))} />}
       linesOf={(m) => memoryLines(m, load)}
       failed={problem}
       onRetry={() => void load()}
@@ -257,5 +246,48 @@ export function MemoryPage({ version }: { version: number }) {
       </div>
       <Refusal words={refused} />
     </div>
+  )
+}
+
+// What Alpha remembers about one row, on its page's Summary (memory step 4): the memories on it with
+// who learned them, each changed as on the Memory page; Add writes one about it, the firm's. With
+// none, only its Add.
+export function RowMemory({ row, version }: { row: string; version: number }) {
+  const [items, setItems] = useState<MemoryView[] | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const load = useCallback(
+    () =>
+      api.get<MemoryView[]>(`/api/rows/${row}/memories`).then(
+        (v) => {
+          setItems(v)
+          setProblem(null)
+        },
+        (e) => setProblem(wordsOf(e)),
+      ),
+    [row],
+  )
+  useEffect(() => {
+    if (version >= 0) void load()
+  }, [load, version])
+  return (
+    <ShortList
+      bare
+      title="Memory"
+      items={items}
+      keyOf={(m) => m.id}
+      wordsOf={(m) => m.text}
+      subOf={(m) => memorySub(m, false, true)}
+      addLabel="Add a memory about this row"
+      onAdd={(text) => api.post(`/api/rows/${row}/memories`, { text }).then(load)}
+      onEdit={(m, text) => api.post(`/api/memories/${m.id}`, { text }).then(load)}
+      linesOf={(m) => memoryLines(m, load)}
+      failed={problem}
+      onRetry={() => void load()}
+      remove={{
+        done: 'The memory is deleted.',
+        run: (m) => api.post(`/api/memories/${m.id}/remove`).then(load),
+        undo: (m) => void api.post(`/api/memories/${m.id}/back`).then(load),
+      }}
+    />
   )
 }

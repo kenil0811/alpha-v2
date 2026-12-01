@@ -430,6 +430,12 @@ export function expire(records: Records, days: number, at = new Date()): number 
     )
     const count = Number(r?.n ?? 0)
     if (!count) return 0
+    // the memories on them go too; the journal keeps their words (memory step 4)
+    run(
+      records.db,
+      'DELETE FROM agent_memories WHERE row_id IN (SELECT record_id FROM removed_rows WHERE removed_at < ?)',
+      before,
+    )
     run(records.db, 'DELETE FROM removed_rows WHERE removed_at < ?', before)
     append(records.db, {
       actor: { kind: 'system' },

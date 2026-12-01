@@ -144,6 +144,7 @@ const About = z.object({
   files: z.string(),
   choice: z.string(),
   tab: z.string(),
+  memories: z.string(), // what is remembered about the row a row or a tab is about (memory step 4)
 })
 
 function load<T>(name: string, read: (text: string) => T, dir = DIR): T {

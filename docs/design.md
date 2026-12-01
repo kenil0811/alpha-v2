@@ -181,6 +181,10 @@ and what a person changes on the page every agent hears on its next turn. Wherev
 a memory (at a session's start, in each message's hint, where its own lines come first, in a
 search) it reads when it was noted, who learned it and its last day; a search may ask for the
 replaced and ended ones too, and an agent hears when one it was given is no longer read (step 3).
+A memory may be about one row, the firm's unless said otherwise (one from a person's own
+connection is theirs): it shows on the row's page, comes along whenever that one row does (a
+query's answer, the hint, Ask about this) while a list of many says how many have some, and it
+follows the row: hidden in the trash, back with it, moved by a merge, gone with it for good (step 4).
 How-to knowledge is skills, which agents can write for themselves; how the person wants things
 done is How to work.
 

@@ -361,6 +361,7 @@ export const NOT_DOORS: Record<string, string> = {
     "the apps on a person's own Home, a preference, never a row or a module",
   'POST /api/agents/:id/memories': "an agent's memory, which is no row or module",
   'POST /api/memories': 'a memory, which is no row or module',
+  'POST /api/rows/:id/memories': 'a memory about a row, which changes no value of the row',
   'POST /api/memories/:id': "an agent's memory, which is no row or module",
   'POST /api/memories/:id/remove': "an agent's memory, which is no row or module",
   'POST /api/memories/:id/back': "an agent's memory, which is no row or module",

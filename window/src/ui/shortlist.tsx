@@ -4,8 +4,9 @@
 // renamed. Add opens a new entry typed in place, kept as typed with ✓ (Kenil, 29 Nov: nothing put
 // in a chat box for the person). An entry that is fixed here (a kit's own line) has neither: a
 // double-click says why, and its own controls stand in their place. An entry's own lines (a
-// memory's Move to Yours) sit in its ⋮ above Delete, each said at the foot with Undo; a right-click
-// opens the same menu (T6), and a refusal shows under the entry, never beside its controls.
+// memory's Make private) sit in its ⋮ above Delete, each said at the foot with Undo, or opening a
+// small form under the entry (a memory's Set expiry date…); a right-click opens the same menu (T6),
+// and a refusal shows under the entry, never beside its controls.
 import { Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
@@ -42,6 +43,13 @@ export function editStep(
     : { edit: null }
 }
 
+export type ListLine = { label: string } & (
+  | { done: string; run: () => Promise<unknown>; undo: () => void }
+  | {
+      opens: (close: () => void, act: (fn: () => Promise<unknown>) => Promise<boolean>) => ReactNode
+    }
+)
+
 export function ShortList<T>({
   title,
   about,
@@ -60,6 +68,7 @@ export function ShortList<T>({
   remove,
   failed,
   onRetry,
+  bare,
 }: {
   title: string
   about?: string
@@ -75,13 +84,13 @@ export function ShortList<T>({
   // its own controls at the row's right (a switch); what they do goes through act, so a refusal
   // shows under the entry
   controlsOf?: (item: T, act: (fn: () => Promise<unknown>) => Promise<boolean>) => ReactNode
-  // its own lines in ⋮ and on a right-click, above Delete: each done at once, Undo at the foot
-  linesOf?: (
-    item: T,
-  ) => { label: string; done: string; run: () => Promise<unknown>; undo: () => void }[]
+  // its own lines in ⋮ and on a right-click, above Delete: each done at once, Undo at the foot, or
+  // opening a small form under the entry, which acts through act and closes itself
+  linesOf?: (item: T) => ListLine[]
   dimmed?: (item: T) => boolean // greyed: switched off
   failed?: string | null // the list did not load: Failed with Retry in its place
   onRetry?: () => void
+  bare?: boolean // no heading of its own: its Add sits at its foot
   // a line deletes at once, no question first: the notice at the foot says so, with Undo
   // (ui-rules R3: what can be undone is not asked)
   remove: {
@@ -93,6 +102,7 @@ export function ShortList<T>({
   const [edit, setEdit] = useState<Edit>(null)
   const [adding, setAdding] = useState(false)
   const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null)
+  const [opened, setOpened] = useState<{ key: string; label: string } | null>(null)
   const { busy, on, problem, act } = useAct()
   // its menu's lines, in ⋮ or at a right-click: its own, then Delete, last
   const lines = (item: T, close: () => void) => {
@@ -105,7 +115,8 @@ export function ShortList<T>({
             key={l.label}
             onClick={() => {
               close()
-              void act(l.run, key).then((ok) => ok && notify({ words: l.done, undo: l.undo }))
+              if ('opens' in l) setOpened({ key, label: l.label })
+              else void act(l.run, key).then((ok) => ok && notify({ words: l.done, undo: l.undo }))
             }}
           >
             {l.label}
@@ -130,17 +141,14 @@ export function ShortList<T>({
     const item = out.keep && items?.find((i) => keyOf(i) === out.keep?.key)
     if (out.keep && item && onEdit) void act(() => onEdit(item, out.keep?.words ?? ''), keyOf(item))
   }
-  return (
-    <Section
-      title={title}
-      {...(about ? { about } : {})}
-      action={
-        <Button size="sm" aria-label={addLabel} onClick={() => setAdding(true)}>
-          <Plus className="size-3.5" />
-          Add
-        </Button>
-      }
-    >
+  const add = (
+    <Button size="sm" aria-label={addLabel} onClick={() => setAdding(true)}>
+      <Plus className="size-3.5" />
+      Add
+    </Button>
+  )
+  const body = (
+    <>
       {failed && onRetry && <Failed words={failed} onRetry={onRetry} />}
       {((items && items.length > 0) || adding) && (
         <List>
@@ -148,6 +156,11 @@ export function ShortList<T>({
             const key = keyOf(item)
             const editing = edit?.key === key
             const why = fixed?.(item) ?? null
+            // the small form a line opened under this entry, if one is open
+            const form =
+              opened?.key === key
+                ? linesOf?.(item).find((l) => l.label === opened.label && 'opens' in l)
+                : undefined
             return (
               <Row
                 key={key}
@@ -230,7 +243,16 @@ export function ShortList<T>({
                     )}
                   </>
                 }
-              />
+              >
+                {form && 'opens' in form && (
+                  <div className="px-4 pb-3">
+                    {form.opens(
+                      () => setOpened(null),
+                      (fn) => act(fn, key),
+                    )}
+                  </div>
+                )}
+              </Row>
             )
           })}
           {adding && <NewLine label={addLabel} onKeep={onAdd} onClose={() => setAdding(false)} />}
@@ -239,6 +261,18 @@ export function ShortList<T>({
       <Popover point={menu} open={!!menuItem} onClose={() => setMenu(null)}>
         {menuItem && lines(menuItem, () => setMenu(null))}
       </Popover>
+    </>
+  )
+  // inside a part that has its own heading (a row page's block): Add at the list's foot, alone
+  // while it is empty
+  return bare ? (
+    <div className="flex flex-col items-start gap-2 [&>*:not(button)]:self-stretch">
+      {body}
+      {!adding && add}
+    </div>
+  ) : (
+    <Section title={title} {...(about ? { about } : {})} action={add}>
+      {body}
     </Section>
   )
 }

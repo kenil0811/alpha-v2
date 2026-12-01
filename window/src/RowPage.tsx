@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { api, isGone, Problem, wordsOf } from './api.ts'
 import { KeptVersions, useKeptVersions } from './KeptVersions.tsx'
 import { MadeTab } from './MadeTab.tsx'
+import { RowMemory } from './Memory.tsx'
 import { PageView } from './PageView.tsx'
 import { type Block, Framed, RecordPage } from './RecordPage.tsx'
 import { TableName } from './table/context.ts'
@@ -266,6 +267,13 @@ export function RowPage({
         ]
       : []),
     ...(notes ? [{ key: 'notes', title: notes.name, short: part('notes'), wide: true }] : []),
+    {
+      key: 'memory',
+      title: 'Memory',
+      about:
+        'Facts Alpha keeps about this row, which every agent reads whenever the row comes up. Settings › Memory has all of Alpha’s memory.',
+      short: <RowMemory row={id} version={version} />,
+    },
     ...(around?.parts ?? []).map((p) => ({
       key: `part:${p.table.id}`,
       title: p.table.name,
