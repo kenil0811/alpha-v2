@@ -31,6 +31,7 @@ import { layoutOf } from './table/layout.ts'
 import { PasteBar, TickedBar } from './table/Many.tsx'
 import { MirrorGone, managedWhy, mirrorKeeps, mirrorRows, ShapeFixed } from './table/Mirror.tsx'
 import { More } from './table/More.tsx'
+import { openedAsPage } from './table/page-click.ts'
 import { readByWords } from './table/ReadNow.tsx'
 import { RowPanel, rowAddress } from './table/RowPanel.tsx'
 import { Showing } from './table/Showing.tsx'
@@ -238,6 +239,7 @@ export function TableView({
     config.sorts.length > 0 ||
     !!config.group
   const openRowPanel = (id: string) => {
+    if (openedAsPage(id)) return
     if (kept) return kept.open(id)
     setOpened(id)
     setPicked(null)

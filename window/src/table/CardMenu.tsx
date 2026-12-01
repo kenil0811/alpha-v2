@@ -7,6 +7,7 @@ import { api } from '../api.ts'
 import { Confirm } from '../ui/dialog.tsx'
 import { Popover } from '../ui/popover.tsx'
 import { useGoes } from './goes.ts'
+import { menuAsPage } from './page-click.ts'
 import { RowMenu } from './RowMenu.tsx'
 import { canType, rowsGone } from './values.ts'
 
@@ -72,6 +73,7 @@ export function useCardMenu({
     const row = rows.find((r) => r.id === id)
     if (!row) return
     e.preventDefault()
+    if (menuAsPage(id)) return
     setAt({ x: e.clientX, y: e.clientY, row })
   }
   const none = () => undefined

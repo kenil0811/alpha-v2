@@ -36,6 +36,7 @@ import { type Group, groupRows, TOTAL_WORDS, tintOf, toneOf, total, widthOf } fr
 import { type Grey, GreyChoice, isGrey } from './GreyChoice.tsx'
 import { useGoes } from './goes.ts'
 import { type LayoutNow, runOn, wordsWidth } from './layout.ts'
+import { menuAsPage, openedAsPage } from './page-click.ts'
 import { RowMenu } from './RowMenu.tsx'
 import {
   canEdit,
@@ -132,6 +133,7 @@ export function Grid({
   const menuOn = (row: RowView, field: FieldView | null) => ({
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault()
+      if (menuAsPage(row.id)) return
       setMenu({ row, field, x: e.clientX, y: e.clientY })
     },
     onKeyDown: (e: KeyboardEvent) => {
@@ -150,6 +152,7 @@ export function Grid({
   const at = useRef<{ row: string; field: string } | null>(null) // the cell last clicked, at once
   const [cell, setCell] = useState<{ row: string; field: string } | null>(null)
   const pick = (p: { row: string; field: string }, opens: boolean) => {
+    if (openedAsPage(p.row)) return // ⌘- or Ctrl-clicked, on any of its cells: the row's page
     at.current = p
     setCell(p)
     setRange(null)

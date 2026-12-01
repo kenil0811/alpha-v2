@@ -27,3 +27,5 @@ needed of the platform is here, generic.
   is made again once what it reads changes, Latest only); and a chart's data: a bar or a point
   whose value came from somewhere opens it beside the page, and a chart has two looks, Chart or
   Table (its numbers, a line a row, each opening its source), on the same switch as Flat or 3D.
+- Kenil's ask (1 Dec): a row ⌘-clicked or Ctrl-clicked in a table, a board, cards or a calendar
+  opens its whole page instead of the panel beside the table (`table/page-click.ts`, L14).
