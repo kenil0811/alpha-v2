@@ -8,7 +8,7 @@ import type { BaseCtx } from './ctx.ts'
 import type { RunView, UndoTarget } from './types.ts'
 
 export function activityView(
-  ctx: Pick<BaseCtx, 'world' | 'engine'>,
+  ctx: Pick<BaseCtx, 'world' | 'engine' | 'user'>,
   byWords: (madeBy: string) => string,
 ): { activity: () => RunView[]; runOut: (r: RunRow) => RunView } {
   const { world, engine } = ctx
@@ -160,6 +160,20 @@ export function activityView(
       .filter((r) => !placed.has(r.id))
       .map((r) => lineOut(r, 'read', String(r.data.title ?? r.actor.id ?? 'A connector'), null))
     const rowLines = world.lines({ kinds: ROWS, limit: 1000 })
+    // what was noted in memory in a turn, and a person's change to a memory, with Revert (memory
+    // step 5): one of the firm's, or the person's own, never another member's
+    const mine = (l: Line) =>
+      l.data.firm === true || l.data.for === 'firm' || l.user === ctx.user.id
+    const noted = world
+      .lines({ kinds: ['noted'], limit: 1000 })
+      .filter((l) => Array.isArray(l.data.memories) && mine(l))
+    const changes = world
+      .lines({ kinds: ['memory_changed'], limit: 500 })
+      .filter((l) => Array.isArray(l.data.memories) && mine(l))
+      .map((l) => ({
+        ...lineOut(l, 'memory', byWords(`${l.actor.kind}:${l.actor.id ?? ''}`), null),
+        undo: undoOf({ line: l.id }, 'Revert', 'the change to memory'),
+      }))
     const tookBack = world.lines({ kinds: ['took_back'], limit: 200 })
     // removals and reverts made outside a run or a turn: the person's, mostly
     const own = rowLines
@@ -187,7 +201,14 @@ export function activityView(
               undo: undoOf({ line: l.id }, 'Revert', `the revert at ${clock(l.at)}`),
             }
       })
-    return [...runs, ...reads, ...alone, ...turnsOut([...rowLines, ...actionsOut()]), ...own]
+    return [
+      ...runs,
+      ...reads,
+      ...alone,
+      ...turnsOut([...rowLines, ...actionsOut(), ...noted]),
+      ...own,
+      ...changes,
+    ]
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
       .slice(0, 200)
   }

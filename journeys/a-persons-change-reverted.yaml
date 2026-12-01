@@ -1,0 +1,28 @@
+name: a-persons-change-reverted
+title: A person's change to a memory and a memory deleted show in Logs with their old words, and Revert puts each back
+why: >
+  Memory step 5 (Kenil's call of 1 Dec, 10): a person's every change and delete on the Memory page
+  is a line in Logs with the old words, and Revert there puts it back. Before, a change left no
+  trace, and a delete could only be undone from the notice at the window's foot.
+steps:
+  - say: Remember for everyone here that Acme signs annual contracts, and that Bolt Ltd pays on the 10th of each month.
+    checks:
+      - memory: { matches: 'Acme.*annual' }
+      - memory: { matches: 'Bolt' }
+      - errors: 0
+  - memory_page: { change: { matches: 'Acme', to: 'Acme signs two-year contracts.' } }
+    checks:
+      - memory: { matches: 'two-year' }
+      - memory: { matches: 'annual', never: true }
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'memory_changed'", matches: 'annual.*two-year' }
+  - memory_page: { delete: 'Bolt' }
+    checks:
+      - memory: { matches: 'Bolt', never: true }
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'memory_changed'", matches: 'deleted from memory: Bolt' }
+  - memory_page: { revert: 'Bolt' }
+    checks:
+      - memory: { matches: 'Bolt' }
+  - memory_page: { revert: 'two-year' }
+    checks:
+      - memory: { matches: 'Acme.*annual' }
+      - memory: { matches: 'two-year', never: true }

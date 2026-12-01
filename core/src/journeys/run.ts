@@ -50,7 +50,7 @@ import { type Site, serve } from './site.ts'
 import { spentIn } from './spent.ts'
 import { personNamed, storyCheck, storyStep } from './story-steps.ts'
 import { webCheck } from './web-checks.ts'
-import { inWindow, isWindowStep } from './window.ts'
+import { inWindow, isWindowStep, TAKEN_BACK, takenBack } from './window.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 
@@ -458,10 +458,8 @@ export async function runOne(
         what = `**Could not install the kit ${step.kit.from}:** ${err.message}`
       }
     } else if (step.revert) {
-      // the newest turn that wrote rows or did something outside Alpha that can be taken back
-      const rows = world
-        .lines({ kinds: ['wrote', 'changed', 'removed', 'landed', 'called'] })
-        .filter((l) => l.kind !== 'called' || !!l.data.undo)
+      // the newest turn that wrote rows, noted a memory or did what can be taken back outside Alpha
+      const rows = world.lines({ kinds: TAKEN_BACK }).filter(takenBack)
       const target =
         step.revert === 'last_run'
           ? { run: runner.runs(20).find((r) => undoable(world.records, { run: r.id }))?.id ?? '' }

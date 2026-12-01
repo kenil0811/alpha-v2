@@ -5,7 +5,7 @@ import { AccountPress } from './account-steps.ts'
 import { Check } from './checks.ts'
 import { Interview, PluginPress } from './plugin-steps.ts'
 import { MemberAdd, StoryPress } from './story-steps.ts'
-import { Edit, Remove, Reset, RowTab } from './window.ts'
+import { Edit, MemoryPage, Remove, Reset, RowTab } from './window.ts'
 
 export const Journey = z.object({
   name: z.string(),
@@ -131,6 +131,7 @@ export const Journey = z.object({
       merge: z.object({ keep: z.string(), other: z.string() }).optional(),
       unmerge: z.string().optional(),
       row_tab: RowTab.optional(), // a tab on a row, as the person uses it (window.ts)
+      memory_page: MemoryPage.optional(), // a memory changed, deleted or reverted (window.ts)
       // a value typed over a row's, a row removed, Reset on a value: in the window (window.ts)
       edit: Edit.optional(),
       remove: Remove.optional(),

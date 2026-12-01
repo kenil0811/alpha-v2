@@ -536,8 +536,9 @@ export interface ModelView {
 // A run in Activity: an automation's or a reader's, or a connection reading its account.
 export interface RunView {
   id: string
-  // an automation's run, a connection's read, Alpha's turn changing rows, a removal, a person's revert
-  kind: 'run' | 'read' | 'turn' | 'removal' | 'revert'
+  // an automation's run, a connection's read, Alpha's turn changing rows or memory, a removal, a
+  // person's revert, a person's change to a memory
+  kind: 'run' | 'read' | 'turn' | 'removal' | 'revert' | 'memory'
   name: string
   module: string | null // its name
   moduleId: string | null

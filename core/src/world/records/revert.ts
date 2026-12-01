@@ -2,10 +2,12 @@
 // Rows it added go to the trash, values it changed return from the version its line replaced (only
 // where they are still what it wrote), rows it removed come back from the trash. One "reverted"
 // line says what came back and what was left alone; its own writes carry its id, so a revert can be
-// reverted. What else it did (a table made, a task, a question put to the person) stays, and the
+// reverted. The memories it noted or forgot, or a person changed on that line, go back too (memory
+// step 5): one it made is forgotten, one it changed or replaced or forgot is as it was. What else it did (a table made, a task, a question put to the person) stays, and the
 // words say so. A preview runs the same work and rolls it back, so what the pop-up says is what
 // Revert does.
 
+import { type MemoryChange, memoryLinesOf, restoreMemories } from '../agents/memory-history.ts'
 import { seal } from '../audit.ts'
 import { now, one, parse, tx } from '../db.ts'
 import { append, type Line, lines, read } from '../journal.ts'
@@ -38,7 +40,7 @@ const ELSE: Record<string, string> = {
   task: 'tasks',
   card_opened: 'questions put to you',
   filed: 'files',
-  noted: 'notes',
+  noted: 'notes', // a note that is not a memory: one that is, goes back with it
   folded: 'people merged',
 }
 
@@ -78,12 +80,13 @@ function rowLines(records: Records, target: UndoTarget): Line[] {
   return lines(records.db, { ...forTarget(target), kinds: ROW_KINDS }).filter(isRowLine)
 }
 
-// Whether Activity offers Revert (or Bring back) on it: it wrote rows.
+// Whether Activity offers Revert (or Bring back) on it: it wrote rows or changed memories.
 export function undoable(records: Records, target: UndoTarget): boolean {
   const ls = rowLines(records, target)
   const back = actionLines(records, target).some((l) => doneOf(l).kind !== 'final')
-  return ls.length > 0 || back
+  return ls.length > 0 || back || memoryLinesOf(records.db, target).length > 0
 }
+const memories = (k: number) => `${k === 1 ? 'a memory' : `${k} memories`}`
 
 // The same value or provenance, whatever order its keys were written in.
 function stable(v: unknown): string {
@@ -121,7 +124,8 @@ export function revert(
       .filter((l) => doneOf(l).kind !== 'final')
       .map((l) => ({ line: l.id, words: doneOf(l).words ?? 'Takes it back' }))
     const finals = actions.filter((l) => doneOf(l).kind === 'final').map((l) => doneOf(l).did)
-    if (!ls.length && !takeBacks.length)
+    const mems = options.unfold ? [] : memoryLinesOf(db, target)
+    if (!ls.length && !takeBacks.length && !mems.length)
       throw new Refused(
         finals.length
           ? `That changed no rows, and what it did outside Alpha cannot be called back: ${and(finals.map((f) => `“${f}”`))}.`
@@ -302,6 +306,12 @@ export function revert(
       }
     }
 
+    // what it did to memories, newest change first
+    const mem = restoreMemories(
+      db,
+      mems.flatMap((l) => [...(l.data.memories as MemoryChange[])].reverse()),
+    )
+
     // a row brought back and taken out again here is where it was: in the trash under its own
     // removal, and in neither count
     const gone = trash.filter((t) => !backFrom.has(t.id))
@@ -359,10 +369,11 @@ export function revert(
         return `${n(c, 'row')} of ${table} folded in ${c === 1 ? 'is' : 'are'} gone for good; what ${c === 1 ? 'it' : 'they'} held stays on the row ${c === 1 ? 'it was' : 'they were'} folded into.`
       return `${table} was deleted since, so it is left out.`
     })
+    leftWords.push(...mem.left)
     if (!('line' in target)) {
       const others = new Set(
         lines(db, forTarget(target))
-          .filter((l) => !isRowLine(l) && ELSE[l.kind])
+          .filter((l) => !isRowLine(l) && ELSE[l.kind] && !l.data.memories)
           .map((l) => ELSE[l.kind] as string),
       )
       if (others.size) leftWords.push(`What else it did stays as it is: ${and([...others])}.`)
@@ -391,11 +402,24 @@ export function revert(
           return `in ${p.name}, ${and(bits)}`
         })
         .join('; ')
-    const can = per.size > 0 || takeBacks.length > 0
-    const doing = [per.size ? say(false) : '', ...takeBacks.map((t) => t.words)]
+    const memWords = (past: boolean) =>
+      and(
+        [
+          mem.forgot
+            ? `${memories(mem.forgot)} ${past ? 'was' : mem.forgot === 1 ? 'is' : 'are'} forgotten`
+            : '',
+          mem.back
+            ? `${memories(mem.back)} ${past ? 'went' : mem.back === 1 ? 'goes' : 'go'} back as ${mem.back === 1 ? 'it was' : 'they were'}`
+            : '',
+        ].filter(Boolean),
+      )
+    const can = per.size > 0 || takeBacks.length > 0 || mem.changes.length > 0
+    const doing = [per.size ? say(false) : '', memWords(false), ...takeBacks.map((t) => t.words)]
       .filter(Boolean)
       .join('; ')
-    const words = can ? `${doing.replace(/^i/, 'I')}.` : 'Nothing is left to put back.'
+    const words = can
+      ? `${doing.replace(/^[ia]/, (c) => c.toUpperCase())}.`
+      : 'Nothing is left to put back.'
     if (options.preview) return { can, words, left: leftWords, takeBacks }
     if (!can) throw new Refused(`Nothing is left to put back. ${leftWords.join(' ')}`.trim())
 
@@ -411,7 +435,7 @@ export function revert(
           ? `Brought back ${columns(cols.back.map((c) => c.name))} to ${and([...per.values()].map((p) => p.name))}, with its values.`
           : bringing
             ? `Brought back ${n(returned.length, 'row')} to ${and([...per.values()].map((p) => p.name))}.`
-            : `Reverted ${what}: ${[per.size ? say(true) : '', ...takeBacks.map((t) => t.words)].filter(Boolean).join('; ')}.`
+            : `Reverted ${what}: ${[per.size ? say(true) : '', memWords(true), ...takeBacks.map((t) => t.words)].filter(Boolean).join('; ')}.`
       }${leftWords.length ? ` ${leftWords.join(' ')}` : ''}`,
       data: {
         target,
@@ -423,6 +447,7 @@ export function revert(
         back: returned,
         from: Object.fromEntries(returned.map((id) => [id, backFrom.get(id)?.id])),
         takeBacks: takeBacks.map((t) => t.line),
+        ...(mem.changes.length ? { memories: mem.changes } : {}),
         ...(cols.back.length || cols.gone.length
           ? {
               columns: {

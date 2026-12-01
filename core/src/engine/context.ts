@@ -263,8 +263,10 @@ export function turnLayer(
     )
   // what a person changed in memory since: one of the firm's, or this person's own (memory step 2)
   const memory = world
-    .lines({ after: seenId, kinds: [MEMORY_CHANGED] })
-    .filter((l) => l.data.firm === true || l.user === userId)
+    .lines({ after: seenId, kinds: [MEMORY_CHANGED, 'reverted'] })
+    .filter((l) =>
+      l.kind === 'reverted' ? !!l.data.memories : l.data.firm === true || l.user === userId,
+    )
     .slice(-limits.changed_lines)
   if (memory.length)
     parts.push(

@@ -50,7 +50,12 @@ export function changeFromCard(world: World, card: Card, user: string): void {
     actor: { kind: 'person', id: user },
     kind: 'noted',
     words: notedWords(world, m, was),
-    data: { memory: m.id, replaced: was.id, for: m.user ? 'me' : 'firm' },
+    data: {
+      memory: m.id,
+      replaced: was.id,
+      for: m.user ? 'me' : 'firm',
+      memories: world.memories.changed,
+    },
     user,
     turn: card.turn,
   })
@@ -128,7 +133,7 @@ export function memoryTool(t: Tooling): ToolEntry {
               actor: ctx.actor,
               kind: 'noted',
               words: `Forgot: ${was.text}`,
-              data: { memory: was.id },
+              data: { memory: was.id, memories: world.memories.changed },
               user: ctx.user,
               turn: ctx.turn,
             })
@@ -199,6 +204,7 @@ export function memoryTool(t: Tooling): ToolEntry {
             data: {
               memory: m.id,
               for: user ? 'me' : 'firm',
+              memories: world.memories.changed,
               ...(row ? { row } : {}),
               ...(old ? { replaced: old.id } : {}),
             },

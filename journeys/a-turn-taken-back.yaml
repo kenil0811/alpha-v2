@@ -1,0 +1,19 @@
+name: a-turn-taken-back
+title: Reverting the turn that changed a memory forgets what it noted and brings back what it replaced
+why: >
+  Memory step 5 (Kenil's call of 1 Dec, 16): Revert on a turn in Logs takes back everything it
+  did, its memories too. Before, reverting a turn put its rows back and left what it noted.
+steps:
+  - say: Remember that Acme signs annual contracts.
+    checks:
+      - memory: { matches: 'Acme.*annual' }
+      - errors: 0
+  - say: Acme signs monthly contracts now, not annual ones.
+    checks:
+      - memory: { matches: 'Acme.*monthly' }
+      - memory: { matches: 'Acme.*annual', replaced: true }
+      - errors: 0
+  - revert: last_turn
+    checks:
+      - memory: { matches: 'monthly', never: true }
+      - memory: { matches: 'Acme.*annual' }

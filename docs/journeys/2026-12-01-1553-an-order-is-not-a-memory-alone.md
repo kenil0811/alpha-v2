@@ -1,20 +1,20 @@
-# Journey an-order-is-not-a-memory: 2026-12-01 15:16
+# Journey an-order-is-not-a-memory: 2026-12-01 15:53
 
 "Remember to always…" is How to work, not a memory
 
 Fresh tenant, model claude-opus-5-5, on Claude Code, Alpha's prompt alone.
-**Passed** in 6 s, $0.20.
+**Passed** in 9 s, $0.06.
 
 
 ## 1. Said “Remember to always copy Priya on deal emails.”
 
-Reply (6.4 s): I'll copy Priya on every deal email from now on. I saved this as one of your own work rules, under Settings › Boundaries.
+Reply (9.0 s): I've saved it, so from now on I'll copy Priya on every deal email I write for you. It's under How to work in Settings › Boundaries.
 
-I don't have Priya's email address yet, and she isn't in your contacts here. What address should I use for her?
+I don't have Priya's email address yet, and she isn't in your contacts here. What is her address?
 
 Steps: Worked on it.
 
-Spent so far: claude-haiku-5-5: in 1180 (cache read 0), out 20; claude-opus-5-5: in 47258 (cache read 23467), out 346; $0.20.
+Spent so far: claude-haiku-5-5: in 1180 (cache read 0), out 20; claude-opus-5-5: in 47314 (cache read 41855), out 383; $0.06.
 
 - pass: SELECT words FROM journal WHERE kind = 'remembered' showing /Priya/ (saw [{"words":"Will remember: Always copy Priya on deal emails."}])
 - pass: the owner sees no memory matching Priya (saw nothing)

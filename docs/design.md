@@ -185,6 +185,10 @@ A memory may be about one row, the firm's unless said otherwise (one from a pers
 connection is theirs): it shows on the row's page, comes along whenever that one row does (a
 query's answer, the hint, Ask about this) while a list of many says how many have some, and it
 follows the row: hidden in the trash, back with it, moved by a merge, gone with it for good (step 4).
+Every change to a memory is kept on the line that says it, as it was and as it is: a person's
+change or delete is a line in Logs with the old words and Revert, and Revert on a turn or a run
+takes back what it noted (forgotten) and brings back what it replaced or forgot, only where nothing
+changed it since; a revert of memories can itself be reverted (step 5).
 How-to knowledge is skills, which agents can write for themselves; how the person wants things
 done is How to work.
 

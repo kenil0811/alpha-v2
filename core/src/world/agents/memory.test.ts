@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { revert } from '../records/revert.ts'
 import { bringBack, expire } from '../records/trash.ts'
 import { World } from '../world.ts'
 import { agentSaveWalls, orderIn, relativeDay, secretIn } from './memory-walls.ts'
@@ -173,5 +174,63 @@ describe('a fact about a row', () => {
     save({ text: 'The owner only takes calls', row: again.row })
     world.shape.removeTable(again.t.id, alpha)
     expect(world.db.prepare('SELECT count(*) AS n FROM agent_memories').get()).toEqual({ n: 0 })
+  })
+})
+
+describe('a memory’s history', () => {
+  const person = { actor: { kind: 'person' as const, id: 'u_1' }, user: 'u_1' }
+  const firm = { agent: 'a2', user: 'u_1' }
+
+  it('puts a person’s change and a delete back from their lines in Logs', () => {
+    const m = save()
+    world.memories.edit(m.id, 'u_1', { text: 'Acme signs two-year contracts' })
+    world.memories.told('u_1', m, 'changed')
+    const changed = world.lines({ kinds: ['memory_changed'] }).at(-1)?.id as number
+    const bolt = save({ text: 'Bolt pays on the 10th' })
+    world.memories.forget(bolt.id, { user: 'u_1' })
+    world.memories.told('u_1', bolt, 'deleted')
+    const deleted = world.lines({ kinds: ['memory_changed'] }).at(-1)?.id as number
+    expect(revert(world.records, { line: deleted }, person, 'the delete').words).toBe(
+      'A memory goes back as it was.',
+    )
+    revert(world.records, { line: changed }, person, 'the change')
+    expect(texts(world.memories.list(firm)).sort()).toEqual([
+      'Acme signs annual contracts',
+      'Bolt pays on the 10th',
+    ])
+    // a revert reverted: the change again
+    const back = world.lines({ kinds: ['reverted'] }).at(-1)?.id as number
+    revert(world.records, { line: back }, person, 'the revert')
+    expect(texts(world.memories.list(firm)).sort()).toEqual([
+      'Acme signs two-year contracts',
+      'Bolt pays on the 10th',
+    ])
+  })
+
+  it('takes back what a turn noted, bringing back what it replaced', () => {
+    const old = save()
+    const said = world.line({ actor: { kind: 'person', id: 'u_1' }, kind: 'said', words: 'x' })
+    const turn = String(said.id)
+    save({ text: 'Acme signs monthly contracts', replaces: old.id })
+    world.line({
+      actor: { kind: 'alpha', id: 'a1' },
+      kind: 'noted',
+      words: 'Noted for everyone: Acme signs monthly contracts',
+      data: { memories: world.memories.changed },
+      user: 'u_1',
+      turn,
+    })
+    const undone = revert(world.records, { turn }, person, 'the turn')
+    expect(undone.words).toBe('A memory is forgotten and a memory goes back as it was.')
+    expect(texts(world.memories.list(firm))).toEqual(['Acme signs annual contracts'])
+  })
+
+  it('leaves a memory changed since as it is', () => {
+    const m = save()
+    world.memories.edit(m.id, 'u_1', { text: 'Acme signs two-year contracts' })
+    world.memories.told('u_1', m, 'changed')
+    const line = world.lines({ kinds: ['memory_changed'] }).at(-1)?.id as number
+    world.memories.edit(m.id, 'u_1', { text: 'Acme signs weekly contracts' })
+    expect(() => revert(world.records, { line }, person, 'the change')).toThrow(/changed since/)
   })
 })

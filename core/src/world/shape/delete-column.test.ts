@@ -65,7 +65,10 @@ it('takes the column out with its values kept, and Bring back puts it back as it
   expect(line?.words).toBe('Deleted the column Rent from Listings, with its 2 values.')
 
   // Logs lists it with Bring back
-  const { activity } = activityView({ world, engine: {} as Engine }, () => 'You')
+  const { activity } = activityView(
+    { world, engine: {} as Engine, user: world.owner('Kenil') },
+    () => 'You',
+  )
   const entry = activity().find((e) => e.id === `removal-${line?.id}`)
   expect(entry?.undo?.label).toBe('Bring back')
   const target = { line: line?.id as number }

@@ -106,13 +106,22 @@ export function registerMemories(ctx: Ctx): void {
       ...(b.firm !== undefined ? { firm: b.firm } : {}),
       ...(b.until !== undefined ? { until: b.until } : {}),
     })
-    if (m.text !== was.text)
-      tell(m, `${user.name} changed a memory: “${was.text}” is now “${m.text}”`)
-    // moved: told to whoever could read it before
-    if (m.user !== was.user)
-      tell(was, m.user ? `Now ${user.name}’s alone: ${m.text}` : `Now for everyone: ${m.text}`)
-    if (m.until !== was.until)
-      tell(m, m.until ? `In memory until ${day(m.until)}: ${m.text}` : `No last day now: ${m.text}`)
+    // one line for the change, with the memory as it was, so Revert in Logs puts it back; told to
+    // whoever could read it before (a memory made private) or can now
+    const said = [
+      m.text !== was.text ? `“${was.text}” is now “${m.text}”` : '',
+      m.user !== was.user ? (m.user ? 'made private' : 'applied for everyone') : '',
+      m.until !== was.until
+        ? m.until
+          ? `its expiry date is ${day(m.until)}`
+          : 'its expiry date is cleared'
+        : '',
+    ].filter(Boolean)
+    if (said.length)
+      tell(
+        m.user === null ? m : was,
+        `${user.name} changed a memory${m.text === was.text ? ` (${m.text})` : ''}: ${said.join('; ')}`,
+      )
     live()
     return { ok: true }
   })

@@ -5,11 +5,13 @@
 // Step 2: a fact that changes replaces the old one, which is kept and read by nothing; one that
 // ends has its last day (until), after which it has ended, kept and read by nothing. Step 4: one
 // may be about a row, and lives and dies with it: hidden while it is in the trash, back with it,
-// moved when it is folded into another, deleted when it goes for good.
+// moved when it is folded into another, deleted when it goes for good. Step 5: every change is kept
+// on its line as the memory was and is (MemoryChange), so Revert in Logs puts it back.
 import { all, type Db, newId, now, one, run, tx } from '../db.ts'
 import { append } from '../journal.ts'
 import { Refused } from '../kinds.ts'
 import { ftsQuery } from '../search.ts'
+import { type MemoryChange, same, snapOf } from './memory-history.ts'
 
 export interface Memory {
   id: string
@@ -108,6 +110,8 @@ export const whoseWords = (m: { user: string | null; onlyAgent: string | null })
 export class Memories {
   private db: Db
   private most: () => number
+  // what the last save, edit, delete or Undo changed, for the line that says it (memory step 5)
+  changed: MemoryChange[] = []
   readonly today: () => string // the person's day, 2026-12-01: what has ended by it has
 
   constructor(db: Db, most: () => number, today: () => string) {
@@ -126,17 +130,27 @@ export class Memories {
     return t
   }
 
-  // A person's change, told to the agents (MEMORY_CHANGED).
-  told(user: string, m: Memory, words: string): void {
+  // A person's change, told to the agents (MEMORY_CHANGED), with what it changed for Revert.
+  told(user: string, m: Memory, words: string, changes = this.changed): void {
     tx(this.db, () =>
       append(this.db, {
         actor: { kind: 'person', id: user },
         kind: MEMORY_CHANGED,
         words,
-        data: { memory: m.id, firm: m.user === null },
+        data: { memory: m.id, firm: m.user === null, memories: changes },
         user,
       }),
     )
+  }
+
+  // A change made by fn to these memories, kept in changed.
+  private tracked<T>(ids: string[], fn: () => T, after: () => string[] = () => ids): T {
+    const was = new Map(ids.map((id) => [id, snapOf(this.db, id)]))
+    const out = fn()
+    this.changed = after()
+      .map((id) => ({ id, was: was.get(id) ?? null, is: snapOf(this.db, id) }))
+      .filter((c) => !same(c.was, c.is))
+    return out
   }
 
   // A last day: a real day, not one already past.
@@ -174,15 +188,32 @@ export class Memories {
     const key = normal(text)
     const only = m.onlyAgent ?? null
     const old = m.replaces ? this.replaceable(m.replaces, { user: m.user, onlyAgent: only }) : null
+    const twin = one<MemoryRow>(
+      this.db,
+      `SELECT * FROM agent_memories WHERE ${SCOPE} AND normalized = ? AND ${HELD}`,
+      m.user ?? '',
+      only ?? '',
+      key,
+    )
+    const id = twin?.id ?? newId('mem')
+    const ids = [id, ...(old && old.id !== id ? [old.id] : [])]
+    return this.tracked(ids, () => this.write(m, { text, key, until, only, twin, id, old }))
+  }
+
+  private write(
+    m: NewMemory,
+    w: {
+      text: string
+      key: string
+      until: string | null
+      only: string | null
+      twin: MemoryRow | undefined
+      id: string
+      old: Memory | null
+    },
+  ): Memory {
+    const { text, key, until, only, twin, id, old } = w
     return tx(this.db, () => {
-      const twin = one<MemoryRow>(
-        this.db,
-        `SELECT * FROM agent_memories WHERE ${SCOPE} AND normalized = ? AND ${HELD}`,
-        m.user ?? '',
-        only ?? '',
-        key,
-      )
-      const id = twin?.id ?? newId('mem')
       if (twin) {
         // a last day said moves it; one not said keeps it, unless it had ended: then it holds again
         const ended = !!twin.until && twin.until < this.today()
@@ -264,19 +295,21 @@ export class Memories {
       normal(text),
     )
     if (clash) throw new Refused('The same memory is there already.')
-    run(
-      this.db,
-      `UPDATE agent_memories SET text = ?, normalized = ?, essential = ?, user_id = ?, until = ?,
-         origin = 'person', updated_at = ? WHERE id = ?`,
-      text,
-      normal(text),
-      (to.essential ?? was.essential) ? 1 : 0,
-      whose,
-      until,
-      now(),
-      id,
-    )
-    return this.get(id) as Memory
+    return this.tracked([id], () => {
+      run(
+        this.db,
+        `UPDATE agent_memories SET text = ?, normalized = ?, essential = ?, user_id = ?, until = ?,
+           origin = 'person', updated_at = ? WHERE id = ?`,
+        text,
+        normal(text),
+        (to.essential ?? was.essential) ? 1 : 0,
+        whose,
+        until,
+        now(),
+        id,
+      )
+      return this.get(id) as Memory
+    })
   }
 
   // An agent forgets only what it learned itself; a person forgets any they can see. It is kept,
@@ -290,8 +323,10 @@ export class Memories {
         throw new Refused('A person wrote that memory, so it stays until they change it.')
       if (was.learnedBy !== by.agent) throw new Refused('Another agent learned that memory.')
     } else this.of(id, by.user)
-    run(this.db, 'UPDATE agent_memories SET removed_at = ? WHERE id = ?', now(), id)
-    return was
+    return this.tracked([id], () => {
+      run(this.db, 'UPDATE agent_memories SET removed_at = ? WHERE id = ?', now(), id)
+      return was
+    })
   }
 
   // Undo of a delete: the memory as it was, unless the same words came back since.
@@ -307,8 +342,10 @@ export class Memories {
       normal(was.text),
     )
     if (twin && !was.replacedBy) throw new Refused('That memory is there again already.')
-    run(this.db, 'UPDATE agent_memories SET removed_at = NULL WHERE id = ?', id)
-    return this.get(id) as Memory
+    return this.tracked([id], () => {
+      run(this.db, 'UPDATE agent_memories SET removed_at = NULL WHERE id = ?', id)
+      return this.get(id) as Memory
+    })
   }
 
   private removed(id: string): boolean {
