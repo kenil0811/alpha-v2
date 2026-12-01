@@ -126,7 +126,7 @@ under way.
 | `task`, `automation`, `nothing_to_report` | Keep tasks and standing work; a scheduled run saying it found nothing |
 | `ask`, `memory`, `rule` | A question card; an agent's short facts; a sentence filed by its kind: a boundary for the person's Save, or a How to work line kept at once |
 | `list_agents`, `ask_agent`, `answer`, `stop_agent` | Agents working with each other |
-| `connect`, `look`, `keep`, `run`, `guide` | Open a sign-in, see a page, keep a file in a module, run a script, fetch a grammar |
+| `connect`, `look`, `keep`, `run`, `guide` | Open a sign-in, see a page, keep a file in a module, try a script or an automation in a world of its own (or run it in the firm's on the person's words), read what a part of a module is |
 | `browse` | Work through a website as the person, in a browser that keeps their sign-ins: open, read, find, click, type, keys, choose, scroll, back, wait, picture. A page comes back as numbered elements; each step keeps a picture. A page drawn on a canvas is read from the site's own text export or its picture, and clicked at a place in the picture. Reading and clicking ask nothing; putting something into a site asks once for the agent, the site and the work, and what cannot be taken back asks each time (rules L2, L3) |
 
 Each connector adds a server of its own tools. Each tool declares its effect, and `engine/gate.ts`
@@ -414,6 +414,11 @@ another. A kit is a module with no person's rows, and the kit API is version 3, 
 agents a kit carries; version 2 kits still install (`docs/kit-api.md`).
 Scripts are plain JavaScript in the sandbox, importing nothing of Alpha's and handed one `alpha`
 object. They are deterministic, and the model is reached only through named calls.
+An agent tries a module's script or automation in a world of its own (`modules/trial.ts`, rules
+D14): the module and the modules it reads staged as kits into a fresh world, the made-up rows the
+agent gives, sites read under the firm's own site rules, connections only from answers it gives,
+nothing sent or asked; it says what the run left and is thrown away, so the firm's rows never hold
+a try (Kenil, 1 Dec). It runs in the firm's world only on the person's words asking for it now.
 
 Every module is open, the firm's to change, or managed, changed only by a newer signed pack. On an
 update, what the person changed is kept and nothing of theirs is deleted: a list the kit made and no

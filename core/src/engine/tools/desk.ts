@@ -1,6 +1,5 @@
 // The desk's other hands: ask (a card), rule (a boundary on its Save card, or a How to work line),
-// connect, look (a page, a module, a row), keep (a file in a module) and run (an automation or a
-// script, for a try).
+// connect, look (a page, a module, a row) and keep (a file in a module); the run tool is run.ts.
 
 import { TOPIC_NAMES, TOPICS } from '@alpha/kit-sdk'
 import { z } from 'zod'
@@ -10,7 +9,6 @@ import { keepAgent, keepAgentFile } from '../../modules/agents.ts'
 import { automations } from '../../modules/automations.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
-import type { AutomationRunner } from '../../modules/runs/index.ts'
 import { choosersFor, tabDef } from '../../modules/tabs.ts'
 import { pagesOf, previewRow, printPage } from '../../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
@@ -27,7 +25,6 @@ import { guard, guardAsync, ok, TASKS, tableOf, tool } from './common.ts'
 import { DOORS } from './doors.ts'
 import { CHANGE_ANSWERS, CHANGE_MEMORY, changeFromCard } from './memory.ts'
 import { proposeLine } from './rules-text.ts'
-import { within } from './waiting.ts'
 
 export function deskTools(t: Tooling): ToolEntry[] {
   const { world, here, hands, connectors, ctx } = t
@@ -391,62 +388,6 @@ export function deskTools(t: Tooling): ToolEntry[] {
       async ({ about }) =>
         ok(about === 'tasks' ? TASKS : `${DOORS[about] ?? ''}\n\n${guideTopic(about)}`.trim()),
       { alwaysLoad: true },
-    ),
-    tool(
-      'run',
-      'Run a module’s automation, or one of its scripts with an input, now: to try a reader before it runs on its own. Its steps go to Logs and its outcome comes back here when it ends within a short while; a longer run (a whole morning’s read) goes on by itself and this says it is still running, so say so to the person instead of waiting. A site not on the module’s list waits on the person’s yes on a card.',
-      {
-        module: z.string(),
-        automation: z.string().optional(),
-        script: z.string().optional(),
-        input: z.record(z.string(), z.unknown()).optional(),
-      },
-      async (a) =>
-        guardAsync(async () => {
-          if (!hands) throw new Refused('Runs are not set up in this core.')
-          const module = world.shape.module(a.module)
-          if (!module) throw new Refused(`There is no module called ${a.module}.`)
-          const who = { user: here.current.user.id, turn: here.current.turn }
-          // waited for a short while only: a long run goes on by itself and the turn is told so
-          const wait = config.limits().run_wait_seconds
-          let run: ReturnType<AutomationRunner['runScript']>
-          let what: string
-          let seconds: number
-          if (a.automation) {
-            const automation = automations(world, module.id).find(
-              (x) => x.name.toLowerCase() === a.automation?.toLowerCase(),
-            )
-            if (!automation)
-              throw new Refused(`${module.name} has no automation called ${a.automation}.`)
-            run = hands.runner.runAutomation(automation, who, {}, { asked: true })
-            what = automation.name
-            seconds = wait.automation
-          } else if (a.script) {
-            run = hands.runner.runScript(
-              module,
-              a.script,
-              a.input ?? {},
-              `A try of ${a.script}`,
-              null,
-              who,
-            )
-            what = a.script
-            seconds = wait.script
-          } else throw new Refused('Give the automation or the script to run.')
-          const ended = await within(run, seconds)
-          if (!ended.done)
-            return ok({
-              state: 'running',
-              words: `${what} is still running and goes on by itself; this turn does not wait for it. Its steps are in Logs. Tell the person it is running, and do not run it again. When they ask how it went, read the newest run_ended line in the journal.`,
-            })
-          const out = ended.out
-          const result = JSON.stringify(out.result ?? null)
-          return ok({
-            state: out.state,
-            words: out.words,
-            result: result.length > 8000 ? `${result.slice(0, 8000)}…` : JSON.parse(result),
-          })
-        }),
     ),
   ]
 }

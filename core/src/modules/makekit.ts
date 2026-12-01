@@ -52,7 +52,14 @@ function describedIn(notes: string): string | undefined {
 
 // A `uses` entry per module whose tables the kit reaches: a kit by name with the version there,
 // a connector by name. A module that is neither cannot be used by a kit, and the action says so.
-function usesOf(world: World, module: Module, dir: string): Record<string, unknown>[] {
+// For a try (trial.ts), every module reached is staged beside it as a kit of its own instead: it is
+// named by the name its folder gives, and handed to `beside` to stage.
+function usesOf(
+  world: World,
+  module: Module,
+  dir: string,
+  beside?: (m: Module) => string,
+): Record<string, unknown>[] {
   const own = new Set(world.shape.tables(module.id).map((t) => t.name))
   const reached = new Map<string, Set<string>>() // other module id: its tables reached
   const reach = (tableName: string, by: string) => {
@@ -78,6 +85,7 @@ function usesOf(world: World, module: Module, dir: string): Record<string, unkno
   const kits = installedKits(world)
   return [...reached].map(([id, tables]) => {
     const other = world.shape.module(id)
+    if (beside && other) return { kit: beside(other), tables: [...tables] }
     const madeBy = one<{ made_by: string }>(
       world.db,
       'SELECT made_by FROM modules WHERE id = ?',
@@ -94,10 +102,18 @@ function usesOf(world: World, module: Module, dir: string): Record<string, unkno
 }
 
 // The module's folder as a kit: module.yaml completed, the taken files beside it, nothing else.
-function stage(world: World, module: Module, fromKit: boolean): string {
+// For a try: into a folder given, with the files its scripts read, every module it reaches named
+// as a kit staged beside it (forTry.beside).
+export function stage(
+  world: World,
+  module: Module,
+  fromKit: boolean,
+  forTry?: { into: string; beside: (m: Module) => string },
+): string {
   world.shape.writeManifest(module)
-  const dir = mkdtempSync(join(tmpdir(), 'alpha-makekit-'))
-  for (const name of TAKEN) {
+  const dir = forTry?.into ?? mkdtempSync(join(tmpdir(), 'alpha-makekit-'))
+  mkdirSync(dir, { recursive: true })
+  for (const name of forTry ? [...TAKEN, 'files'] : TAKEN) {
     const from = join(module.dir, name)
     if (!existsSync(from)) continue
     cpSync(from, join(dir, name), {
@@ -118,26 +134,39 @@ function stage(world: World, module: Module, fromKit: boolean): string {
     string,
     unknown
   >
-  if (fromKit) {
+  if (fromKit && !forTry) {
     writeFileSync(join(dir, 'module.yaml'), stringify(kept))
     return dir
   }
   const { name, version, api, description, within, uses, tables, network, ...rest } = kept
   const notes = join(module.dir, 'NOTES.md')
+  // a try's world holds the module on its own: not inside another, not Alpha's own or People, and
+  // a tab on another module's table names that module as the kit staged beside it
+  const { core: _core, people: _people, managed: _managed, tabs, ...plain } = rest
   const manifest = {
     name,
     version: version ?? FIRST_VERSION,
     api: api ?? API_VERSIONS_SERVED.at(-1),
     ...(description ? { description } : {}),
-    ...(within ? { within } : {}),
-    ...rest,
+    ...(within && !forTry ? { within } : {}),
+    ...(forTry ? plain : rest),
+    ...(forTry && Array.isArray(tabs)
+      ? {
+          tabs: tabs.map((t: { on?: { module?: string; kit?: string; table: string } }) =>
+            t.on?.module ? { ...t, on: { kit: t.on.module, table: t.on.table } } : t,
+          ),
+        }
+      : {}),
     tables: tables ?? [],
     network: network ?? [],
   }
   const said =
     description ?? (existsSync(notes) ? describedIn(readFileSync(notes, 'utf8')) : undefined)
   if (said) manifest.description = said
-  const used = Array.isArray(uses) && uses.length ? uses : usesOf(world, module, dir)
+  const used =
+    Array.isArray(uses) && uses.length && !forTry
+      ? uses
+      : usesOf(world, module, dir, forTry?.beside)
   const out = { ...manifest, ...(used.length ? { uses: used } : {}) }
   writeFileSync(join(dir, 'module.yaml'), stringify(out))
   return dir

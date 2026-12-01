@@ -1,5 +1,7 @@
-// The run tool waits a short while for what it starts: a quick script's outcome comes back, and
-// a whole automation that takes longer goes on by itself while the turn is told it is running.
+// The run tool tries a module's script or automation in a world of its own (modules/trial.ts), and
+// runs it in the person's world only on their own words asking for it now. A run there is waited
+// for a short while: a quick script's outcome comes back, and a whole automation that takes longer
+// goes on by itself while the turn is told it is running.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +15,7 @@ import type { User } from '../../world/world.ts'
 import { World } from '../../world/world.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
-import { deskTools } from './desk.ts'
+import { runTools } from './run.ts'
 
 let home: string
 let world: World
@@ -49,11 +51,11 @@ beforeEach(async () => {
   const current = { user, turn: '1', said: null, message: 'run it now' }
   const tooling = {
     world,
-    hands: { runner },
+    hands: { runner, browser: () => ({}) as unknown as BrowserEngine },
     here: { current, fromSubagent: false, touched: new Set<string>(), afterTurn: [] },
     ctx: () => ({ actor: { kind: 'alpha' }, user: user.id, turn: current.turn, said: null }),
   } as unknown as Tooling
-  run = deskTools(tooling).find((t) => t.name === 'run') as ToolEntry
+  run = runTools(tooling).find((t) => t.name === 'run') as ToolEntry
 })
 
 afterEach(() => {
@@ -75,14 +77,50 @@ describe('the run tool', () => {
       module: 'Reading room',
       script: 'scripts/read/quick.js',
       input: { what: 'one page' },
+      real: true,
+      asked_in: 'run it now',
     })
     expect(out.state).toBe('ok')
     expect(out.words).toContain('Read one page.')
   })
 
+  it('tries in a world of its own by default, leaving no run in the person’s world', async () => {
+    const out = (await said({
+      module: 'Reading room',
+      script: 'scripts/read/quick.js',
+      input: { what: 'one page' },
+    })) as { state: string; words: string; tried?: string; left?: unknown[] }
+    expect(out.state).toBe('ok')
+    expect(out.words).toContain('Read one page.')
+    expect(out.tried).toMatch(/world of its own/)
+    expect(out.left).toEqual([])
+    expect(runner.runs(5)).toEqual([])
+  })
+
+  it('runs in the person’s world only on their own words, quoted', async () => {
+    const refused = async (input: Record<string, unknown>) => {
+      const r = await run.handler({
+        module: 'Reading room',
+        script: 'scripts/read/quick.js',
+        ...input,
+      })
+      return r.isError ? r.content.map((c) => ('text' in c ? c.text : '')).join('') : null
+    }
+    expect(await refused({ real: true })).toMatch(/takes their own words asking for it now/)
+    expect(await refused({ real: true, asked_in: 'go ahead and read it all' })).toMatch(
+      /takes their own words/,
+    )
+    expect(await refused({ real: true, asked_in: 'Run  it NOW' })).toBeNull()
+  })
+
   it('leaves a long automation running by itself and says so, and the run still ends', async () => {
     const started = Date.now()
-    const out = await said({ module: 'Reading room', automation: 'Read everything' })
+    const out = await said({
+      module: 'Reading room',
+      automation: 'Read everything',
+      real: true,
+      asked_in: 'run it now',
+    })
     expect(out.state).toBe('running')
     expect(out.words).toMatch(/Read everything is still running and goes on by itself/)
     // the turn was not held for the whole run

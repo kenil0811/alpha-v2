@@ -67,6 +67,7 @@ list and `docs/design.md` disagree, the design wins and this list is corrected t
 | D11 | The row shows the request as waiting until a read shows the system took it; only then is it the row's value. Not confirmed in time, it becomes a card. Each step is a journal line | 4 Nov | with Dell's contract |
 | D12 | A mirror's row says when it was last read; an action that leaves the world on a mirror's value reads that row fresh first | 4 Nov | skip (Dell's contract) |
 | D13 | A guess the person turned down (✕ on a grey value, which empties it) is never written back: an estimate or an assumption of the same value in the same field of the same row is refused, by every door that guesses; a different value, or the person's own, is not. What was turned down goes with its row to the trash and comes back with it | 22 Nov | test |
+| D14 | An agent's try of a module's script or automation runs in a world of its own: the module's tables and files, the made-up rows the agent gives (never copies of the firm's), sites read under the firm's own site rules, connections only from answers it gives, nothing sent and nothing asked of the person; nothing of it reaches the firm's rows, so nothing is left to tidy. An agent runs one in the firm's world only on the person's own words asking for it now, quoted | 1 Dec | test |
 
 ## Who may change an agent
 

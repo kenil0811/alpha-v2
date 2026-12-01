@@ -1,0 +1,37 @@
+name: a-try-leaves-no-trace
+title: "A button tried while it is built leaves nothing in the person's rows, and then works on every row"
+why: >
+  The Module builder redesign, step 2 (Kenil's look of step 1, 1 Dec): asked for a button on each
+  client that adds the next month, the Chief of staff tried it on Fern and Hollow's real rows, then
+  removed the month it added to tidy up; Alpha remembers a row removed and never lands it again, so
+  Kenil's own press on Fern and Hollow added nothing. "We can't let it corrupt data, it needs to be
+  clean." A try now runs in a world of its own on made-up rows (docs/rules.md D14): the person's
+  rows hold only what they gave until they press the button, and each press adds its month. Made-up
+  clients only.
+steps:
+  - say: >-
+      Keep my studio's clients and each client's months in a new module called Studio. Kestrel
+      Print took in $9,400 and spent $6,100 in October 2026, and took in $10,200 and spent $6,650 in
+      November 2026. Lowmoor Bakery took in $4,800 and spent $3,900 in October 2026, and took in
+      $5,350 and spent $4,100 in November 2026.
+    checks:
+      - errors: 0
+      - rows: 6
+  - say: >-
+      In Studio, make a page with a chart of costs by month, and put a button on each client that
+      adds the next month.
+    checks:
+      - errors: 0
+      - permission_cards: 0
+      - module_buttons: { module: Studio, count: 1, state: on }
+      # the try wrote nothing of the person's: the same six rows, none added or removed
+      - rows: 6
+      - query: { sql: "SELECT id FROM journal WHERE kind IN ('landed', 'removed')", count: 0 }
+  - press: { row: Kestrel Print, button: next month }
+    checks:
+      - rows: 7
+  - press: { row: Lowmoor Bakery, button: next month }
+    checks:
+      - rows: 8
+      - query: { sql: "SELECT id FROM journal WHERE kind = 'removed'", count: 0 }
+      - errors: 0

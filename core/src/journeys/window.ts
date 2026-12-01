@@ -1,5 +1,5 @@
 // A journey's steps the person takes in the window, through the window's own routes as the window
-// calls them: a value typed over a row's, a row removed, Reset on a value, asking before new
+// calls them: a row's button pressed, a value typed over a row's, a row removed, Reset on a value, asking before new
 // websites turned on or off in Permissions, and a memory changed or deleted on the Memory page or
 // a change to one reverted in Logs (memory step 5). A row is named by its name as the window shows it, or
 // by its own key as a reader landed it.
@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { MemoriesView } from '../api/agent-types.ts'
 import type { buildServer } from '../api/server.ts'
 import type { RunView } from '../api/types.ts'
+import { automations } from '../modules/automations.ts'
 import type { World } from '../world/world.ts'
 import { AS_WINDOW as HEADERS } from './headers.ts'
 
@@ -26,6 +27,11 @@ export const RowTab = z.object({
   edits: z.record(z.string(), z.string()).optional(), // a version's words, by the tab's value key
 })
 
+// a row's button pressed, as the person presses it in the row's ⋮ or its panel: the automation
+// whose button's words fit the pattern runs on the row of that name in the button's table (or the
+// table named), and the step ends when its run does
+export const Press = z.object({ table: z.string().optional(), row: z.string(), button: z.string() })
+
 // a memory on the Memory page, by words it holds: its words changed, or deleted; or Revert in Logs
 // on the change to a memory whose words match
 export const MemoryPage = z.object({
@@ -35,6 +41,7 @@ export const MemoryPage = z.object({
 })
 
 export interface WindowStep {
+  press?: z.infer<typeof Press> | undefined
   memory_page?: z.infer<typeof MemoryPage> | undefined
   edit?: z.infer<typeof Edit> | undefined
   remove?: z.infer<typeof Remove> | undefined
@@ -51,6 +58,7 @@ export const takenBack = (l: { kind: string; data: Record<string, unknown> }) =>
 // Whether a step is one the person takes in the window.
 export const isWindowStep = (s: WindowStep) =>
   !!(
+    s.press ||
     s.edit ||
     s.remove ||
     s.reset ||
@@ -67,6 +75,7 @@ export async function inWindow(
   step: WindowStep,
 ): Promise<{ ok: boolean; what: string }> {
   if (step.row_tab) return rowTab(app, world, step.row_tab)
+  if (step.press) return press(app, world, step.press)
   if (step.memory_page) return memoryPage(app, step.memory_page)
   if (step.ask_before_sites !== undefined) {
     const on = step.ask_before_sites
@@ -101,6 +110,50 @@ export async function inWindow(
   if (r.statusCode === 409)
     return { ok: true, what: `${what}: the window refused it: ${r.json().problem}` }
   return { ok: false, what: `**${what}: the window answered ${r.statusCode}:** ${r.body}` }
+}
+
+// A row's button pressed: its automation runs on the row through the window's route, and the step
+// waits for that run to end, as the person watches it end beside the button.
+async function press(
+  app: ReturnType<typeof buildServer>,
+  world: World,
+  s: z.infer<typeof Press>,
+): Promise<{ ok: boolean; what: string }> {
+  const buttonOf = (x: ReturnType<typeof automations>[number]) =>
+    (Array.isArray(x.trigger) ? x.trigger : [x.trigger]).find(
+      (g): g is { row: string; button: string } =>
+        !!g && 'row' in g && new RegExp(s.button, 'i').test(g.button),
+    )
+  const a = automations(world).find(
+    (x) =>
+      !!buttonOf(x) && (!s.table || world.shape.table(buttonOf(x)?.row ?? '')?.name === s.table),
+  )
+  const t = a ? world.shape.table(buttonOf(a)?.row ?? '') : undefined
+  const row = t
+    ? world.records.list(t.id).find((r) => world.rowName(t, r.values) === s.row)?.id
+    : undefined
+  const what = `Pressed ${s.button} on ${s.row}${t ? ` in ${t.name}` : ''}`
+  if (!a || !t) return { ok: false, what: `**No ${s.button} button on any table's rows.**` }
+  if (!row) return { ok: false, what: `**No row ${s.row} in ${t.name}.**` }
+  const since = new Date().toISOString()
+  const r = await app.inject({
+    method: 'POST',
+    url: `/api/automations/${a.id}/run`,
+    headers: HEADERS,
+    payload: { row },
+  })
+  if (r.statusCode !== 200)
+    return { ok: false, what: `**${what}: the window answered ${r.statusCode}:** ${r.body}` }
+  const ended = () =>
+    world.db
+      .prepare(
+        "SELECT state, words FROM runs WHERE automation_id = ? AND started_at >= ? AND state != 'running' ORDER BY started_at DESC LIMIT 1",
+      )
+      .get(a.id, since) as { state: string; words: string } | undefined
+  const until = Date.now() + 2 * 60_000
+  while (!ended() && Date.now() < until) await new Promise((done) => setTimeout(done, 300))
+  const run = ended()
+  return { ok: true, what: `${what}: ${run ? `${run.state}, ${run.words}` : 'still running'}` }
 }
 
 // A tab on a row opened or refreshed, as the window does: the first open makes it, Refresh makes it

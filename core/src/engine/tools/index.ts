@@ -10,6 +10,7 @@ import { browseTools } from './browse.ts'
 import { EFFECTS, type Hands, type Here, type Tooling } from './common.ts'
 import { deskTools } from './desk.ts'
 import { rowTools } from './rows.ts'
+import { runTools } from './run.ts'
 import { shapeTools } from './shape.ts'
 import { tabTools } from './tab.ts'
 import { taskTools } from './task.ts'
@@ -58,6 +59,7 @@ export function worldTools(
     ...tabTools(t),
     ...automationTools(t),
     ...rest,
+    ...runTools(t),
     ...browseTools(t),
     // a plugin's, for the agent this desk is
     ...(here.current.agent ? (hands?.plugins?.(here.current.agent, here) ?? []) : []),

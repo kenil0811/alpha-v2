@@ -451,7 +451,8 @@ export const NOT_DOORS: Record<string, string> = {
   'tool guide': 'reads',
   'tool ask': 'a card to the person',
   'tool rule': 'a rule for the gates, on the person’s yes',
-  'tool run': 'starts an automation, whose script is the automation’s door',
+  'tool run':
+    'a try runs in a world of its own (D14); a run on the person’s words starts an automation, whose script is the automation’s door',
   'plugin person': 'reads',
   'plugin rows': 'reads',
   'plugin catalogue': 'reads',
