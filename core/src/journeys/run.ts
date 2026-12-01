@@ -1,9 +1,8 @@
-// The journeys runner: a journey is a YAML file of steps and checks on the world,
-// run on a fresh tenant of its own with the real model. Checks read the world, not the model's
-// prose. The report goes in docs/journeys/.
-// One run of one journey is here (runOne); main.ts runs them: one, N times, or a whole folder.
-// A client's journeys live in the client's own repository (--from ../<client>/journeys); their
-// paths are then from that repository's root, and their reports go in its docs/journeys/.
+// The journeys runner: a journey is a YAML file of steps and checks on the world, run on a fresh
+// tenant of its own with the real model. Checks read the world, not the model's prose. One run of
+// one journey is here (runOne), its report in docs/journeys/; main.ts runs them: one, N times, or
+// a whole folder. A client's journeys live in its own repository (--from ../<client>/journeys);
+// their paths are then from that repository's root, and their reports go in its docs/journeys/.
 import {
   copyFileSync,
   cpSync,
@@ -110,9 +109,7 @@ export async function runOne(
     // journeys never read a real site: only the made-up ones served on this Mac
     only: ['127.0.0.1', 'localhost'],
   })
-  const runner = new AutomationRunner(world, () => browser, {
-    owner: user.id,
-  })
+  const runner = new AutomationRunner(world, () => browser, { owner: user.id })
   const drafts = new Drafts(
     world,
     { send: (connector, message) => connectors.runTool(connector, 'send', { ...message }) },
@@ -442,6 +439,9 @@ export async function runOne(
       })
       passed &&= out.ok
       what = out.what
+    } else if (step.days_pass) {
+      world.daysOn += step.days_pass // what Alpha knows moves on; nothing runs for it
+      what = `${step.days_pass} days passed`
     } else if (step.due) {
       // so many days on, as the scheduler's tick then: a monthly automation comes due
       const days = typeof step.due === 'object' ? step.due.days : 0

@@ -3,7 +3,9 @@
 // and the cross beside it, Enter keeping the change and Escape putting it back, as a saved list is
 // renamed. Add opens a new entry typed in place, kept as typed with ✓ (Kenil, 29 Nov: nothing put
 // in a chat box for the person). An entry that is fixed here (a kit's own line) has neither: a
-// double-click says why, and its own controls stand in their place.
+// double-click says why, and its own controls stand in their place. An entry's own lines (a
+// memory's Move to Yours) sit in its ⋮ above Delete, each said at the foot with Undo; a right-click
+// opens the same menu (T6), and a refusal shows under the entry, never beside its controls.
 import { Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
@@ -14,7 +16,7 @@ import { List, Row } from './list.tsx'
 import { More } from './more.tsx'
 import { NewLine } from './new-line.tsx'
 import { notify } from './notice.tsx'
-import { DeleteItem } from './popover.tsx'
+import { DeleteItem, MenuItem, MenuLine, Popover } from './popover.tsx'
 import { Section } from './section.tsx'
 import { tipNow } from './tooltip.tsx'
 import { SaveCancel } from './yes-no.tsx'
@@ -54,6 +56,7 @@ export function ShortList<T>({
   fixed,
   controlsOf,
   dimmed,
+  linesOf,
   remove,
   failed,
   onRetry,
@@ -69,7 +72,13 @@ export function ShortList<T>({
   onAdd: (words: string) => Promise<unknown> // a new entry, as typed
   onEdit?: (item: T, words: string) => Promise<unknown> // none: the entry is not edited in place
   fixed?: (item: T) => string | null // why this entry is not changed or deleted here
-  controlsOf?: (item: T) => ReactNode // its own controls at the row's right (a switch)
+  // its own controls at the row's right (a switch); what they do goes through act, so a refusal
+  // shows under the entry
+  controlsOf?: (item: T, act: (fn: () => Promise<unknown>) => Promise<boolean>) => ReactNode
+  // its own lines in ⋮ and on a right-click, above Delete: each done at once, Undo at the foot
+  linesOf?: (
+    item: T,
+  ) => { label: string; done: string; run: () => Promise<unknown>; undo: () => void }[]
   dimmed?: (item: T) => boolean // greyed: switched off
   failed?: string | null // the list did not load: Failed with Retry in its place
   onRetry?: () => void
@@ -83,7 +92,38 @@ export function ShortList<T>({
 }) {
   const [edit, setEdit] = useState<Edit>(null)
   const [adding, setAdding] = useState(false)
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null)
   const { busy, on, problem, act } = useAct()
+  // its menu's lines, in ⋮ or at a right-click: its own, then Delete, last
+  const lines = (item: T, close: () => void) => {
+    const key = keyOf(item)
+    const own = linesOf?.(item) ?? []
+    return (
+      <>
+        {own.map((l) => (
+          <MenuItem
+            key={l.label}
+            onClick={() => {
+              close()
+              void act(l.run, key).then((ok) => ok && notify({ words: l.done, undo: l.undo }))
+            }}
+          >
+            {l.label}
+          </MenuItem>
+        ))}
+        {own.length > 0 && <MenuLine />}
+        <DeleteItem
+          onClick={() => {
+            close()
+            void act(() => remove.run(item), key).then(
+              (ok) => ok && notify({ words: remove.done, undo: () => remove.undo(item) }),
+            )
+          }}
+        />
+      </>
+    )
+  }
+  const menuItem = menu && items?.find((i) => keyOf(i) === menu.key)
   const step = (s: Step) => {
     const out = editStep(edit, s)
     setEdit(out.edit)
@@ -154,25 +194,38 @@ export function ShortList<T>({
                     </span>
                   )
                 }
-                {...(subOf ? { sub: subOf(item) } : {})}
+                {...(subOf || (on === key && problem)
+                  ? {
+                      sub: (
+                        <>
+                          {subOf?.(item)}
+                          {on === key && problem && (
+                            <div>
+                              <Refusal words={problem} />
+                            </div>
+                          )}
+                        </>
+                      ),
+                    }
+                  : {})}
+                {...(why
+                  ? {}
+                  : {
+                      onContextMenu: (e: {
+                        preventDefault: () => void
+                        clientX: number
+                        clientY: number
+                      }) => {
+                        e.preventDefault()
+                        setMenu({ key, x: e.clientX, y: e.clientY })
+                      },
+                    })}
                 actions={
                   <>
-                    {on === key && <Refusal words={problem} />}
-                    {controlsOf?.(item)}
+                    {controlsOf?.(item, (fn) => act(fn, key))}
                     {!why && (
                       <More label={`More for “${wordsOf(item)}”`} disabled={busy}>
-                        {(close) => (
-                          <DeleteItem
-                            onClick={() => {
-                              close()
-                              void act(() => remove.run(item), key).then(
-                                (ok) =>
-                                  ok &&
-                                  notify({ words: remove.done, undo: () => remove.undo(item) }),
-                              )
-                            }}
-                          />
-                        )}
+                        {(close) => lines(item, close)}
                       </More>
                     )}
                   </>
@@ -183,6 +236,9 @@ export function ShortList<T>({
           {adding && <NewLine label={addLabel} onKeep={onAdd} onClose={() => setAdding(false)} />}
         </List>
       )}
+      <Popover point={menu} open={!!menuItem} onClose={() => setMenu(null)}>
+        {menuItem && lines(menuItem, () => setMenu(null))}
+      </Popover>
     </Section>
   )
 }

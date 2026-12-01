@@ -12,6 +12,7 @@ import { Memories } from './agents/memory.ts'
 import { Cards } from './cards.ts'
 import { Computers } from './computers.ts'
 import { Connections } from './connections.ts'
+import { dayOf } from './day.ts'
 import { all, type Db, newId, now, one, openDb, run, tx } from './db.ts'
 import { type FileOut, Files } from './files.ts'
 import { HowLines } from './how.ts'
@@ -101,6 +102,9 @@ export class World {
   // plugin counts as on. What a plugin switched off brought stays, but its agents and automations
   // are hidden and stop.
   pluginsOn: string[] | null = null
+  // Days a journey moved this world on (its days_pass): what ends before then has ended, and a
+  // turn's Now says that day. Always 0 in use.
+  daysOn = 0
   readonly paths: TenantPaths
   readonly tenant: string
   private pageRows: number
@@ -123,7 +127,11 @@ export class World {
     this.text = new TextLines(db)
     this.spend = new Spend(db)
     this.agents = new Agents(db, paths.agents, () => this.offModules())
-    this.memories = new Memories(db, () => config.limits().memory_characters)
+    this.memories = new Memories(
+      db,
+      () => config.limits().memory_characters,
+      () => dayOf(this.moment()),
+    )
     this.asks = new AgentAsks(db)
     this.people = new People(db, this.shape, this.cards)
     this.records.watch = this.people
@@ -189,6 +197,11 @@ export class World {
   }
 
   // A journal line on its own (a sentence said, a reply, a step); writes add theirs themselves.
+  // Now, as this world reads it: a journey's days on added (daysOn).
+  moment(): Date {
+    return new Date(Date.now() + this.daysOn * 86_400_000)
+  }
+
   line(input: LineInput): Line {
     return tx(this.db, () => append(this.db, input))
   }

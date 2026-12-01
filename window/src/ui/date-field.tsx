@@ -1,6 +1,7 @@
 // A day as a person says it, "25 Oct" (with the year when it is another year's), never a
 // browser's dd/mm/yyyy. Typed ("tomorrow", "fri", "25 Oct", "25/10", "2026-10-25") or picked on a
-// small calendar; the value is the same yyyy-mm-dd a date input gives, '' for none.
+// small calendar; the value is the same yyyy-mm-dd a date input gives, '' for none. With from, a
+// day before it is greyed on the calendar and, typed, marked wrong (a memory's last day).
 
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { type InputHTMLAttributes, type KeyboardEvent, useEffect, useRef, useState } from 'react'
@@ -56,9 +57,10 @@ export function parseDay(words: string, today = new Date()): string | null {
 export function DateField({
   value,
   onChange,
+  from,
   className,
   ...rest
-}: { value: string; onChange: (v: string) => void } & Omit<
+}: { value: string; onChange: (v: string) => void; from?: string } & Omit<
   InputHTMLAttributes<HTMLInputElement>,
   'value' | 'onChange' | 'type'
 >) {
@@ -70,7 +72,7 @@ export function DateField({
 
   const settle = (keep: boolean) => {
     const v = parseDay(words)
-    if (v === null) {
+    if (v === null || (v && from && v < from)) {
       if (keep) return setWrong(true)
       setWords(dayLabel(value))
     } else {
@@ -121,14 +123,22 @@ export function DateField({
         <CalendarDays className="size-3.75" />
       </IconButton>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} className="min-w-0">
-        <Month value={value} onPick={pick} />
+        <Month value={value} onPick={pick} {...(from ? { from } : {})} />
       </Popover>
     </span>
   )
 }
 
 // A month of days from Monday; the arrow keys move a day or a week, Enter picks.
-function Month({ value, onPick }: { value: string; onPick: (v: string) => void }) {
+function Month({
+  value,
+  onPick,
+  from,
+}: {
+  value: string
+  onPick: (v: string) => void
+  from?: string
+}) {
   const [at, setAt] = useState(value || iso(new Date()))
   const grid = useRef<HTMLDivElement>(null)
   const a = dayOf(at)
@@ -186,9 +196,10 @@ function Month({ value, onPick }: { value: string; onPick: (v: string) => void }
               tabIndex={v === at ? 0 : -1}
               aria-label={dayLabel(v)}
               aria-pressed={v === value}
+              disabled={!!from && v < from}
               onClick={() => onPick(v)}
               className={cn(
-                'grid h-7.5 place-items-center rounded-sm text-ink outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-accent-soft',
+                'grid h-7.5 place-items-center rounded-sm text-ink outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-accent-soft disabled:pointer-events-none disabled:text-ink-3 disabled:opacity-50',
                 v === today && 'font-semibold text-accent',
                 v === value && 'bg-accent text-accent-ink hover:bg-accent',
               )}

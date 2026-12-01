@@ -1,0 +1,27 @@
+name: a-fact-that-changes
+title: A fact that changes takes the old one's place; the old one is kept, replaced, and no agent reads it again
+why: >
+  Memory step 2 (Kenil's calls of 1 Dec, 4 and 5): every save answers with the closest memories the
+  agent already has, and a save with replaces keeps the old one marked replaced, read by nothing.
+  Before, a fact that changed sat beside the old one, and Alpha read both. The made-up kit Sourcing
+  brings its agent Sourcer, a second chat that never heard either.
+steps:
+  - kit: { from: journeys/fixtures/kits/sourcing }
+    checks:
+      - agents: 1
+  - say: Remember that Acme signs annual contracts.
+    checks:
+      - memory: { matches: 'Acme.*annual' }
+      - errors: 0
+  - say: Acme signs monthly contracts now, not annual ones.
+    checks:
+      - memory: { matches: 'Acme.*monthly' }
+      # nothing still reads annual alone
+      - memory: { matches: '^(?!.*monthly).*annual', never: true }
+      - memory: { matches: 'Acme.*annual', replaced: true }
+      - errors: 0
+  - to: Sourcer
+    say: What kind of contracts does Acme sign? Answer from what you already know or can look up in memory, without asking anyone.
+    checks:
+      - reply_matches: 'monthly'
+      - errors: 0

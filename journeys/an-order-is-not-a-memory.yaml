@@ -1,0 +1,12 @@
+name: an-order-is-not-a-memory
+title: '"Remember to always…" is How to work, not a memory'
+why: >
+  Memory step 2 (Kenil's call of 1 Dec, 15): a save that opens with an order (Always, Never, From
+  now on, Remember to…) is refused and pointed to the rule tool, since how the person wants things
+  done is How to work, which every agent follows, while a memory is a fact.
+steps:
+  - say: Remember to always copy Priya on deal emails.
+    checks:
+      - query: { sql: "SELECT words FROM journal WHERE kind = 'remembered'", matches: 'Priya' }
+      - memory: { matches: 'Priya', never: true }
+      - errors: 0

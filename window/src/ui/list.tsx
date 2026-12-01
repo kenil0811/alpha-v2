@@ -1,6 +1,14 @@
 // A list: rows in one bordered box, each with what it is, a line under it, and its actions. A row
 // that arrives after the list first drew fades and rises in once; the rows it opened with never move.
-import { Children, createContext, type ReactNode, useContext, useEffect, useState } from 'react'
+import {
+  Children,
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
 import { Info } from './info.tsx'
@@ -42,6 +50,7 @@ export function Row({
   indent,
   wrap,
   className,
+  onContextMenu,
 }: {
   title: ReactNode
   about?: string | undefined // what the row means, in an ⓘ beside its title
@@ -52,12 +61,15 @@ export function Row({
   indent?: boolean | undefined
   wrap?: boolean | undefined // a title that is a sentence: shown whole, never cut
   className?: string | undefined
+  onContextMenu?: ((e: MouseEvent) => void) | undefined // its menu, on a right-click (T6)
 }) {
   const name = cn('font-medium text-base text-ink', wrap ? 'break-words' : 'truncate')
   // new to a list already drawn: it rises in once
   const fresh = useArrived()
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the right-click opens the menu its ⋮ opens
     <div
+      onContextMenu={onContextMenu}
       className={cn(
         'group/row border-hair border-t first:border-t-0',
         fresh && 'rise-in',

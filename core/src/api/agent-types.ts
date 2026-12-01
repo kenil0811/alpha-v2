@@ -28,12 +28,18 @@ export interface MemoryView {
   learnedBy: string | null // the agent that learned it, by name; none when a person wrote it
   writtenBy: string | null // the person who wrote or changed it, by name
   onlyFor: string | null // the one agent that reads it, by name; none: every agent
+  until: string | null // its last day (2026-12-13); after it, nothing reads it
+  replacedBy: string | null // the words of the memory that took its place
+  replacedAt: string | null
 }
 
-// The Memory page: the firm's and this person's own
+// The Memory page: the firm's and this person's own; then what nothing reads any more, the ones
+// another replaced and the ones whose last day has passed
 export interface MemoriesView {
   firm: MemoryView[]
   yours: MemoryView[]
+  replaced: MemoryView[]
+  ended: MemoryView[]
 }
 
 export interface AgentDetail extends AgentView {

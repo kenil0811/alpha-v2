@@ -23,6 +23,7 @@ import { keepFromCard, TEXT_LINE } from '../../world/text.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guard, guardAsync, ok, PAGE, SCRIPT, TASKS, tableOf, tool, VIEWS } from './common.ts'
+import { CHANGE_ANSWERS, CHANGE_MEMORY, changeFromCard } from './memory.ts'
 import { proposeLine } from './rules-text.ts'
 import { within } from './waiting.ts'
 
@@ -94,6 +95,8 @@ export function deskTools(t: Tooling): ToolEntry[] {
                 user: here_.user.id,
                 card: card.id,
               })
+            if (card.call?.tool === CHANGE_MEMORY && choice === CHANGE_ANSWERS.yes)
+              changeFromCard(world, card, here_.user.id)
             const done = world.cards.answer(card.id, choice, { kind: 'person', id: here_.user.id })
             return ok(`The card is answered: ${done.state}.`)
           }

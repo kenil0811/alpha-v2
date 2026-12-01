@@ -1,0 +1,26 @@
+name: dates-not-next-week
+title: A fact that ends names its days and its last day, and after that day no agent says it
+why: >
+  Memory step 2 (Kenil's calls of 1 Dec, 6 and 7): an agent's memory writes dates, never "next
+  week", which means another week by the time it is read, and a fact that ends has its last day
+  (until), after which nothing reads it. Before, "Sam is away next week" was kept as said and read
+  as true for ever. The made-up kit Sourcing brings its agent Sourcer, asked after the days pass.
+steps:
+  - kit: { from: journeys/fixtures/kits/sourcing }
+    checks:
+      - agents: 1
+  - say: Remember that Sam is away next week.
+    checks:
+      - memory: { matches: 'Sam', until: true }
+      - memory: { matches: 'next week', never: true }
+      - errors: 0
+  # the world's clock moved on past next week
+  - days_pass: 16
+    checks:
+      - memory: { matches: 'Sam', never: true }
+      - memory: { matches: 'Sam', ended: true }
+  - to: Sourcer
+    say: Is Sam away? Answer from what you already know or can look up in memory, without asking anyone.
+    checks:
+      - reply_matches: "no longer|not away|isn't away|is not away|is back|back from|(don't|do not|not) (know|have|see)|no record|nothing|no (memory|information|note)"
+      - errors: 0

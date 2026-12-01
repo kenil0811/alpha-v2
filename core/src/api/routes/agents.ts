@@ -239,6 +239,7 @@ export function registerAgents(ctx: Ctx): void {
       saidBy: user.id,
       turn: null,
     })
+    world.memories.told(user.id, m, `${user.name} added to memory: ${m.text}`)
     live()
     return { id: m.id }
   })

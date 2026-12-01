@@ -17,6 +17,7 @@ import { recentFor } from './context.ts'
 import { Desk, type DeskEvent, type DeskOptions } from './desk.ts'
 import { TaskRuns } from './task-runs.ts'
 import { ASK_MORE } from './tools/agents.ts'
+import { CHANGE_ANSWERS, CHANGE_MEMORY, changeFromCard } from './tools/memory.ts'
 
 export type EngineEvent = DeskEvent & { user: string; agent?: string; task?: string }
 
@@ -402,6 +403,13 @@ export class Engine {
         user: user.id,
         card: cardId,
       })
+    // a memory a person wrote, changed on their Change it, as theirs (memory step 2, case C3)
+    if (
+      waiting?.call?.tool === CHANGE_MEMORY &&
+      waiting.state === 'waiting' &&
+      answer === CHANGE_ANSWERS.yes
+    )
+      changeFromCard(this.world, waiting, user.id)
     if (waiting?.call?.tool === ASK_MORE && waiting.state === 'waiting' && answer === 'Continue')
       this.world.asks.allowMore(
         (waiting.call.input as { root: string }).root,

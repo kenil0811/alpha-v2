@@ -7,10 +7,12 @@ import { join } from 'node:path'
 import type { Options, Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { instructionsOf, keepAgent } from '../modules/agents.ts'
+import type { Card } from '../world/cards.ts'
 import type { User } from '../world/world.ts'
 import { World } from '../world/world.ts'
-import { lastWords } from './context.ts'
+import { lastWords, turnLayer } from './context.ts'
 import { Desk, type QueryFn } from './desk.ts'
+import { CHANGE_MEMORY, changeFromCard } from './tools/memory.ts'
 
 let home: string
 let world: World
@@ -105,7 +107,8 @@ function open(agent: string | undefined, turn: (d: Desk, text: string) => Promis
 }
 
 const remember = (d: Desk, text: string, more = {}) =>
-  d.registry().call('mcp__alpha__memory', { action: 'save', text, ...more })
+  d.registry().call('mcp__alpha__memory', { action: 'save', text, for: 'me', ...more })
+const said = (r: unknown) => (r as { content: { text: string }[] }).content[0]?.text ?? ''
 
 describe('a desk per person and agent', () => {
   it('has its own session and its own conversation', async () => {
@@ -144,7 +147,7 @@ describe('a desk per person and agent', () => {
       'They sign annual',
     ])
     expect(world.lines({ user: user.id, agent: scout, kinds: ['noted'] }).at(-1)?.words).toBe(
-      'Noted: They sign annual',
+      'Noted for you: They sign annual',
     )
     const bad = open(scout, async (d) => {
       await remember(d, 'A failed fact')
@@ -155,6 +158,80 @@ describe('a desk per person and agent', () => {
     expect(world.memories.list({ agent: scout, user: user.id }).map((m) => m.text)).toEqual([
       'They sign annual',
     ])
+  })
+
+  it('says whose a memory is, answers with what it knows, and replaces a fact that changed', async () => {
+    const old = world.memories.save({
+      learnedBy: null,
+      user: null,
+      text: 'Acme signs annual contracts',
+      essential: false,
+      origin: 'agent',
+      saidBy: user.id,
+      turn: null,
+    })
+    const answers: string[] = []
+    const a = open(scout, async (d) => {
+      answers.push(said(await remember(d, 'Acme signs monthly', { for: undefined })))
+      answers.push(said(await remember(d, 'Acme signs monthly contracts', { for: 'firm' })))
+      answers.push(said(await remember(d, 'Sam is away next week')))
+      answers.push(
+        said(await remember(d, 'Acme signs monthly contracts', { for: 'firm', replaces: old.id })),
+      )
+      return reply('done')
+    })
+    await a.say('remember these')
+    a.desk.close()
+    expect(answers[0]).toMatch(/Say whose it is/)
+    expect(answers[1]).toContain(`${old.id} · noted`)
+    expect(answers[2]).toMatch(/Write the date, not “next week”/)
+    expect(world.memories.get(old.id)?.replacedBy).toBeTruthy()
+    expect(world.lines({ user: user.id, agent: scout, kinds: ['noted'] }).at(-1)?.words).toBe(
+      'Noted for everyone: Acme signs monthly contracts, in place of: Acme signs annual contracts',
+    )
+  })
+
+  it('asks the person on a card to change what a person wrote, and changes it on their word', async () => {
+    const theirs = world.memories.save({
+      learnedBy: null,
+      user: user.id,
+      text: 'My daughter is Mira',
+      essential: false,
+      origin: 'person',
+      saidBy: user.id,
+      turn: null,
+    })
+    const a = open(scout, async (d) => {
+      await remember(d, 'My daughter is Mira Shah', { replaces: theirs.id })
+      return reply('asked')
+    })
+    await a.say('her name is Mira Shah')
+    a.desk.close()
+    const card = world.cards.waiting(user.id).find((c) => c.call?.tool === CHANGE_MEMORY)
+    expect(card?.words).toBe('Change “My daughter is Mira” to “My daughter is Mira Shah”?')
+    expect(world.memories.get(theirs.id)?.replacedBy).toBeNull()
+    changeFromCard(world, card as Card, user.id)
+    const now = world.memories.seen(user.id)
+    expect(now.map((m) => [m.text, m.origin])).toEqual([['My daughter is Mira Shah', 'person']])
+  })
+
+  it('hears on its next turn what a person changed in memory: the firm’s, and this person’s own', () => {
+    const seen = world.lastLineId()
+    const firm = world.memories.save({
+      learnedBy: null,
+      user: null,
+      text: 'Sam is away 7 to 13 December',
+      essential: false,
+      origin: 'agent',
+      saidBy: user.id,
+      turn: null,
+    })
+    world.memories.told(user.id, firm, 'Kenil deleted from memory: Sam is away 7 to 13 December')
+    const theirs = { ...firm, user: 'u_other' }
+    world.memories.told('u_other', theirs, 'Dana deleted from memory: My dentist is Tuesday')
+    const told = turnLayer(world, user.id, seen, null)
+    expect(told).toContain('Kenil deleted from memory: Sam is away 7 to 13 December')
+    expect(told).not.toContain('My dentist')
   })
 
   it('starts again after an edit, with the conversation so far and its memory', async () => {

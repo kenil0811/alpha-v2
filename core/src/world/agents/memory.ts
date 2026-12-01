@@ -2,8 +2,12 @@
 // by every agent, saying which agent learned it, or that a person wrote it. One may be read by a
 // single agent alone, a fact about its own work. A few essential ones are always loaded; the rest
 // are found by search. What a person wrote or edited is theirs, and an agent cannot change it.
-import { all, type Db, newId, now, one, run } from '../db.ts'
+// Step 2: a fact that changes replaces the old one, which is kept and read by nothing; one that
+// ends has its last day (until), after which it has ended, kept and read by nothing.
+import { all, type Db, newId, now, one, run, tx } from '../db.ts'
+import { append } from '../journal.ts'
 import { Refused } from '../kinds.ts'
+import { ftsQuery } from '../search.ts'
 
 export interface Memory {
   id: string
@@ -14,6 +18,9 @@ export interface Memory {
   learnedBy: string | null // the agent that saved it; none when a person wrote it
   onlyAgent: string | null // read by this agent alone
   saidBy: string | null
+  until: string | null // its last day, when it ends (2026-12-13)
+  replacedBy: string | null // the newer memory that took its place
+  replacedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -27,6 +34,9 @@ interface MemoryRow {
   learned_by: string | null
   only_agent: string | null
   said_by: string | null
+  until: string | null
+  replaced_by: string | null
+  replaced_at: string | null
   created_at: string
   updated_at: string
 }
@@ -40,6 +50,9 @@ const toMemory = (r: MemoryRow): Memory => ({
   learnedBy: r.learned_by,
   onlyAgent: r.only_agent,
   saidBy: r.said_by,
+  until: r.until,
+  replacedBy: r.replaced_by,
+  replacedAt: r.replaced_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 })
@@ -62,21 +75,37 @@ export interface NewMemory {
   onlyAgent?: string | null
   saidBy: string | null
   turn: string | null
+  until?: string | null // its last day; none, it holds until it changes
+  replaces?: string | null // the memory it takes the place of, of the same whose
 }
 
-// what is read at all: not deleted, not replaced
-const LIVE = 'removed_at IS NULL AND replaced_by IS NULL'
+// kept as one of its words: not deleted, not replaced (one per words, the index's own condition)
+const HELD = 'removed_at IS NULL AND replaced_by IS NULL'
+// what is read at all: held, and not ended before today (today is its first argument)
+const LIVE = `${HELD} AND (until IS NULL OR until >= ?)`
 // what this reader may read: the firm's, this person's, and its own only-this-agent ones
 const READS = `(user_id IS NULL OR user_id = ?) AND (only_agent IS NULL OR only_agent = ?)`
 const readArgs = (r: Reader) => [r.user ?? '', r.agent]
+// the same firm or person, and the same agent's own
+const SCOPE = `COALESCE(user_id, '') = ? AND COALESCE(only_agent, '') = ?`
+
+// A person's change to a memory: a line every agent that may read it hears on its next turn
+// (engine/context.ts), one of the firm's by every agent, one of theirs in their own work alone.
+export const MEMORY_CHANGED = 'memory_changed'
+
+// Whose a memory is, in words: "the firm's", "this person's", with "read by one agent alone".
+export const whoseWords = (m: { user: string | null; onlyAgent: string | null }) =>
+  `${m.user ? 'one person’s own' : 'the firm’s'}${m.onlyAgent ? ', read by one agent alone' : ''}`
 
 export class Memories {
   private db: Db
   private most: () => number
+  readonly today: () => string // the person's day, 2026-12-01: what has ended by it has
 
-  constructor(db: Db, most: () => number) {
+  constructor(db: Db, most: () => number, today: () => string) {
     this.db = db
     this.most = most
+    this.today = today
   }
 
   check(text: string): string {
@@ -89,50 +118,106 @@ export class Memories {
     return t
   }
 
+  // A person's change, told to the agents (MEMORY_CHANGED).
+  told(user: string, m: Memory, words: string): void {
+    tx(this.db, () =>
+      append(this.db, {
+        actor: { kind: 'person', id: user },
+        kind: MEMORY_CHANGED,
+        words,
+        data: { memory: m.id, firm: m.user === null },
+        user,
+      }),
+    )
+  }
+
+  // A last day: a real day, not one already past.
+  untilOf(day: string | null | undefined): string | null {
+    if (!day) return null
+    const d = day.trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)))
+      throw new Refused(`until is a day written 2026-12-13, not ${d}.`)
+    if (d < this.today())
+      throw new Refused(`${d} has passed: pick today (${this.today()}) or a later day.`)
+    return d
+  }
+
+  // The memory a save takes the place of: held, and of the same whose as the new one.
+  replaceable(id: string, scope: { user: string | null; onlyAgent: string | null }): Memory {
+    const was = this.get(id)
+    if (!was || this.removed(id)) throw new Refused('That memory is not there.', 'gone')
+    if (was.replacedBy) {
+      const by = this.get(was.replacedBy)
+      throw new Refused(`That memory was replaced already${by ? `, by ${by.id}: ${by.text}` : ''}.`)
+    }
+    if (was.user !== scope.user || was.onlyAgent !== scope.onlyAgent)
+      throw new Refused(
+        `That memory is ${whoseWords(was)}, so the one in its place is too: save it with for: ${was.user ? 'me' : 'firm'}${was.onlyAgent ? ' and only_this_agent' : ''}.`,
+      )
+    return was
+  }
+
   // The same words again, for the same firm or person and the same agent's own, change only
-  // whether it is essential: whoever learned them first stays the one who did.
+  // whether it is essential and its last day: whoever learned them first stays the one who did.
+  // With replaces, the old one is kept, marked replaced by this one, and read by nothing again.
   save(m: NewMemory): Memory {
     const text = this.check(m.text)
+    const until = this.untilOf(m.until)
     const key = normal(text)
     const only = m.onlyAgent ?? null
-    const twin = one<MemoryRow>(
-      this.db,
-      `SELECT * FROM agent_memories WHERE COALESCE(user_id, '') = ? AND COALESCE(only_agent, '') = ?
-         AND normalized = ? AND ${LIVE}`,
-      m.user ?? '',
-      only ?? '',
-      key,
-    )
-    if (twin) {
-      run(
+    const old = m.replaces ? this.replaceable(m.replaces, { user: m.user, onlyAgent: only }) : null
+    return tx(this.db, () => {
+      const twin = one<MemoryRow>(
         this.db,
-        'UPDATE agent_memories SET essential = ?, updated_at = ? WHERE id = ?',
-        m.essential || twin.essential ? 1 : 0,
-        now(),
-        twin.id,
+        `SELECT * FROM agent_memories WHERE ${SCOPE} AND normalized = ? AND ${HELD}`,
+        m.user ?? '',
+        only ?? '',
+        key,
       )
-      return this.get(twin.id) as Memory
-    }
-    const id = newId('mem')
-    const at = now()
-    run(
-      this.db,
-      `INSERT INTO agent_memories (id, user_id, text, normalized, essential, origin, learned_by,
-         only_agent, said_by, turn_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id,
-      m.user,
-      text,
-      key,
-      m.essential ? 1 : 0,
-      m.origin,
-      m.origin === 'agent' ? m.learnedBy : null,
-      only,
-      m.saidBy,
-      m.turn,
-      at,
-      at,
-    )
-    return this.get(id) as Memory
+      const id = twin?.id ?? newId('mem')
+      if (twin) {
+        // a last day said moves it; one not said keeps it, unless it had ended: then it holds again
+        const ended = !!twin.until && twin.until < this.today()
+        run(
+          this.db,
+          'UPDATE agent_memories SET essential = ?, until = ?, updated_at = ? WHERE id = ?',
+          m.essential || twin.essential ? 1 : 0,
+          until ?? (ended ? null : twin.until),
+          now(),
+          twin.id,
+        )
+      } else {
+        const at = now()
+        run(
+          this.db,
+          `INSERT INTO agent_memories (id, user_id, text, normalized, essential, origin, learned_by,
+             only_agent, said_by, turn_id, until, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          id,
+          m.user,
+          text,
+          key,
+          m.essential ? 1 : 0,
+          m.origin,
+          m.origin === 'agent' ? m.learnedBy : null,
+          only,
+          m.saidBy,
+          m.turn,
+          until,
+          at,
+          at,
+        )
+      }
+      if (old && old.id !== id)
+        run(
+          this.db,
+          'UPDATE agent_memories SET replaced_by = ?, replaced_at = ? WHERE id = ?',
+          id,
+          now(),
+          old.id,
+        )
+      return this.get(id) as Memory
+    })
   }
 
   get(id: string): Memory | undefined {
@@ -149,19 +234,20 @@ export class Memories {
   }
 
   // A person's edit: from then on the memory is theirs to keep (an agent cannot change it). Whose it
-  // is moves between the firm and this person; only a person who can see it changes it.
+  // is moves between the firm and this person; only a person who can see it changes it. A last day
+  // set or taken off (null).
   edit(
     id: string,
     user: string,
-    to: { text?: string; essential?: boolean; firm?: boolean },
+    to: { text?: string; essential?: boolean; firm?: boolean; until?: string | null },
   ): Memory {
     const was = this.of(id, user)
     const text = to.text === undefined ? was.text : this.check(to.text)
     const whose = to.firm === undefined ? was.user : to.firm ? null : user
+    const until = to.until === undefined ? was.until : this.untilOf(to.until)
     const clash = one<{ id: string }>(
       this.db,
-      `SELECT id FROM agent_memories WHERE id <> ? AND COALESCE(user_id, '') = ?
-         AND COALESCE(only_agent, '') = ? AND normalized = ? AND ${LIVE}`,
+      `SELECT id FROM agent_memories WHERE id <> ? AND ${SCOPE} AND normalized = ? AND ${HELD}`,
       id,
       whose ?? '',
       was.onlyAgent ?? '',
@@ -170,12 +256,13 @@ export class Memories {
     if (clash) throw new Refused('The same memory is there already.')
     run(
       this.db,
-      `UPDATE agent_memories SET text = ?, normalized = ?, essential = ?, user_id = ?, origin = 'person',
-         updated_at = ? WHERE id = ?`,
+      `UPDATE agent_memories SET text = ?, normalized = ?, essential = ?, user_id = ?, until = ?,
+         origin = 'person', updated_at = ? WHERE id = ?`,
       text,
       normal(text),
       (to.essential ?? was.essential) ? 1 : 0,
       whose,
+      until,
       now(),
       id,
     )
@@ -188,6 +275,7 @@ export class Memories {
     const was = this.get(id)
     if (!was || this.removed(id)) throw new Refused('That memory is not there.', 'gone')
     if ('agent' in by) {
+      if (was.replacedBy) throw new Refused('That memory was replaced already; nothing reads it.')
       if (was.origin === 'person')
         throw new Refused('A person wrote that memory, so it stays until they change it.')
       if (was.learnedBy !== by.agent) throw new Refused('Another agent learned that memory.')
@@ -203,13 +291,12 @@ export class Memories {
     if (was.user !== null && was.user !== user) throw new Refused('That memory is not there.')
     const twin = one<{ id: string }>(
       this.db,
-      `SELECT id FROM agent_memories WHERE COALESCE(user_id, '') = ? AND COALESCE(only_agent, '') = ?
-         AND normalized = ? AND ${LIVE}`,
+      `SELECT id FROM agent_memories WHERE ${SCOPE} AND normalized = ? AND ${HELD}`,
       was.user ?? '',
       was.onlyAgent ?? '',
       normal(was.text),
     )
-    if (twin) throw new Refused('That memory is there again already.')
+    if (twin && !was.replacedBy) throw new Refused('That memory is there again already.')
     run(this.db, 'UPDATE agent_memories SET removed_at = NULL WHERE id = ?', id)
     return this.get(id) as Memory
   }
@@ -227,6 +314,7 @@ export class Memories {
     return all<MemoryRow>(
       this.db,
       `SELECT * FROM agent_memories WHERE ${LIVE} AND ${READS} ORDER BY updated_at DESC, rowid DESC`,
+      this.today(),
       ...readArgs(reader),
     ).map(toMemory)
   }
@@ -238,8 +326,26 @@ export class Memories {
       this.db,
       `SELECT * FROM agent_memories WHERE ${LIVE} AND (user_id IS NULL OR user_id = ?)
        ORDER BY updated_at DESC, rowid DESC`,
+      this.today(),
       user,
     ).map(toMemory)
+  }
+
+  // What a person may see that nothing reads any more, newest first: the ones another took the
+  // place of, and the ones whose last day has passed.
+  past(user: string): { replaced: Memory[]; ended: Memory[] } {
+    const of = (when: string, order: string) =>
+      all<MemoryRow>(
+        this.db,
+        `SELECT * FROM agent_memories WHERE removed_at IS NULL AND (user_id IS NULL OR user_id = ?)
+           AND ${when} ORDER BY ${order} DESC, rowid DESC`,
+        user,
+        ...(when.includes('?') ? [this.today()] : []),
+      ).map(toMemory)
+    return {
+      replaced: of('replaced_by IS NOT NULL', 'replaced_at'),
+      ended: of('replaced_by IS NULL AND until < ?', 'until'),
+    }
   }
 
   // An agent's slice of what a person sees: what it learned, and the ones only it reads.
@@ -266,13 +372,28 @@ export class Memories {
           this.db,
           `SELECT m.* FROM agent_memories_fts f JOIN agent_memories m ON m.rowid = f.rowid
            WHERE agent_memories_fts MATCH ? AND m.removed_at IS NULL AND m.replaced_by IS NULL
+             AND (m.until IS NULL OR m.until >= ?)
              AND (m.user_id IS NULL OR m.user_id = ?) AND (m.only_agent IS NULL OR m.only_agent = ?)
            ORDER BY bm25(agent_memories_fts) LIMIT ?`,
           query,
+          this.today(),
           ...readArgs(reader),
           limit,
         ).map(toMemory)
       : []
+  }
+
+  // What this reader already knows that shares words with a memory about to be saved, closest
+  // first: its own words again in the same place left out, since saving them changes nothing.
+  near(
+    reader: Reader,
+    m: { text: string; user: string | null; onlyAgent: string | null },
+    limit: number,
+  ): Memory[] {
+    const key = normal(m.text)
+    return this.search(reader, ftsQuery(m.text), limit + 1)
+      .filter((x) => !(normal(x.text) === key && x.user === m.user && x.onlyAgent === m.onlyAgent))
+      .slice(0, limit)
   }
 
   // An agent removed: what it learned stays the firm's or the person's; the ones only it read go.

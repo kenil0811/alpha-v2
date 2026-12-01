@@ -1,6 +1,8 @@
 // What Alpha remembers, as a person sees and changes it (memory step 1): the Memory page in
 // Settings, an agent's slice on its page. A person sees the firm's memories and their own, never
-// another person's; what they write or change is theirs, and no agent changes it.
+// another person's; what they write or change is theirs, and no agent changes it. Step 2: what
+// nothing reads any more, replaced or ended, and a memory's last day (until). Each change a person
+// makes is a line every agent hears on its next turn, so none says it has a memory that is gone.
 import { z } from 'zod'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import type { Memory } from '../../world/agents/memory.ts'
@@ -28,20 +30,35 @@ export function memoryView(world: World, m: Memory, me: string): MemoryView {
           ? 'you'
           : (world.user(m.saidBy ?? '')?.name ?? null),
     onlyFor: m.onlyAgent ? agentName(world, m.onlyAgent) : null,
+    until: m.until,
+    replacedBy: m.replacedBy ? (world.memories.get(m.replacedBy)?.text ?? null) : null,
+    replacedAt: m.replacedAt,
   }
 }
 
+const day = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 export function registerMemories(ctx: Ctx): void {
   const { app, world, user, live } = ctx
+  const tell = (m: Memory, words: string) => world.memories.told(user.id, m, words)
 
   // The Memory page: the firm's and this person's, each newest first.
   app.get('/api/memories', async (): Promise<MemoriesView> => {
     const seen = world.memories
       .seen(user.id)
       .map((m) => ({ m, view: memoryView(world, m, user.id) }))
+    const past = world.memories.past(user.id)
     return {
       firm: seen.filter((x) => x.m.user === null).map((x) => x.view),
       yours: seen.filter((x) => x.m.user !== null).map((x) => x.view),
+      replaced: past.replaced.map((m) => memoryView(world, m, user.id)),
+      ended: past.ended.map((m) => memoryView(world, m, user.id)),
     }
   })
 
@@ -59,6 +76,7 @@ export function registerMemories(ctx: Ctx): void {
       saidBy: user.id,
       turn: null,
     })
+    tell(m, `${user.name} added to memory${m.user ? ' for themself' : ''}: ${m.text}`)
     live()
     return { id: m.id }
   })
@@ -70,27 +88,39 @@ export function registerMemories(ctx: Ctx): void {
         text: z.string().trim().min(1).optional(),
         essential: z.boolean().optional(),
         firm: z.boolean().optional(),
+        until: z.string().nullable().optional(), // a day, or null to take it off
       })
       .parse(req.body)
-    world.memories.edit(id, user.id, {
+    const was = world.memories.of(id, user.id)
+    const m = world.memories.edit(id, user.id, {
       ...(b.text !== undefined ? { text: b.text } : {}),
       ...(b.essential !== undefined ? { essential: b.essential } : {}),
       ...(b.firm !== undefined ? { firm: b.firm } : {}),
+      ...(b.until !== undefined ? { until: b.until } : {}),
     })
+    if (m.text !== was.text)
+      tell(m, `${user.name} changed a memory: “${was.text}” is now “${m.text}”`)
+    // moved: told to whoever could read it before
+    if (m.user !== was.user)
+      tell(was, m.user ? `Now ${user.name}’s alone: ${m.text}` : `Now for everyone: ${m.text}`)
+    if (m.until !== was.until)
+      tell(m, m.until ? `In memory until ${day(m.until)}: ${m.text}` : `No last day now: ${m.text}`)
     live()
     return { ok: true }
   })
 
   app.post('/api/memories/:id/remove', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
-    world.memories.forget(id, { user: user.id })
+    const m = world.memories.forget(id, { user: user.id })
+    tell(m, `${user.name} deleted from memory: ${m.text}`)
     live()
     return { ok: true }
   })
   // Undo of that delete, from the notice at the window's foot
   app.post('/api/memories/:id/back', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
-    world.memories.back(id, user.id)
+    const m = world.memories.back(id, user.id)
+    tell(m, `Back in memory: ${m.text}`)
     live()
     return { ok: true }
   })

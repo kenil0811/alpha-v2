@@ -108,6 +108,9 @@ export const Journey = z.object({
           browsing: z.boolean().optional(),
         })
         .optional(),
+      // so many days on for what Alpha knows: memories whose last day comes before have ended, and a
+      // turn's Now says that day (memory step 2)
+      days_pass: z.number().int().positive().optional(),
       // the scheduler's tick: automations whose time or change has come run now, or so many days on
       due: z.union([z.boolean(), z.object({ days: z.number() })]).optional(),
       // a button on a plugin's screen pressed, or the screen read, through its own routes

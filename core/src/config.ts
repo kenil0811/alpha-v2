@@ -62,6 +62,15 @@ const Limits = z.object({
   parts_shown: z.number().int().min(1),
 })
 
+const Pattern = z.string().refine((s) => {
+  try {
+    new RegExp(s)
+    return true
+  } catch {
+    return false
+  }
+}, 'a pattern is a regular expression')
+
 const Words = z.object({
   removal: z.array(z.string().min(1)).min(1),
   browse_acts: z.array(z.string().min(1)).min(1),
@@ -69,6 +78,12 @@ const Words = z.object({
   periods: z.object({
     words: z.array(z.string().min(1)).min(1),
     patterns: z.array(z.string().min(1)),
+  }),
+  // the walls on an agent's memory (memory step 2)
+  memory: z.object({
+    dates: z.object({ words: z.array(z.string().min(1)).min(1), patterns: z.array(Pattern) }),
+    orders: z.array(z.string().min(1)).min(1),
+    secrets: z.array(Pattern),
   }),
 })
 
@@ -111,18 +126,7 @@ const Never = z.object({
         title: z.string().min(1),
         words: z.array(z.coerce.string().min(1)),
         stems: z.array(z.string().min(1)),
-        shapes: z
-          .array(
-            z.string().refine((s) => {
-              try {
-                new RegExp(s)
-                return true
-              } catch {
-                return false
-              }
-            }, 'a shape is a regular expression'),
-          )
-          .default([]),
+        shapes: z.array(Pattern).default([]),
       }),
     )
     .min(1),

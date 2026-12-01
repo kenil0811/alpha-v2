@@ -8,7 +8,7 @@ import { config } from '../config.ts'
 import { automations } from '../modules/automations.ts'
 import { scriptsOf } from '../modules/scripts.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
-import type { Reader } from '../world/agents/memory.ts'
+import { MEMORY_CHANGED, type Reader } from '../world/agents/memory.ts'
 import type { Table } from '../world/shape/index.ts'
 import { businessCase } from '../world/shape/manifest.ts'
 import { summaryWords } from '../world/shape/summary.ts'
@@ -232,7 +232,7 @@ export function turnLayer(
   const limits = config.limits()
   const parts: string[] = [...news]
   if (from) parts.push(`Asked from the ${from.name} module.`)
-  const now = new Date()
+  const now = world.moment()
   parts.push(
     `Now: ${now.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`,
   )
@@ -258,6 +258,15 @@ export function turnLayer(
   if (elsewhere.length)
     parts.push(
       `Changed since your last turn here:\n${elsewhere.map((l) => `- ${l.words}`).join('\n')}`,
+    )
+  // what a person changed in memory since: one of the firm's, or this person's own (memory step 2)
+  const memory = world
+    .lines({ after: seenId, kinds: [MEMORY_CHANGED] })
+    .filter((l) => l.data.firm === true || l.user === userId)
+    .slice(-limits.changed_lines)
+  if (memory.length)
+    parts.push(
+      `Changed in memory since your last turn here, by a person (what was deleted is no longer remembered, whatever this conversation says):\n${memory.map((l) => `- ${l.words}`).join('\n')}`,
     )
   const cards = world.cards.waiting(userId)
   if (cards.length)

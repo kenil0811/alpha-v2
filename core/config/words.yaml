@@ -53,3 +53,29 @@ periods:
     - '\b(19[9]\d|20\d\d)\b'
     - '\bweek\s*\d{1,2}\b'
     - '\bfy\s*\d{2,4}\b'
+
+# An agent's memory is a fact that will still read right later (memory step 2, Kenil's calls of
+# 1 Dec, 6 and 15). Each list is held by a wall on the agent's save; what a person writes is never
+# checked.
+memory:
+  # Words that mean a different day as time goes on: one of these, as whole words, refuses the save
+  # with today's date, so "next week" never outlives the week it meant. A capital in mid-sentence
+  # is a name ("the bakery called Today's") and passes; opening a sentence, it does not.
+  dates:
+    words: [today, tonight, tomorrow, yesterday, this morning, this afternoon, this evening,
+      this week, next week, last week, this weekend, next weekend, last weekend, this month,
+      next month, last month, this quarter, next quarter, last quarter, this year, next year,
+      last year, recently, lately, soon, ago, the other day, the day after tomorrow]
+    patterns:
+      - '\b(this|next|last|coming) (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b'
+      - '\bin (a|one|two|three|four|five|six|a few|\d+) (days?|weeks?|months?|years?)\b'
+  # How the person wants things done is How to work, not a memory: a save opening with one of these
+  # is refused and pointed to the rule tool. A fact that opens with a name passes ("Acme never signs
+  # monthly").
+  orders: [always, never, "don't", do not, from now on, make sure, remember to, be sure to]
+  # Kept out of memory beside the never-use list's key and token shapes: a password with its value,
+  # a bank account by its international form (a card number is found by its check digit, in code).
+  # Read as written, capitals and all.
+  secrets:
+    - '\b([Pp]ass(word|code|phrase)|PASSWORD|[Pp]in|PIN)\s*(is|was|:|=)\s*\S+'
+    - '\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b'

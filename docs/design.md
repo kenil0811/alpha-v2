@@ -171,8 +171,15 @@ agent, each saying which agent learned it or which person wrote it (memory step 
 be read by a single agent alone, a fact about its own work. A person's own are read only in their
 own work and never seen by another member, the owner included; a module's automation reads the
 firm's alone. The essential ones are read at session start, the rest by search; Settings › Memory
-shows all a person may read, and an agent's page what it learned. How-to knowledge is skills, which
-agents can write for themselves; how the person wants things done is How to work.
+shows all a person may read, and an agent's page what it learned. An agent's save says whose it is
+(no default), writes days as dates and may give its last day (until), and is answered with the
+closest memories it already has; a fact that changes is saved again with replaces, and the old one
+is kept, replaced, read by nothing; one past its last day has ended, kept and read by nothing
+(Replaced and Ended, folded on the Memory page). Walls refuse a secret, an order (How to work) and
+"next week" (step 2). What a person wrote an agent changes only on their Change it, on a card,
+and what a person changes on the page every agent hears on its next turn.
+How-to knowledge is skills, which agents can write for themselves; how the person wants things
+done is How to work.
 
 ## Tasks and automations
 

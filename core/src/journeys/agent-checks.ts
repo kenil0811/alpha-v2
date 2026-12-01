@@ -12,7 +12,9 @@ type Saw = { check: string; ok: boolean; saw: string }
 export const AgentChecks = [
   z.object({ agents: z.number() }),
   // a memory Alpha keeps (memory step 1): by its words; learned by an agent, or the firm's, when
-  // said; as one person sees it (the owner unless as names another); never: no such memory
+  // said; as one person sees it (the owner unless as names another); never: no such memory. Step 2:
+  // one another replaced, or one whose last day has passed, instead of one read; until: it has a
+  // last day
   z.object({
     memory: z.object({
       matches: z.string(),
@@ -20,6 +22,9 @@ export const AgentChecks = [
       firm: z.boolean().optional(),
       as: z.string().optional(),
       never: z.boolean().optional(),
+      replaced: z.boolean().optional(),
+      ended: z.boolean().optional(),
+      until: z.boolean().optional(),
     }),
   }),
   z.object({ instructions: z.object({ agent: z.string(), matches: z.string() }) }),
@@ -39,6 +44,9 @@ export function agentCheck(check: object, world: World, user: string): Saw | nul
       firm?: boolean
       as?: string
       never?: boolean
+      replaced?: boolean
+      ended?: boolean
+      until?: boolean
     }
     const who = m.as ? world.users().find((u) => u.name === m.as)?.id : user
     const a = m.agent
@@ -46,14 +54,21 @@ export function agentCheck(check: object, world: World, user: string): Saw | nul
         ? { id: CHIEF }
         : world.agents.byName(m.agent)
       : undefined
-    const kept = (who ? world.memories.seen(who) : [])
+    const past = who ? world.memories.past(who) : { replaced: [], ended: [] }
+    const kept = (
+      !who ? [] : m.replaced ? past.replaced : m.ended ? past.ended : world.memories.seen(who)
+    )
       .filter((x) => !m.agent || (a && (x.learnedBy === a.id || x.onlyAgent === a.id)))
       .filter((x) => m.firm === undefined || (x.user === null) === m.firm)
+      .filter((x) => !m.until || !!x.until)
     const found = kept.some((x) => new RegExp(m.matches, 'i').test(x.text))
+    const which = m.replaced ? ' replaced' : m.ended ? ' ended' : ''
     return {
-      check: `${m.as ?? 'the owner'} ${m.never ? 'sees no' : 'sees a'}${m.firm ? ' firm' : ''} memory${m.agent ? ` ${m.agent} learned` : ''} matching ${m.matches}`,
+      check: `${m.as ?? 'the owner'} ${m.never ? 'sees no' : 'sees a'}${which}${m.firm ? ' firm' : ''} memory${m.until ? ' with a last day' : ''}${m.agent ? ` ${m.agent} learned` : ''} matching ${m.matches}`,
       ok: m.never ? !found : found,
-      saw: kept.map((x) => x.text).join(' | ') || 'nothing',
+      saw:
+        kept.map((x) => `${x.text}${x.until ? ` (until ${x.until})` : ''}`).join(' | ') ||
+        'nothing',
     }
   }
   if ('instructions' in check) {
