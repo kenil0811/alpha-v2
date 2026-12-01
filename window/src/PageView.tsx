@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { openLink } from './opened.ts'
+import { Beside, useHold } from './PageBeside.tsx'
 import { type Box, InPlace, WordsInPlace } from './PageEditors.tsx'
 import { TabValuePanel } from './TabValuePanel.tsx'
 import { SourcePanel } from './table/SourcePanel.tsx'
@@ -140,10 +141,11 @@ export function PageView({
   // the table of the row it is drawn for: a page's form sets that row's fields, and its buttons
   // run the automations that row's own buttons run (tabs on every row, step 4)
   rowTable?: string | undefined
-  onRan?: (() => void) | undefined // a button's automation started on the row
+  onRan?: (() => void) | undefined // a button's automation started on the row, or Alpha was asked
   about?: SayAbout | undefined // what a page's ask button is about: a row, or a tab as it shows
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
+  const { hold, held } = useHold(frame)
   const [html, setHtml] = useState<string | null>(null)
   const [height, setHeight] = useState(480)
   const [problem, setProblem] = useState<string | null>(null)
@@ -233,10 +235,13 @@ export function PageView({
           win.postMessage({ alpha: 'answer', id: msg.id, problem: words }, '*')
         }
       } else if (msg.alpha === 'height' && typeof msg.height === 'number') {
-        setHeight(Math.max(120, msg.height))
+        const next = Math.max(120, msg.height)
+        setHeight(next)
+        held(next)
       } else if (msg.alpha === 'open' && msg.target?.tab && tabValueUrl) {
         // one side panel at a time; the same value clicked again closes it (Kenil, 30 Nov)
         const key = msg.target.tab
+        hold()
         setSource(null)
         setTabValue((was) => (was === key ? null : key))
       } else if (msg.alpha === 'edit' && msg.target?.tab && tabWords && isBox(msg.box)) {
@@ -253,6 +258,7 @@ export function PageView({
             const field = table.fields.find((f) => f.name.toLowerCase() === want || f.slug === want)
             const row = target.row
             if (field && table.rows.some((r) => r.id === row)) {
+              hold()
               setTabValue(null)
               setSource((was) =>
                 was && was.row === row && was.field === field.slug
@@ -357,6 +363,9 @@ export function PageView({
         // a page's button asks Alpha in the person's words, at once: the press is the ask (Kenil,
         // 16 Nov); what Alpha then does goes through its own cards
         void ask(msg.words.trim().slice(0, 500), typeof msg.agent === 'string' ? msg.agent : null)
+        // a tab it asked about is made again once what it reads has changed (Kenil, 1 Dec: Key
+        // insights drafted show without Regenerate)
+        onRan?.()
       }
     }
     window.addEventListener('message', onMessage)
@@ -511,11 +520,16 @@ export function PageView({
         )}
       </div>
       {tabValue && tabValueUrl && (
-        <TabValuePanel
-          url={tabValueUrl(tabValue)}
-          version={version}
-          onClose={() => setTabValue(null)}
-        />
+        <Beside>
+          <TabValuePanel
+            url={tabValueUrl(tabValue)}
+            version={version}
+            onClose={() => {
+              hold()
+              setTabValue(null)
+            }}
+          />
+        </Beside>
       )}
       <Popover point={rowMenu} open={!!rowMenu} onClose={() => setRowMenu(null)}>
         <div className="flex min-w-40 flex-col p-1">
@@ -561,19 +575,24 @@ export function PageView({
         It goes to the trash, and comes back from Logs.
       </Confirm>
       {source && opened?.row && opened.field && (
-        <SourcePanel
-          tableId={source.table.id}
-          table={source.table.name}
-          row={opened.row}
-          field={opened.field}
-          rowName={
-            opened.first
-              ? show(opened.first, opened.row.values[opened.first.slug], source.table.names)
-              : ''
-          }
-          names={source.table.names}
-          onClose={() => setSource(null)}
-        />
+        <Beside>
+          <SourcePanel
+            tableId={source.table.id}
+            table={source.table.name}
+            row={opened.row}
+            field={opened.field}
+            rowName={
+              opened.first
+                ? show(opened.first, opened.row.values[opened.first.slug], source.table.names)
+                : ''
+            }
+            names={source.table.names}
+            onClose={() => {
+              hold()
+              setSource(null)
+            }}
+          />
+        </Beside>
       )}
     </div>
   )

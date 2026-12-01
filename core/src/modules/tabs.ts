@@ -7,6 +7,7 @@
 // (call 30). A failed make keeps the last result; one that does not apply says why (call 11).
 
 import { pageFile } from '../pages/pages.ts'
+import { monthOf } from '../world/day.ts'
 import { newId, run } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
 import { missingOf, needsWords } from '../world/tabs/needs.ts'
@@ -57,8 +58,30 @@ export interface ChooserView {
   key: string
   label: string
   options: string[]
+  // an option's words where they are not the value itself: a month's first day as October 2026
+  words: Record<string, string>
   picked: string
 }
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
+// a date as a chooser says it: a month's first day is that month (October 2026), any other day
+// its day (3 October 2026)
+const dayWords = (v: string) =>
+  `${v.endsWith('-01') ? '' : `${Number(v.slice(8, 10))} `}${MONTH_NAMES[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}`
 
 export interface TabView {
   state: 'none' | 'making' | 'made' | 'failed' | 'cannot'
@@ -143,17 +166,27 @@ export function choosersFor(
           .reverse() // added in the same instant: the later one first
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         options = [...new Set(rows.map((r) => String(r.values[f.slug] ?? '')).filter(Boolean))]
+        // dates newest first by the date itself, whenever their rows were added
+        if (options.every(isDay)) options.sort((a, b) => b.localeCompare(a))
       }
     }
     // a pick made before stays offered while what it made is kept, its source row gone or not
     for (const k of keptChoices(world, tab.id, record))
       if (k[c.key] && !options.includes(k[c.key] as string)) options.push(k[c.key] as string)
     const want = asked[c.key]
+    const days = options.length > 0 && options.every(isDay)
+    // months: the one still running is offered, the last full one is picked first
+    const running = monthOf()
+    const first =
+      days && options.every((o) => o.endsWith('-01'))
+        ? (options.find((o) => o.slice(0, 7) < running) ?? options[0])
+        : options[0]
     return {
       key: c.key,
       label: c.label,
       options,
-      picked: want && options.includes(want) ? want : (options[0] ?? ''),
+      words: days ? Object.fromEntries(options.map((o) => [o, dayWords(o)])) : {},
+      picked: want && options.includes(want) ? want : (first ?? ''),
     }
   })
   return { choosers, choice: Object.fromEntries(choosers.map((c) => [c.key, c.picked])) }

@@ -7,14 +7,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tabTools } from '../engine/tools/tab.ts'
+import { monthOf } from '../world/day.ts'
 import { missingOf, syncTabNeeds } from '../world/tabs/needs.ts'
 import type { RunReads } from '../world/tabs/reads.ts'
 import { keptVersionsOf } from '../world/tabs/results.ts'
-import { syncTabs } from '../world/tabs/store.ts'
+import { syncAllTabs, syncTabs } from '../world/tabs/store.ts'
 import { World } from '../world/world.ts'
 import { install, update } from './kits/index.ts'
 import type { AutomationRunner } from './runs/runner.ts'
-import { makeTab, saveTabVersion, tabDef } from './tabs.ts'
+import { type ChooserView, choosersFor, makeTab, saveTabVersion, tabDef } from './tabs.ts'
 
 const KITS = join(import.meta.dirname, '..', '..', '..', 'journeys', 'fixtures', 'kits')
 const ctx = { actor: { kind: 'person' as const, id: 'u_1' }, user: 'u_1' }
@@ -168,5 +169,27 @@ describe('a dropped tab’s saved versions', () => {
         values: expect.objectContaining({ moved: expect.anything() }),
       }),
     ])
+  })
+})
+
+describe('a tab’s table and its month picker', () => {
+  it('keeps the tab when its table is renamed: the kit names it by its lasting key', () => {
+    const t = world.shape.table('Clients') as { id: string }
+    world.shape.rename({ table: t.id }, 'Ledger clients', ctx)
+    expect(syncAllTabs(world)).toEqual([])
+    expect(tab('report').table_id).toBe(t.id)
+  })
+
+  it('offers dates newest first in words, the last full month picked first', () => {
+    const harbor = add('Clients', { Client: 'Harbor Dental', Books: 'Kept' })
+    const running = `${monthOf()}-01`
+    const months = ['2026-01-01', '2025-12-01', running]
+    world.db
+      .prepare('UPDATE tabs SET choosers = ? WHERE key = ?')
+      .run(JSON.stringify([{ key: 'day', label: 'Day', kind: 'list', options: months }]), 'report')
+    const { choosers } = choosersFor(world, tab('report'), harbor, {})
+    const c = choosers[0] as ChooserView
+    expect(c.words['2025-12-01']).toBe('December 2025')
+    expect(c.picked).not.toBe(running)
   })
 })

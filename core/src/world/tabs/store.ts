@@ -69,8 +69,12 @@ export function syncTabs(world: World, module: Module): string[] {
       }
       const tab = p.data
       const home = tab.on ? moduleOf(world, tab.on) : module
+      // a kit names its table by its lasting key, which a rename leaves alone, or by its name
+      const named = (t: { key: string | null; name: string }, n: string | undefined) =>
+        t.key === n || t.name === n
       const table = home
-        ? world.shape.tables(home.id).find((t) => t.name === (tab.on?.table ?? tab.table))
+        ? (world.shape.tables(home.id).find((t) => t.key === (tab.on?.table ?? tab.table)) ??
+          world.shape.tables(home.id).find((t) => t.name === (tab.on?.table ?? tab.table)))
         : undefined
       if (!table) {
         said.push(`${module.name}'s ${tab.title} tab sits on a table that is not here.`)
@@ -87,7 +91,7 @@ export function syncTabs(world: World, module: Module): string[] {
       }
       let linked: string | null = null
       if (tab.linked_by) {
-        const by = world.shape.tables(module.id).find((t) => t.name === tab.linked_by?.table)
+        const by = world.shape.tables(module.id).find((t) => named(t, tab.linked_by?.table))
         const f = by && fieldNamed(by, tab.linked_by.field)
         if (!f || f.relatesTo !== table.id) {
           said.push(`${module.name}'s ${tab.title} tab links through a field not here.`)

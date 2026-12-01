@@ -4,7 +4,11 @@
 //   alpha.page(async () => [ ...blocks ])
 //
 //   {heading: 'This week', note?, level?: 1, aside?, asideNote?, open?, asideOpen?}
-//            a section's title; level 1 is the page's own title, aside its words at the right
+//            a section's title; level 1 is the page's own title, aside its words at the right; its
+//            note sits in the ⓘ beside it (R10), printed under it
+//   {section: {title, note?, aside?, blocks: [...]}}   one card (L31): its name in the head, its
+//            note in the ⓘ there, the blocks inside it
+//   a table's or a list's rows past five fold under "All N ›" (L53); fold: false shows them all
 //   {text: '…'} or '…'                             a paragraph
 //   {stats: [{label, value, unit?, of?, change?: {value, unit?, label?, better?: 'up'|'down'},
 //             tone?, note?, open?}]}   change may be a list: on last month, on last year
@@ -81,6 +85,12 @@
     for (const c of children) if (c) node.append(c)
     return node
   }
+  // the kit's own look on one of its nodes (a key's colour, a grid's columns), which el() never
+  // takes from a page or a component
+  const styled = (node, css) => {
+    node.style.cssText = css
+    return node
+  }
   function svg(tag, attrs = {}, children = []) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
     for (const [k, v] of Object.entries(attrs)) {
@@ -116,7 +126,11 @@
 
   // a made tab's value with where it came from ({ value, source }): drawn as its value, and a
   // row's field opens its source on a click, as any value from a row's field does
-  const plain = (v) => (v && typeof v === 'object' && 'value' in v && 'source' in v ? v.value : v)
+  // a value with where it came from, or a made tab's value by its key: drawn as the value itself
+  const plain = (v) =>
+    v && typeof v === 'object' && 'value' in v && ('source' in v || typeof v.key === 'string')
+      ? v.value
+      : v
   const sourceOf = (v) => {
     if (!v || typeof v !== 'object' || !('value' in v)) return undefined
     // a made tab's value: a click opens where it came from beside the page, a double-click edits it
@@ -195,8 +209,8 @@
   // ---- blocks ----
   function heading(h) {
     const main = el('div', {}, [
-      el(h.level === 1 ? 'h1' : 'h2', { ...opener(h.open), text: String(h.heading) }),
-      h.note ? el('p', { class: 'ak-note', text: String(h.note) }) : null,
+      el(h.level === 1 ? 'h1' : 'h2', { ...opener(h.open) }, [String(h.heading), info(h.note)]),
+      noted(h.note),
     ])
     const aside =
       h.aside != null
@@ -245,15 +259,69 @@
   }
   const stats = (list) => el('div', { class: 'ak-stats' }, list.map(stat))
 
+  // what helps with a title sits in the ⓘ beside it (R10); on paper, under it
+  function info(note) {
+    if (note == null || note === '') return null
+    return el('span', { class: 'ak-info', 'data-tip': String(note), tabindex: '0' }, ['ⓘ'])
+  }
+  const noted = (note) =>
+    note == null || note === ''
+      ? null
+      : el('p', { class: 'ak-note ak-printed', text: String(note) })
+
   function titled(title, note, body, extra = '') {
     return el('section', { class: `ak-card${extra}` }, [
-      title ? el('h3', { class: 'ak-title', text: String(title) }) : null,
+      title ? el('h3', { class: 'ak-title' }, [String(title), info(note)]) : null,
+      title ? noted(note) : null,
       body,
-      note ? el('p', { class: 'ak-note', text: String(note) }) : null,
+      !title && note ? el('p', { class: 'ak-note', text: String(note) }) : null,
+    ])
+  }
+
+  // Rows past five fold under "All N ›" (L53), opened in place; printed, every row shows.
+  const FOLD_PAST = 5
+  function folding(items, fold) {
+    if (fold === false || items.length <= FOLD_PAST) return null
+    for (const n of items.slice(FOLD_PAST)) n.classList.add('ak-more')
+    const mark = el('span', { class: 'ak-fold__mark', text: '›' })
+    const button = el('button', { type: 'button', class: 'ak-fold' }, [
+      `All ${items.length} `,
+      mark,
+    ])
+    button.addEventListener('click', () => {
+      const open = !button.classList.contains('ak-fold--open')
+      button.classList.toggle('ak-fold--open', open)
+      for (const n of items.slice(FOLD_PAST)) n.classList.toggle('ak-more', !open)
+      window.alpha?.fit?.()
+    })
+    return button
+  }
+
+  // One card holding a section's blocks (L31): its name in the head, with its ⓘ and its aside.
+  function section(s, width) {
+    const head = el('h3', { class: 'ak-title ak-section__title' }, [
+      el('span', {}, [String(s.title ?? ''), info(s.note)]),
+      s.aside != null ? el('span', { class: 'ak-section__aside', text: String(s.aside) }) : null,
+    ])
+    return el('section', { class: 'ak-card ak-section' }, [
+      head,
+      noted(s.note),
+      ...(s.blocks ?? []).filter((b) => b != null).map((b) => block(b, width - 34)),
     ])
   }
 
   function cell(v, unit) {
+    // a made tab's value, or one row's: a click opens where it came from, a double-click edits it
+    const from = sourceOf(v)
+    if (from) {
+      const x = plain(v)
+      return {
+        text: fmt(x, unit),
+        numeric: typeof x === 'number' || isMoney(x),
+        attrs: { ...opener(from), class: 'ak-open' },
+        tone: v.tone,
+      }
+    }
     if (v != null && typeof v === 'object' && !isMoney(v)) {
       const text = `${fmt(v.value, unit)}${v.of != null ? ` / ${fmt(v.of, unit)}` : ''}`
       return {
@@ -301,22 +369,20 @@
     )
     const scroll = el('div', { class: 'ak-scroll' }, [
       el('table', { class: 'ak-table' }, [el('thead', {}, [head]), el('tbody', {}, body)]),
+      folding(body, t.fold),
     ])
     return titled(t.title, t.note, scroll)
   }
 
   function list(l) {
     const items = l.items ?? []
+    const lines = items.map((i) =>
+      el('li', { class: tone(i.tone).trim() || null }, [
+        el('span', { ...opener(i.open), text: String(i.text ?? '') }),
+      ]),
+    )
     const body = items.length
-      ? el(
-          'ul',
-          { class: 'ak-list' },
-          items.map((i) =>
-            el('li', { class: tone(i.tone).trim() || null }, [
-              el('span', { ...opener(i.open), text: String(i.text ?? '') }),
-            ]),
-          ),
-        )
+      ? el('div', {}, [el('ul', { class: 'ak-list' }, lines), folding(lines, l.fold)])
       : el('p', { class: 'ak-empty', text: 'Nothing to show yet.' })
     return titled(l.title, l.note, body)
   }
@@ -375,7 +441,7 @@
             { class: 'ak-legend' },
             series.map((s) =>
               el('span', {}, [
-                el('i', { style: `background: ${s.colour}` }),
+                styled(el('i'), `background: ${s.colour}`),
                 el('span', { text: `${s.label ?? s.field}${s.right ? ' (right)' : ''}` }),
               ]),
             ),
@@ -405,7 +471,7 @@
       if (withTarget && c.target?.value != null) max = Math.max(max, Number(c.target.value))
       const scale = nice(Math.max(max, -min, 0))
       const first = list[0]
-      const money = rows.some((r) => isMoney(r[first.field]))
+      const money = rows.some((r) => isMoney(plain(r[first.field])))
       return {
         top: scale.top,
         bottom: min < 0 ? -nice(-min).top : 0,
@@ -501,17 +567,20 @@
         const y = py(base + v, ax)
         const past = c.current != null && String(r[c.x]) !== String(c.current)
         g.append(
-          svg(
-            'rect',
-            {
-              x,
-              y: Math.min(y, y0),
-              width: Math.max(1, bw - 1),
-              height: Math.abs(y0 - y),
-              rx: 1.5,
-              style: `fill: ${s.colour}${past ? '; fill-opacity: 0.32' : ''}`,
-            },
-            [svg('title', { text: tipOf(r, s, v, ax) })],
+          opens(
+            svg(
+              'rect',
+              {
+                x,
+                y: Math.min(y, y0),
+                width: Math.max(1, bw - 1),
+                height: Math.abs(y0 - y),
+                rx: 1.5,
+                style: `fill: ${s.colour}${past ? '; fill-opacity: 0.32' : ''}`,
+              },
+              [svg('title', { text: tipOf(r, s, v, ax) })],
+            ),
+            r[s.field],
           ),
         )
       })
@@ -540,10 +609,16 @@
         rows.forEach((r, i) => {
           const v = num(r[s.field])
           if (Number.isNaN(v)) return
+          const from = sourceOf(r[s.field])
           g.append(
-            svg('circle', { cx: px(i), cy: py(v, ax), r: 2, style: `fill: ${s.colour}` }, [
-              svg('title', { text: tipOf(r, s, v, ax) }),
-            ]),
+            opens(
+              svg(
+                'circle',
+                { cx: px(i), cy: py(v, ax), r: from ? 3.5 : 2, style: `fill: ${s.colour}` },
+                [svg('title', { text: tipOf(r, s, v, ax) })],
+              ),
+              r[s.field],
+            ),
           )
         })
     }
@@ -565,7 +640,58 @@
           axis: L,
         })
       : flat
-    return titled(c.title, c.note, body, ' ak-chart')
+    return titled(c.title, c.note, looks(c, rows, series, body), ' ak-chart')
+  }
+
+  // A bar or a point whose value came from somewhere opens it beside the page, as a figure does.
+  function opens(node, value) {
+    const from = sourceOf(value)
+    if (!from || window.alpha?.printing) return node
+    node.classList.add('ak-open')
+    node.addEventListener('click', () => window.alpha.open(from))
+    return node
+  }
+
+  // A chart's two looks (Kenil, 1 Dec): the chart, or its numbers as a table, a line a row and a
+  // column a series, each value opening where it came from. The look picked stays through redraws;
+  // on paper, the chart.
+  const LOOKS = new Map()
+  function looks(c, rows, series, chartNode) {
+    if (window.alpha?.printing) return chartNode
+    const id = `${c.title ?? ''}|${c.x}|${series.map((s) => s.field).join(',')}`
+    const numbers = table({
+      columns: [
+        { field: c.x, label: '' },
+        ...series.map((s) => ({ field: s.field, label: s.label ?? s.field, unit: s.unit })),
+      ],
+      rows: rows.map((r) => ({ ...r, [c.x]: isDate(r[c.x]) ? day(r[c.x]) : r[c.x] })),
+      fold: false,
+    })
+    const holder = el('div', {}, [LOOKS.get(id) === 'table' ? numbers : chartNode])
+    const pick = (look) => {
+      LOOKS.set(id, look)
+      holder.replaceChildren(look === 'table' ? numbers : chartNode)
+      for (const b of switcher.querySelectorAll('button'))
+        b.setAttribute('aria-pressed', String(b.dataset.look === look))
+      window.alpha?.fit?.()
+    }
+    // the same switch as Flat or 3D (chart3d.js): the look shown is pressed
+    const switcher = el('div', { class: 'ak-looks', role: 'group', 'aria-label': 'Show as' }, [
+      el('span', { class: 'ak-looks__gap' }),
+      ...['Chart', 'Table'].map((words) => {
+        const look = words.toLowerCase()
+        const b = el('button', {
+          type: 'button',
+          class: 'ak-look',
+          'aria-pressed': String((LOOKS.get(id) ?? 'chart') === look),
+          'data-look': look,
+          text: words,
+        })
+        b.addEventListener('click', () => pick(look))
+        return b
+      }),
+    ])
+    return el('div', { class: 'ak-chart-looks' }, [switcher, holder])
   }
 
   // A button that asks Alpha, in the person's words, from this page; the page itself writes
@@ -660,13 +786,13 @@
     const columns = Math.max(1, Math.min(4, gr.columns ?? 2))
     const narrow = width < 640
     const inner = narrow ? width : (width - 16 * (columns - 1)) / columns
-    return el(
-      'div',
-      {
-        class: 'ak-grid',
-        style: `grid-template-columns: repeat(${narrow ? 1 : columns}, minmax(0, 1fr))`,
-      },
-      (gr.blocks ?? []).map((b) => block(b, inner - 34)),
+    return styled(
+      el(
+        'div',
+        { class: 'ak-grid' },
+        (gr.blocks ?? []).map((b) => block(b, inner - 34)),
+      ),
+      `grid-template-columns: repeat(${narrow ? 1 : columns}, minmax(0, 1fr))`,
     )
   }
 
@@ -684,6 +810,7 @@
     if (b.table) return table(b.table)
     if (b.list) return list(b.list)
     if (b.card) return card(b.card)
+    if (b.section) return section(b.section, width)
     if (b.grid) return grid(b.grid, width)
     if (b.button) return button(b.button)
     if (b.form) return form(b.form)
@@ -840,7 +967,7 @@
     money,
     // for doc.js's blocks
     blocks: EXTRA,
-    parts: { el, svg, opener, tone, changes, titled, isMoney, num, isDate, day },
+    parts: { el, svg, styled, opener, sourceOf, tone, changes, titled, isMoney, num, isDate, day },
   }
   // a page formats its own words the same way: alpha.fmt(value, unit), alpha.money(value)
   if (window.alpha) Object.assign(window.alpha, { fmt, money })

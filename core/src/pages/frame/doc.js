@@ -10,9 +10,9 @@
 ;(() => {
   const kit = window.alphaKit
   if (!kit) return
-  const { el, opener, tone, changes, titled, isMoney } = kit.parts
+  const { el, styled, opener, sourceOf, tone, changes, titled, num } = kit.parts
   const { fmt } = kit
-  const amount = (v) => (isMoney(v) ? Number(v.amount) : Number(v))
+  const amount = (v) => num(v)
 
   // a label on the left, its value on the right, a few words after it
   kit.blocks.pairs = (p) => {
@@ -21,18 +21,25 @@
       'div',
       { class: 'ak-pairs' },
       items.map((i) =>
-        el('div', { ...opener(i.open), class: `ak-pair${i.open ? ' ak-open' : ''}` }, [
-          el('span', { class: 'ak-pair__label', text: String(i.label ?? '') }),
-          el('span', { class: 'ak-pair__right' }, [
-            el('span', {
-              class: `ak-pair__value${tone(i.tone)}`,
-              'data-value': true,
-              text: fmt(i.value, i.unit),
-            }),
-            ...changes(i.change),
-            i.note ? el('span', { class: 'ak-pair__note', text: String(i.note) }) : null,
-          ]),
-        ]),
+        el(
+          'div',
+          {
+            ...opener(i.open ?? sourceOf(i.value)),
+            class: `ak-pair${(i.open ?? sourceOf(i.value)) ? ' ak-open' : ''}`,
+          },
+          [
+            el('span', { class: 'ak-pair__label', text: String(i.label ?? '') }),
+            el('span', { class: 'ak-pair__right' }, [
+              el('span', {
+                class: `ak-pair__value${tone(i.tone)}`,
+                'data-value': true,
+                text: fmt(i.value, i.unit),
+              }),
+              ...changes(i.change),
+              i.note ? el('span', { class: 'ak-pair__note', text: String(i.note) }) : null,
+            ]),
+          ],
+        ),
       ),
     )
     return titled(p.title, p.note, body, ' ak-bare')
@@ -48,15 +55,21 @@
       items.map((i) => {
         const n = amount(i.value)
         const h = top > 0 && n > 0 ? Math.max(3, Math.round((n / top) * 100)) : 0
-        return el('div', { ...opener(i.open), class: `ak-bar${i.open ? ' ak-open' : ''}` }, [
-          el('div', { class: 'ak-bar__label', text: String(i.label ?? '') }),
-          el('div', { class: 'ak-bar__track' }, [
-            el('div', { class: 'ak-bar__fill', style: `height: ${h}%` }),
-          ]),
-          el('div', { class: 'ak-bar__value', 'data-value': true, text: fmt(i.value, i.unit) }),
-          i.note ? el('div', { class: 'ak-bar__note', text: String(i.note) }) : null,
-          ...changes(i.change),
-        ])
+        const fill = styled(el('div', { class: 'ak-bar__fill' }), `height: ${h}%`)
+        return el(
+          'div',
+          {
+            ...opener(i.open ?? sourceOf(i.value)),
+            class: `ak-bar${(i.open ?? sourceOf(i.value)) ? ' ak-open' : ''}`,
+          },
+          [
+            el('div', { class: 'ak-bar__label', text: String(i.label ?? '') }),
+            el('div', { class: 'ak-bar__track' }, [fill]),
+            el('div', { class: 'ak-bar__value', 'data-value': true, text: fmt(i.value, i.unit) }),
+            i.note ? el('div', { class: 'ak-bar__note', text: String(i.note) }) : null,
+            ...changes(i.change),
+          ],
+        )
       }),
     )
     return titled(b.title, b.note, body, ' ak-bare')

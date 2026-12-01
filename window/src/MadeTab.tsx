@@ -25,6 +25,7 @@ import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
 import { Failed } from './ui/failed.tsx'
 import { Field, Select } from './ui/field.tsx'
+import { notify } from './ui/notice.tsx'
 import { DeleteItem } from './ui/popover.tsx'
 import { SaveCancel } from './ui/yes-no.tsx'
 
@@ -74,10 +75,20 @@ export function MadeTab({
             setView(v)
             // a version that is not this tab's any more (deleted elsewhere) shows Latest
             if (saved && v.showing !== saved) setSaved(null)
-            // a button's automation that changed what the tab read: made again from it, once
+            // a button's automation, or Alpha asked from the page, changed what the tab read: made
+            // again from it, once. Asked from a saved version, that version stays as it was and
+            // the new Latest shows, said in a notice (Kenil, 1 Dec)
             if (remake.current && v.changed && v.state === 'made') {
               remake.current = false
-              void api.post<TabView>(`${base}/make`, { choice: v.choice }).then(setView)
+              const from = v.showing ? v.versions.find((x) => x.id === v.showing) : undefined
+              if (from) setSaved(null)
+              void api.post<TabView>(`${base}/make`, { choice: v.choice }).then((made) => {
+                setView(made)
+                if (from)
+                  notify({
+                    words: `Made again as Latest. Your saved version ${from.name} is as it was.`,
+                  })
+              })
             }
           },
           () => undefined,
@@ -179,7 +190,7 @@ export function MadeTab({
           >
             {c.options.map((o) => (
               <option key={o} value={o}>
-                {o}
+                {c.words[o] ?? o}
               </option>
             ))}
           </Select>

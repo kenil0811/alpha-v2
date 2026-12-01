@@ -38,6 +38,13 @@ body {
   margin: 0;
   background: var(--canvas);
 }
+/* the window sizes the frame to the page, so the frame never scrolls of its own: WebKit drew an
+   empty white scrollbar down a report's right edge (Kenil, 1 Dec); on paper the page runs on */
+@media screen {
+  html {
+    overflow: hidden;
+  }
+}
 body {
   font-family: "Geist Variable", -apple-system, system-ui, sans-serif;
   font-size: 14px;
@@ -321,6 +328,101 @@ td.ak-tone-bad {
   border-radius: 7px;
   padding: 4px 8px;
 }
+/* a section: one card (L31) with its name in the head; what it holds sits bare inside it */
+.ak-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ak-section__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.ak-section__aside {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.ak-section .ak-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.ak-section .ak-card > .ak-title {
+  margin: 0 0 8px;
+  padding: 0;
+  border-bottom: 0;
+}
+.ak-section .ak-stat {
+  background: var(--tile);
+  border: 0;
+}
+/* what helps with a title, in the ⓘ beside it (R10); printed under it instead */
+.ak-info {
+  position: relative;
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--ink-3);
+  cursor: help;
+}
+.ak-info:hover::after,
+.ak-info:focus::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: -8px;
+  top: calc(100% + 6px);
+  z-index: 10;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
+  white-space: normal;
+  color: var(--ink-2);
+}
+.ak-printed {
+  display: none;
+}
+/* rows past five, under "All N ›" (L53) */
+.ak-more {
+  display: none;
+}
+.ak-fold {
+  margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.ak-fold:hover {
+  color: var(--ink);
+}
+.ak-fold__mark {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+.ak-fold--open .ak-fold__mark {
+  transform: rotate(90deg);
+}
+.ak-chart-looks {
+  position: relative;
+}
+svg .ak-open {
+  cursor: pointer;
+}
 @media print {
   html,
   body {
@@ -353,6 +455,19 @@ td.ak-tone-bad {
   }
   .ak-scroll {
     overflow: visible;
+  }
+  .ak-info,
+  .ak-fold {
+    display: none;
+  }
+  .ak-printed {
+    display: block;
+  }
+  .ak-more {
+    display: table-row;
+  }
+  li.ak-more {
+    display: list-item;
   }
 }
 .ak-actions {

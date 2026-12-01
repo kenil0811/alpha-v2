@@ -18,15 +18,18 @@ export type Source =
 export type How = 'sum' | 'average' | 'count' | 'min' | 'max'
 export const HOWS: How[] = ['sum', 'average', 'count', 'min', 'max']
 
-// a kit names a table by its key or its name; a field the same
-const tableNamed = (world: World, name: string) =>
-  world.shape.tables().find((t) => t.key === name) ?? world.shape.table(name)
+// a kit names a table by its key or its name, which two modules may share (Clients in two kits): a
+// source's own row says which it is, wherever that row is still there; a field by key or name
+const tableNamed = (world: World, name: string, row?: string) =>
+  (row ? world.records.tableOf(row) : undefined) ??
+  world.shape.tables().find((t) => t.key === name) ??
+  world.shape.table(name)
 const fieldNamed = (t: NonNullable<ReturnType<typeof tableNamed>>, name: string) =>
   t.fields.find((f) => f.key === name || f.name === name || f.slug === name)
 
 // One row's value of a field, as stored
 function storedOf(world: World, ref: RowRef, field: string): unknown {
-  const t = tableNamed(world, ref.table)
+  const t = tableNamed(world, ref.table, ref.row)
   const f = t && fieldNamed(t, field)
   const got = world.records.get(ref.row)
   return f && got ? (got.record.values[f.slug] ?? null) : null
@@ -99,7 +102,7 @@ export interface Named {
 }
 
 function named(world: World, ref: RowRef, field: string): Named {
-  const t = tableNamed(world, ref.table)
+  const t = tableNamed(world, ref.table, ref.row)
   const got = world.records.get(ref.row)
   return {
     id: ref.row,
@@ -120,7 +123,7 @@ export function explain(
   if (s && typeof s.row === 'string' && typeof s.field === 'string')
     return { kind: 'row', row: named(world, s as unknown as RowRef, s.field) }
   if (isRows(s)) {
-    const t = tableNamed(world, s.rows[0]?.table ?? '')
+    const t = tableNamed(world, s.rows[0]?.table ?? '', s.rows[0]?.row)
     return {
       kind: 'rows',
       how: s.how,

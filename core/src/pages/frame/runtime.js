@@ -112,12 +112,16 @@
       })
   }
 
-  // a chart redraws for a new width; anything else only says its height
-  const watch = () =>
-    new ResizeObserver(() => {
+  // a chart redraws for a new width; anything else only says its height, the page's own as it
+  // grows or shrinks too (a fold opened, a chart drawn late), so the frame never scrolls of its own
+  const watch = () => {
+    const seen = new ResizeObserver(() => {
       if (document.documentElement.clientWidth !== drawnWidth) draw()
       else height()
-    }).observe(document.documentElement)
+    })
+    seen.observe(document.documentElement)
+    seen.observe(document.body)
+  }
 
   window.alpha = {
     rows: (table) => ask('rows', { table }),

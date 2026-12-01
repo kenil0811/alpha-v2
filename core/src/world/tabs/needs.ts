@@ -21,7 +21,8 @@ interface TabRow {
   relies_on: string | null
 }
 
-// The fields a tab's kept results were made from: one row's field, or many rows' field.
+// The fields a tab's kept results were made from: one row's field, or many rows' field, each by
+// the table its row is in (two modules may name a table alike) while that row is there.
 function sourcedFields(world: World, tab: string): string[] {
   const out = new Set<string>()
   for (const r of all<{ data: string }>(
@@ -32,10 +33,12 @@ function sourcedFields(world: World, tab: string): string[] {
     const values = (JSON.parse(r.data) as { values?: Record<string, { source?: unknown }> }).values
     for (const v of Object.values(values ?? {})) {
       const s = v.source as
-        | { table?: string; field?: string; rows?: { table: string }[] }
+        | { table?: string; row?: string; field?: string; rows?: { table: string; row: string }[] }
         | undefined
       if (!s?.field) continue
-      const table = s.table ?? s.rows?.[0]?.table
+      const row = s.row ?? s.rows?.[0]?.row
+      const id = row ? world.records.tableOf(row)?.id : undefined
+      const table = id ? `#${id}` : (s.table ?? s.rows?.[0]?.table)
       if (table) out.add(`${table}.${s.field}`)
     }
   }
@@ -43,9 +46,14 @@ function sourcedFields(world: World, tab: string): string[] {
 }
 
 // One thing gone, as the person reads it: "Revenue in Months, which Ledger 0.2.0 removed".
-function fieldGone(world: World, ref: string): string | null {
+function fieldGone(world: World, ref: string, moduleId: string): string | null {
   const [tname = '', fname = ''] = ref.split('.')
-  const t = world.shape.tables().find((x) => x.key === tname) ?? world.shape.table(tname)
+  // a table by its id (a source's row said which), else by key or name, the tab's module first
+  const t = tname.startsWith('#')
+    ? world.shape.table(tname.slice(1))
+    : (world.shape.tables(moduleId).find((x) => x.key === tname || x.name === tname) ??
+      world.shape.tables().find((x) => x.key === tname) ??
+      world.shape.table(tname))
   if (!t) return `${tname}, which is no longer there`
   if (t.fields.some((f) => f.key === fname || f.name === fname || f.slug === fname)) return null
   // a field its kit no longer uses is hidden, its rows kept: the kit took it away; one deleted from
@@ -78,7 +86,7 @@ export function missingOf(world: World, tab: string): string[] {
   if (!t) return []
   const rel = (t.relies_on ? JSON.parse(t.relies_on) : {}) as Partial<Relies>
   const fields = [...new Set([...(rel.fields ?? []), ...sourcedFields(world, tab)])]
-  const gone = fields.flatMap((f) => fieldGone(world, f) ?? [])
+  const gone = fields.flatMap((f) => fieldGone(world, f, t.module_id) ?? [])
   const connected = new Set(
     world.connections
       .list()
