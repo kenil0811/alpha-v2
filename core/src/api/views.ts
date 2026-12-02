@@ -11,7 +11,7 @@ import { unmetNeeds } from '../modules/runs/index.ts'
 import { fromView } from '../modules/shipped.ts'
 import { pagesFor } from '../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
-import type { Card } from '../world/cards.ts'
+import { answerAsOf, type Card } from '../world/cards.ts'
 import { all as allRows, one } from '../world/db.ts'
 import type { Provenance } from '../world/kinds.ts'
 import { besideFrom, type RecordOut, resetWords } from '../world/records/index.ts'
@@ -530,6 +530,7 @@ export function cardView(c: Card): CardView {
         ? input.connector
         : null,
     options: c.options,
+    answerAs: answerAsOf(c),
     cannotUndo: c.cannotUndo,
     answer: c.answer,
     restsOn: c.restsOn,

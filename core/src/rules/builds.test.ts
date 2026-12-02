@@ -17,6 +17,8 @@ import type { RuleWorld } from './world.ts'
 const BRIEF = {
   name: 'Van stock',
   job: 'Know what is on each van.',
+  found: { line: 'Plumbing firms count van stock weekly against a list per van.' },
+  know: [{ what: 'Who uses it', answer: 'The owner and three drivers', from: 'you' }],
   checks: ['Each van shows what it carries', 'A part below its minimum is flagged'],
   steps: ['A list of vans and the parts on each', 'A flag on a part below its minimum'],
 }
@@ -80,14 +82,25 @@ function aBuild(w: RuleWorld) {
   const asked = (words = 'How do you count a van’s stock today?') => {
     const c = question(words)
     w.world.cards.answer(c.id, 'By phone', { kind: 'person', id: w.user.id })
+    looked()
   }
+  // a web search the builder made in the build, as its step's line says it
+  const looked = () =>
+    w.world.line({
+      actor: { kind: 'alpha' },
+      kind: 'call',
+      words: 'Searched the web for “how plumbers count van stock”',
+      data: { tool: 'WebSearch' },
+      user: w.user.id,
+      turn,
+    })
   // the person answers a card in the window, and the builder hears what came of it
   const answer = (card: Card | undefined, choice: string) => {
     if (!card) throw new Error('No card to answer.')
     const done = w.world.cards.answer(card.id, choice, { kind: 'person', id: w.user.id })
     return afterBuildAnswer(w.world, done, w.user.id, (id) => automationTried(w.world, id))
   }
-  return { task: task.id, turn, call, cards, answer, question, asked }
+  return { task: task.id, turn, call, cards, answer, question, asked, looked }
 }
 
 const TABLE = {
@@ -120,10 +133,15 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
       const second = await b.call('ask', { question: 'Who restocks the vans?' })
       const beside = await b.call('build', { action: 'brief', brief: BRIEF })
       w.world.cards.answer(first.id, 'By phone', { kind: 'person', id: w.user.id })
+      // a new module's brief waits for something looked up
+      const unresearched = await b.call('build', { action: 'brief', brief: BRIEF })
+      b.looked()
       await b.call('build', { action: 'brief', brief: BRIEF })
       const steps = b.answer(b.cards()[0], 'Build it') ?? ''
       const later = await b.call('shape', TABLE)
       return (
+        unresearched.refused &&
+        /Look it up first/.test(unresearched.text) &&
         unasked.refused &&
         /Ask about the work first/.test(unasked.text) &&
         second.refused &&

@@ -22,6 +22,7 @@ export interface BuildView {
     waiting: boolean
     job: string
     parts: { label: string; line: string; more: string[] }[] // only those it has something to say in
+    know: { what: string; answer: string; from: 'you' | 'found' | 'assumed' }[]
     checks: string[]
   } | null
   steps: TaskLineView[]

@@ -9,7 +9,7 @@ import { dateWords } from '../time.ts'
 import { answerWords } from '../vocabulary.ts'
 import { Button } from './button.tsx'
 import { Actions, Card } from './card.tsx'
-import { asList, Choices } from './choices.tsx'
+import { asList, Choices, UNSURE } from './choices.tsx'
 import { Field } from './field.tsx'
 import { Words } from './words.tsx'
 import { isYesNo, YesNo } from './yes-no.tsx'
@@ -29,6 +29,7 @@ export function Question({
   cannotUndo,
   recommends,
   decision,
+  answerAs,
   children,
 }: {
   words: string
@@ -45,10 +46,13 @@ export function Question({
   cannotUndo?: string | null | undefined
   recommends?: { answer: string; why: string } | null | undefined // the asker's pick, marked
   decision?: DecisionView | null | undefined // what, amount, owner and by when (rules C2)
+  // how it is answered (Kenil, 2 Dec): one of its options, several, a number, a date, a few words
+  answerAs?: 'one' | 'several' | 'number' | 'date' | 'text' | null | undefined
   children?: ReactNode
 }) {
+  const typed = answerAs === 'number' || answerAs === 'date' || answerAs === 'text'
   // long answers, or more than two, are a list to pick from, the recommended one marked on itself
-  const listed = asList(options)
+  const listed = !typed && (answerAs === 'several' || asList(options))
   return (
     <Card
       label={decision ? 'A decision' : label}
@@ -73,13 +77,21 @@ export function Question({
         </div>
       )}
       {children}
-      {listed ? (
+      {typed ? (
+        <Typed
+          as={answerAs}
+          busy={busy}
+          onAnswer={onAnswer}
+          unsure={options.find((o) => o === UNSURE) ?? null}
+        />
+      ) : listed ? (
         <Choices
           options={options}
           recommends={recommends}
           busy={busy}
           onAnswer={onAnswer}
           own={chat?.icon}
+          many={answerAs === 'several'}
         />
       ) : (
         <Actions>
@@ -107,10 +119,51 @@ export function Question({
         </Actions>
       )}
       {/* the person's own words always do, besides the offered ones */}
-      {options.length > 0 && !chat && (
+      {options.length > 0 && !chat && !typed && (
         <Answer busy={busy} onAnswer={onAnswer} placeholder="Or answer in your own words" />
       )}
     </Card>
+  )
+}
+
+// A typed answer: a number, a date or a few words, with Answer, and Not sure, you decide beside.
+function Typed({
+  as,
+  busy,
+  onAnswer,
+  unsure,
+}: {
+  as: 'number' | 'date' | 'text'
+  busy: boolean
+  onAnswer: (answer: string) => void
+  unsure: string | null
+}) {
+  const [value, setValue] = useState('')
+  return (
+    <form
+      className="flex w-full flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (value.trim()) onAnswer(value.trim())
+      }}
+    >
+      <Field
+        type={as === 'text' ? 'text' : as}
+        className={as === 'text' ? 'min-w-0 flex-1' : 'w-48'}
+        value={value}
+        aria-label="Your answer"
+        placeholder={as === 'number' ? 'A number' : as === 'text' ? 'Your answer' : undefined}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <Button type="submit" variant="primary" disabled={busy || !value.trim()}>
+        Answer
+      </Button>
+      {unsure && (
+        <Button variant="ghost" disabled={busy} onClick={() => onAnswer(unsure)}>
+          {unsure}
+        </Button>
+      )}
+    </form>
   )
 }
 

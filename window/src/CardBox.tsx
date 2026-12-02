@@ -177,6 +177,7 @@ function CardBody({ id, card }: { id: string; card: CardView }) {
           cannotUndo={card.cannotUndo}
           recommends={card.recommends}
           decision={card.decision}
+          answerAs={card.answerAs}
           {...(card.label ? { label: card.label } : {})}
         />
       </Decided>

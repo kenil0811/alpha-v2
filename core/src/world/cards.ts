@@ -13,6 +13,16 @@ export interface Call {
   input: unknown
 }
 
+// A question an agent put with its ask tool, and how it is answered (Kenil, 2 Dec: "allow multi
+// select/diff formats of answering"): one of its options, several of them, a number, a date or a
+// few words; every one may be answered Not sure, you decide, and the agent then chooses.
+export const ASKED = 'asked'
+export const ANSWER_AS = ['one', 'several', 'number', 'date', 'text'] as const
+export type AnswerAs = (typeof ANSWER_AS)[number]
+export const UNSURE = 'Not sure, you decide'
+export const answerAsOf = (c: Pick<Card, 'call'>): AnswerAs | null =>
+  c.call?.tool === ASKED ? ((c.call.input as { as?: AnswerAs }).as ?? 'one') : null
+
 // A decision put to the person (rules C2): what, its amount when it has one, who owns it (a
 // person's id) and by when (YYYY-MM-DD). Its yes writes that person's task, due that day.
 export interface Decision {

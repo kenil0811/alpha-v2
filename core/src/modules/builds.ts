@@ -5,7 +5,7 @@
 // automation kept in a build waits paused until Turn it on; Ready lists every check of the brief,
 // each proven, failed or not provable with why.
 
-import type { Card } from '../world/cards.ts'
+import { ASKED, type Card } from '../world/cards.ts'
 import { all, run } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
@@ -90,7 +90,18 @@ export interface Brief {
   asks_first?: BriefPart | undefined
   found?: BriefPart | undefined
   chose?: BriefPart | undefined
+  // what it knows before the brief (who uses it, how the work is done today, where the data is, how
+  // often, what is decided from it, what working looks like), each with where it came from
+  know?: Know[] | undefined
 }
+
+export interface Know {
+  what: string
+  answer: string
+  from: 'you' | 'found' | 'assumed'
+}
+
+export const KNOW_FROM = { you: 'you said', found: 'found', assumed: 'assumed' } as const
 
 // Ready: what was not done and why, first; what was built; every check of the brief with its
 // result; what it needs from the person.
@@ -137,7 +148,7 @@ export function questionsOf(world: World, task: string): Card[] {
     `task:${task}:%`,
   )
     .flatMap((c) => world.cards.get(c.id) ?? [])
-    .filter((c) => c.kind === 'question' && !c.call)
+    .filter((c) => c.kind === 'question' && (!c.call || c.call.tool === ASKED))
 }
 
 // A wall: in a build, one question at a time (step 3b, Kenil: "it didn't ask me any questions,
@@ -302,8 +313,23 @@ export function briefDetail(b: Brief): string {
       const p = partOf(b[k])
       return p ? [`**${label}:** ${p.line}${p.more?.length ? `\n${bullets(p.more)}` : ''}`] : []
     }),
+    ...(b.know?.length
+      ? [
+          `**What I know**\n${bullets(b.know.map((k) => `${k.what}: ${k.answer} (${KNOW_FROM[k.from] ?? k.from})`))}`,
+        ]
+      : []),
     `**How we’ll know it works**\n${bullets(b.checks)}`,
   ].join('\n\n')
+}
+
+// what counts as looking something up: the web, a site, the person's own files and connections
+const RESEARCH = /^(WebSearch|WebFetch)$|__(look|browse|file)$|^mcp__(?!alpha__)/
+
+// Whether a build has looked anything up yet, by its own steps.
+function lookedUp(world: World, task: string): boolean {
+  return world
+    .lines({ turnPrefix: `task:${task}:`, kinds: ['call'], limit: 400 })
+    .some((l) => RESEARCH.test((l.data as { tool?: string }).tool ?? ''))
 }
 
 // The brief, put to the person on one card answered Build it or in their own words; a newer brief
@@ -337,9 +363,23 @@ export function openBrief(
       `“${waiting.words}” waits for the person: the brief comes once they have answered it. End your turn.`,
     )
   // a change to a module that is there may need no question: its brief is the change, short
-  if (!agreedBefore(world, task) && !changeOf(world, task) && !asked.some((c) => c.answer !== null))
+  const fresh = !agreedBefore(world, task) && !changeOf(world, task)
+  if (fresh && !asked.some((c) => c.answer !== null))
     throw new Refused(
       'Ask about the work first: at least one question on a card, answered, before the brief (how it is done today, who does it, what goes wrong). One question at a time.',
+    )
+  // a new module is researched before its brief (Kenil, 2 Dec: "it needs to research more"): how
+  // firms like theirs do this work, or a real sample of their own, said under found; and the brief
+  // says what it knows and where each came from
+  if (fresh && !lookedUp(world, task))
+    throw new Refused(
+      'Look it up first: search how firms like theirs do this work and what tends to go wrong, or open a real sample of their own (their mail, files, a site), then put what you found and where in found.',
+    )
+  if (fresh && !partOf(b.found))
+    throw new Refused('Say under found what you looked up and found, and where.')
+  if (fresh && !b.know?.length)
+    throw new Refused(
+      'Say what you know before the brief (know): who uses it, how the work is done today, where the data is, how often, what they decide from it, what working looks like, each with where it came from (you, found or assumed).',
     )
   const brief: Brief = {
     ...b,

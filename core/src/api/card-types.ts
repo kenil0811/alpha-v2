@@ -29,6 +29,8 @@ export interface CardView {
   recommends?: { answer: string; why: string } | null // what its asker recommends (rules C1)
   decision?: DecisionView | null // a decision: its Yes writes the owner's task (rules C2)
   label?: string | null // what the card is, where it is not a plain question (a build's brief, Ready)
+  // how a question is answered: one option, several, a number, a date or a few words
+  answerAs?: 'one' | 'several' | 'number' | 'date' | 'text' | null
 }
 
 // A decision as the window shows it: what, its amount, who owns it by name, and by when.

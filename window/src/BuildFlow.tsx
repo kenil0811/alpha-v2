@@ -183,7 +183,30 @@ function Brief({
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   if (!brief) return null
-  const rows = [{ label: 'The job', line: brief.job, more: [] as string[] }, ...brief.parts]
+  // what it knows before the brief, one line saying where it came from, opening to each
+  const from = (f: 'you' | 'found' | 'assumed') => brief.know.filter((k) => k.from === f).length
+  const knows = brief.know.length
+    ? [
+        {
+          label: 'What I know',
+          line: [
+            from('you') && `${from('you')} from you`,
+            from('found') && `${from('found')} found`,
+            from('assumed') && `${from('assumed')} assumed`,
+          ]
+            .filter(Boolean)
+            .join(', '),
+          more: brief.know.map(
+            (k) => `${k.what}: ${k.answer} (${k.from === 'you' ? 'you said' : k.from})`,
+          ),
+        },
+      ]
+    : []
+  const rows = [
+    { label: 'The job', line: brief.job, more: [] as string[] },
+    ...knows,
+    ...brief.parts,
+  ]
   return (
     <Section
       title="The brief"

@@ -15,6 +15,7 @@ import { automationTried } from '../../modules/tried.ts'
 import { isTurnOn, runOnceOn } from '../../modules/turn-on.ts'
 import { pagesOf, previewRow, printPage } from '../../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
+import { ANSWER_AS, ASKED, UNSURE } from '../../world/cards.ts'
 import { keepLine } from '../../world/how-to-work.ts'
 import { Refused } from '../../world/kinds.ts'
 import { DOES, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, SIDES } from '../../world/rules.ts'
@@ -34,7 +35,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
   return [
     tool(
       'ask',
-      'Put a question to the person as a card in their window: question is one short line, and what it rests on (a preview, the rows it would add, their figures) goes in detail, in Markdown with lists, shown under it; options when there are a few clear ones. When you have a view, recommend (one of the options) and why (one line); the card leads with it. A decision the person makes (approve a spend, pick a supplier) goes as decision: what (the thing to do), amount (with its currency, when there is money), owner (who does it, a person in this Alpha by name) and by (YYYY-MM-DD); it is answered Yes or No, and their Yes gives the owner the task, due that day. Or, when the person has just answered a waiting card in their own words, answer that card for them: answer_card, choice (one of its options) and words (theirs, quoted from their message).',
+      'Put a question to the person as a card in their window: question is one short line, and what it rests on (a preview, the rows it would add, their figures) goes in detail, in Markdown with lists, shown under it; options when there are a few clear ones. answer_as: one (the default: one option, or their own words), several (they tick every option that fits), number, date or text (a short answer typed in). Every question but a plain yes or no offers Not sure, you decide: on that answer, choose what you would recommend and say what you chose. When you have a view, recommend (one of the options) and why (one line); the card leads with it. A decision the person makes (approve a spend, pick a supplier) goes as decision: what (the thing to do), amount (with its currency, when there is money), owner (who does it, a person in this Alpha by name) and by (YYYY-MM-DD); it is answered Yes or No, and their Yes gives the owner the task, due that day. Or, when the person has just answered a waiting card in their own words, answer that card for them: answer_card, choice (one of its options) and words (theirs, quoted from their message).',
       {
         question: z.string().optional(),
         detail: z.string().optional(),
@@ -49,6 +50,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
             by: z.string(),
           })
           .optional(),
+        answer_as: z.enum(ANSWER_AS).optional(),
         answer_card: z.string().optional(),
         choice: z.string().optional(),
         words: z.string().optional(),
@@ -133,11 +135,20 @@ export function deskTools(t: Tooling): ToolEntry[] {
                 .map((u) => u.name)
                 .join(', ')}).`,
             )
+          // how it is answered: one of its options (or their own words), several, a number, a date
+          // or a few words; any but a plain yes or no, or a decision, may be Not sure, you decide
+          const as = a.answer_as ?? 'one'
+          if (as === 'several' && (a.options?.length ?? 0) < 2)
+            throw new Refused('Give the options to pick several from.')
+          const given = as === 'one' || as === 'several' ? (a.options ?? []) : []
+          const plain =
+            a.decision || (given.length === 2 && given[0] === 'Yes' && given[1] === 'No')
           const card = world.cards.open({
             kind: 'question',
             words: a.question.trim(),
             detail: a.detail?.trim() || null,
-            options: a.options ?? (a.decision ? ['Yes', 'No'] : []),
+            options: a.decision ? ['Yes', 'No'] : plain ? given : [...given, UNSURE],
+            call: plain ? null : { tool: ASKED, input: { as, question: a.question.trim() } },
             recommends: a.recommend?.trim() || null,
             why: a.why?.trim() || null,
             decision:

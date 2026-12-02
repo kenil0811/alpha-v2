@@ -96,6 +96,12 @@ export function Parts() {
               busy={false}
               onAnswer={() => undefined}
             />
+            <Choices
+              options={['Invoices', 'Quotes', 'Receipts', 'Not sure, you decide']}
+              busy={false}
+              onAnswer={() => undefined}
+              many
+            />
           </Section>
           <Section
             title="Stages"

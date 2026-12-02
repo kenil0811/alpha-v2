@@ -56,6 +56,7 @@ export function registerBuilds(ctx: Ctx): void {
             waiting: p.brief.card.state === 'waiting',
             job: p.brief.job,
             parts: briefParts(p.brief),
+            know: p.brief.know ?? [],
             checks: p.brief.checks ?? [],
           }
         : null,

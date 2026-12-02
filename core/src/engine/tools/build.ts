@@ -45,6 +45,20 @@ const Brief = z.object({
     'What you found when you looked things up or opened their own items, and where (the addresses you read)',
   ),
   chose: Part('What you chose for them, and why'),
+  know: z
+    .array(
+      z.object({
+        what: z
+          .string()
+          .describe('What it is about, in a few words: who uses it, how it is done today…'),
+        answer: z.string().describe('What you know, short'),
+        from: z.enum(['you', 'found', 'assumed']).describe('Where it came from'),
+      }),
+    )
+    .optional()
+    .describe(
+      'What you know before the brief: who uses it, how the work is done today, where the data is, how often, what they decide from it, what working looks like; each from the person (you), what you found, or assumed',
+    ),
 })
 
 const Ready = z.object({

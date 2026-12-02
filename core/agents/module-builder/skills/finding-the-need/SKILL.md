@@ -30,9 +30,14 @@ Every question you can answer by looking is one they do not have to.
 - Ask what changes what you would build: how often, how many, who acts on it, what they decide
   from it, what must never happen. Not what you can find out, and not what you can choose well
   for them (say it in the brief instead).
-- Ask until you can say what you would build and how you will both know it works. Leave a question
-  out only when their words or what you found already answer it, and then say in the brief what
-  you took from where.
+- Ask until you know six things: who uses it, how the work is done today, where the data is, how
+  often, what they decide from it, and what working looks like. Leave a question out only when
+  their words or what you found already answer it. Each goes in the brief's know, with where it
+  came from: you (they said), found, or assumed.
+- Ask each the way it is best answered: a few options (one), several where more than one may fit
+  ("which of these do you get by email?"), a number ("about how many a week?"), a date, or a few
+  words where it is open. Recommend one where you can. Not sure, you decide means you choose:
+  say what and why under chose.
 
 ## What you learned goes in the brief
 
