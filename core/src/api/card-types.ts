@@ -28,6 +28,7 @@ export interface CardView {
   acting?: ActingView | null // a step in the browser that waits for the person's yes
   recommends?: { answer: string; why: string } | null // what its asker recommends (rules C1)
   decision?: DecisionView | null // a decision: its Yes writes the owner's task (rules C2)
+  label?: string | null // what the card is, where it is not a plain question (a build's brief, Ready)
 }
 
 // A decision as the window shows it: what, its amount, who owns it by name, and by when.

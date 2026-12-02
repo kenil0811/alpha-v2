@@ -194,6 +194,9 @@ export const DOORS: Door[] = [
     can: ['addField', 'renameTable', 'renameField', 'describe'],
   },
   { name: 'alpha: keep', by: 'alpha', changes: 'module', where: ['tool keep'], can: ['keep'] },
+  // a part of module.yaml (tabs, uses, text, documents): refused in a managed module and asked first
+  // in a maintained one by setPart itself, held by modules/parts.test.ts
+  { name: 'alpha: module', by: 'alpha', changes: 'module', where: ['tool module'], can: [] },
   {
     name: 'window: a table’s about, name, fields, tab',
     by: 'person',
@@ -221,6 +224,7 @@ export const DOORS: Door[] = [
       'POST /api/modules/:id/case',
       'POST /api/modules/:id/place',
       'POST /api/modules/:id/delete',
+      'POST /api/builds/:id/delete', // a build deleted midway, what it made with it on their word
     ],
     can: [],
   },
@@ -378,6 +382,8 @@ export const NOT_DOORS: Record<string, string> = {
   'tool browse':
     'works a website as the person, in their own profile; it writes no row or module, and what it puts in a site asks first',
   'tool answer': 'answers the agent that asked',
+  'tool build':
+    "puts a build's brief or its Ready on a card for the person; what the build makes goes through these doors",
   'tool stop_agent': 'calls off an ask',
   'POST /api/undo/preview': 'says what a revert would do, and does nothing',
   'POST /api/session': 'a person signing in',

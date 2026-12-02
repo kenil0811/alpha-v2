@@ -7,6 +7,7 @@ import { World } from '../world/world.ts'
 import { automations } from './automations.ts'
 import { history } from './git.ts'
 import { keep } from './keep.ts'
+import { noteTried } from './tried.ts'
 
 let home: string
 let world: World
@@ -61,10 +62,31 @@ describe('keep', () => {
       'export default async () => ({ words: "ok" })\n',
       ctx,
     )
+    // nothing untried runs on the firm's rows: kept by an agent before a try, it waits paused
     const said = await keep(world, m, 'automations/reader.md', AUTOMATION, ctx)
-    expect(said).toBe('Kept automations/reader.md in Listings; Reader is on, every day at 06:30.')
+    expect(said).toBe(
+      'Kept automations/reader.md in Listings. Reader is paused until a try of it passes: try it with run on made-up rows, and a try that works switches it on.',
+    )
+    expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'paused']])
+    // a try of its code passed: kept again, it goes on
+    noteTried(world, m, 'scripts/read/run.js', 'Reader')
+    expect(await keep(world, m, 'automations/reader.md', undefined, ctx)).toBe(
+      'automations/reader.md in Listings was already kept as it is. Reader is on: a try of its code passed.',
+    )
     expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'on']])
+    // its code changed since: the next keep of its script pauses it again until it is tried
+    await keep(
+      world,
+      m,
+      'scripts/read/run.js',
+      'export default async () => ({ words: "ok!" })\n',
+      ctx,
+    )
+    expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'paused']])
+    noteTried(world, m, 'scripts/read/run.js', 'Reader')
+    await keep(world, m, 'automations/reader.md', undefined, ctx)
     expect((await history(m.dir)).map((c) => c.message)).toEqual([
+      'Kept scripts/read/run.js',
       'Kept automations/reader.md',
       'Kept scripts/read/run.js',
       'Kept skills/read/SKILL.md',
@@ -73,6 +95,16 @@ describe('keep', () => {
     expect(await keep(world, m, 'automations/reader.md', undefined, ctx)).toBe(
       'automations/reader.md in Listings was already kept as it is.',
     )
+    // a person's own keep (a card's Do it now) is theirs: no try is asked of them
+    const person = { actor: { kind: 'person' as const, id: 'u_1' }, user: 'u_1' }
+    await keep(
+      world,
+      m,
+      'scripts/read/run.js',
+      'export default async () => ({ words: "ok?" })\n',
+      person,
+    )
+    expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'on']])
   })
 
   it('keeps only in a module’s places, and checks what it can', async () => {

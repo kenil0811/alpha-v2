@@ -13,6 +13,7 @@ import { AccountChecks } from './account-steps.ts'
 import { AgentChecks, agentCheck } from './agent-checks.ts'
 import { AutomationChecks, automationCheck } from './automation-checks.ts'
 import { BuildChecks } from './build-checks.ts'
+import { chatReply } from './build-steps.ts'
 import { CellChecks, cellCheck } from './cell-checks.ts'
 import { InterviewChecks } from './interview-checks.ts'
 import { LineChecks, lineCheck } from './line-checks.ts'
@@ -444,11 +445,10 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
     }
   }
   if ('reply_matches' in check) {
-    const reply = world.lines({ user: user.id, kinds: ['replied'] }).at(-1)?.words ?? ''
-    const re = new RegExp(check.reply_matches, 'i')
+    const reply = chatReply(world, user.id)
     return {
       check: `the reply matches /${check.reply_matches}/`,
-      ok: re.test(reply),
+      ok: new RegExp(check.reply_matches, 'i').test(reply),
       saw: reply.slice(0, 160),
     }
   }

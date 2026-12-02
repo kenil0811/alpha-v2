@@ -176,6 +176,8 @@ export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect>
   browse: () => 'read',
   keep: () => 'write',
   run: () => 'write',
+  module: (i) => (i.action === 'set' || i.action === 'test' ? 'write' : 'read'),
+  build: () => 'write',
   guide: () => 'read',
   rule: () => 'write',
 }

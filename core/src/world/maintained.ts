@@ -59,7 +59,8 @@ function refuseSourceField(world: World, redo: Redo, ctx: WriteCtx): void {
             redo.method === 'addFields' ||
             redo.method === 'describe' ||
             redo.method === 'setBusinessCase' ||
-            redo.method === 'keep'
+            redo.method === 'keep' ||
+            redo.method === 'setPart'
           ? [undefined, undefined]
           : [redo.args[0], redo.args[1]]
   const t = at ? world.shape.table(at) : undefined

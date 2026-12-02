@@ -529,7 +529,7 @@ export async function runOne(
     for (const check of step.checks) {
       const o =
         webCheck(check, site, world) ??
-        buildCheck(check, world) ??
+        (await buildCheck(check, world)) ??
         (await storyCheck(check, storyHere)) ??
         (await accountCheck(check, storyHere)) ??
         (await interviewCheck(check, { world, user, app: () => page(), plugins: on.plugins })) ??

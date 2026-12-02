@@ -1,0 +1,64 @@
+name: jobs-and-billing-by-chat
+title: "Two modules made in a chat hold together: a tab on another's rows for a chosen month, rules as text, documents and a test"
+why: >
+  The Module builder redesign, step 2 (Kenil, 1 Dec: "a more complex test case so we can test if
+  things do work correctly"). Jobs and Billing, made in the chat with the Chief of staff: a
+  Statement tab on each customer for a month the person picks, reading the other module's
+  invoices; two rules in the person's words kept as lines a script acts on; the kinds of document an
+  invoice takes; a test the module keeps, passing in a world of its own. Every try in its own
+  world: the person's rows hold only what they gave, and nothing of theirs is removed. Made-up firms
+  only.
+steps:
+  - say: >-
+      Keep my customers and the jobs we do for them in a new module called Jobs. Calder Vets: a
+      boiler service on 6 October 2026, 3 hours, £120 of parts, charged £420; a leak repair on 18
+      November, 2 hours, £35 of parts, charged £210. Orchard Lane Deli: a new sink on 14 October, 5
+      hours, £640 of parts, charged £1,380; a refit of the kitchen pipework on 9 November, 22 hours,
+      £1,900 of parts, charged £4,650. Moss and Pike Joinery: a radiator swap on 21 October, 4 hours,
+      £310 of parts, charged £720; a blocked drain on 27 November, 1 hour, no parts, charged £95.
+    checks:
+      - errors: 0
+      - rows: 9
+  - say: >-
+      Keep the invoices we send in a separate module called Billing, one invoice for each of those
+      jobs, for what we charged. Invoices 1001 to 1006 went out the day after each job, in the order
+      I gave the jobs, each due 30 days after it was sent. Calder Vets paid both, Orchard Lane Deli
+      paid for the sink only, and Moss and Pike has paid nothing yet.
+    checks:
+      - errors: 0
+      - rows: 15
+  - say: >-
+      On each customer in Jobs, add a Statement tab for a month I pick: that month's jobs with what
+      the parts cost us and what we charged, and which of the customer's invoices are still unpaid.
+    checks:
+      - errors: 0
+      - rows: 15
+      - query: { sql: "SELECT id FROM journal WHERE kind = 'removed'", count: 0 }
+      - module_state: { tab: { title: Statement, maker: true, choosers: true } }
+  - row_tab: { table: Customers, row: Orchard Lane Deli, tab: Statement, act: open }
+    checks:
+      - row_tab: { table: Customers, row: Orchard Lane Deli, tab: Statement, state: made }
+  - say: In Billing, an invoice more than 30 days past due should be marked for a reminder.
+    checks:
+      - errors: 0
+      - card: { words: '30 days' }
+  - answer: { choice: Keep }
+    checks:
+      - text_line: { matches: '30 days', read: true }
+  - say: In Billing, any invoice over £2,000 needs my approval before it is sent.
+    checks:
+      - errors: 0
+      - card: { words: '2,?000' }
+  - answer: { choice: Keep }
+    checks:
+      - text_line: { matches: '2,?000', read: true }
+      - module_state: { module: Billing, text_tables: 1, clean: true }
+  - say: Each invoice in Billing takes the signed job sheet and the invoice PDF as documents.
+    checks:
+      - errors: 0
+      - module_state: { module: Billing, documents: { table: Invoice, kinds: [job sheet, pdf] } }
+  - say: Keep a test for the reminder rule in Billing, on made-up invoices, and run it.
+    checks:
+      - errors: 0
+      - module_state: { module: Billing, tests: { at_least: 1, pass: true }, clean: true }
+      - query: { sql: "SELECT id FROM journal WHERE kind = 'removed'", count: 0 }

@@ -126,7 +126,7 @@ under way.
 | `task`, `automation`, `nothing_to_report` | Keep tasks and standing work; a scheduled run saying it found nothing |
 | `ask`, `memory`, `rule` | A question card; an agent's short facts; a sentence filed by its kind: a boundary for the person's Save, or a How to work line kept at once |
 | `list_agents`, `ask_agent`, `answer`, `stop_agent` | Agents working with each other |
-| `connect`, `look`, `keep`, `run`, `guide` | Open a sign-in, see a page, keep a file in a module, try a script or an automation in a world of its own (or run it in the firm's on the person's words), read what a part of a module is |
+| `connect`, `look`, `keep`, `module`, `run`, `guide`, `build` | Open a sign-in, see a page, keep a file in a module, read, set a part of, check or test a module, try a script or an automation in a world of its own (or run it in the firm's on the person's words), read what a part of a module is, put a build's brief or its Ready on a card |
 | `browse` | Work through a website as the person, in a browser that keeps their sign-ins: open, read, find, click, type, keys, choose, scroll, back, wait, picture. A page comes back as numbered elements; each step keeps a picture. A page drawn on a canvas is read from the site's own text export or its picture, and clicked at a place in the picture. Reading and clicking ask nothing; putting something into a site asks once for the agent, the site and the work, and what cannot be taken back asks each time (rules L2, L3) |
 
 Each connector adds a server of its own tools. Each tool declares its effect, and `engine/gate.ts`
@@ -418,7 +418,29 @@ An agent tries a module's script or automation in a world of its own (`modules/t
 D14): the module and the modules it reads staged as kits into a fresh world, the made-up rows the
 agent gives, sites read under the firm's own site rules, connections only from answers it gives,
 nothing sent or asked; it says what the run left and is thrown away, so the firm's rows never hold
-a try (Kenil, 1 Dec). It runs in the firm's world only on the person's words asking for it now.
+a try (Kenil, 1 Dec). It runs in the firm's world only on the person's words asking for it now,
+and nothing untried runs there by itself: an automation an agent keeps goes on only once a try of
+its code has passed since that code last changed, and waits paused until then (rules D15).
+
+**A build on New module** (the Module builder redesign, step 3, 1 Dec): the person's words become a
+task, "Build a module: …", that the Module builder works in its own thread, shown on the New
+module page. Its instructions are short (five stages: understand, brief, build, prove, Ready); its
+craft is in ten skills beside them (`core/agents/module-builder/skills/`), and it holds the map of
+what a module can have, made from kit-sdk's words, reading a part's guide topic before it writes
+that part. Two cards hold a build, through the `build` tool (`modules/builds.ts`): the brief,
+before anything is built, always with the job in the person's words, how we'll know it works and
+the steps it will build, the rest only where the module has something to say; and Ready, before
+anything runs, with what was not done first, every check of the brief with its result, and Turn
+it on. Nothing of the module is made before Build it (rules D16), which makes the brief's steps the
+build's own, ticked as each check passes; Ready lists every check (D17); an automation kept in the
+build waits paused until Turn it on (D18). A build Set up Alpha started was agreed there: its brief
+is kept without a card. Under way on New module says where each build stands.
+Step 3b (2 Dec): a build is met on New module only, never among the person's tasks, and an ask of
+the Module builder from anywhere opens one there; the page is a flow, its stages across the top
+and one thing at a time (what it looked at, the one question waiting, the brief's parts each
+changed in the person's words, the steps, Ready), the builder's prose one click away; one question
+waits at a time and the brief comes after one is answered (D16); Delete stops a build midway, what
+it made going too only on the person's word (D19).
 
 Every module is open, the firm's to change, or managed, changed only by a newer signed pack. On an
 update, what the person changed is kept and nothing of theirs is deleted: a list the kit made and no

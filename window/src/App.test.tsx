@@ -199,18 +199,32 @@ describe('the window', () => {
       'A deal tracker\n\nFiles I brought in (open each by its id): invoice.pdf, id ab12; invoice.pdf, id cd34',
     )
     // the builds still under way, each one click from its work
-    const line = (id: string, title: string, state: TaskLineView['state']) =>
-      ({ id, title, state, ownerKind: 'alpha' }) as TaskLineView
+    const line = (id: string, title: string, state: TaskLineView['state'], build?: string) =>
+      ({
+        id,
+        title,
+        state,
+        ownerKind: 'alpha',
+        parent: null,
+        ...(build ? { build } : {}),
+      }) as TaskLineView
+    // each says where it stands, as the core words it; a build's own steps are not builds
     expect(
       underWay([
-        line('k_1', 'Build a module: A deal tracker', 'doing'),
+        line('k_1', 'Build a module: A deal tracker', 'doing', 'Building: 2 of 5 steps done'),
         line('k_2', 'Call Priya', 'todo'),
         line('k_3', 'Build a module: Payroll', 'done'),
-        line('k_4', 'Build a module: Bakery orders', 'waiting'),
+        line('k_4', 'Build a module: Bakery orders', 'waiting', 'The brief waits for you'),
+        { ...line('k_5', 'Build a module: A step', 'todo'), parent: 'k_1' },
       ]),
     ).toEqual([
-      { id: 'k_1', what: 'A deal tracker', state: 'doing' },
-      { id: 'k_4', what: 'Bakery orders', state: 'waiting' },
+      {
+        id: 'k_1',
+        what: 'A deal tracker',
+        state: 'doing',
+        stands: 'Building: 2 of 5 steps done',
+      },
+      { id: 'k_4', what: 'Bakery orders', state: 'waiting', stands: 'The brief waits for you' },
     ])
     const page = renderToString(
       <NewModule setup={false} task={null} version={0} onBuild={async () => ''} />,

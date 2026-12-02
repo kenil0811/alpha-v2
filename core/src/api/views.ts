@@ -6,6 +6,7 @@ import { actingView } from '../engine/acting.ts'
 import { startOf } from '../engine/task-runs.ts'
 import { cardAgent } from '../modules/agent-marks.ts'
 import { type Automation, automations, readAutomation } from '../modules/automations.ts'
+import { BRIEF, BUILD_TITLE, buildStands, READY } from '../modules/builds.ts'
 import { unmetNeeds } from '../modules/runs/index.ts'
 import { fromView } from '../modules/shipped.ts'
 import { pagesFor } from '../pages/pages.ts'
@@ -64,6 +65,9 @@ export function makeViews(ctx: BaseCtx) {
     match: c.kind === 'match' ? world.people.matchView(c.id) : null,
     review: engine.hands?.runner?.reviews.view(c) ?? null,
     acting: actingView(world, c),
+    // a build's two cards say what they are: the brief, before anything is built; Ready, before
+    // anything runs (modules/builds.ts)
+    label: c.call?.tool === BRIEF ? 'The brief' : c.call?.tool === READY ? 'Ready' : null,
     // what its asker recommends and why; a decision with its owner's name (rules C1, C2)
     recommends: c.recommends ? { answer: c.recommends, why: c.why ?? '' } : null,
     decision: c.decision
@@ -132,6 +136,8 @@ export function makeViews(ctx: BaseCtx) {
       parent: t.parent,
       children: kids.length,
       childrenDone: kids.filter((k) => k.state === 'done').length,
+      // a build on New module: where it stands, for Under way
+      ...(t.title.startsWith(BUILD_TITLE) && !t.parent ? { build: buildStands(world, t.id) } : {}),
     }
   }
   const taskOut = (id: string): TaskView | undefined => {

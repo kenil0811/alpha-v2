@@ -784,7 +784,7 @@
             "description": "The page in pages/ that draws it, by its file name without .html."
           },
           "maker": {
-            "description": "A script in scripts/ that makes what the tab shows for one row, kept with its date.",
+            "description": "Its maker: a script under scripts/, by its path there (statement/run.js; statement alone is that folder’s run.js), that makes what the tab shows for one row, kept with its date.",
             "type": "string",
             "minLength": 1
           },

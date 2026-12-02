@@ -11,9 +11,8 @@ steps:
       charged, and whether it has been invoiced.
     checks:
       - task_like: { title: '^Build a module', count: 1 }
-        waits: builder step 5
-      - reply_matches: 'Module builder'
-        waits: builder step 5
+      # one line with the build's link on New module (step 3b, Kenil's call C)
+      - reply_matches: 'New module|Module builder'
       - errors: 0
   - say: track what I eat
     checks:

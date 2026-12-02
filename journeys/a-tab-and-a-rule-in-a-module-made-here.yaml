@@ -1,0 +1,29 @@
+name: a-tab-and-a-rule-in-a-module-made-here
+title: "Asked in a chat, a module made here gets a tab on each supplier and a rule written as text"
+why: >
+  The Module builder redesign, step 2 (a door for every part, 1 Dec): until now no agent could list
+  a tab or mark a table as written as text, so a module made in Alpha had neither. The module tool
+  sets them, checked as a kit is and read in at once: a tab Open invoices on every supplier, and
+  "invoices over £5,000 need my approval" kept as a line of the module's rules on the person's Keep.
+  Made-up suppliers only.
+steps:
+  - say: >-
+      Keep my suppliers and the invoices each one sends in a new module called Supplies. Pipe Supply
+      Co sent invoice 101 for £6,200 on 3 November 2026 and invoice 107 for £900 on 20 November, both
+      unpaid. Valve World sent invoice 88 for £1,450 on 12 November, and it is paid.
+    checks:
+      - errors: 0
+  - say: >-
+      In Supplies, add a tab Open invoices on each supplier, listing that supplier's invoices that
+      are not paid yet.
+    checks:
+      - errors: 0
+      - module_tabs: { module: Supplies, at_least: 1 }
+  - say: In Supplies, invoices over £5,000 need my approval.
+    checks:
+      - errors: 0
+      - card: { words: '5,?000' }
+  - answer: { choice: Keep }
+    checks:
+      - text_line: { matches: '5,?000', read: true }
+      - errors: 0

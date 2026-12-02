@@ -13,6 +13,12 @@ export const taskOfTurn = (turn: string | null | undefined): string | null =>
   turn?.startsWith('task:') ? (turn.split(':')[1] ?? null) : null
 
 // A task's state in the one set of state words the window says (the UI review, row 5, 29 Nov).
+// A build on New module is a task underneath, for the Module builder's own thread; the person meets
+// it on New module, never in their tasks (step 3b, Kenil's call A). Its steps are its own too.
+export const BUILD_TITLE = 'Build a module: '
+export const isBuild = (t: Pick<Task, 'title' | 'parent'>): boolean =>
+  !t.parent && t.title.startsWith(BUILD_TITLE)
+
 export const STATE_WORDS: Record<TaskState, string> = {
   todo: 'Waiting',
   doing: 'In progress',

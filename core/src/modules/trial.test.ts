@@ -8,6 +8,7 @@ import type { BrowserEngine } from '@alpha/connector-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Module } from '../world/shape/index.ts'
 import { World } from '../world/world.ts'
+import { automations } from './automations.ts'
 import { keep } from './keep.ts'
 import { AutomationRunner } from './runs/index.ts'
 import { setAskBeforeSites } from './runs/reach.ts'
@@ -103,6 +104,13 @@ describe('a try', () => {
     expect(firmRows()).toBe(0)
     // nothing of the try reaches the firm's journal: no rows landed there, no removal remembered
     expect(world.lines({ kinds: ['landed', 'wrote', 'removed'] })).toEqual([])
+    // only that it worked, for the code it ran, so its automation may go on
+    expect(world.lines({ kinds: ['tried'] }).map((l) => l.data)).toEqual([
+      { module: studio.id, script: 'scripts/next-month', hash: expect.any(String) },
+    ])
+    // the button, kept before its try and so waiting paused (rules D15), is on now
+    expect(out.switched_on).toEqual(['Add the next month is on: a try of its code passed.'])
+    expect(automations(world, studio.id).map((a) => a.state)).toEqual(['on'])
   })
 
   it('runs a script by its name, and refuses a row that the try did not give', async () => {
@@ -115,6 +123,17 @@ describe('a try', () => {
         who,
       ),
     ).rejects.toThrow(/gives no row Nobody in Studio clients/)
+    // an automation is handed only what its own runs are: a try with more proves a run that will
+    // not happen (a morning reader tried with a url its file never gives it)
+    await expect(
+      tryModule(
+        world,
+        studio,
+        { automation: 'Add the next month', rows: ROWS, input: { url: 'https://example.com' } },
+        live(),
+        who,
+      ),
+    ).rejects.toThrow(/own runs are never handed url/)
     const out = await tryModule(
       world,
       studio,
@@ -128,6 +147,8 @@ describe('a try', () => {
     )
     expect(out.state).toBe('failed')
     expect(firmRows()).toBe(0)
+    // a try that failed notes nothing
+    expect(world.lines({ kinds: ['tried'] })).toEqual([])
   })
 
   it('says what it would draft and sends nothing, and reads a site live under the firm’s walls', async () => {

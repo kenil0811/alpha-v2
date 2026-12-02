@@ -3,8 +3,9 @@
 // from the desk starts on, since the person asked for it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
-import { pageLookProblems } from '@alpha/kit-sdk'
+import { KitTestCase, pageLookProblems } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
+import { z } from 'zod'
 import { keepComponent } from '../pages/components.ts'
 import { Refused } from '../world/kinds.ts'
 import { maintainerOf, refuseManaged } from '../world/maintained.ts'
@@ -12,11 +13,13 @@ import { asks } from '../world/shape/asks.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { parseAutomation, syncAutomations, whenWords } from './automations.ts'
+import { holdForBuild } from './builds.ts'
 import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
 import { inScripts, isCode } from './scripts.ts'
+import { settleTried } from './tried.ts'
 
-const PLACES = ['scripts/', 'skills/', 'automations/', 'pages/', 'components/', 'files/']
+const PLACES = ['scripts/', 'skills/', 'automations/', 'pages/', 'components/', 'files/', 'tests/']
 
 // A path inside the module, in one of its places; module.yaml and setup rows change by other ways.
 export function placeOf(path: string): string {
@@ -48,6 +51,24 @@ function check(module: Module, rel: string, text: string): string | null {
     if (problems.length) throw new Refused(problems.join(' '))
   }
 
+  // a test is a case of the kit format, on made-up rows (kit-sdk tests.ts), run by the module tool
+  if (rel.startsWith('tests/')) {
+    if (!/^tests\/[^/]+\.yaml$/.test(rel))
+      throw new Refused(`A test is one file, tests/<name>.yaml; ${rel} is not one.`)
+    let raw: unknown
+    try {
+      raw = parse(text)
+    } catch (err) {
+      throw new Refused(`${rel} is not YAML: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    const c = KitTestCase.safeParse(raw ?? {})
+    if (!c.success)
+      throw new Refused(
+        `${rel} is not a test as the kit format says one: ${z.prettifyError(c.error)}`,
+      )
+    if (!c.data.automation && !c.data.script)
+      throw new Refused(`${rel} names no automation or script to run.`)
+  }
   if (/^skills\/[^/]+\/SKILL\.md$/.test(rel)) {
     const m = /^---\n([\s\S]*?)\n---/.exec(text)
     const front = (m ? parse(m[1] as string) : null) as { name?: unknown; description?: unknown }
@@ -125,9 +146,16 @@ export async function keep(
   }
   const commit = await commitAll(module.dir, `Kept ${rel}`)
   syncAutomations(world, module, 'on')
-  const words = commit
-    ? `Kept ${rel} in ${module.name}${automation ? `; ${automation}` : ''}.`
-    : `${rel} in ${module.name} was already kept as it is.`
+  // nothing untried runs on the firm's rows: an automation an agent keeps waits for a passing try
+  const held = settleTried(world, module, rel, ctx)
+  // and one kept in a build waits for the person's Turn it on (builds.ts)
+  const build = /^automations\//.test(rel) ? holdForBuild(world, ctx.turn, module.id, rel) : null
+  if (build) held.splice(0, held.length, build)
+  const words = `${
+    commit
+      ? `Kept ${rel} in ${module.name}${automation && !held.length ? `; ${automation}` : ''}.`
+      : `${rel} in ${module.name} was already kept as it is.`
+  }${held.length ? ` ${held.join(' ')}` : ''}`
   world.line({
     actor: ctx.actor,
     kind: 'kept',

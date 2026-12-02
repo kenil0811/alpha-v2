@@ -12,6 +12,7 @@ import { automations } from '../../modules/automations.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { installedKits, recordChange } from '../../modules/kits/index.ts'
+import { type Part, setPart } from '../../modules/parts.ts'
 import { RUN_AGAIN } from '../../modules/runs/index.ts'
 import { JOB_FAILED } from '../../scheduler/scheduler.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -198,7 +199,9 @@ export function registerCards(ctx: Ctx): void {
             ? applyShape(world, a, anyway)
             : r.method === 'keep'
               ? await keep(world, m, r.args[1], r.args[2], anyway)
-              : redo(world.shape, r, anyway)
+              : r.method === 'setPart'
+                ? await setPart(world, m, r.args[1] as Part, r.args[3], r.args[2], anyway)
+                : redo(world.shape, r, anyway)
           recordChange(world, m.id, words, a, user.id)
           const out = world.cards.answer(id, answer, person, `Done now: ${said}`)
           live()

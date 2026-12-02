@@ -60,6 +60,12 @@ const Limits = z.object({
   journey_times: z.number().int().min(1),
   journeys_at_once: z.number().int().min(1),
   question_characters: z.number().int().min(1),
+  brief: z.object({
+    line_characters: z.number().int().min(1),
+    points: z.number().int().min(0),
+    point_characters: z.number().int().min(1),
+    checks: z.number().int().min(1),
+  }),
   parts_shown: z.number().int().min(1),
 })
 

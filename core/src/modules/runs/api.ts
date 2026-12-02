@@ -70,7 +70,7 @@ export function api(
   const readable = (t: Table): Table => {
     if (walls?.reads && !walled(t, walls.reads))
       refuse(
-        `${label} may not read ${t.name}: it is neither ${module.name}'s own table nor one its kit uses.`,
+        `${label} may not read ${t.name}: it is neither ${module.name}'s own table nor one it names in uses (the module tool, set uses: ${t.module.name} with ${t.name}).`,
       )
     return t
   }
@@ -94,7 +94,9 @@ export function api(
   const usable = (connector: string): string => {
     const name = connector.toLowerCase()
     if (!(walls?.connectors ?? connectorsOf(module.dir)).has(name))
-      refuse(`${label} may not read through ${connector}: its kit does not name it in uses.`)
+      refuse(
+        `${label} may not read through ${connector}: ${module.name} does not name it in uses (the module tool, set uses: connector ${connector}).`,
+      )
     return name
   }
   // the firm's boundaries hold on a script's writes as on any call (rules K1, K2): its run is on

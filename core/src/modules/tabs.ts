@@ -6,6 +6,8 @@
 // per row, tab and choice at a time: a second ask joins the one under way; rows make side by side
 // (call 30). A failed make keeps the last result; one that does not apply says why (call 11).
 
+import { existsSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { pageFile } from '../pages/pages.ts'
 import { monthOf } from '../world/day.ts'
 import { newId, run } from '../world/db.ts'
@@ -298,7 +300,7 @@ export function makeTab(
     try {
       const out = await runner.runScript(
         { id: module.id, name: module.name, dir: module.dir },
-        `scripts/${tab.maker}`,
+        makerPath(module.dir, tab.maker),
         input,
         // an automation's makes are its own, in Logs and Usage; a person's, the tab's
         who.automation ?? `${tab.title} tab`,
@@ -493,4 +495,10 @@ export function tabValue(
     source: explain(world, v.source, (by) => byWords(world, by, me)),
     edited: v.edited ? { by: byWords(world, v.edited.by, me), was: v.edited.was } : null,
   }
+}
+
+// A tab's maker under scripts/: its script, or a folder whose run.js it is.
+function makerPath(dir: string, maker: string): string {
+  const at = `scripts/${maker.replace(/\/+$/, '')}`
+  return existsSync(join(dir, at)) && statSync(join(dir, at)).isDirectory() ? `${at}/run.js` : at
 }

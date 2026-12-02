@@ -469,7 +469,7 @@ function Here({ screen, next }: Props & { screen: HereScreen }) {
 function Done({ screen, next }: Props & { screen: DoneScreen }) {
   const [builds, setBuilds] = useState<ReturnType<typeof underWay>>([])
   useEffect(() => {
-    api.get<TasksView>('/api/tasks?list=open').then(
+    api.get<TasksView>('/api/tasks?list=builds').then(
       (v) => setBuilds(underWay(v.lines)),
       () => undefined,
     )

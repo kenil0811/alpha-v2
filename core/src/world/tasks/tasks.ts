@@ -7,7 +7,7 @@ import { Refused } from '../kinds.ts'
 import type { Shape, WriteCtx } from '../shape/index.ts'
 import { add, change, remove, setState, tick } from './changes.ts'
 import type { Place, PlaceInput, Ref, Task, TaskInput, TaskRow, TaskState } from './types.ts'
-import { actorWord, dayOf, OPEN } from './types.ts'
+import { actorWord, BUILD_TITLE, dayOf, isBuild, OPEN } from './types.ts'
 
 export class Tasks {
   db: Db
@@ -123,6 +123,13 @@ export class Tasks {
   get(id: string): Task | undefined {
     const r = one<TaskRow>(this.db, 'SELECT * FROM tasks WHERE id = ?', id)
     return r ? this.toTask(r) : undefined
+  }
+
+  // A build on New module or one of its steps: the person's tasks leave them out.
+  ofBuild(t: Task): boolean {
+    if (isBuild(t)) return true
+    const up = t.parent ? this.get(t.parent) : undefined
+    return !!up && isBuild(up)
   }
 
   must(id: string): Task {
@@ -245,9 +252,14 @@ export class Tasks {
       this.db,
       `SELECT count(*) AS open, sum(due IS NOT NULL AND substr(due, 1, 10) < ?) AS overdue,
          sum(substr(due, 1, 10) = ?) AS today
-       FROM tasks WHERE state IN ('todo', 'doing', 'waiting')`,
+       FROM tasks WHERE state IN ('todo', 'doing', 'waiting')
+         AND NOT (parent_id IS NULL AND title LIKE ? || '%')
+         AND coalesce(parent_id, '') NOT IN
+           (SELECT id FROM tasks WHERE parent_id IS NULL AND title LIKE ? || '%')`,
       today,
       today,
+      BUILD_TITLE,
+      BUILD_TITLE,
     )
     return {
       open: Number(c?.open ?? 0),

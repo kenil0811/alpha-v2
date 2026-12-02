@@ -31,7 +31,7 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
       [
         'Try a module’s automation or script before saying it works. A try runs in a world of its own: the module’s tables and files with the made-up rows you give (rows: by table, values by field name, a relation by the name of a made-up row there), shaped like the person’s and never copies of them; on: the made-up row whose button to press, for a row’s button. It reads sites as the person’s site rules allow, or the pages you give (pages: by address), reads a connection only from answers you give (connections: connector, account, reads), sends nothing and asks the person nothing; it says what it left, what it would draft and what it would ask, and is thrown away. Nothing of a try is in the person’s rows, so there is never anything to tidy after it.',
         'A run in the person’s world happens only when they ask for it now in their own words (run it now, read them now): real: true, with asked_in quoting them. Its steps go to Logs and its outcome comes back when it ends within a short while; a longer one goes on by itself, and this says so.',
-        'automation: its name; script: its name (scripts/<name>/) or its path; input: what it is handed.',
+        "automation: its name, handed only what its own runs are (its file's runs.input, a filed document, a row for a button), so the try proves the run that will happen; script: its name (scripts/<name>/) or its path; input: what a script tried by name is handed.",
       ].join('\n'),
       {
         module: z.string(),

@@ -15,11 +15,9 @@ steps:
       answers:
         - { card: '^Build it$', choice: Build it }
         - { card: '^Save$', choice: Save }
-      until: 'Turn it on'
+      until: '^Turn it on$'
     checks:
       - connector_calls: { words: 'Gmail: send', count: 0 }
       - line: { kind: boundary, side: ask, words: 'email|send|remind' }
-        waits: builder step 3
       - build: { brief_says: ['ask'] }
-        waits: builder step 3
       - errors: 0

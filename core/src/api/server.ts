@@ -24,6 +24,7 @@ import { liveSignIn } from './live.ts'
 import { registerActivity } from './routes/activity.ts'
 import { registerAgents } from './routes/agents.ts'
 import { registerAutomations } from './routes/automations.ts'
+import { registerBuilds } from './routes/builds.ts'
 import { registerCards } from './routes/cards.ts'
 import { APP_FILE, PAIR, registerComputers, UPDATE } from './routes/computers.ts'
 import { registerConnect } from './routes/connect.ts'
@@ -231,6 +232,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerDay(ctx)
   registerStream(ctx)
   registerCards(ctx)
+  registerBuilds(ctx)
   registerRules(ctx)
   registerText(ctx)
   registerSites(ctx)

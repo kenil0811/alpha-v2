@@ -3,6 +3,7 @@
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import type { Tooling } from '../engine/tools/common.ts'
 import { runTools } from '../engine/tools/run.ts'
+import { automations } from '../modules/automations.ts'
 import { keep } from '../modules/keep.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
 import { rule } from './rule.ts'
@@ -98,6 +99,37 @@ rule('D14', 'an agent’s try never writes the firm’s rows', {
       })
       await new Promise((r) => setTimeout(r, 1500))
       return refused && !asked.isError && rowsOf(w) !== before
+    },
+  },
+})
+
+rule('D15', 'nothing untried runs on the firm’s rows: a kept automation waits for a passing try', {
+  cases: {
+    'kept before a try, it waits paused; tried, keeping it again switches it on': async (w) => {
+      const run = await withButton(w)
+      const state = () =>
+        automations(w.world, w.table('Suppliers').module.id).find(
+          (a) => a.name === 'Add the next visit',
+        )?.state
+      const before = state()
+      await run({
+        automation: 'Add the next visit',
+        rows: { Suppliers: [{ Name: 'Mill Lane Flour' }] },
+        on: 'Mill Lane Flour',
+      })
+      const bakery = w.table('Suppliers').module
+      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: 't1' }
+      await keep(w.world, bakery, 'automations/add-the-next-visit.md', undefined, ctx)
+      const after = state()
+      // its script changed: paused again until it is tried
+      await keep(
+        w.world,
+        bakery,
+        'scripts/next/run.js',
+        NEXT.replace('2026-12-01', '2026-12-02'),
+        ctx,
+      )
+      return before === 'paused' && after === 'on' && state() === 'paused'
     },
   },
 })

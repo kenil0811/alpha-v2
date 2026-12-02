@@ -11,24 +11,19 @@ alpha_agents: true
 steps:
   - build:
       words: I want to keep on top of the jobs my plumbers go out on.
-      until: 'Build it|meet your need'
+      until: '^Build it$|meet your need'
     checks:
       - tables: 0
       - build: { questions: 1, never_asks: '\btables?\b|\bfields?\b|\bcolumns?\b' }
-        waits: builder step 3
       - build: { brief: true }
-        waits: builder step 3
       - build: { brief_says: ["how we.ll know"] }
-        waits: builder step 3
       - errors: 0
   - build:
       answers: [{ card: '^Build it$', choice: Build it }]
-      until: 'Turn it on'
+      until: '^Turn it on$'
     checks:
       - business_case: {}
       - table_like: { matches: 'job' }
       - build: { steps: { at_least: 3, done: true } }
-        waits: builder step 3
       - build: { ready: true, ready_every_check: true }
-        waits: builder step 3
       - errors: 0

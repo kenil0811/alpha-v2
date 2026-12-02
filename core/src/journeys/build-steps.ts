@@ -59,6 +59,13 @@ export const cardsOf = (world: World, task: string): Card[] =>
     `task:${task}:%`,
   ).flatMap((c) => world.cards.get(c.id) ?? [])
 
+// The chat's reply to what was said: never a task's own thread, which a build runs in.
+export const chatReply = (world: World, user: string): string =>
+  world
+    .lines({ user, kinds: ['replied'] })
+    .filter((l) => !l.turn?.startsWith('task:'))
+    .at(-1)?.words ?? ''
+
 // What a card says, its answers among it, as its pattern is matched.
 export const cardText = (c: Card) => [c.words, c.detail ?? '', ...c.options].join('\n')
 

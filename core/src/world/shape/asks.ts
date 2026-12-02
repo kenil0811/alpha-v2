@@ -26,6 +26,8 @@ export type Redo = { words: string } & (
     }
   // a file kept in the module: made by the modules' keep, on the card's answer
   | { method: 'keep'; args: [string, string, string] }
+  // a part of its module.yaml set: by the modules' setPart (parts.ts), on the card's answer
+  | { method: 'setPart'; args: [string, string, string | null, unknown] }
 )
 
 export type Asks = (moduleId: string, redo: Redo, ctx: WriteCtx) => void
@@ -117,6 +119,8 @@ export function redo(shape: Shape, r: Redo, ctx: WriteCtx): string {
     }
     case 'keep':
       throw new Error('A kept file is made by the modules’ keep, not the shape.')
+    case 'setPart':
+      throw new Error('A part of module.yaml is set by the modules’ setPart, not the shape.')
   }
   return `${r.words[0]?.toUpperCase() ?? ''}${r.words.slice(1)}.`
 }

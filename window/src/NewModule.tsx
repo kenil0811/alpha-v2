@@ -9,8 +9,8 @@ import { Send, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AgentPage, CHIEF } from './Agents.tsx'
 import { api, Problem } from './api.ts'
+import { BuildFlow } from './BuildFlow.tsx'
 import { stateWord } from './TaskLine.tsx'
-import { TaskWork } from './TaskThread.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { FOCUS } from './ui/field.tsx'
@@ -26,11 +26,20 @@ const STATE: Partial<Record<TaskLineView['state'], string>> = {
   waiting: stateWord('waiting'),
 }
 
-// The builds still under way: open tasks this page made, each one click from its work.
+// A build's title is the person's first 60 characters: cut at a word, with an ellipsis.
+const clip = (t: string) => (t.length < 59 ? t : `${t.slice(0, t.lastIndexOf(' ')).trim()}…`)
+
+// The builds still under way: open tasks this page made, each one click from its work, saying
+// where it stands (the brief waits, building 2 of 5, Ready waits for Turn it on).
 export const underWay = (lines: TaskLineView[]) =>
   lines
-    .filter((l) => l.title.startsWith(BUILD) && STATE[l.state])
-    .map((l) => ({ id: l.id, what: l.title.slice(BUILD.length), state: l.state }))
+    .filter((l) => l.title.startsWith(BUILD) && !l.parent && STATE[l.state] && l.build !== 'On')
+    .map((l) => ({
+      id: l.id,
+      what: clip(l.title.slice(BUILD.length)),
+      state: l.state,
+      stands: l.build ?? STATE[l.state] ?? '',
+    }))
 
 // Send gives the Module builder (the Chief of staff once it has gone) a task, which starts at once;
 // the page then shows that task's work.
@@ -80,7 +89,7 @@ export function NewModule({
   const [builds, setBuilds] = useState<ReturnType<typeof underWay>>([])
   useEffect(() => {
     if (version >= 0)
-      api.get<TasksView>('/api/tasks?list=open').then(
+      api.get<TasksView>('/api/tasks?list=builds').then(
         (v) => setBuilds(underWay(v.lines)),
         () => undefined,
       )
@@ -125,7 +134,7 @@ export function NewModule({
         ) : null
       ) : task ? (
         <div className="min-h-0 flex-1">
-          <TaskWork id={task} version={version} onName={noName} />
+          <BuildFlow id={task} version={version} />
         </div>
       ) : (
         <div className="mx-auto flex w-full max-w-stream flex-col gap-4 px-8 py-16">
@@ -136,6 +145,16 @@ export function NewModule({
             rows={4}
             value={words}
             onChange={(e) => setWords(e.target.value)}
+            // Enter sends; Ctrl+Enter (or Shift+Enter) starts a new line (Kenil, 2 Dec)
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.shiftKey) return
+              e.preventDefault()
+              if (e.ctrlKey || e.metaKey) {
+                const box = e.currentTarget
+                box.setRangeText('\n', box.selectionStart, box.selectionEnd, 'end')
+                setWords(box.value)
+              } else if (words.trim()) void build()
+            }}
             className={cn(
               'min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink shadow-pop transition-colors placeholder:text-ink-3',
               FOCUS,
@@ -147,6 +166,9 @@ export function NewModule({
             </div>
           )}
           <div className="flex items-center justify-end gap-3">
+            <span className="mr-auto text-ink-3 text-sm">
+              Enter to send, Ctrl+Enter for a new line
+            </span>
             {said && <span className="text-ink-2 text-md">{said}</span>}
             {problem && <span className="text-bad text-md">{problem}</span>}
             <Button disabled={busy} onClick={() => pick.current?.click()}>
@@ -181,7 +203,7 @@ export function NewModule({
                         {b.what}
                       </a>
                     }
-                    sub={STATE[b.state]}
+                    sub={b.stands}
                   />
                 ))}
               </List>

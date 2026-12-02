@@ -139,6 +139,8 @@ describe('alpha kit test', () => {
   it('refuses a read through a connector the kit does not name', async () => {
     const dir = books('', { read: `script: scripts/read/run.js\n${harbor}\n` })
     const report = await kitTest(dir)
-    expect(report.failed[0]?.why).toMatch(/may not read through ledger: its kit does not name it/)
+    expect(report.failed[0]?.why).toMatch(
+      /may not read through ledger: Books does not name it in uses/,
+    )
   }, 90_000)
 })

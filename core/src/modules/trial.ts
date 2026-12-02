@@ -6,23 +6,29 @@
 // the firm's own site walls (live, or the pages the try records) and connections only from answers
 // the try gives; it sends nothing, and puts nothing in front of the person. What it left there is
 // said, and that world is thrown away. A `pnpm kit test` case runs the same way (kittest.ts).
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type BrowserEngine, Problem } from '@alpha/connector-sdk'
+import { Manifest, triggersOf } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { refusedBy } from '../gates/gates.ts'
+import { keepComponent, kitComponents } from '../pages/components.ts'
 import { Refused } from '../world/kinds.ts'
 import { callFacts } from '../world/rules.ts'
 import type { Module, Table } from '../world/shape/index.ts'
+import { setBusinessCase } from '../world/shape/manifest.ts'
+import { syncTabs } from '../world/tabs/store.ts'
 import { World } from '../world/world.ts'
-import { automations } from './automations.ts'
+import { automations, syncAutomations } from './automations.ts'
 import type { Drafts } from './drafts.ts'
-import { install, installedKits } from './kits/index.ts'
+import { installedKits } from './kits/index.ts'
+import { fieldsOf } from './kits/shape.ts'
 import { stage } from './makekit.ts'
 import { AutomationRunner } from './runs/index.ts'
 import { asksBeforeSites, moduleNetwork, onList } from './runs/reach.ts'
 import type { RunFor, RunPlace } from './runs/types.ts'
+import { noteTried, releaseTried } from './tried.ts'
 
 type Values = Record<string, unknown>
 
@@ -52,6 +58,7 @@ export interface TryOutcome {
   drafted: { to: string; subject: string }[] // what it would have put to the person to send
   asked: string[] // what it would have asked the person on a card
   refused: string[]
+  switched_on?: string[] // automations the wall paused, on now that their code's try passed
 }
 
 const CTX = { actor: { kind: 'alpha' as const } }
@@ -186,7 +193,95 @@ function seed(world: World, rows: Record<string, Values[]>): Map<string, string>
   return ids
 }
 
-// The try itself: staged, installed, seeded, run, said, thrown away.
+// The module and every module it reads, each staged as a kit in a folder of its own under root,
+// the ones read first: the folders in the order to install them, and each module's kit name.
+export function stageModule(
+  real: World,
+  module: Module,
+  root: string,
+): { order: string[]; names: Map<string, string>; dir: string } {
+  const kits = installedKits(real)
+  const names = new Map<string, string>()
+  const order: string[] = []
+  const staging = (m: Module): string => {
+    const known = names.get(m.id)
+    if (known) return known
+    let name = m.name
+    try {
+      const y = parse(readFileSync(join(m.dir, 'module.yaml'), 'utf8')) as { name?: unknown } | null
+      name = String(y?.name ?? m.name)
+    } catch {
+      // a module whose file is not there yet is staged by its name
+    }
+    names.set(m.id, name)
+    const dir = join(root, 'kits', m.id)
+    stage(
+      real,
+      m,
+      kits.some((k) => k.module === m.id),
+      { into: dir, beside: staging },
+    )
+    order.push(dir)
+    return name
+  }
+  staging(module)
+  return { order, names, dir: join(root, 'kits', module.id) }
+}
+
+// The staged modules made in a world of their own, together: every module and its tables first,
+// then every relation (two modules may each point at the other: Jobs reads Billing's invoices,
+// Billing's invoices point at Jobs' jobs), then the summaries; their files, text and documents;
+// their automations, paused, and their tabs. What a kit's install does, without its walls on what
+// a kit may name, since these are the firm's own modules as they are. The module tried, made.
+export async function buildTogether(world: World, order: string[], main: string): Promise<Module> {
+  const staged = order.map((dir) => ({
+    dir,
+    manifest: Manifest.parse({
+      version: '0.1.0',
+      ...(parse(readFileSync(join(dir, 'module.yaml'), 'utf8')) as object),
+    }),
+  }))
+  const made = new Map<string, Module>()
+  for (const { dir, manifest } of staged) {
+    const m = world.shape.makeModule(manifest.title ?? manifest.name, CTX, manifest.name)
+    made.set(dir, m)
+    for (const place of ['NOTES.md', 'pages', 'scripts', 'automations', 'skills', 'files', 'tests'])
+      if (existsSync(join(dir, place)))
+        cpSync(join(dir, place), join(m.dir, place), { recursive: true })
+    for (const c of kitComponents(dir)) keepComponent(world, c.name, c.code)
+    if (manifest.business_case) setBusinessCase(world.shape, m, manifest.business_case, 'kit', CTX)
+    for (const spec of manifest.tables)
+      world.shape.makeTable(m.id, spec.name, fieldsOf(spec, 'plain'), CTX, {
+        ...(spec.about ? { about: spec.about, aboutBy: 'kit' } : {}),
+        ...(spec.setup ? { setup: true } : {}),
+        key: spec.name,
+      })
+  }
+  const tableOf = (name: string) => world.shape.table(name)?.id ?? name
+  for (const sort of ['relation', 'summary'] as const)
+    for (const { manifest } of staged)
+      for (const spec of manifest.tables) {
+        const fields = fieldsOf(spec, sort, tableOf)
+        const t = world.shape.table(spec.name)
+        if (t && fields.length) world.shape.addFields(t.id, fields, CTX)
+      }
+  for (const { dir, manifest } of staged) {
+    const m = made.get(dir) as Module
+    for (const spec of manifest.tables) {
+      const t = world.shape.table(spec.name)
+      if (!t) continue
+      if (spec.text) world.shape.setWritten(t.id, { text: spec.text })
+      if (spec.documents?.length) world.shape.setDocuments(t.id, spec.documents, CTX)
+    }
+    // its module.yaml as staged, its tabs and uses with it, then its automations and tabs read in
+    cpSync(join(dir, 'module.yaml'), join(m.dir, 'module.yaml'))
+    syncAutomations(world, m, 'paused')
+  }
+  for (const m of made.values()) syncTabs(world, m)
+  return made.get(main) as Module
+}
+
+// The try itself: staged, made, seeded, run, said, thrown away.
 export async function tryModule(
   real: World,
   module: Module,
@@ -198,40 +293,9 @@ export async function tryModule(
   const root = mkdtempSync(join(tmpdir(), 'alpha-try-'))
   let world: World | null = null
   try {
-    // the module and every module it reads, each a kit in a folder of its own, read ones first
-    const kits = installedKits(real)
-    const names = new Map<string, string>()
-    const order: string[] = []
-    const staging = (m: Module): string => {
-      const known = names.get(m.id)
-      if (known) return known
-      const file = join(m.dir, 'module.yaml')
-      let name = m.name
-      try {
-        name = String(
-          (parse(readFileSync(file, 'utf8')) as { name?: unknown } | null)?.name ?? m.name,
-        )
-      } catch {
-        // a module whose file is not there yet is staged by its name
-      }
-      names.set(m.id, name)
-      const dir = join(root, 'kits', m.id)
-      stage(
-        real,
-        m,
-        kits.some((k) => k.module === m.id),
-        { into: dir, beside: staging },
-      )
-      order.push(dir)
-      return name
-    }
-    staging(module)
+    const { order, dir } = stageModule(real, module, root)
     world = await World.open(join(root, 'home', 'tenants', 't_try'))
-    for (const dir of order) await install(world, dir, CTX)
-    const own =
-      world.shape.ownModule(names.get(module.id) as string) ??
-      world.shape.module(names.get(module.id) as string)
-    if (!own) throw new Refused(`${module.name} could not be set up for a try.`)
+    const own = await buildTogether(world, order, dir)
     const tables = world.shape.tables()
     const ids = seed(world, ask.rows ?? {})
     const pages = ask.pages ?? {}
@@ -308,6 +372,18 @@ export async function tryModule(
           x.file?.replace(/^automations\//, '').replace(/\.md$/, '') === ask.automation,
       )
       if (!a) throw new Refused(`${module.name} has no automation called ${ask.automation}.`)
+      // a try proves the run that will happen: it is handed only what its own runs are handed
+      // (Kenil's journeys, 1 Dec: a reader tried with a url its morning run never had)
+      const handed = new Set(['lastRun', 'decided'])
+      for (const t of triggersOf(a.trigger)) {
+        if ('filed' in t) handed.add('filed')
+        if ('row' in t) handed.add('row')
+      }
+      const extra = Object.keys(input).filter((k) => !handed.has(k))
+      if (extra.length)
+        throw new Refused(
+          `${a.name}'s own runs are never handed ${extra.join(', ')}, so a try with ${extra.length === 1 ? 'it' : 'them'} proves a run that will not happen. Put what it needs in its file (runs: { script, input: { … } }) or in a setup row its script reads, keep it, and try it again; input is for trying a script by name.`,
+        )
       if (press) {
         const trig = (Array.isArray(a.trigger) ? a.trigger : [a.trigger]).find(
           (t): t is { row: string; button: string } => !!t && 'row' in t,
@@ -324,6 +400,26 @@ export async function tryModule(
       out = await runner.runScript(own, path, input, `A try of ${s}`, null, who)
     }
     const after = snapshot(world, world.shape.tables())
+    const refused = world
+      .lines({ kinds: ['run_step'] })
+      .filter((l) => l.words.startsWith('Refused: '))
+      .map((l) => l.words)
+    // a try that worked notes the code it ran, so its automation may run on the firm's rows
+    const ran =
+      ask.script ??
+      automations(world, own.id).find((x) => x.name.toLowerCase() === ask.automation?.toLowerCase())
+        ?.runs?.script
+    const path = ran
+      ? /^scripts\//.test(ran)
+        ? ran
+        : `scripts/${ran.replace(/\/?(run\.js)?$/, '')}/run.js`
+      : null
+    // an automation the wall paused for this code goes on now (rules D15)
+    const switched: string[] = []
+    if (out.state === 'ok' && !refused.length && path) {
+      noteTried(real, module, path, ask.automation ?? ran ?? path)
+      switched.push(...releaseTried(real, module, path))
+    }
     const left: TryOutcome['left'] = []
     for (const [table, rows] of after) {
       const was = before.get(table) ?? new Map()
@@ -342,10 +438,8 @@ export async function tryModule(
       left,
       drafted,
       asked: world.cards.waiting().map((c) => c.words),
-      refused: world
-        .lines({ kinds: ['run_step'] })
-        .filter((l) => l.words.startsWith('Refused: '))
-        .map((l) => l.words),
+      refused,
+      ...(switched.length ? { switched_on: switched } : {}),
     }
   } finally {
     world?.close()

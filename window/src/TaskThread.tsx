@@ -83,10 +83,12 @@ export function TaskWork({
   id,
   version,
   onName,
+  back = true,
 }: {
   id: string
   version: number
   onName: (name: string) => void
+  back?: boolean // its way back to the task's page; a build's work has its own (BuildFlow.tsx)
 }) {
   const [task, setTask] = useState<TaskView | null>(null)
   const [stream, setStream] = useState<Stream | null>(null)
@@ -119,9 +121,13 @@ export function TaskWork({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mx-auto flex w-full max-w-stream items-center justify-between gap-3 px-8 pt-3">
-        <a href={`#/tasks/${id}`} className="text-ink-3 text-sm hover:text-ink">
-          Back to the task
-        </a>
+        {back ? (
+          <a href={`#/tasks/${id}`} className="text-ink-3 text-sm hover:text-ink">
+            Back to the task
+          </a>
+        ) : (
+          <span />
+        )}
         {stuck && (
           <span className="flex items-center gap-2">
             <Refusal words={running.problem} />

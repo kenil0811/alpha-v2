@@ -22,7 +22,7 @@ import { z } from 'zod'
 import { askModel } from '../engine/ask.ts'
 import type { Ask } from '../files/reading.ts'
 import { Refused } from '../world/kinds.ts'
-import type { Table } from '../world/shape/index.ts'
+import type { Module, Table } from '../world/shape/index.ts'
 import { World } from '../world/world.ts'
 import { automations } from './automations.ts'
 import { install } from './kits/index.ts'
@@ -45,7 +45,16 @@ const keyOf = (prompt: string, schema: unknown) =>
 
 export async function kitTest(
   dir: string,
-  options: { record?: boolean; only?: string } = {},
+  // ask: the model the core answers with, when a case is recorded from inside Alpha (a module's
+  // own tests, run by the module tool)
+  // build: how the case's world is made, in place of installing the kit and the kits beside it (a
+  // module made here and the modules it reads, made together: trial.ts buildTogether)
+  options: {
+    record?: boolean
+    only?: string
+    ask?: Ask
+    build?: (world: World) => Promise<Module>
+  } = {},
 ): Promise<KitTestReport> {
   const testsDir = join(dir, 'tests')
   const files = existsSync(testsDir)
@@ -58,7 +67,7 @@ export async function kitTest(
     const name = f.replace(/\.yaml$/, '')
     if (options.only && name !== options.only) continue
     try {
-      await runCase(dir, join(testsDir, f), options.record ?? false)
+      await runCase(dir, join(testsDir, f), options.record ?? false, options.ask, options.build)
       report.passed.push(name)
     } catch (err) {
       report.failed.push({ name, why: err instanceof Error ? err.message : String(err) })
@@ -67,7 +76,13 @@ export async function kitTest(
   return report
 }
 
-async function runCase(dir: string, file: string, record: boolean): Promise<void> {
+async function runCase(
+  dir: string,
+  file: string,
+  record: boolean,
+  given?: Ask,
+  build?: (world: World) => Promise<Module>,
+): Promise<void> {
   const parsed = Case.safeParse(parse(readFileSync(file, 'utf8')) ?? {})
   if (!parsed.success) throw new Refused(`The case is not right: ${z.prettifyError(parsed.error)}`)
   const c = parsed.data
@@ -79,8 +94,8 @@ async function runCase(dir: string, file: string, record: boolean): Promise<void
   const learned: KitTestCase['answers'] = []
   try {
     const ctx = { actor: { kind: 'alpha' as const } }
-    for (const used of usedKits(dir)) await install(world, used, ctx)
-    const module = await install(world, dir, ctx)
+    if (!build) for (const used of usedKits(dir)) await install(world, used, ctx)
+    const module = build ? await build(world) : await install(world, dir, ctx)
     // the pages recorded are sites the kit may read in the test
     let pages = c.pages
     const hosts = [c.pages, ...c.then.map((t) => t.pages)].flatMap((p) =>
@@ -119,7 +134,7 @@ async function runCase(dir: string, file: string, record: boolean): Promise<void
       open: async (url: string) => page(url),
       extract: async (url: string) => page(url),
     } as unknown as BrowserEngine
-    const real = record ? askModel(world.paths.dir) : null
+    const real = record ? (given ?? askModel(world.paths.dir)) : null
     const ask: Ask = async (prompt, schema) => {
       const key = keyOf(prompt, schema)
       if (recorded.has(key)) return { answer: recorded.get(key), tokens: 0 }

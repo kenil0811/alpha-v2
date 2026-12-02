@@ -246,7 +246,7 @@ export class Desk {
   }
 
   // A permission card answered in the window: the desk is told, and carries on.
-  cardAnswered(card: Card): void {
+  cardAnswered(card: Card, more?: string): void {
     if (card.kind !== 'permission' && card.kind !== 'question' && card.kind !== 'review') return
     // raised while working for a teammate: the follow-up is that work, while it is still open
     const serving = askOfTurn(card.turn)
@@ -264,7 +264,7 @@ export class Desk {
     })
     this.queue.push({
       turn: turn ?? `n${line.id}`,
-      text: cardWords(card),
+      text: more ? `${cardWords(card)}\n\n${more}` : cardWords(card),
       said: null,
       message: null,
       ...servesOf(card, ask),

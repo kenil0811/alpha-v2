@@ -85,7 +85,29 @@
         : a >= 1e4
           ? `${trim(a / 1e3, a >= 1e5 ? 0 : 1)}K`
           : Math.round(a).toLocaleString('en-US')
-    return `${sign}$${short}`
+    return `${sign}${symbol(v.currency)}${short}`
+  }
+  // a currency's own sign, as the window writes it (£, €, $), or its code where it has none
+  const SYMBOLS = new Map()
+  function symbol(currency) {
+    const code = String(currency || 'USD').toUpperCase()
+    if (!SYMBOLS.has(code)) {
+      let sign = `${code} `
+      try {
+        sign =
+          new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: code,
+            currencyDisplay: 'narrowSymbol',
+          })
+            .formatToParts(0)
+            .find((p) => p.type === 'currency')?.value ?? sign
+      } catch {
+        // a code Intl does not know is written as it is
+      }
+      SYMBOLS.set(code, sign)
+    }
+    return SYMBOLS.get(code)
   }
   const trim = (n, places) => String(Number(n.toFixed(places)))
 
@@ -442,14 +464,16 @@
       const scale = nice(Math.max(max, -min, 0))
       const first = list[0]
       const money = rows.some((r) => isMoney(plain(r[first.field])))
+      // an axis of money is written in its values' own currency
+      const currency = rows.map((r) => plain(r[first.field])).find(isMoney)?.currency
       return {
         top: scale.top,
         bottom: min < 0 ? -nice(-min).top : 0,
         step: scale.step,
-        label: (v) => (money ? money_(v) : fmt(v, first.unit)),
+        label: (v) => (money ? money_(v, currency) : fmt(v, first.unit)),
       }
     }
-    const money_ = (v) => money({ amount: v })
+    const money_ = (v, currency) => money({ amount: v, currency })
     const L =
       axisOf(
         series.filter((s) => !s.right),

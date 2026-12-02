@@ -4,11 +4,12 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { TOPIC_NAMES } from '@alpha/kit-sdk'
+import { formatMap, TOPIC_NAMES } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { config } from '../config.ts'
 import { automations } from '../modules/automations.ts'
 import { scriptsOf } from '../modules/scripts.ts'
+import { ALPHA, BUILDER_KEY } from '../modules/shipped.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import { MEMORY_CHANGED, type Reader } from '../world/agents/memory.ts'
 import type { Table } from '../world/shape/index.ts'
@@ -343,7 +344,16 @@ export function ownFolderLayer(world: World, agent: string): string {
   return [
     `## Your folder\nYour instructions, skills and files are in ${dir}. Change them with keep.`,
     ...(skills.length
-      ? [`Your skills:\n${skills.map((s) => `- ${s.name}: ${s.description}`).join('\n')}`]
+      ? [
+          `Your skills (read one with Read when you come to its work):\n${skills.map((s) => `- ${s.name}: ${s.description}`).join('\n')}`,
+        ]
+      : []),
+    // the Module builder holds the map of what a module can have, made from the kit format's own
+    // words; it reads a part's guide topic when it is about to write that part
+    ...(world.agents.shipped(ALPHA, BUILDER_KEY)?.id === agent
+      ? [
+          `## What a module can have\nEach guide topic, then the parts it covers; read the topic (guide, about: its name) before you write one of its parts.\n${formatMap()}`,
+        ]
       : []),
   ].join('\n\n')
 }

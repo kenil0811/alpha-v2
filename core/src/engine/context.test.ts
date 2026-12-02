@@ -166,7 +166,18 @@ describe('a table on its first touch', () => {
         .filter((x) => !x.alwaysLoad)
         .map((x) => x.name)
         .sort(),
-    ).toEqual(['automation', 'connect', 'keep', 'list_agents', 'look', 'run', 'stop_agent', 'tab'])
+    ).toEqual([
+      'automation',
+      'build',
+      'connect',
+      'keep',
+      'list_agents',
+      'look',
+      'module',
+      'run',
+      'stop_agent',
+      'tab',
+    ])
     const guide = tools.find((x) => x.name === 'guide') as ToolEntry
     const views = await guide.handler({ about: 'views' })
     // made from the kit format's own words (kit-sdk), every layout with when to use it

@@ -2,6 +2,7 @@
 // someone else maintains, a shape change goes on a card first.
 
 import { z } from 'zod'
+import { refuseBeforeBrief } from '../../modules/builds.ts'
 import { FIELD_KINDS, Refused } from '../../world/kinds.ts'
 import { setReads } from '../../world/reads.ts'
 import { setPer } from '../../world/records/fold.ts'
@@ -362,7 +363,12 @@ export function shapeTools({ world, ctx }: Tooling): ToolEntry[] {
         'A summary (kind summary) is worked out from the rows of another table that point at this one, never written: summary: { of: the table, through: their relation here (left out when they have one), op: count, sum, min, max or latest, field: what it takes (none for count), by: the date latest goes by (left out: when added), where: one condition, as a view’s filter rule by field name, like { field: "Paid", op: "in", values: ["No"] } }. Make the table it reads first; add the summary to this table after. Prefer a summary to a field kept in step by hand: "Owed" as the sum of Amount in Invoices where Paid is No is never stale.',
       ].join('\n'),
       SHAPE_INPUT,
-      async (a) => guard(() => ok(applyShape(world, a, ctx()))),
+      async (a) =>
+        guard(() => {
+          // in a build, nothing of the module is made before its brief is answered (builds.ts)
+          if (a.action !== 'describe') refuseBeforeBrief(world, ctx().turn, `shape ${a.action}`)
+          return ok(applyShape(world, a, ctx()))
+        }),
       { alwaysLoad: true },
     ),
   ]

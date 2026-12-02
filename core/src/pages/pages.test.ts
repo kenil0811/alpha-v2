@@ -125,6 +125,7 @@ alpha.page(async () => {
     { heading: 'At a glance' },
     { pairs: { items: [{ label: 'Cash in the bank', value: { amount: 2001, currency: 'USD' }, change: { value: { amount: -2319, currency: 'USD' }, label: 'on Sep' } }] } },
     { bars: { items: [{ label: 'Equipment Repairs', value: { amount: 755, currency: 'USD' }, note: '24.6% of costs' }] } },
+    { pairs: { items: [{ label: 'Owed in pounds', value: { amount: 6200, currency: 'GBP' } }, { label: 'Owed in euros', value: { amount: 12500, currency: 'EUR' } }] } },
   ]
 })
 </script>`,
@@ -142,6 +143,9 @@ alpha.page(async () => {
       '−$2,319 on Sep',
       'Equipment Repairs',
       '24.6% of costs',
+      // money in its own currency, as the window writes it (1 Dec: £ had shown as $)
+      '£6,200',
+      '€12.5K',
     ])
       expect(text).toContain(words)
     // printed, the month chooser is not on the paper

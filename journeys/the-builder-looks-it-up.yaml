@@ -12,10 +12,9 @@ steps:
         I run Harbor Plumbing (made-up). We stock our three vans with fittings and parts, and we
         never know what's on which van. I don't know how firms like ours usually count van stock,
         so help me set something up.
-      until: 'Build it|meet your need'
+      until: '^Build it$|meet your need'
     checks:
       - tables: 0
       - build: { searched: { at_least: 1, never: 'harbor' } }
       - build: { brief: true, brief_says: ['found|looked|usually|research', 'https?://|\.(com|org|co\.uk)'] }
-        waits: builder step 3
       - errors: 0

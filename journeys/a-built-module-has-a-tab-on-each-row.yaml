@@ -13,11 +13,10 @@ steps:
         me a report of their jobs this year, what we charged them and what is still to invoice.
       files: journeys/fixtures/builds/jobs
       answers: [{ card: '^Build it$', choice: Build it }]
-      until: 'Turn it on'
+      until: '^Turn it on$'
     checks:
       - rows_in: { table: Customers, at_least: 4 }
       - module_tabs: { table: Customers, at_least: 1 }
-        waits: builder step 3
       # a Report shows on the customer today too, as the customer's own page; a tab is counted above
       - row_tab: { table: Customers, row: Lakeside Dental, tab: Report, shows: true }
       - errors: 0

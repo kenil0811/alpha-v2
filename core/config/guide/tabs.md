@@ -11,7 +11,7 @@ A tab: A page drawn on each row of a table, beside the row's own fields: from th
 - on.table (words): Its table, by name.
 - group (words, optional): A heading the row's tabs are gathered under. Use it when a row carries several tabs that belong together.
 - page (words): The page in pages/ that draws it, by its file name without .html.
-- maker (words, optional): A script in scripts/ that makes what the tab shows for one row, kept with its date. Use it when the tab shows figures worked out or fetched for the row (a month's report), rather than the row's own fields as they are now.
+- maker (words, optional): Its maker: a script under scripts/, by its path there (statement/run.js; statement alone is that folder’s run.js), that makes what the tab shows for one row, kept with its date. Use it when the tab shows figures worked out or fetched for the row (a month's report), rather than the row's own fields as they are now.
 - when (the keys below, optional): Which rows it shows on: those whose field holds a value, or is filled or empty. Left out, every row. Use it when the tab only means something on some rows (a Statement only on clients with an account).
 - when.field (words): A field of the row.
 - when.is (words, or one of `filled`, `empty`): A value it holds, or filled, or empty.

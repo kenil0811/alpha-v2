@@ -8,6 +8,7 @@ import { RUN_STATE } from './runState.ts'
 import { MOD } from './time.ts'
 import { Button, IconButton } from './ui/button.tsx'
 import { Actions, Card } from './ui/card.tsx'
+import { Choices } from './ui/choices.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Cut, Cuts } from './ui/cut.tsx'
 import { Dot, SIGNAL_WORDS } from './ui/dot.tsx'
@@ -20,6 +21,7 @@ import { Section } from './ui/section.tsx'
 import { Segmented } from './ui/segmented.tsx'
 import { SideItem, SideList } from './ui/side-list.tsx'
 import { SidePanel } from './ui/side-panel.tsx'
+import { Stages } from './ui/stages.tsx'
 import { Switch } from './ui/switch.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { type Answer, Chat, YesNo } from './ui/yes-no.tsx'
@@ -76,6 +78,30 @@ export function Parts() {
               <YesNo value={answer} onChange={setAnswer} />
               <CodeLine className="w-fit" text="claude setup-token" />
             </div>
+          </Section>
+          <Section
+            title="Answers to pick from"
+            about="A question’s long answers, or more than two, as a list; the recommended one marked, with why."
+          >
+            <Choices
+              options={[
+                'Same gap for every dog',
+                'Each dog has its own gap',
+                'We book the next one at the end of each groom',
+              ]}
+              recommends={{
+                answer: 'Each dog has its own gap',
+                why: 'Coat and breed change how often a dog needs grooming.',
+              }}
+              busy={false}
+              onAnswer={() => undefined}
+            />
+          </Section>
+          <Section
+            title="Stages"
+            about="Where a flow stands: each stage done ticked, the one at hand marked (a build on New module)."
+          >
+            <Stages stages={['Understand', 'Brief', 'Build', 'Ready']} at={1} />
           </Section>
           <Section title="Pills, chips and labels" about="States only in green, amber and red.">
             <div className="flex flex-wrap items-center gap-2">

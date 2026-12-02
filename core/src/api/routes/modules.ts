@@ -109,7 +109,7 @@ export function registerModules(ctx: Ctx): void {
     const everyModule = world.shape.modules()
     const everyAutomation = shownAutomations(world)
     const waiting = world.cards.waiting(user.id)
-    const openTasks = world.tasks.list({ open: true })
+    const openTasks = world.tasks.list({ open: true }).filter((t) => !world.tasks.ofBuild(t))
     return {
       id: m.id,
       name: m.name,

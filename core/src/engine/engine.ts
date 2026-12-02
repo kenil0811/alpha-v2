@@ -4,6 +4,9 @@ import { EventEmitter } from 'node:events'
 import { config } from '../config.ts'
 import { takeIn } from '../files/documents.ts'
 import { FILING, type Filing } from '../files/intake.ts'
+import { afterBuildAnswer } from '../modules/builds.ts'
+import { automationTried } from '../modules/tried.ts'
+import { isTurnOn, runOnceOn } from '../modules/turn-on.ts'
 import type { AgentAsk } from '../world/agents/asks.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Card } from '../world/cards.ts'
@@ -427,7 +430,21 @@ export class Engine {
         actor: { kind: 'person', id: user.id },
         user: user.id,
       })
-    if (card.turn) this.desk(user, card.agent ?? CHIEF, task ?? undefined).cardAnswered(card)
+    // a build's brief or Ready: Build it makes its steps, Turn it on switches on what it kept
+    const more = afterBuildAnswer(this.world, card, user.id, (id) =>
+      automationTried(this.world, id),
+    )
+    const desk = card.turn ? this.desk(user, card.agent ?? CHIEF, task ?? undefined) : null
+    // Turn it on runs what it switched on once, on the real rows, before the builder looks
+    const runner = this.options.hands?.runner
+    if (desk && runner && isTurnOn(card)) {
+      void runOnceOn(this.world, runner, card, user.id).then(
+        (ran) => desk.cardAnswered(card, `${more ?? ''} ${ran}`.trim()),
+        () => desk.cardAnswered(card, more ?? undefined),
+      )
+      return card
+    }
+    desk?.cardAnswered(card, more ?? undefined)
     return card
   }
 

@@ -14,7 +14,7 @@ import { rowHash } from './read.ts'
 // A table's fields of one sort: plain, relations, or summaries (which read the relations). The
 // tables they point at are the kit's own by key where it has them, so a table the person renamed is
 // still the one pointed at.
-function fieldsOf(
+export function fieldsOf(
   spec: KitManifest['tables'][number],
   sort: 'plain' | 'relation' | 'summary',
   tableOf: (name: string) => string = (name) => name,

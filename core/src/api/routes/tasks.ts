@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Refused } from '../../world/kinds.ts'
 import type { Task } from '../../world/tasks/index.ts'
-import { STATE_WORDS } from '../../world/tasks/index.ts'
+import { isBuild, STATE_WORDS } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
 import { keptEdit, keptField, keptTable } from '../kept.ts'
 import type { KeptTable, TasksView, TaskView } from '../types.ts'
@@ -10,16 +10,20 @@ export function registerTasks(ctx: Ctx): void {
   const { app, world, user, options, live, asPerson, engine } = ctx
   const { placeOf, lineOf, taskOut, given, today, inDays } = ctx.views
 
+  // the person's tasks: a build on New module and its steps are met there, never here (step 3b)
+  const theirs = (where: Parameters<typeof world.tasks.list>[0] = {}) =>
+    world.tasks.list(where).filter((t) => !world.tasks.ofBuild(t))
   const LISTS: Record<string, () => Task[]> = {
-    today: () => world.tasks.list({ open: true, dueBy: today() }),
-    week: () => world.tasks.list({ open: true, dueBy: inDays(7) }),
-    overdue: () => world.tasks.list({ open: true, dueBy: inDays(-1) }),
-    waiting: () => world.tasks.list({ open: true }).filter((t) => t.state === 'waiting'),
-    open: () => world.tasks.list({ open: true }),
+    today: () => theirs({ open: true, dueBy: today() }),
+    week: () => theirs({ open: true, dueBy: inDays(7) }),
+    overdue: () => theirs({ open: true, dueBy: inDays(-1) }),
+    waiting: () => theirs({ open: true }).filter((t) => t.state === 'waiting'),
+    open: () => theirs({ open: true }),
+    // the builds still under way, for New module's Under way
+    builds: () => world.tasks.list({ open: true }).filter((t) => isBuild(t)),
     // an automation's finished runs live on the automation, so an hourly job does not fill this
     done: () =>
-      world.tasks
-        .list()
+      theirs()
         .filter((t) => !t.automation && (t.state === 'done' || t.state === 'dropped'))
         .sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
         .slice(0, 200),
@@ -27,8 +31,7 @@ export function registerTasks(ctx: Ctx): void {
     finished: () => {
       const cleared = world.preference(user.id, 'completed_cleared_at') ?? ''
       const week = new Date(Date.now() - 7 * 86_400_000).toISOString()
-      return world.tasks
-        .list({ state: 'done' })
+      return theirs({ state: 'done' })
         .filter((t) => (t.doneAt ?? '') > (cleared > week ? cleared : week))
         .sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
         .slice(0, 3)

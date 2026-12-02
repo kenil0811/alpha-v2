@@ -1,6 +1,8 @@
 // The team: who the other agents are, asking them and calling an ask off; and memory (memory.ts).
 import { z } from 'zod'
 import { config } from '../../config.ts'
+import { builderId } from '../../modules/agents.ts'
+import { startBuild } from '../../modules/builds.ts'
 import { kitInstructions } from '../../modules/shipped.ts'
 import { askOfTurn } from '../../world/agents/asks.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
@@ -97,6 +99,26 @@ export function agentTools(t: Tooling): ToolEntry[] {
               `This chain is ${limits.hops_in_a_chain} steps deep, so it stops here. Answer with what you have and say what is missing.`,
             )
           const targets = [...new Set(a.to.map(named))]
+          // a module is built on New module, one way in wherever it is asked (step 3b, Kenil's
+          // call C): the Module builder is handed a build of its own, which the person follows there
+          const builder = builderId(world)
+          if (builder && targets.includes(builder)) {
+            if (targets.length > 1)
+              throw new Refused(
+                'Ask the Module builder on its own: a module is built on New module, where the person follows it.',
+              )
+            const words = cur.message?.trim() || a.objective
+            const build = startBuild(world, {
+              words,
+              known: `${a.objective}\n\n${a.known}`,
+              builder,
+              by: { actor: t.ctx().actor, user: person() },
+            })
+            bus.giveTask?.(cur.user, build, { root, hop })
+            return ok(
+              `Started a build on New module: [Open the build](#/new/${build}). Tell the person only that, in one line with that link, and end your turn: the Module builder asks what it needs there, one question at a time, and nothing is built before they agree its brief.`,
+            )
+          }
           const waiting = new Set(world.asks.openOfRoot(root).map((x) => x.from))
           for (const to of targets) {
             if (to === me()) throw new Refused('An agent cannot ask itself.')

@@ -7,8 +7,10 @@ import type { ToolEntry } from '../registry.ts'
 import { agentTools } from './agents.ts'
 import { automationTools } from './automation.ts'
 import { browseTools } from './browse.ts'
+import { buildTools } from './build.ts'
 import { EFFECTS, type Hands, type Here, type Tooling } from './common.ts'
 import { deskTools } from './desk.ts'
+import { moduleTools } from './module.ts'
 import { rowTools } from './rows.ts'
 import { runTools } from './run.ts'
 import { shapeTools } from './shape.ts'
@@ -59,6 +61,8 @@ export function worldTools(
     ...tabTools(t),
     ...automationTools(t),
     ...rest,
+    ...moduleTools(t),
+    ...buildTools(t),
     ...runTools(t),
     ...browseTools(t),
     // a plugin's, for the agent this desk is

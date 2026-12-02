@@ -230,7 +230,7 @@ export const Tab = part(
       ),
       maker: key(
         z.string().min(1).optional(),
-        'A script in scripts/ that makes what the tab shows for one row, kept with its date.',
+        'Its maker: a script under scripts/, by its path there (statement/run.js; statement alone is that folder’s run.js), that makes what the tab shows for one row, kept with its date.',
         "the tab shows figures worked out or fetched for the row (a month's report), rather than the row's own fields as they are now.",
       ),
       when: key(

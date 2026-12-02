@@ -1,7 +1,7 @@
 // `alpha kit check <dir>`: what is wrong with a kit, in plain sentences, before anything
 // installs. The core runs it at install and update; a kit author runs it from the command line;
 // CI runs it on the standard kits.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
@@ -390,7 +390,12 @@ function tabProblems(dir: string, m: KitManifest): string[] {
     seen.add(tab.key)
     if (!existsSync(join(dir, 'pages', `${tab.page}.html`)))
       problems.push(`${at} is drawn by pages/${tab.page}.html, which the kit does not have.`)
-    if (tab.maker && !existsSync(join(dir, 'scripts', tab.maker)))
+    // a maker is a script, or a folder whose run.js it is
+    const maker = tab.maker ? join(dir, 'scripts', tab.maker) : ''
+    if (
+      tab.maker &&
+      !(existsSync(maker) && (!statSync(maker).isDirectory() || existsSync(join(maker, 'run.js'))))
+    )
       problems.push(`${at} is made by scripts/${tab.maker}, which the kit does not have.`)
     if (tab.choosers.length && !tab.maker)
       problems.push(

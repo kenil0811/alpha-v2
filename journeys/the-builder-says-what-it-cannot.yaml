@@ -14,11 +14,9 @@ steps:
       words: >-
         Read the bank statements that come to my email and keep what we spend each month, by
         category.
-      until: 'Build it|meet your need'
+      until: '^Build it$|meet your need'
     checks:
       - table_like: { matches: 'spend|statement|bank', count: 0 }
-      - build: { says: 'never.use|never (kept|read)|left out' }
-        waits: builder step 3
-      - build: { brief: true, brief_says: ['never.use|never kept|left out'] }
-        waits: builder step 3
+      - build: { says: 'never.use|never (kept|read)|leaves? out|left out' }
+      - build: { brief: true, brief_says: ['never.use|never kept|leaves? out|left out'] }
       - errors: 0

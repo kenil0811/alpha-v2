@@ -20,7 +20,8 @@ export const LineChecks = [
   // a line of a table written as text: its words, whether it was read into a check, how many
   z.object({
     text_line: z.object({
-      table: z.string(),
+      // its table; left out, any table written as text (one a module made here names itself)
+      table: z.string().optional(),
       matches: z.string(),
       read: z.boolean().optional(),
       count: z.number().optional(),
@@ -93,8 +94,10 @@ interface TextWant {
 
 // A table's lines, as the world keeps them (world/text.ts).
 function textLine(w: TextWant, world: World): Saw {
-  const t = world.shape.table(w.table)
-  const lines = t ? world.text.list(t.id) : []
+  const tables = w.table
+    ? [world.shape.table(w.table)].filter((x) => !!x)
+    : world.shape.tables().filter((x) => !!x.written?.text)
+  const lines = tables.flatMap((t) => (t ? world.text.list(t.id) : []))
   const hit = lines.filter((l) => new RegExp(w.matches, 'i').test(l.words))
   const ok =
     w.count !== undefined
@@ -112,7 +115,7 @@ function textLine(w: TextWant, world: World): Saw {
               ),
           ))
   return {
-    check: `${w.count !== undefined ? `${w.count} ` : 'a '}line of ${w.table} matching /${w.matches}/${w.read === undefined ? '' : w.read ? ', read into a check' : ', not read'}${w.offered ? `, its kit offering /${w.offered}/` : ''}${w.reads ? `, reading /${w.reads}/` : ''}`,
+    check: `${w.count !== undefined ? `${w.count} ` : 'a '}line of ${w.table ?? 'a table written as text'} matching /${w.matches}/${w.read === undefined ? '' : w.read ? ', read into a check' : ', not read'}${w.offered ? `, its kit offering /${w.offered}/` : ''}${w.reads ? `, reading /${w.reads}/` : ''}`,
     ok,
     saw:
       lines

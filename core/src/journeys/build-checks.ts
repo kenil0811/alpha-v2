@@ -11,6 +11,7 @@ import { automations } from '../modules/automations.ts'
 import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
 import { cardsOf, cardText, newestBuild } from './build-steps.ts'
+import { ModuleState, moduleState } from './module-checks.ts'
 
 export const BuildChecks = [
   z.object({
@@ -29,8 +30,14 @@ export const BuildChecks = [
       searched: z.object({ at_least: z.number(), never: z.string().optional() }).optional(),
     }),
   }),
-  // a module's tabs on a table: at least so many
-  z.object({ module_tabs: z.object({ table: z.string(), at_least: z.number() }) }),
+  // a module's tabs on a table (or on any of a module's tables): at least so many
+  z.object({
+    module_tabs: z.object({
+      table: z.string().optional(),
+      module: z.string().optional(),
+      at_least: z.number(),
+    }),
+  }),
   // the checks a module keeps (tests/): so many, and so many failing when it last ran them
   z.object({
     module_tests: z.object({
@@ -42,6 +49,8 @@ export const BuildChecks = [
   }),
   // a table whose name fits a pattern: so many of them (at least one when no count)
   z.object({ table_like: z.object({ matches: z.string(), count: z.number().optional() }) }),
+  // a module made here as a whole: what it reads, a tab, documents, rules, its check and tests
+  z.object({ module_state: ModuleState }),
   // the buttons on a table's rows a module keeps (its automations with a row's trigger, as Alpha
   // took them in through keep): so many, each on or paused as said
   z.object({
@@ -67,7 +76,9 @@ const checksIn = (text: string) =>
     .filter(Boolean)
     .slice(0, 20)
 
-export function buildCheck(check: object, world: World): Saw | null {
+export async function buildCheck(check: object, world: World): Promise<Saw | null> {
+  if ('module_state' in check)
+    return moduleState(check.module_state as Parameters<typeof moduleState>[0], world)
   if ('module_buttons' in check) {
     const c = check.module_buttons as { module: string; count: number; state?: 'on' | 'paused' }
     const m = world.shape.module(c.module)
@@ -85,15 +96,27 @@ export function buildCheck(check: object, world: World): Saw | null {
     }
   }
   if ('module_tabs' in check) {
-    const c = check.module_tabs as { table: string; at_least: number }
-    const t = world.shape.table(c.table)
-    const tabs = t
-      ? all<{ title: string }>(world.db, 'SELECT title FROM tabs WHERE table_id = ?', t.id)
-      : []
+    const c = check.module_tabs as { table?: string; module?: string; at_least: number }
+    const m = c.module ? world.shape.module(c.module) : undefined
+    const tables = c.table
+      ? [world.shape.table(c.table)].filter((x) => !!x)
+      : m
+        ? world.shape.tables(m.id)
+        : []
+    // the tabs a module lists, wherever they sit; or those on a table, whoever lists them
+    const tabs =
+      m && !c.table
+        ? all<{ title: string }>(world.db, 'SELECT title FROM tabs WHERE module_id = ?', m.id)
+        : tables.flatMap((t) =>
+            t
+              ? all<{ title: string }>(world.db, 'SELECT title FROM tabs WHERE table_id = ?', t.id)
+              : [],
+          )
+    const where = c.table ?? `${c.module}'s list`
     return {
-      check: `at least ${c.at_least} tab(s) on ${c.table}`,
+      check: `at least ${c.at_least} tab(s) on ${where}`,
       ok: tabs.length >= c.at_least,
-      saw: t ? tabs.map((x) => x.title).join(', ') || 'no tabs' : `no table ${c.table}`,
+      saw: tables.length ? tabs.map((x) => x.title).join(', ') || 'no tabs' : `no ${where}`,
     }
   }
   if ('module_tests' in check) {
@@ -210,7 +233,8 @@ export function buildCheck(check: object, world: World): Saw | null {
       theReady ? cardText(theReady).replace(/\s+/g, ' ').slice(0, 400) : 'no Ready card',
     )
   if (c.ready_every_check) {
-    const wanted = theBrief ? checksIn(cardText(theBrief)) : []
+    // the brief's own lines, under its heading: never the answers beneath them
+    const wanted = theBrief ? checksIn(theBrief.detail ?? cardText(theBrief)) : []
     const on = theReady ? cardText(theReady).toLowerCase() : ''
     const missing = wanted.filter((l) => !on.includes(l.toLowerCase().slice(0, 30)))
     add(

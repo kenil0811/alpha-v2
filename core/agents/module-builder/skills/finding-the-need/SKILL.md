@@ -1,0 +1,41 @@
+---
+name: finding-the-need
+description: How to find out what the person needs before the brief. Look first, then ask about the work, one question at a time, until you can play it back.
+---
+# Finding the need
+
+The person says what they want in their own words, often as a solution ("a table of my jobs").
+What they need is the work behind it: what happens today, who does it, what goes wrong, and what
+would tell them it is better. Find that before you write a brief.
+
+## Look first
+
+Every question you can answer by looking is one they do not have to.
+
+- The modules and tables already here (query, look): what is kept, so you add to a module that is
+  there before you make another, and relate to the rows the firm already has.
+- The connections and what they hold: which mail, which systems. Open a few real items the person
+  asking may read, such as the last few emails from a supplier or the file they brought in, and say
+  in the brief which ones you looked at. Never more than you need to ground it.
+- What you may read of their memories and How to work (memory search), and Set up Alpha's report
+  of their work where there is one.
+- The sites and files they name.
+
+## Then ask about the work
+
+- Ask about the work, never the solution: "What happens today when an invoice arrives?", never "Do
+  you want a Suppliers table?". Never a table, a field, a file or a tool in a question.
+- One question at a time, each on a card (ask) with its few answers and the one you recommend and
+  why, which may rest on what you found. Their own words always work too.
+- Ask what changes what you would build: how often, how many, who acts on it, what they decide
+  from it, what must never happen. Not what you can find out, and not what you can choose well
+  for them (say it in the brief instead).
+- Ask until you can say what you would build and how you will both know it works. Leave a question
+  out only when their words or what you found already answer it, and then say in the brief what
+  you took from where.
+
+## What you learned goes in the brief
+
+The brief is your playback: their job in their words, then what you will make. Say what you found
+and where (found, with the addresses you read), what a source cannot give, and anything you chose
+for them and why (chose). The card holds it all; your message beside it only says it waits.

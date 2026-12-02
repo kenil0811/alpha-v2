@@ -9,6 +9,7 @@ import { dateWords } from '../time.ts'
 import { answerWords } from '../vocabulary.ts'
 import { Button } from './button.tsx'
 import { Actions, Card } from './card.tsx'
+import { asList, Choices } from './choices.tsx'
 import { Field } from './field.tsx'
 import { Words } from './words.tsx'
 import { isYesNo, YesNo } from './yes-no.tsx'
@@ -46,6 +47,8 @@ export function Question({
   decision?: DecisionView | null | undefined // what, amount, owner and by when (rules C2)
   children?: ReactNode
 }) {
+  // long answers, or more than two, are a list to pick from, the recommended one marked on itself
+  const listed = asList(options)
   return (
     <Card
       label={decision ? 'A decision' : label}
@@ -54,7 +57,7 @@ export function Question({
       help={help}
       restsOn={restsOn}
       cannotUndo={cannotUndo}
-      recommends={recommends}
+      recommends={listed ? null : recommends}
       sub={
         decision
           ? `Your Yes gives ${decision.owner} the task, due ${dateWords(`${decision.by}T12:00:00`, 'day')}.`
@@ -70,29 +73,39 @@ export function Question({
         </div>
       )}
       {children}
-      <Actions>
-        {isYesNo(options) ? (
-          <YesNo
-            value={null}
-            disabled={busy}
-            onChange={(a) => onAnswer(a === 'yes' ? 'Yes' : 'No')}
-          />
-        ) : (
-          options.map((o, i) => (
-            <Button
-              key={o}
-              // the answer the asker recommends is the main one; else the first
-              variant={(recommends ? o === recommends.answer : i === 0) ? 'primary' : 'default'}
+      {listed ? (
+        <Choices
+          options={options}
+          recommends={recommends}
+          busy={busy}
+          onAnswer={onAnswer}
+          own={chat?.icon}
+        />
+      ) : (
+        <Actions>
+          {isYesNo(options) ? (
+            <YesNo
+              value={null}
               disabled={busy}
-              onClick={() => onAnswer(o)}
-            >
-              {answerWords(o)}
-            </Button>
-          ))
-        )}
-        {options.length === 0 && <Answer busy={busy} onAnswer={onAnswer} />}
-        {options.length > 0 && chat?.icon}
-      </Actions>
+              onChange={(a) => onAnswer(a === 'yes' ? 'Yes' : 'No')}
+            />
+          ) : (
+            options.map((o, i) => (
+              <Button
+                key={o}
+                // the answer the asker recommends is the main one; else the first
+                variant={(recommends ? o === recommends.answer : i === 0) ? 'primary' : 'default'}
+                disabled={busy}
+                onClick={() => onAnswer(o)}
+              >
+                {answerWords(o)}
+              </Button>
+            ))
+          )}
+          {options.length === 0 && <Answer busy={busy} onAnswer={onAnswer} />}
+          {options.length > 0 && chat?.icon}
+        </Actions>
+      )}
       {/* the person's own words always do, besides the offered ones */}
       {options.length > 0 && !chat && (
         <Answer busy={busy} onAnswer={onAnswer} placeholder="Or answer in your own words" />

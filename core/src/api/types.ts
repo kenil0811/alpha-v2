@@ -581,6 +581,7 @@ export interface TaskLineView {
   parent: string | null
   children: number
   childrenDone: number
+  build?: string // a build on New module: where it stands, in the person's words
 }
 
 export interface TasksView {
@@ -616,6 +617,7 @@ export interface TaskView extends TaskLineView {
 }
 
 export type * from './agent-types.ts'
+export type * from './build-types.ts'
 export * from './line-types.ts'
 export type * from './live-types.ts'
 export type * from './module-types.ts'

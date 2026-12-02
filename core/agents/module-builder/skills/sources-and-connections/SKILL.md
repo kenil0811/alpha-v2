@@ -1,0 +1,33 @@
+---
+name: sources-and-connections
+description: Where the module's data comes from. Another module's tables, a connector, a site or a file; what to connect and where it runs, said in the brief; a personal source that leaves things out, said first.
+---
+# Sources and connections
+
+Read the guide topic sources before you name one.
+
+## Where it comes from
+
+- Another module's tables: relate to them and name what the module reads (module, set uses).
+  Never copy their rows.
+- A system the firm already runs, through its connector: read only, and named in what it reads.
+- A site: read as the person's site rules allow; one that needs a sign-in asks them to sign in
+  once, in their own browser.
+- A file they bring in: imported once, each value keeping its cell as its source.
+- Their own typing, only where nothing else holds it.
+
+## What the brief says
+
+- What they need to connect, sign in to or bring, and whether it runs on their computer (needs).
+- Which real items you looked at to ground it (found).
+- What a source cannot give. A connection to a person's own things (their mail, calendar, files,
+  their computer) never keeps what is plainly private, such as sign-in codes, bank and pay
+  statements and medical results: Alpha leaves each one out as it reads, so a module built on them
+  would never see one. A personal mailbox also misses what others in the firm receive. Say it
+  first, before you build on it, and offer what would hold it: a business system the firm keeps
+  its records in is read whole.
+
+## Before you rely on it
+
+Open a real sample through the source and see that it holds what the module needs, and try the
+reader on made-up rows shaped like it.

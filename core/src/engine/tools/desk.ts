@@ -7,9 +7,12 @@ import { config, guideTopic } from '../../config.ts'
 import { FILING, type Filing } from '../../files/intake.ts'
 import { keepAgent, keepAgentFile } from '../../modules/agents.ts'
 import { automations } from '../../modules/automations.ts'
+import { afterBuildAnswer, refuseBeforeBrief, refuseSecondQuestion } from '../../modules/builds.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { choosersFor, tabDef } from '../../modules/tabs.ts'
+import { automationTried } from '../../modules/tried.ts'
+import { isTurnOn, runOnceOn } from '../../modules/turn-on.ts'
 import { pagesOf, previewRow, printPage } from '../../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { keepLine } from '../../world/how-to-work.ts'
@@ -97,9 +100,20 @@ export function deskTools(t: Tooling): ToolEntry[] {
             if (card.call?.tool === CHANGE_MEMORY && choice === CHANGE_ANSWERS.yes)
               changeFromCard(world, card, here_.user.id)
             const done = world.cards.answer(card.id, choice, { kind: 'person', id: here_.user.id })
-            return ok(`The card is answered: ${done.state}.`)
+            // a build's brief or Ready: Build it makes its steps, Turn it on switches on what it kept
+            const more = afterBuildAnswer(world, done, here_.user.id, (id) =>
+              automationTried(world, id),
+            )
+            // Turn it on runs what it switched on once, on the real rows (turn-on.ts)
+            const ran =
+              hands?.runner && isTurnOn(done)
+                ? await runOnceOn(world, hands.runner, done, here_.user.id)
+                : ''
+            return ok([`The card is answered: ${done.state}.`, more, ran].filter(Boolean).join(' '))
           }
           if (!a.question?.trim()) throw new Refused('A question is needed.')
+          // in a build, one question at a time (builds.ts)
+          refuseSecondQuestion(world, here_.turn)
           // a wall: the question is read at a glance; the rest is the card's detail
           const most = config.limits().question_characters
           if (a.question.trim().length > most)
@@ -345,10 +359,10 @@ export function deskTools(t: Tooling): ToolEntry[] {
     tool(
       'keep',
       [
-        'Keep a file in a module: a script, its code (scripts/<name>/run.js, with what it reads beside it), a skill, a how-to only (skills/<name>/SKILL.md with front matter name and description, never code), an automation (automations/<name>.md: its front matter, then its brief), a page (pages/…), a component (components/<name>.js) or NOTES.md. Give content, or leave it out to keep what you wrote there with Write. Each keep is a commit in the module’s folder.',
-        'Only what is kept is taken in: a file written into a module’s folder with Write or the shell and never kept does nothing (an automation not kept never runs and shows no button). An automation that runs a script needs its script kept first; one kept here is on.',
+        'Keep a file in a module: a script, its code (scripts/<name>/run.js, with what it reads beside it), a skill, a how-to only (skills/<name>/SKILL.md with front matter name and description, never code), an automation (automations/<name>.md: its front matter, then its brief), a page (pages/…), a component (components/<name>.js), a test (tests/<name>.yaml, on made-up rows) or NOTES.md. Give content, or leave it out to keep what you wrote there with Write. Each keep is a commit in the module’s folder.',
+        'Only what is kept is taken in: a file written into a module’s folder with Write or the shell and never kept does nothing (an automation not kept never runs and shows no button). An automation that runs a script needs its script kept first, and goes on only once a try of its code (run, on made-up rows) has passed since it last changed: until then it waits, paused, and the try that passes switches it on.',
         'An agent: agent: its name, with define: { title (its job in a few words), description (when to use it; teammates decide from this), instructions (how it works and what a good answer looks like), model } makes it or changes it, and the Chief of staff alone makes one or changes another. agent with path skills/<name>/SKILL.md or files/… keeps a skill or file in that agent’s folder, and improve a skill you have before making another.',
-        'Before you write a page, a component, a script or an automation, read what it is and when to use each of its parts with guide (about: pages, components, scripts or automations).',
+        'Before you write a page, a component, a script, an automation or a test, read what it is and when to use each of its parts with guide (about: pages, components, scripts, automations or tests).',
       ].join('\n'),
       {
         module: z.string().optional(),
@@ -376,6 +390,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
             return ok(await keepAgentFile(world, a.agent, a.path, a.content, ctx(), by))
           }
           if (!a.module || !a.path) throw new Refused('Name the module and the path, or the agent.')
+          refuseBeforeBrief(world, here.current.turn, `keeping ${a.path}`)
           const module = world.shape.module(a.module) ?? world.shape.makeModule(a.module, ctx())
           return ok(await keep(world, module, a.path, a.content, ctx()))
         }),

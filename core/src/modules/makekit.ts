@@ -113,7 +113,7 @@ export function stage(
   world.shape.writeManifest(module)
   const dir = forTry?.into ?? mkdtempSync(join(tmpdir(), 'alpha-makekit-'))
   mkdirSync(dir, { recursive: true })
-  for (const name of forTry ? [...TAKEN, 'files'] : TAKEN) {
+  for (const name of forTry ? [...TAKEN, 'files', 'tests'] : TAKEN) {
     const from = join(module.dir, name)
     if (!existsSync(from)) continue
     cpSync(from, join(dir, name), {
@@ -163,13 +163,48 @@ export function stage(
   const said =
     description ?? (existsSync(notes) ? describedIn(readFileSync(notes, 'utf8')) : undefined)
   if (said) manifest.description = said
-  const used =
-    Array.isArray(uses) && uses.length && !forTry
+  const used = forTry
+    ? triedUses(world, uses, usesOf(world, module, dir, forTry.beside), forTry.beside)
+    : Array.isArray(uses) && uses.length
       ? uses
-      : usesOf(world, module, dir, forTry?.beside)
+      : usesOf(world, module, dir)
   const out = { ...manifest, ...(used.length ? { uses: used } : {}) }
   writeFileSync(join(dir, 'module.yaml'), stringify(out))
   return dir
+}
+
+// What a try's staged module uses: what it names in its module.yaml (a module made here or a kit,
+// each as the kit staged beside it; a connector as it is) and what it reaches, each kit once with
+// every table either gives.
+function triedUses(
+  world: World,
+  declared: unknown,
+  reached: Record<string, unknown>[],
+  beside: (m: Module) => string,
+): Record<string, unknown>[] {
+  const kits = installedKits(world)
+  const out = new Map<string, { kit?: string; connector?: string; tables: string[] }>()
+  const add = (u: { kit?: string; connector?: string; tables?: unknown }) => {
+    const id = u.kit ? `kit:${u.kit}` : `connector:${u.connector}`
+    const was = out.get(id)
+    const tables = Array.isArray(u.tables) ? u.tables.map(String) : []
+    out.set(id, {
+      ...(u.kit ? { kit: u.kit } : { connector: u.connector as string }),
+      tables: [...new Set([...(was?.tables ?? []), ...tables])],
+    })
+  }
+  for (const u of Array.isArray(declared) ? (declared as Record<string, unknown>[]) : []) {
+    if (typeof u.connector === 'string') add({ connector: u.connector, tables: u.tables })
+    const other =
+      typeof u.kit === 'string'
+        ? world.shape.module(kits.find((k) => k.kit === u.kit)?.module ?? '')
+        : typeof u.module === 'string'
+          ? world.shape.module(u.module)
+          : undefined
+    if (other) add({ kit: beside(other), tables: u.tables })
+  }
+  for (const u of reached) add(u as { kit?: string; connector?: string; tables?: unknown })
+  return [...out.values()]
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { importRows, readDocument } from '../../files/documents.ts'
+import { refuseBeforeBrief } from '../../modules/builds.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Table } from '../../world/shape/index.ts'
@@ -82,6 +83,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       async ({ table, rows }) =>
         guard(() => {
           const t = tableOf(world, table)
+          refuseBeforeBrief(world, ctx().turn, `adding rows to ${t.name}`)
           asText(t)
           cardsCited(world, rows)
           addedOnAnswer(world, t, ctx().user ?? null)
@@ -124,6 +126,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       async ({ table, rows, remove }) =>
         guard(() => {
           const t = tableOf(world, table)
+          refuseBeforeBrief(world, ctx().turn, `changing ${t.name}'s rows`)
           asText(t, rows)
           const said: string[] = []
           if (rows?.length) {
