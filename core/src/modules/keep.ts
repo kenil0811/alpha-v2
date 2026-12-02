@@ -19,7 +19,15 @@ import { installedKits, recordChange } from './kits/index.ts'
 import { inScripts, isCode } from './scripts.ts'
 import { settleTried } from './tried.ts'
 
-const PLACES = ['scripts/', 'skills/', 'automations/', 'pages/', 'components/', 'files/', 'tests/']
+export const PLACES = [
+  'scripts/',
+  'skills/',
+  'automations/',
+  'pages/',
+  'components/',
+  'files/',
+  'tests/',
+]
 
 // A path inside the module, in one of its places; module.yaml and setup rows change by other ways.
 export function placeOf(path: string): string {

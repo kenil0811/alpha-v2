@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { skillsOf } from '../../engine/context.ts'
 import { agentName, automations, shownAutomations, whenWords } from '../../modules/automations.ts'
+import { checksOf, runChecks } from '../../modules/checks.ts'
 import { installedKits, unseenChanges } from '../../modules/kits/index.ts'
 import { deleteModule } from '../../modules/remove.ts'
 import { moduleNetwork } from '../../modules/runs/index.ts'
@@ -33,6 +34,16 @@ export function registerModules(ctx: Ctx): void {
     })
     engine.events.emit('event', { type: 'lines', user: user.id })
     return { id: m.id, parent: m.parent }
+  })
+
+  // Run now: a module's checks, each in a world of its own on its recorded answers (rules D21)
+  app.post('/api/modules/:id/checks', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const m = world.shape.module(id)
+    if (!m) throw new Refused('That module is not there.')
+    const r = await runChecks(world, m, { user: user.id, after: 'Run now' })
+    engine.events.emit('event', { type: 'lines', user: user.id })
+    return { passed: r.passed.length, failed: r.failed.length }
   })
 
   // Deleting a module, the owner's word alone (rules M7): what runs in it, its data
@@ -136,6 +147,7 @@ export function registerModules(ctx: Ctx): void {
       })),
       sites: moduleNetwork(m).length,
       notes: existsSync(notes) ? readFileSync(notes, 'utf8') : '',
+      checks: checksOf(world, m),
       scripts: scriptsOf(m.dir, automations(world, m.id)),
       skills: skillsOf(m.dir),
       reads: readsOf(world, m).map((r) => ({

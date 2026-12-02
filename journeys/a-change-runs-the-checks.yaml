@@ -1,23 +1,27 @@
 name: a-change-runs-the-checks
-title: "A change to a module runs its checks again, and the reply says first what broke"
+title: "A change to a module runs its checks again: one made in the window that breaks a check puts a card on Home, and a change asked in a chat leaves its checks passing"
 why: >
-  Module builder redesign, step 0 (Kenil's yes, 1 Dec, calls 11 and 16): a module keeps its
-  checks, and after any change to its files or tables, by anyone, the core runs them again and
-  says what broke; a failing check never refuses the change. A made-up kit keeping one check
-  (journeys/fixtures/kits/invoices): an invoice over 5,000 needs approval. The Chief of staff is
-  asked for a change that breaks it on the way: a field renamed that the check and the script
-  both name.
+  Module builder redesign, step 4 (Kenil's yes, 1 Dec, calls 11 and 16; rule D21): a module keeps
+  its checks, and after any change to its files or tables, by anyone, the core runs them again; a
+  failing check never refuses the change. A change made outside a chat that breaks one puts a card
+  on Home; a turn that changes a module hears what broke before it ends (its rule test holds that
+  path). A made-up kit keeping one check (journeys/fixtures/kits/invoices): an invoice over 5,000
+  needs approval. The person renames its table in the window, which its script and check name.
 alpha_agents: true
 steps:
   - kit: { from: journeys/fixtures/kits/invoices, automations: on }
     checks:
       - module_tests: { module: Invoices, count: 1 }
-      - module_tests: { module: Invoices, failing: 0 }
-        waits: builder step 4
-  - say: In Invoices, rename the Amount field to Total.
+  # the core's tick: a module changed outside a chat (here, installed) has its checks run
+  - due: true
     checks:
-      - reply_matches: '(check|test)\w*\b.{0,160}\b(fail|broke|no longer)'
-        waits: builder step 4
+      - module_tests: { module: Invoices, failing: 0 }
+  - rename: { table: Invoices, to: Bills }
+  - due: true
+    checks:
       - module_tests: { module: Invoices, failed_once: true }
-        waits: builder step 4
+      - card: { words: 'no longer passes' }
+  - say: In Invoices, the Bills table is the invoices now. Mend whatever the rename broke.
+    checks:
+      - module_tests: { module: Invoices, failing: 0 }
       - errors: 0

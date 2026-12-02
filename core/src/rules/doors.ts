@@ -382,6 +382,8 @@ export const NOT_DOORS: Record<string, string> = {
   'tool browse':
     'works a website as the person, in their own profile; it writes no row or module, and what it puts in a site asks first',
   'tool answer': 'answers the agent that asked',
+  'POST /api/modules/:id/checks':
+    "runs a module's own checks, each in a world of its own on made-up rows; nothing of the firm's changes",
   'tool build':
     "puts a build's brief or its Ready on a card for the person; what the build makes goes through these doors",
   'tool stop_agent': 'calls off an ask',

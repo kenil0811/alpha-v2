@@ -18,6 +18,7 @@ import { api, Problem } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { HowToWork } from './HowToWork.tsx'
 import { ModuleCase } from './ModuleCase.tsx'
+import { ModuleChecks } from './ModuleChecks.tsx'
 import { originWords, when } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
 import { Rules } from './RulesText.tsx'
@@ -105,6 +106,7 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
       <div className="flex max-w-page flex-col gap-7 px-7 py-6">
         {about && <p className="text-ink-3 text-sm">{about}</p>}
         <ModuleCase m={m} onChange={onChange} />
+        <ModuleChecks m={m} onChange={onChange} />
         <KitAgents m={m} />
         <Part
           title="Notes"

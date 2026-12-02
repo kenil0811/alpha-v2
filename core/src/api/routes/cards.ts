@@ -9,6 +9,7 @@ import {
   type ShapeAction,
 } from '../../engine/tools/index.ts'
 import { automations } from '../../modules/automations.ts'
+import { CHECK_BROKE } from '../../modules/checks.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { installedKits, recordChange } from '../../modules/kits/index.ts'
@@ -151,13 +152,18 @@ export function registerCards(ctx: Ctx): void {
         live()
         return cardOut(out)
       }
-      // a tab that lacks what it relies on (tabs step 6): Ask Alpha to fix it is the ask, in the
-      // card's words, to the Chief of staff; Leave it leaves it
-      if (c?.call?.tool === TAB_NEEDS) {
+      // a tab that lacks what it relies on (tabs step 6), or a check a change outside a chat broke
+      // (rules D21): Ask Alpha to fix it is the ask, in the card's words, to the Chief of staff;
+      // Leave it leaves it
+      if (c?.call?.tool === TAB_NEEDS || c?.call?.tool === CHECK_BROKE) {
         const m = c.module ? world.shape.module(c.module) : undefined
         const turn =
           answer === c.options[0]
-            ? engine.say(user, `Fix this: ${c.words}`, m ? { id: m.id, name: m.name } : null)
+            ? engine.say(
+                user,
+                `Fix this: ${c.words}${c.detail ? `\n${c.detail}` : ''}`,
+                m ? { id: m.id, name: m.name } : null,
+              )
             : null
         const out = world.cards.answer(
           id,

@@ -39,15 +39,6 @@ journeys_at_once: 3
 # preview. What it rests on goes in the card's detail. A wall on the model, never met by the person.
 question_characters: 140
 
-# A build's brief and its Ready, read at a glance (Kenil, 2 Dec): each part one line of so many
-# characters, with so many points more of so many each, and so many checks; on Ready each check a
-# line, and how it was proven, what was not done and what it needs a point each. A wall on the model, never met by the
-# person.
-brief:
-  line_characters: 90
-  points: 3
-  point_characters: 110
-  checks: 6
 
 # Attempts after the first, for a connector call that reads and failed in passing (a dropped
 # connection). A send or a write is never tried again: whether it was done is unknown.

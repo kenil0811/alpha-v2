@@ -187,11 +187,24 @@ export class ClaudeCodeProvider implements Provider {
         },
       }
     }
+    // A turn ends only with every module file it wrote kept (rules D20), and hears a check its
+    // change broke (D21): told and kept going, a few times at most, so a turn never loops on it
+    let turnStarted = Date.now()
+    let held = 0
+    const onStop: HookCallback = async (input) => {
+      if (input.hook_event_name !== 'Stop' || held >= 3) return {}
+      const why = await gate.turnEnds(turnStarted, modules)
+      if (!why) return {}
+      held++
+      return { decision: 'block', reason: why }
+    }
     // On each message: the per-turn layer, and on a fresh session's first message the start
     // layer too (SessionStart does not fire on a fresh session).
     const onMessage: HookCallback = async (input) => {
       if (input.hook_event_name !== 'UserPromptSubmit') return {}
       gate.turnStarts()
+      turnStarted = Date.now()
+      held = 0
       const layers = [spec.context.takeFresh() ? spec.context.start() : '', spec.context.turn()]
       return {
         hookSpecificOutput: {
@@ -257,6 +270,7 @@ export class ClaudeCodeProvider implements Provider {
         PostToolUseFailure: [{ hooks: [afterCall] }],
         UserPromptSubmit: [{ hooks: [onMessage] }],
         SessionStart: [{ hooks: [onSessionStart] }],
+        Stop: [{ hooks: [onStop] }],
       },
       ...(spec.resume ? { resume: spec.resume } : {}),
     }

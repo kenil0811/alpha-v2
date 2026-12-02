@@ -5,7 +5,6 @@
 // automation kept in a build waits paused until Turn it on; Ready lists every check of the brief,
 // each proven, failed or not provable with why.
 
-import { config } from '../config.ts'
 import type { Card } from '../world/cards.ts'
 import { all, run } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
@@ -60,7 +59,8 @@ export function cardsOf(world: World, task: string, tool: string): Card[] {
 // this module has something to say in it. Its steps are what will be built, each as the person will
 // meet it, and become the build's steps on Build it.
 // Read at a glance (Kenil, 2 Dec: "can't expect the user to be bombarded with so much info"): each
-// part is one short line, with a few short points more for whoever opens it.
+// part is one short line, with a few short points more for whoever opens it; kept short by the
+// builder's own words, never a count in code (Kenil, 2 Dec: "i dont want it hardcoded").
 export interface BriefPart {
   line: string
   more?: string[] | undefined
@@ -294,28 +294,6 @@ export function briefDetail(b: Brief): string {
   ].join('\n\n')
 }
 
-// A wall: a brief is read at a glance. Every line, point and check over its length, or more of
-// them than it may have, said at once.
-function briefTooLong(b: Brief): string[] {
-  const l = config.limits().brief
-  const out: string[] = []
-  const long = (what: string, text: string, most: number) => {
-    if (text.trim().length > most)
-      out.push(`${what} is ${text.trim().length} characters; at most ${most}`)
-  }
-  long('The job', b.job, l.line_characters)
-  for (const [k, label] of BRIEF_PARTS) {
-    const p = partOf(b[k])
-    if (!p) continue
-    long(`${label}'s line`, p.line, l.line_characters)
-    if ((p.more?.length ?? 0) > l.points) out.push(`${label} has more than ${l.points} points`)
-    for (const m of p.more ?? []) long(`A point of ${label}`, m, l.point_characters)
-  }
-  if (b.checks.length > l.checks) out.push(`there are more than ${l.checks} checks`)
-  for (const c of b.checks) long(`The check “${c.slice(0, 40)}…”`, c, l.point_characters)
-  return out
-}
-
 // The brief, put to the person on one card answered Build it or in their own words; a newer brief
 // takes the place of one still waiting. In a build Set up Alpha started the person already agreed,
 // so it is kept as the build's brief without a card, and its steps made at once.
@@ -349,11 +327,6 @@ export function openBrief(
   if (!agreedBefore(world, task) && !asked.some((c) => c.answer !== null))
     throw new Refused(
       'Ask about the work first: at least one question on a card, answered, before the brief (how it is done today, who does it, what goes wrong). One question at a time.',
-    )
-  const long = briefTooLong(b)
-  if (long.length)
-    throw new Refused(
-      `The brief is read at a glance: each part one short line, with a few short points only where they help, and short checks. ${long.join('; ')}. Say it shorter; what you found in detail stays in your notes.`,
     )
   const brief: Brief = {
     ...b,
@@ -445,23 +418,6 @@ export function openReady(
   if (!agreedBrief(world, task))
     throw new Refused(
       "Ready comes after the brief: put the brief on a card first (the build tool's brief), and build once the person answers it Build it.",
-    )
-  // Ready is read at a glance too: each check and its how, what was not done and what it needs,
-  // a short line each
-  const l = config.limits().brief
-  const long = [
-    ...r.checks.flatMap((c) => [
-      [`The check “${c.check.slice(0, 40)}”`, c.check, l.line_characters] as const,
-      [`How “${c.check.slice(0, 40)}” was proven`, c.how, l.point_characters] as const,
-    ]),
-    ['What was not done', r.not_done ?? '', l.point_characters] as const,
-    ['What it needs', r.needs ?? '', l.point_characters] as const,
-  ]
-    .filter(([, text, most]) => text.trim().length > most)
-    .map(([what, text, most]) => `${what} is ${text.trim().length} characters; at most ${most}`)
-  if (long.length)
-    throw new Refused(
-      `Ready is read at a glance: each check, how it was proven, what was not done and what it needs, one short line each. ${long.join('; ')}. Say it shorter.`,
     )
   const missing = missingChecks(world, task, r.checks)
   if (missing.length)

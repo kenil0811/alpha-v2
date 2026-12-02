@@ -497,6 +497,13 @@ export interface ModuleView {
   automations: AutomationView[]
   sites: number // how many sites its readers may read
   notes: string // NOTES.md, as written
+  // its checks (its tests), each with how it last came out and when (rules D21)
+  checks: {
+    name: string
+    result: 'passed' | 'failed' | null
+    why: string | null
+    at: string | null
+  }[]
   scripts: ModuleScript[] // its code, with the automations that run each
   skills: ModuleSkill[] // how its work is done (how-tos)
   reads: ModuleRead[] // the other modules whose tables its scripts read

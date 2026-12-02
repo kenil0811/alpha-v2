@@ -1,8 +1,7 @@
 // The journeys runner: a journey is a YAML file of steps and checks on the world, run on a fresh
-// tenant of its own with the real model. Checks read the world, not the model's prose. One run of
-// one journey is here (runOne), its report in docs/journeys/; main.ts runs them: one, N times, or
-// a whole folder. A client's journeys live in its own repository (--from ../<client>/journeys);
-// their paths are then from that repository's root, and their reports go in its docs/journeys/.
+// tenant of its own with the real model; checks read the world, not the model's prose. One run of
+// one journey is here (runOne), its report in docs/journeys/; main.ts runs one, N times or a
+// folder. A client's journeys, paths and reports live in its own repository (--from ../<client>).
 import {
   copyFileSync,
   cpSync,
@@ -27,6 +26,7 @@ import { Engine } from '../engine/engine.ts'
 import { tokenRoute, unsetRoute } from '../engine/route.ts'
 import { stillReading } from '../files/documents.ts'
 import { automations } from '../modules/automations.ts'
+import { checkChanged } from '../modules/checks.ts'
 import { DRAFT, Drafts } from '../modules/drafts.ts'
 import { REVIEW } from '../modules/reviews.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
@@ -444,9 +444,9 @@ export async function runOne(
       world.daysOn += step.days_pass // what Alpha knows moves on; nothing runs for it
       what = `${step.days_pass} days passed`
     } else if (step.due) {
-      // so many days on, as the scheduler's tick then: a monthly automation comes due
+      // so many days on, as the core's tick: what comes due, changed modules checked (D21)
       const days = typeof step.due === 'object' ? step.due.days : 0
-      await runner.runDue(Date.now() + days * 86_400_000)
+      await runner.runDue(Date.now() + days * 86_400_000).then(() => checkChanged(world, user.id))
       const ran = runner.runs(5).filter((r) => r.startedAt >= new Date(t0).toISOString())
       what = `The scheduler's tick: ${ran.map((r) => r.words).join('; ') || 'nothing was due'}`
     } else if (step.kit) {

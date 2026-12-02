@@ -8,8 +8,10 @@ import type { CallSays } from '../connectors/process.ts'
 import type { ConnectorService } from '../connectors/service.ts'
 import { undoOf } from '../connectors/takeback.ts'
 import { decide, gateOf } from '../gates/gates.ts'
+import { turnChecks } from '../modules/checks.ts'
 import { allowHost, asksBeforeSites, moduleNetwork, onList } from '../modules/runs/reach.ts'
 import type { RunPlace } from '../modules/runs/types.ts'
+import { unkeptSince } from '../modules/unkept.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import { one } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
@@ -172,6 +174,15 @@ export class Gatekeeper {
     this.here.worked = new Set() // the modules this turn works in, from its first read or write
     const cur = this.here.current
     if (cur.said && cur.message) this.links.said(cur.message)
+  }
+
+  // A turn would end: what keeps it going, or nothing. A module file it wrote and never kept (rules
+  // D20), then a check its change to a module broke (rules D21), which it tells the person first.
+  async turnEnds(since: number, modulesDir: string): Promise<string | null> {
+    const left = await unkeptSince(modulesDir, since).catch(() => [])
+    if (left.length)
+      return `These files are written in a module's folder but never kept: ${left.join(', ')}. Keep each with keep (its module and path), so it is checked, journaled and read in, or remove it; then finish.`
+    return turnChecks(this.world, this.here.current.turn ?? null).catch(() => null)
   }
 
   // The agent whose turn this is, as its scripts' place: its folder holds its list of sites.

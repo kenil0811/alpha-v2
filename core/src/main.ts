@@ -24,6 +24,7 @@ import type { Ask } from './files/reading.ts'
 import { readInstall, writeInstall } from './install.ts'
 import { logToFile } from './log.ts'
 import { automations } from './modules/automations.ts'
+import { checkChanged } from './modules/checks.ts'
 import { keepDefaults } from './modules/defaults.ts'
 import { Drafts } from './modules/drafts.ts'
 import { checkSigned } from './modules/kits/index.ts'
@@ -332,6 +333,15 @@ const scheduler = new Scheduler(
         })
         if (said) engine.events.emit('event', { type: 'lines', user: user.id })
         engine.tasks.due()
+      },
+    },
+    // a module changed outside a chat has its checks run again; one that broke a check says so
+    // on Home (rules D21)
+    {
+      name: 'Checking changed modules',
+      run: async () => {
+        if (await checkChanged(world, user.id))
+          engine.events.emit('event', { type: 'lines', user: user.id })
       },
     },
     // removed rows kept past keep_removed_days deleted for good

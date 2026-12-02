@@ -26,6 +26,8 @@ export interface Spec {
   waits?: Record<string, string>
   // cases whose way in is written later, by what they wait on
   later?: Record<string, string>
+  // how long a case may take, where it runs a module's tests in worlds of their own
+  timeout?: number
 }
 
 // What the rules not held yet wait on.
@@ -49,21 +51,26 @@ function tryOne(
   step: string | undefined,
   world: WorldOf | undefined,
   run: (w: RuleWorld) => Promise<boolean>,
+  timeout?: number,
 ): void {
-  it(`${ruleId} · ${name}${step ? ` (waits on ${step})` : ''}`, async () => {
-    const w = await RuleWorld.open(...(world ?? []))
-    try {
-      const held = await run(w)
-      if (step)
-        expect(
-          held,
-          `${ruleId} holds now at ${name}: take its waits mark off, here and in docs/rules.md`,
-        ).toBe(false)
-      else expect(held, `${ruleId} does not hold at ${name}`).toBe(true)
-    } finally {
-      await w.close()
-    }
-  })
+  it(
+    `${ruleId} · ${name}${step ? ` (waits on ${step})` : ''}`,
+    async () => {
+      const w = await RuleWorld.open(...(world ?? []))
+      try {
+        const held = await run(w)
+        if (step)
+          expect(
+            held,
+            `${ruleId} holds now at ${name}: take its waits mark off, here and in docs/rules.md`,
+          ).toBe(false)
+        else expect(held, `${ruleId} does not hold at ${name}`).toBe(true)
+      } finally {
+        await w.close()
+      }
+    },
+    timeout,
+  )
 }
 
 export function rule(ruleId: string, words: string, spec: Spec): void {
@@ -88,7 +95,7 @@ export function rule(ruleId: string, words: string, spec: Spec): void {
       }
     for (const [name, run] of Object.entries(spec.cases ?? {})) {
       names.push(name)
-      tryOne(ruleId, name, stepOf(name), spec.world, run)
+      tryOne(ruleId, name, stepOf(name), spec.world, run, spec.timeout)
     }
     for (const [name, step] of Object.entries(spec.later ?? {}))
       it.todo(`${ruleId} · ${name} (written with ${step})`)

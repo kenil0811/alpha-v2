@@ -441,6 +441,11 @@ and one thing at a time (what it looked at, the one question waiting, the brief'
 changed in the person's words, the steps, Ready), the builder's prose one click away; one question
 waits at a time and the brief comes after one is answered (D16); Delete stops a build midway, what
 it made going too only on the person's word (D19).
+Step 4 (2 Dec): a module's tests are its checks, run again by the core after any change to its
+files or tables, by any door (D21): the turn that made the change hears what broke before it ends
+(Claude Code's Stop hook asks the gate, which also holds a turn that left a module file unkept,
+D20), and a change outside a chat puts a card on Home only when a check that passed now fails.
+Module details shows each check, how it last came out, and Run now.
 
 Every module is open, the firm's to change, or managed, changed only by a newer signed pack. On an
 update, what the person changed is kept and nothing of theirs is deleted: a list the kit made and no
