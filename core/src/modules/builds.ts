@@ -24,18 +24,30 @@ export const TURN_IT_ON = 'Turn it on'
 // task for the Module builder, titled as New module titles one, the person's own words first.
 export function startBuild(
   world: World,
-  b: { words: string; known: string; builder: string; by: { actor: Actor; user: string } },
+  b: {
+    words: string
+    known: string
+    builder: string
+    by: { actor: Actor; user: string }
+    module?: { id: string; name: string } | null // a change to a module that is there
+  },
 ): string {
+  const m = b.module
   const t = world.tasks.add(
     {
-      title: `${BUILD_TITLE}${b.words.split('\n')[0]?.slice(0, 60) ?? ''}`,
-      notes: `${b.words}\n\nWhat the Chief of staff knew when it handed this on: ${b.known}`,
+      title: `${BUILD_TITLE}${m ? `Change ${m.name}: ` : ''}${b.words.split('\n')[0]?.slice(0, 60) ?? ''}`,
+      notes: `${m ? `Change the module ${m.name}: ` : ''}${b.words}\n\nWhat the Chief of staff knew when it handed this on: ${b.known}`,
       owner: { kind: 'alpha', id: b.builder },
+      ...(m ? { on: { module: m.id } } : {}),
     },
     b.by,
   )
   return t.id
 }
+
+// A change to a module that is there (Change this module, step 5): the build sits on that module.
+export const changeOf = (world: World, task: string): string | null =>
+  world.tasks.get(task)?.place.module ?? null
 
 // The build a turn is part of: its task, when that task is one New module made.
 export function buildOf(world: World, turn: string | null | undefined): string | null {
@@ -324,7 +336,8 @@ export function openBrief(
     throw new Refused(
       `“${waiting.words}” waits for the person: the brief comes once they have answered it. End your turn.`,
     )
-  if (!agreedBefore(world, task) && !asked.some((c) => c.answer !== null))
+  // a change to a module that is there may need no question: its brief is the change, short
+  if (!agreedBefore(world, task) && !changeOf(world, task) && !asked.some((c) => c.answer !== null))
     throw new Refused(
       'Ask about the work first: at least one question on a card, answered, before the brief (how it is done today, who does it, what goes wrong). One question at a time.',
     )

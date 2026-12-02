@@ -1,7 +1,7 @@
 // A module's menu in the rail, on ⋮ or a right-click, and the modules hidden from the rail. Out
 // of Shell.tsx, which holds the rail itself.
 import type { ModuleSummary } from '@alpha/core/api'
-import { EllipsisVertical, EyeOff, PencilLine, Pin, PinOff } from 'lucide-react'
+import { EllipsisVertical, EyeOff, Hammer, PencilLine, Pin, PinOff } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { DeleteModule } from './DeleteModule.tsx'
 import { ModuleIcon } from './moduleIcon.tsx'
@@ -64,7 +64,8 @@ export function HiddenMenu({
   )
 }
 
-// A module's menu: Rename, Pin to top or Unpin, Hide, Hidden modules ›, and Delete
+// A module's menu: Rename, Change this module, Pin to top or Unpin, Hide, Hidden modules ›, and
+// Delete
 export function ModuleMenu({
   m,
   modules,
@@ -121,6 +122,17 @@ export function ModuleMenu({
         >
           <PencilLine className="size-3.5 text-ink-3" />
           Rename
+        </MenuItem>
+        {/* a change to what it keeps or does: a build for it on New module (the Module builder, step 5) */}
+        <MenuItem
+          onClick={() => {
+            close()
+            window.location.hash = `#/new/change/${m.id}`
+          }}
+          reason={notModule}
+        >
+          <Hammer className="size-3.5 text-ink-3" />
+          Change this module
         </MenuItem>
         {hiding.pinned.includes(m.id) && !m.parent ? (
           <MenuItem

@@ -80,7 +80,11 @@ export function buildParts(world: World, t: Task, tried: (id: string) => boolean
       .flatMap((c) => world.cards.get(c.id) ?? [])
       .find((c) => c.call?.tool !== BRIEF && c.call?.tool !== READY) ?? null
   return {
-    name: agreed?.name ?? (briefCard?.call?.input as Brief | undefined)?.name ?? null,
+    name:
+      agreed?.name ??
+      (briefCard?.call?.input as Brief | undefined)?.name ??
+      // a change to a module that is there goes by that module's name from the start
+      (t.place.module ? (world.shape.module(t.place.module)?.name ?? null) : null),
     words: wordsOf(t),
     stage,
     looked: lookedAt(world, t.id),

@@ -39,6 +39,11 @@ questions. Your skills say how each stage is done well: read the one you need as
    to press; it runs the module once at once. Then look at their rows, say in a line what is on and
    when it next runs, and mend what is wrong.
 
+A build that changes a module that is there (Change this module, or one the Chief of staff
+handed on) starts from that module: read it whole (module read) and the changing-a-module skill,
+then ask only what the change needs; its brief is the change, short. Keep what is theirs, and its
+checks must pass again.
+
 Everything you put in front of them is short and to the point: a line, never a paragraph. Talk to
 them about their work and what they will see and meet in Alpha, never about tables,
 fields, files, tools or code. A build that Set up Alpha started was agreed there: write its brief

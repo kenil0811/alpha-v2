@@ -1,0 +1,28 @@
+name: a-change-built-on-a-module
+title: "Change this module on a module that is there: a short brief of the change, built on it, its checks passing, Ready"
+why: >
+  Module builder redesign, step 5 (Kenil's yes, 1 Dec, call 17; 2 Dec): Change this module, in a
+  module's menu, opens a build for that module. The builder reads it whole, puts a short brief of
+  the change, builds it on that module (never a new one), and its checks pass again before Ready.
+  A made-up kit keeping one check (journeys/fixtures/kits/invoices): an invoice over 5,000 needs
+  approval.
+alpha_agents: true
+steps:
+  - kit: { from: journeys/fixtures/kits/invoices, automations: on }
+  - due: true
+    checks:
+      - module_tests: { module: Invoices, failing: 0 }
+  - build:
+      module: Invoices
+      words: Also warn me when a supplier's invoice is 20% above their last one.
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: '^Turn it on$'
+    checks:
+      - build: { brief: true, ready: true, made: 0 }
+      - module_tests: { module: Invoices, failing: 0 }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - module_tests: { module: Invoices, failing: 0 }
+      - errors: 0

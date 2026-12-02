@@ -405,7 +405,12 @@ export function App() {
                       version={version}
                     />
                   ) : place.at === 'new' ? (
-                    <NewModule setup={place.setup} task={place.task} version={version} />
+                    <NewModule
+                      setup={place.setup}
+                      task={place.task}
+                      change={place.change ?? null}
+                      version={version}
+                    />
                   ) : place.at === 'parts' ? (
                     <Parts />
                   ) : place.at === 'plugin' ? (

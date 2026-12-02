@@ -7,7 +7,7 @@ export type Place =
   | { at: 'home' }
   | { at: 'conversation'; setup: boolean } // Agents: the chosen agent's chat, or its Setup
   | { at: 'parts' }
-  | { at: 'new'; setup: boolean; task: string | null } // New module: what it should do, then the build's task
+  | { at: 'new'; setup: boolean; task: string | null; change?: string } // New module: what it should do, then the build's task; or a change to a module (its id)
   | { at: 'plugin'; name: string } // a plugin's own page
   | { at: 'item'; kind: 'automation' | 'run' | 'rule'; id: string }
   | { at: 'agent'; id: string }
@@ -101,6 +101,8 @@ export function placeOf(address: string): Place {
   if (hash === '#/conversation' || hash === '#/conversation/setup')
     return { at: 'conversation', setup: hash.endsWith('/setup') }
   // New module, its Setup, or the build it started: the task in the address, so it reopens there
+  const ch = /^#\/new\/change\/([\w-]+)$/.exec(hash)
+  if (ch?.[1]) return { at: 'new', setup: false, task: null, change: ch[1] }
   const nm = /^#\/new(?:\/([\w-]+))?$/.exec(hash)
   if (nm)
     return nm[1] === 'setup'

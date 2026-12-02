@@ -43,12 +43,17 @@ export const underWay = (lines: TaskLineView[]) =>
 
 // Send gives the Module builder (the Chief of staff once it has gone) a task, which starts at once;
 // the page then shows that task's work.
-export async function giveBuilder(words: string): Promise<string> {
+export async function giveBuilder(
+  words: string,
+  change?: { id: string; name: string },
+): Promise<string> {
   const b = await api.get<{ id: string | null }>('/api/agents/builder').catch(() => null)
+  // a change to a module that is there: the build sits on that module (Change this module)
   const t = await api.post<{ id: string }>('/api/tasks', {
-    title: `${BUILD}${words.split('\n')[0]?.slice(0, 60) ?? ''}`,
-    notes: words,
+    title: `${BUILD}${change ? `Change ${change.name}: ` : ''}${words.split('\n')[0]?.slice(0, 60) ?? ''}`,
+    notes: change ? `Change the module ${change.name}: ${words}` : words,
     owner: { kind: 'alpha', id: b?.id ?? CHIEF },
+    ...(change ? { on: { module: change.id } } : {}),
   })
   return t.id
 }
@@ -65,15 +70,29 @@ export const askFor = (words: string, files: { name: string; hash: string }[]) =
 export function NewModule({
   setup,
   task,
+  change = null,
   version,
   onBuild = giveBuilder,
 }: {
   setup: boolean
   task: string | null // the build this page started, from the address
+  change?: string | null // a module to change (Change this module, in its menu), by id
   version: number
-  onBuild?: (words: string) => Promise<string> // the task made; the Module builder's by default
+  onBuild?: (words: string, change?: { id: string; name: string }) => Promise<string> // the task made; the Module builder's by default
 }) {
   const [words, setWords] = useState('')
+  // the module this page changes, by its name
+  const [changing, setChanging] = useState<{ id: string; name: string } | null>(null)
+  useEffect(() => {
+    if (!change) {
+      setChanging(null)
+      return
+    }
+    api.get<{ id: string; name: string }>(`/api/modules/${change}`).then(
+      (m) => setChanging({ id: m.id, name: m.name }),
+      () => setChanging(null),
+    )
+  }, [change])
   const [files, setFiles] = useState<{ name: string; hash: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -113,7 +132,7 @@ export function NewModule({
   const build = async () => {
     setProblem(null)
     try {
-      const id = await onBuild(askFor(words, files))
+      const id = await onBuild(askFor(words, files), changing ?? undefined)
       window.location.hash = `#/new/${id}`
     } catch (e) {
       setProblem(e instanceof Problem ? e.message : 'That did not go to the Module builder.')
@@ -138,10 +157,22 @@ export function NewModule({
         </div>
       ) : (
         <div className="mx-auto flex w-full max-w-stream flex-col gap-4 px-8 py-16">
-          <h1 className="font-serif text-2xl text-ink">What are you planning to build today?</h1>
+          <h1 className="font-serif text-2xl text-ink">
+            {changing
+              ? `What should change in ${changing.name}?`
+              : 'What are you planning to build today?'}
+          </h1>
           <textarea
-            aria-label="What are you planning to build today?"
-            placeholder="Tell me what it should do, in your own words"
+            aria-label={
+              changing
+                ? `What should change in ${changing.name}?`
+                : 'What are you planning to build today?'
+            }
+            placeholder={
+              changing
+                ? 'Say what should change, in your own words'
+                : 'Tell me what it should do, in your own words'
+            }
             rows={4}
             value={words}
             onChange={(e) => setWords(e.target.value)}

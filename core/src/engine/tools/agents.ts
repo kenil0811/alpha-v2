@@ -108,11 +108,20 @@ export function agentTools(t: Tooling): ToolEntry[] {
                 'Ask the Module builder on its own: a module is built on New module, where the person follows it.',
               )
             const words = cur.message?.trim() || a.objective
+            // a change to a module that is there: the one the brief names as a module ("in HN
+            // Watch", "the HN Watch module"), never a word that only shares its name
+            const on = world.shape.modules().find((m) => {
+              const n = m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+              return new RegExp(`\\b(in|to|of) (the )?${n}\\b|\\b${n} module\\b`, 'i').test(
+                a.objective,
+              )
+            })
             const build = startBuild(world, {
               words,
               known: `${a.objective}\n\n${a.known}`,
               builder,
               by: { actor: t.ctx().actor, user: person() },
+              module: on ? { id: on.id, name: on.name } : null,
             })
             bus.giveTask?.(cur.user, build, { root, hop })
             return ok(

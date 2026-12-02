@@ -446,6 +446,11 @@ files or tables, by any door (D21): the turn that made the change hears what bro
 (Claude Code's Stop hook asks the gate, which also holds a turn that left a module file unkept,
 D20), and a change outside a chat puts a card on Home only when a check that passed now fails.
 Module details shows each check, how it last came out, and Run now.
+Step 5 (2 Dec): Change this module, in a module's menu, opens a build for that module on New
+module (the build sits on it, and goes by its name): the builder reads it whole, asks only what
+the change needs, puts a short brief of the change, and its checks pass again before Ready. The
+Chief of staff keeps small things (a table, a field, a list, a line of a rule) and hands a whole
+module, or a change to what one does by itself, to the builder, which opens a build there.
 
 Every module is open, the firm's to change, or managed, changed only by a newer signed pack. On an
 update, what the person changed is kept and nothing of theirs is deleted: a list the kit made and no

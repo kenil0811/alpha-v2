@@ -22,6 +22,7 @@ export const BUILD = 'Build a module: '
 
 export const Build = z.object({
   words: z.string().optional(), // as typed on New module; {site} said as the made-up site
+  module: z.string().optional(), // a change to this module, as its menu's Change this module sends
   files: z.string().optional(), // a folder of the repository, each file in it brought in with Import
   answers: z
     .array(z.object({ card: z.string(), choice: z.string(), times: z.number().optional() }))
@@ -115,14 +116,17 @@ export async function build(
       await h.app().inject({ url: '/api/agents/builder', headers: AS_WINDOW })
     ).json().id as string | null
     if (!builder) return { ok: false, what: '**There is no Module builder to build with.**' }
+    const change = step.module ? h.world.shape.module(step.module) : undefined
+    if (step.module && !change) return { ok: false, what: `**There is no module ${step.module}.**` }
     const made = await h.app().inject({
       method: 'POST',
       url: '/api/tasks',
       headers: AS_WINDOW,
       payload: {
-        title: `${BUILD}${notes.split('\n')[0]?.slice(0, 60) ?? ''}`,
-        notes,
+        title: `${BUILD}${change ? `Change ${change.name}: ` : ''}${notes.split('\n')[0]?.slice(0, 60) ?? ''}`,
+        notes: change ? `Change the module ${change.name}: ${notes}` : notes,
         owner: { kind: 'alpha', id: builder },
+        ...(change ? { on: { module: change.id } } : {}),
       },
     })
     if (made.statusCode >= 400)

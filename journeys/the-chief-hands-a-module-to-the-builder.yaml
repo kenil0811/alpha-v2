@@ -17,8 +17,6 @@ steps:
   - say: track what I eat
     checks:
       - table_like: { matches: 'eat|food|meal' }
-        waits: builder step 5
       - permission_cards: 0
       - task_like: { title: '^Build a module', count: 1 }
-        waits: builder step 5
       - errors: 0

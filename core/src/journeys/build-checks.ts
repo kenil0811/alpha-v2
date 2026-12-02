@@ -8,6 +8,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { automations } from '../modules/automations.ts'
+import { madeIn } from '../modules/build-view.ts'
 import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
 import { cardsOf, cardText, newestBuild } from './build-steps.ts'
@@ -28,6 +29,7 @@ export const BuildChecks = [
       automations: z.enum(['paused', 'on']).optional(), // every automation of the modules it made
       says: z.string().optional(), // a pattern something the builder said in it fits
       searched: z.object({ at_least: z.number(), never: z.string().optional() }).optional(),
+      made: z.number().optional(), // how many modules the build made (a change makes none)
     }),
   }),
   // a module's tabs on a table (or on any of a module's tables): at least so many
@@ -258,6 +260,14 @@ export async function buildCheck(check: object, world: World): Promise<Saw | nul
       `the automations of what it built are ${c.automations}`,
       list.length > 0 && list.every((a) => a.state === c.automations),
       list.map((a) => `${a.name} (${a.state})`).join(', ') || 'no automations',
+    )
+  }
+  if (c.made !== undefined) {
+    const made = madeIn(world, task.id)
+    add(
+      `the build made ${c.made} module(s)`,
+      made.length === c.made,
+      made.map((m) => m.name).join(', ') || 'none',
     )
   }
   if (c.says) {
