@@ -2,7 +2,7 @@
 # work line, adds one and gives Scout newer instructions. Never a client's.
 name: Leads
 version: 0.3.0
-api: 4
+api: 7
 business_case:
   for: A buyer of small businesses.
   keeps: The firms that may be for sale, and how interested the buyer is in each.

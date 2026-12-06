@@ -31,7 +31,10 @@ const COUNT = `export default async (alpha) => {
 const DAILY = `---
 name: Count the suppliers
 trigger: { every: day, at: '07:00' }
-runs: { script: scripts/count/run.js }
+steps:
+  - name: Count the suppliers
+    does: Counts the suppliers each morning.
+    runs: { script: scripts/count/run.js }
 touches: []
 effects: []
 ---
@@ -233,6 +236,33 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
         /could not be proven/.test(card.detail ?? '')
       )
     },
+    'Ready is refused while an automation the build kept has no passing try': async (w) => {
+      const b = aBuild(w)
+      b.asked()
+      await b.call('build', { action: 'brief', brief: BRIEF })
+      b.answer(b.cards()[0], 'Build it')
+      const bakery = w.table('Suppliers').module
+      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
+      await keep(w.world, bakery, 'scripts/count/run.js', COUNT, ctx)
+      await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx)
+      const ready = () =>
+        b.call('build', {
+          action: 'ready',
+          ready: {
+            built: ['A count of the suppliers each morning'],
+            checks: BRIEF.checks.map((check) => ({ check, result: 'passed', how: 'A test.' })),
+          },
+        })
+      const untried = await ready()
+      noteTried(w.world, bakery, 'scripts/count/run.js', 'Count the suppliers')
+      const tried = await ready()
+      return (
+        untried.refused &&
+        /Try Count the suppliers first/.test(untried.text) &&
+        !tried.refused &&
+        !!b.cards().find((c) => c.call?.tool === READY)
+      )
+    },
   },
 })
 
@@ -247,7 +277,7 @@ rule('D18', 'an automation kept in a build waits paused until the person turns t
       const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
       await keep(w.world, bakery, 'scripts/count/run.js', COUNT, ctx)
       noteTried(w.world, bakery, 'scripts/count/run.js', 'Count the suppliers')
-      const said = await keep(w.world, bakery, 'automations/count-the-suppliers.md', DAILY, ctx)
+      const said = await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx)
       const state = () =>
         automations(w.world, bakery.id).find((a) => a.name === 'Count the suppliers')?.state
       const held = state()

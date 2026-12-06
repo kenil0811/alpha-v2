@@ -235,8 +235,8 @@ describe('a run waiting on the person’s card', () => {
       },
     } as unknown as BrowserEngine
     writeFileSync(
-      join(m.dir, 'automations/reader.md'),
-      '---\nname: Reader\ntrigger: { every: day, at: "07:00" }\nruns: { script: scripts/read/run.js }\ntouches: [Suppliers]\n---\nReads.\n',
+      join(m.dir, 'workflows/reader.md'),
+      '---\nname: Reader\ntrigger: { every: day, at: "07:00" }\nsteps:\n  - name: Reader\n    does: Reads.\n    runs: { script: scripts/read/run.js }\ntouches: [Suppliers]\n---\nReads.\n',
     )
     syncAutomations(world, m, 'on')
     const a = automations(world, m.id).find((x) => x.name === 'Reader') as Automation
@@ -354,8 +354,8 @@ describe('a run on a yes', () => {
     const runner = new AutomationRunner(world, () => engine, { owner: 'u_1' })
     writeFileSync(join(m.dir, 'scripts/echo.js'), 'export default async (alpha) => alpha.input')
     writeFileSync(
-      join(m.dir, 'automations/asker.md'),
-      '---\nname: Asker\ntrigger: { every: day, at: "07:00" }\nruns: { script: scripts/echo.js }\n---\nAsks.\n',
+      join(m.dir, 'workflows/asker.md'),
+      '---\nname: Asker\ntrigger: { every: day, at: "07:00" }\nsteps:\n  - name: Asker\n    does: Asks.\n    runs: { script: scripts/echo.js }\n---\nAsks.\n',
     )
     syncAutomations(world, m, 'on')
     const a = automations(world, m.id).find((x) => x.name === 'Asker') as Automation
@@ -408,8 +408,8 @@ describe('triggers', () => {
     const runner = new AutomationRunner(world, () => engine)
     writeFileSync(join(m.dir, 'scripts/echo.js'), 'export default async (alpha) => alpha.input')
     writeFileSync(
-      join(m.dir, 'automations/watcher.md'),
-      '---\nname: Watcher\ntrigger: { changes: [Orders, Suppliers] }\nruns: { script: scripts/echo.js, input: { say: hi } }\n---\nWatches.\n',
+      join(m.dir, 'workflows/watcher.md'),
+      '---\nname: Watcher\ntrigger: { changes: [Orders, Suppliers] }\nsteps:\n  - name: Watcher\n    does: Watches.\n    runs: { script: scripts/echo.js, input: { say: hi } }\n---\nWatches.\n',
     )
     syncAutomations(world, m, 'on')
     await runner.runDue() // the kit's own rows count as a change, once
@@ -436,8 +436,8 @@ describe('triggers', () => {
     const runner = new AutomationRunner(world, () => engine)
     writeFileSync(join(m.dir, 'scripts/echo.js'), 'export default async () => null')
     writeFileSync(
-      join(m.dir, 'automations/watcher.md'),
-      '---\nname: Watcher\ntrigger: { changes: [Orders, Suppliers] }\nruns: { script: scripts/echo.js }\n---\nWatches.\n',
+      join(m.dir, 'workflows/watcher.md'),
+      '---\nname: Watcher\ntrigger: { changes: [Orders, Suppliers] }\nsteps:\n  - name: Watcher\n    does: Watches.\n    runs: { script: scripts/echo.js }\n---\nWatches.\n',
     )
     syncAutomations(world, m, 'on')
     // a deletion's line as it was written before its counts had names of their own
@@ -455,15 +455,15 @@ describe('triggers', () => {
     await install(world, join(import.meta.dirname, 'test-kit'), ctx)
     // a second kit that follows the first one's Orders into a table of its own
     const dir = join(home, 'cafe')
-    mkdirSync(join(dir, 'automations'), { recursive: true })
+    mkdirSync(join(dir, 'workflows'), { recursive: true })
     mkdirSync(join(dir, 'scripts', 'follow'), { recursive: true })
     writeFileSync(
       join(dir, 'module.yaml'),
-      'name: Cafe\nversion: 0.1.0\napi: 3\nuses:\n  - { kit: Bakery, tables: [Orders] }\ntables:\n  - name: Counts\n    fields:\n      - { name: Name, kind: text }\n      - { name: Orders seen, kind: number }\n',
+      'name: Cafe\nversion: 0.1.0\napi: 7\nuses:\n  - { kit: Bakery, tables: [Orders] }\ntables:\n  - name: Counts\n    fields:\n      - { name: Name, kind: text }\n      - { name: Orders seen, kind: number }\n',
     )
     writeFileSync(
-      join(dir, 'automations', 'follow.md'),
-      '---\nname: Follow\ntrigger: { changes: Orders }\nruns: { script: scripts/follow/run.js }\ntouches: [Counts]\nneeds: { tables: [Orders] }\n---\nFollows the bakery’s orders.\n',
+      join(dir, 'workflows', 'follow.md'),
+      '---\nname: Follow\ntrigger: { changes: Orders }\nsteps:\n  - name: Follow\n    does: Follows the bakery’s orders.\n    runs: { script: scripts/follow/run.js }\ntouches: [Counts]\nneeds: { tables: [Orders] }\n---\nFollows the bakery’s orders.\n',
     )
     writeFileSync(
       join(dir, 'scripts', 'follow', 'run.js'),
@@ -497,8 +497,8 @@ describe('triggers', () => {
     const runner = new AutomationRunner(world, () => engine)
     writeFileSync(join(m.dir, 'scripts/echo.js'), 'export default async () => null')
     writeFileSync(
-      join(m.dir, 'automations/filer.md'),
-      '---\nname: Filer\ntrigger: { filed: true }\nruns: { script: scripts/echo.js }\n---\nReads what is filed.\n',
+      join(m.dir, 'workflows/filer.md'),
+      '---\nname: Filer\ntrigger: { filed: true }\nsteps:\n  - name: Filer\n    does: Reads what is filed.\n    runs: { script: scripts/echo.js }\n---\nReads what is filed.\n',
     )
     syncAutomations(world, m, 'on')
     await runner.runDue()
@@ -618,15 +618,15 @@ describe('a run that did not finish', () => {
 describe('an automation woken by a filing', () => {
   it('is handed the documents filed or put on a row, with their rows, and can place one', async () => {
     const kit = join(home, 'filing-kit')
-    mkdirSync(join(kit, 'automations'), { recursive: true })
+    mkdirSync(join(kit, 'workflows'), { recursive: true })
     mkdirSync(join(kit, 'scripts', 'file'), { recursive: true })
     writeFileSync(
       join(kit, 'module.yaml'),
-      'name: Desk\nversion: 0.1.0\napi: 2\ntables:\n  - name: Jobs\n    documents: [Brief, Invoice]\n    fields:\n      - { name: Name, kind: text }\n',
+      'name: Desk\nversion: 0.1.0\napi: 7\ntables:\n  - name: Jobs\n    documents: [Brief, Invoice]\n    fields:\n      - { name: Name, kind: text }\n',
     )
     writeFileSync(
-      join(kit, 'automations', 'filer.md'),
-      '---\nname: Filer\ntrigger: { filed: true }\nruns: { script: scripts/file/run.js }\ntouches: [Jobs]\n---\nFiles briefs.\n',
+      join(kit, 'workflows', 'filer.md'),
+      '---\nname: Filer\ntrigger: { filed: true }\nsteps:\n  - name: Filer\n    does: Files briefs.\n    runs: { script: scripts/file/run.js }\ntouches: [Jobs]\n---\nFiles briefs.\n',
     )
     writeFileSync(
       join(kit, 'scripts', 'file', 'run.js'),

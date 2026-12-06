@@ -142,7 +142,7 @@ export async function guardAsync(fn: () => Promise<Result>): Promise<Result> {
   }
 }
 
-// The kit format's guide topics (scripts, pages, views, automations, tabs and the rest) are made
+// The kit format's guide topics (scripts, pages, views, workflows, tabs and the rest) are made
 // from kit-sdk's own words by pnpm kit-api and served from core/config/guide/ (config.ts guideTopic).
 
 // The grammar of a task, fetched with guide (about: tasks) when a turn adds or changes one.

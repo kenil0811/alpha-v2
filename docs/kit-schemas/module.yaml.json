@@ -54,7 +54,7 @@
           }
         },
         "title": "A source",
-        "description": "Another kit's or module's tables the module's fields relate to, its scripts read or its automations run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9)."
+        "description": "Another kit's or module's tables the module's fields relate to, its scripts read or its workflows run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9)."
       }
     },
     "maintainer": {
@@ -83,7 +83,7 @@
       "type": "boolean"
     },
     "core": {
-      "description": "Alpha's own kit: installed and kept up to date by the core, never uninstalled; its automations can still be paused.",
+      "description": "Alpha's own kit: installed and kept up to date by the core, never uninstalled; its workflows can still be paused.",
       "type": "boolean"
     },
     "people": {
@@ -213,7 +213,7 @@
             "type": "string"
           },
           "setup": {
-            "description": "What the module's automations read (its sources, goals, rules), shown under Setup rather than as a tab of the module.",
+            "description": "What the module's workflows read (its sources, goals, rules), shown under Setup rather than as a tab of the module.",
             "type": "boolean"
           },
           "tab": {

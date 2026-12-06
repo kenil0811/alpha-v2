@@ -27,6 +27,7 @@ export * from './rules.ts'
 export * from './tests.ts'
 export * from './views.ts'
 export * from './words.ts'
+export * from './workflow.ts'
 
 // What a call may do beyond the world: the gates read it. A call with none stays inside.
 export type CallEffect = 'leaves_world' | 'sign_in' | null
@@ -423,7 +424,21 @@ export const INPUTS: { name: string; words: string }[] = [
   {
     name: 'alpha.input.<setting>',
     words:
-      "each of its automation's settings (input in its front matter), the person's value or the default",
+      "each of its workflow's settings (input in its front matter), the person's value or the default",
+  },
+  {
+    name: 'alpha.input.rows',
+    words:
+      'started when rows become a state: those rows, oldest first, each { id, table, name, values } by field name',
+  },
+  {
+    name: 'alpha.input.handed',
+    words:
+      'a step after the first: the rows the steps before it added and changed in this run, { added, changed }, each { id, table, name, values }',
+  },
+  {
+    name: 'alpha.input.step',
+    words: 'the step it runs as, by name',
   },
   {
     name: 'alpha.input.filed',
@@ -433,7 +448,7 @@ export const INPUTS: { name: string; words: string }[] = [
   {
     name: 'alpha.input.row',
     words:
-      "run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name)",
+      "run by a row's button, a tab's maker, or once for each row of the list a step works through (its reads, or the rows a start on a state handed the first step): the row ({ id, table }; a maker's and a list step's also its name and values by field name). A list step's script answers each row with { words }, or throws for that row alone",
   },
   { name: 'alpha.input.choice', words: "a tab's maker: each chooser's pick by its key" },
   { name: 'alpha.input.decided', words: 'after drafts: what became of each, sent or not and why' },
@@ -455,8 +470,10 @@ export function guide(): string {
     'A script is JavaScript: `export default async (alpha) => { … return { words } }`. It has no network and writes only in its module folder; it reaches the world through alpha, and alpha.input holds what the run was given:',
     ...CALLS.map((c) => `${c.signature}: ${c.words}; gives ${c.answer}.`),
     'Every table and field in module.yaml carries an about: one sentence on what it means, which the model reads before it queries the table; write one for anything a script makes or lands.',
-    'An automation woken by a filing gets alpha.input.filed: the documents filed or placed since it last looked, each with file, name, kind and rows.',
-    'An automation run by a row’s button (trigger: { row: <table>, button: <its words> }) gets alpha.input.row: the row it was pressed on, as { id, table }.',
+    'A workflow woken by a filing gets alpha.input.filed: the documents filed or placed since it last looked, each with file, name, kind and rows.',
+    'A workflow run by a row’s button (trigger: { row: <table>, button: <its words> }) gets alpha.input.row: the row it was pressed on, as { id, table }.',
+    'A step that reads a list (reads: <a setup table>, or, for a workflow that starts when rows become a state, its first step on those rows) has its script called once for each row, in one run, handed alpha.input.row with its id, table, name and values; it answers that row with { words }, and a row it throws on is kept with why while the rest go on.',
+    'A later step gets alpha.input.handed: the rows the steps before it added and changed in this run, { added, changed }.',
   ]
   return lines.join('\n')
 }
@@ -500,7 +517,7 @@ export function reference(): string {
     `- The sandbox runs Node ${NODE_MAJOR}.`,
     '- A call with an effect goes through a gate before it leaves the world; a call that is going away keeps working for two minor releases and is said once in Logs.',
     '',
-    'Every other part of a kit (module.yaml, its tables, tabs, pages and blocks, components, automations, rules.yaml, agents and tests) is in `docs/kit-format.md`, made from the same kit-sdk.',
+    'Every other part of a kit (module.yaml, its tables, tabs, pages and blocks, components, workflows, rules.yaml, agents and tests) is in `docs/kit-format.md`, made from the same kit-sdk.',
     '',
   ].join('\n')
 }

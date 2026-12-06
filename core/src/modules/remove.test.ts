@@ -50,7 +50,7 @@ describe('deleting a module', () => {
     const words = await deleteModule(world, m.id, true, ctx)
     expect(words).toMatch(/its automations, scripts and pages\. Its tables and rows are kept\./)
     expect(automations(world, m.id)).toEqual([])
-    expect(existsSync(join(m.dir, 'automations'))).toBe(false)
+    expect(existsSync(join(m.dir, 'workflows'))).toBe(false)
     expect(existsSync(join(m.dir, 'skills'))).toBe(false)
     expect(world.shape.module(m.id)).toBeDefined()
     expect(world.shape.tables(m.id).length).toBe(tables)

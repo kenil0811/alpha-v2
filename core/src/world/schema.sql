@@ -558,6 +558,7 @@ CREATE TABLE automations (
   state TEXT NOT NULL CHECK (state IN ('on', 'paused')),
   trigger TEXT NOT NULL,
   runs TEXT,
+  steps TEXT, -- its steps in order, each { name, runs, wakes, makes } (workflows, kit API 7)
   cursor TEXT,
   last_run_at TEXT,
   description TEXT,
@@ -575,9 +576,20 @@ CREATE TABLE runs (
   ended_at TEXT,
   state TEXT NOT NULL CHECK (state IN ('running', 'ok', 'failed', 'stopped')),
   words TEXT,
-  data TEXT NOT NULL DEFAULT '{}'
+  data TEXT NOT NULL DEFAULT '{}',
+  parent TEXT, -- a step's run: the run of its workflow it belongs to
+  step TEXT -- the step it ran, by name
 );
 CREATE INDEX runs_automation ON runs (automation_id, started_at);
+CREATE INDEX runs_parent ON runs (parent);
+
+-- A source switched off on its row, a switch the core keeps beside the row rather than a field of
+-- its table: a step that reads the table passes it by (workflows, Kenil's call 5 of 6 Dec)
+CREATE TABLE row_switches (
+  record_id TEXT PRIMARY KEY,
+  off_at TEXT NOT NULL,
+  off_by TEXT
+);
 
 -- ---- People and organizations ----
 

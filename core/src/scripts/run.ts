@@ -18,6 +18,9 @@ export interface ScriptRun {
   error: string | null
   stderr: string
   stopped: boolean
+  // a list worked row by row in this one process: each row's answer, or why it failed, in the
+  // order the rows were handed; a row not reached has none
+  each?: { result: unknown; error: string | null }[]
 }
 
 const HOST = join(import.meta.dirname, 'host.ts')
@@ -28,17 +31,16 @@ export async function runScript(options: {
   script: string // an absolute path inside the module
   moduleDir: string
   input?: unknown
+  // rows to work one by one in this one process: the script is called once for each, handed it as
+  // alpha.input.row (workflows, a step that reads a list)
+  each?: unknown[]
   api: ScriptApi
   signal?: AbortSignal
 }): Promise<ScriptRun> {
   await sandbox()
   const moduleDir = realpathSync(options.moduleDir)
-  const command = [
-    process.execPath,
-    quote(HOST),
-    quote(options.script),
-    quote(JSON.stringify(options.input ?? {})),
-  ].join(' ')
+  // what it is handed goes in on its first line, never on the command line, so a long list fits
+  const command = [process.execPath, quote(HOST), quote(options.script)].join(' ')
   const wrapped = await SandboxManager.wrapWithSandbox(command, undefined, {
     filesystem: {
       denyRead: [homedir()],
@@ -50,6 +52,10 @@ export async function runScript(options: {
     },
   })
   const child = spawn(wrapped, { shell: true, cwd: moduleDir, stdio: ['pipe', 'pipe', 'pipe'] })
+  child.stdin.write(
+    `${JSON.stringify({ start: { input: options.input ?? {}, ...(options.each ? { each: options.each } : {}) } })}\n`,
+  )
+  const each: NonNullable<ScriptRun['each']> = []
   let stderr = ''
   child.stderr.on('data', (d) => {
     stderr += d
@@ -84,6 +90,7 @@ export async function runScript(options: {
         done?: boolean
         result?: unknown
         error?: string
+        row?: number
       }
       try {
         m = JSON.parse(line)
@@ -95,6 +102,11 @@ export async function runScript(options: {
       // then (on Linux it can come after the answer)
       if (m.done) {
         answered = { result: m.result ?? null, error: m.error ?? null }
+        return
+      }
+      // one row of a list, answered
+      if (typeof m.row === 'number' && m.id === undefined) {
+        each[m.row] = { result: m.result ?? null, error: m.error ?? null }
         return
       }
       if (m.id === undefined || !m.method) return
@@ -123,16 +135,17 @@ export async function runScript(options: {
       }
     })
     child.on('close', (code) =>
-      finish(
-        answered
+      finish({
+        ...(answered
           ? { ...answered, stderr, stopped }
           : {
               result: null,
               error: stopped ? 'Stopped.' : `The script ended without an answer (exit ${code}).`,
               stderr,
               stopped,
-            },
-      ),
+            }),
+        ...(options.each ? { each } : {}),
+      }),
     )
   })
   return done

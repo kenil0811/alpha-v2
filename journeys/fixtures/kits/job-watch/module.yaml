@@ -1,0 +1,53 @@
+# A made-up kit for the workflows journey (the workflows design, step 2): jobs read from the made-up
+# job site's boards and careers pages, ranked against the person's lines, shortlisted, and an
+# application opened for each shortlisted job. Never a client's.
+name: Job watch
+version: 0.1.0
+api: 7
+business_case:
+  for: A person looking for their next job.
+  keeps: The jobs found on the boards and careers pages they follow, and an application for each they pick.
+  decides: Which jobs to apply for.
+tables:
+  - name: Sources
+    setup: true
+    about: A job board or a company's careers page to read each morning, one row each.
+    fields:
+      - { name: Name, kind: text, about: What the source is called. }
+      - { name: Kind, kind: choice, choices: [Board, Careers page], about: A board lists many companies' jobs; a careers page one company's. }
+      - { name: Address, kind: link, about: The page its jobs are listed on. }
+  - name: Jobs
+    about: One job found on a source, once however many sources list it.
+    fields:
+      - { name: Title, kind: text, about: The job's title. }
+      - { name: Company, kind: text, about: Who is hiring. }
+      - { name: Location, kind: text, about: Where the work is, as the posting says it. }
+      - { name: Salary, kind: text, about: The pay as the posting writes it. }
+      - { name: Pay, kind: number, about: The lowest yearly pay the posting names, in pounds or euros. }
+      - { name: Link, kind: link, about: The job's posting. }
+      - { name: About, kind: text, about: The start of what the posting says. }
+      - { name: Fit, kind: choice, choices: [Fits, Not a fit], tones: { Fits: good, Not a fit: bad }, about: Whether it meets every line under Must have. }
+      - { name: Score, kind: number, about: Three for each line under Counts a lot it meets, one for each under Counts a little. }
+      - { name: Status, kind: choice, choices: [Shortlisted, Applied, Passed], about: Where the person stands with it. }
+  - name: Applications
+    about: One application, opened for a shortlisted job.
+    fields:
+      - { name: Job, kind: relation, relates_to: Jobs, about: The job it is for. }
+      - { name: Note, kind: text, about: The opening line of its cover note. }
+  - name: Search rules
+    setup: true
+    about: What a job is measured against, one line each, written by the person.
+    text:
+      heading: Need
+      headings: { Must have: Must have, Counts a lot: Counts a lot, Counts a little: Counts a little }
+      measures: Jobs
+      field: Measures
+      test: Test
+      value: Value
+      words: Line
+    fields:
+      - { name: Line, kind: text, about: The line as the person wrote it. }
+      - { name: Need, kind: choice, choices: [Must have, Counts a lot, Counts a little], about: The heading the line is under. }
+      - { name: Measures, kind: text, about: The field of Jobs it measures. }
+      - { name: Test, kind: choice, choices: [At most, At least, Is one of, Is not one of, Mentions, Does not mention], about: How it measures. }
+      - { name: Value, kind: text, about: What it measures against. }

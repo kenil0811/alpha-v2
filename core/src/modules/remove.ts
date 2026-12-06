@@ -17,8 +17,9 @@ import { removeAgent } from './agents.ts'
 import { automations } from './automations.ts'
 import { commitAll } from './git.ts'
 
-// What runs or draws in a module: deleted when its data is kept.
-const MACHINERY = ['automations', 'skills', 'pages']
+// What runs or draws in a module: deleted when its data is kept (automations/, the place before
+// workflows, with it).
+const MACHINERY = ['workflows', 'automations', 'skills', 'pages']
 
 export async function deleteModule(
   world: World,

@@ -393,7 +393,7 @@ export const Table = part(
     ),
     setup: key(
       z.boolean().optional(),
-      "What the module's automations read (its sources, goals, rules), shown under Setup rather than as a tab of the module.",
+      "What the module's workflows read (its sources, goals, rules), shown under Setup rather than as a tab of the module.",
       'the rows configure the work rather than being the work: the suppliers to watch, the targets, the lines it checks.',
     ),
     tab: key(
@@ -475,7 +475,7 @@ export const Use = part(
   {
     title: 'A source',
     description:
-      "Another kit's or module's tables the module's fields relate to, its scripts read or its automations run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9).",
+      "Another kit's or module's tables the module's fields relate to, its scripts read or its workflows run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9).",
     when: "the module's work reads rows another module keeps (Jobs reading Customers), or a system the firm already runs (QuickBooks).",
   },
 )
@@ -513,7 +513,7 @@ export const Manifest = part(
     ),
     core: key(
       z.boolean().optional(),
-      "Alpha's own kit: installed and kept up to date by the core, never uninstalled; its automations can still be paused.",
+      "Alpha's own kit: installed and kept up to date by the core, never uninstalled; its workflows can still be paused.",
       "it is Alpha's own kit, shipped in core/kits/.",
     ),
     people: key(

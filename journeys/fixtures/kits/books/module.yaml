@@ -2,7 +2,7 @@
 # open or closed. Never a client's.
 name: Books
 version: 0.1.0
-api: 3
+api: 7
 business_case:
   for: A small firm's owner.
   keeps: The months of the firm's books, and whether each is closed.

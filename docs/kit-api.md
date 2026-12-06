@@ -1,6 +1,6 @@
 # The kit API
 
-Version 6. Generated from `kit-sdk/src/index.ts` by `pnpm kit-api`; never edited by hand. A kit says which version it was written for with `api: 6` in module.yaml; this core serves 2, 3, 4, 5, 6.
+Version 7. Generated from `kit-sdk/src/index.ts` by `pnpm kit-api`; never edited by hand. A kit says which version it was written for with `api: 7` in module.yaml; this core serves 7.
 
 A script is plain JavaScript run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. `alpha.input` holds what the run was given.
 
@@ -33,9 +33,12 @@ A script is plain JavaScript run in a sandbox with no network, handed one object
 
 | | What it is |
 | --- | --- |
-| `alpha.input.<setting>` | each of its automation's settings (input in its front matter), the person's value or the default |
+| `alpha.input.<setting>` | each of its workflow's settings (input in its front matter), the person's value or the default |
+| `alpha.input.rows` | started when rows become a state: those rows, oldest first, each { id, table, name, values } by field name |
+| `alpha.input.handed` | a step after the first: the rows the steps before it added and changed in this run, { added, changed }, each { id, table, name, values } |
+| `alpha.input.step` | the step it runs as, by name |
 | `alpha.input.filed` | woken by a filing: the documents filed or placed since it last looked, each with file, name, kind and rows |
-| `alpha.input.row` | run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name) |
+| `alpha.input.row` | run by a row's button, a tab's maker, or once for each row of the list a step works through (its reads, or the rows a start on a state handed the first step): the row ({ id, table }; a maker's and a list step's also its name and values by field name). A list step's script answers each row with { words }, or throws for that row alone |
 | `alpha.input.choice` | a tab's maker: each chooser's pick by its key |
 | `alpha.input.decided` | after drafts: what became of each, sent or not and why |
 
@@ -59,9 +62,9 @@ On the same `alpha`, never sent to the core:
 
 - Field kinds: text, number, money, date, choice, relation, person, file, link, email, phone, notes, summary.
 - Provenance kinds: stated, looked_up, estimated, assumed, computed.
-- Trigger kinds: every, cron, changes, filed, row.
+- Trigger kinds: every, cron, changes, becomes, filed, row.
 - Card kinds: permission, question, review, match, suggestion.
 - The sandbox runs Node 26.
 - A call with an effect goes through a gate before it leaves the world; a call that is going away keeps working for two minor releases and is said once in Logs.
 
-Every other part of a kit (module.yaml, its tables, tabs, pages and blocks, components, automations, rules.yaml, agents and tests) is in `docs/kit-format.md`, made from the same kit-sdk.
+Every other part of a kit (module.yaml, its tables, tabs, pages and blocks, components, workflows, rules.yaml, agents and tests) is in `docs/kit-format.md`, made from the same kit-sdk.

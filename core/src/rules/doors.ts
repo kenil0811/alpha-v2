@@ -366,6 +366,8 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/agents/:id/memories': "an agent's memory, which is no row or module",
   'POST /api/memories': 'a memory, which is no row or module',
   'POST /api/rows/:id/memories': 'a memory about a row, which changes no value of the row',
+  'POST /api/rows/:row/switch':
+    'a source switched off or on, kept by the core beside the row and never a value of it (workflows, call 5)',
   'POST /api/memories/:id': "an agent's memory, which is no row or module",
   'POST /api/memories/:id/remove': "an agent's memory, which is no row or module",
   'POST /api/memories/:id/back': "an agent's memory, which is no row or module",

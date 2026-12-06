@@ -15,14 +15,18 @@ import { all, run as exec, json, newId, now, one, parse } from '../../world/db.t
 import { Refused } from '../../world/kinds.ts'
 import type { RunReads } from '../../world/tabs/reads.ts'
 import type { World } from '../../world/world.ts'
-import { type Automation, type AutomationFile, automations, type Runs } from '../automations.ts'
+import {
+  type Automation,
+  type AutomationFile,
+  automations,
+  isWorkflowFile,
+  scriptOfOne,
+} from '../automations.ts'
 import type { Drafts } from '../drafts.ts'
 import { Reviews } from '../reviews.ts'
 import { inScripts } from '../scripts.ts'
 import * as apiOf from './api.ts'
 import * as dueOf from './due.ts'
-import { judgeLines } from './judge-lines.ts'
-import { makeTabs } from './makes.ts'
 import * as reachOf from './reach.ts'
 import {
   type ConnectionReads,
@@ -37,6 +41,7 @@ import {
 import { wake } from './wake.ts'
 import * as wallsOf from './walls.ts'
 import { unmetNeeds, type Walls } from './walls.ts'
+import { lastRunOf, type RunOptions, runWorkflow } from './workflow.ts'
 
 // The calls a tab's fingerprint covers: its module's rows, read by what they hold (rows.one,
 // rows.list), and calls that read nothing (words writes from what it is handed; log, tell).
@@ -149,8 +154,8 @@ export class AutomationRunner {
     return wallsOf.fileOf(this, automationId, module)
   }
 
-  wallsFor(module: RunPlace, file: AutomationFile): Walls {
-    return wallsOf.wallsFor(this, module, file)
+  wallsFor(module: RunPlace, file: AutomationFile, step: string | null = null): Walls {
+    return wallsOf.wallsFor(this, module, file, step)
   }
 
   wallsForTry(module: RunPlace): Walls {
@@ -187,7 +192,13 @@ export class AutomationRunner {
     if (!a) throw new Refused('That automation is not there any more.')
     this.failures.delete(a.id)
     this.held.delete(a.id)
-    return this.runAutomation(a, who, {}, { asked: true })
+    // a workflow that stopped at a step goes on from that step (rules W6)
+    const last = lastRunOf(this.world, a.id)
+    const from =
+      last && last.kept.at !== undefined && !last.kept.waiting && last.state !== 'ok'
+        ? { from: { run: last.id, step: last.kept.at } }
+        : {}
+    return this.runAutomation(a, who, {}, { asked: true, ...from })
   }
   // The person's Leave it: what the automation was handed is left behind, as if it had run.
   leave(automationId: string, cursor: string | null): void {
@@ -222,6 +233,9 @@ export class AutomationRunner {
     automationId: string | null,
     who: RunFor = { user: null, turn: null },
     runId: string = newId('n'), // given by a tab's make, which keeps what the run reads under it
+    // a workflow's step: the run it belongs to, its name, the rows of a list it works one by one,
+    // and the moment its workflow's minutes end
+    step: { parent?: string | null; name?: string | null; each?: unknown[]; until?: number } = {},
   ): Promise<RunOutcome> {
     const path = resolve(module.dir, script)
     if (!path.startsWith(`${module.dir}/`) || !existsSync(path))
@@ -235,17 +249,19 @@ export class AutomationRunner {
     // try from the chat keeps to its module
     const file = automationId ? this.fileOf(automationId, module) : null
     const walls = file
-      ? this.wallsFor(module, file)
+      ? this.wallsFor(module, file, step.name ?? null)
       : automationId
         ? null
         : this.wallsForTry(module)
     exec(
       this.world.db,
-      "INSERT INTO runs (id, automation_id, module_id, started_at, state) VALUES (?, ?, ?, ?, 'running')",
+      "INSERT INTO runs (id, automation_id, module_id, started_at, state, parent, step) VALUES (?, ?, ?, ?, 'running', ?, ?)",
       runId,
       automationId,
       module.id,
       now(),
+      step.parent ?? null,
+      step.name ?? null,
     )
     const missing = file ? unmetNeeds(this.world, file) : []
     if (missing.length) {
@@ -280,15 +296,25 @@ export class AutomationRunner {
     this.notify()
     const stop = new AbortController()
     this.running.set(runId, stop)
-    // the minutes of its budget: past them the script is killed and the run says so
+    // the minutes of its budget: past them the script is killed and the run says so; a workflow's
+    // step has what is left of its workflow's
     let overBudget = false
     const minutes = file?.budget.minutes ?? null
+    const ms =
+      step.until !== undefined
+        ? step.until - Date.now()
+        : minutes !== null
+          ? minutes * 60_000
+          : null
     const timer =
-      minutes !== null
-        ? setTimeout(() => {
-            overBudget = true
-            stop.abort()
-          }, minutes * 60_000)
+      ms !== null
+        ? setTimeout(
+            () => {
+              overBudget = true
+              stop.abort()
+            },
+            Math.max(0, ms),
+          )
         : null
     let out: ScriptRun
     try {
@@ -296,6 +322,7 @@ export class AutomationRunner {
         script: path,
         moduleDir: module.box ?? module.dir,
         input,
+        ...(step.each ? { each: step.each } : {}),
         api: this.api(module, label, runId, who, automationId, walls),
         signal: stop.signal,
       })
@@ -312,7 +339,13 @@ export class AutomationRunner {
       if (timer) clearTimeout(timer)
       this.running.delete(runId)
     }
-    const state: RunOutcome['state'] = out.stopped ? 'stopped' : out.error ? 'failed' : 'ok'
+    // a list stopped at its minutes did what it reached: the rest carry on to the next run
+    const state: RunOutcome['state'] =
+      out.stopped && !(overBudget && out.each?.length)
+        ? 'stopped'
+        : out.error && !out.stopped
+          ? 'failed'
+          : 'ok'
     const said =
       out.result && typeof out.result === 'object' && 'words' in out.result
         ? String((out.result as { words: unknown }).words)
@@ -338,8 +371,9 @@ export class AutomationRunner {
       json({ result: out.result, stderr: out.stderr.slice(-4000), tokens }),
       runId,
     )
-    // a run that did not finish leaves the automation due, so it is tried again
-    if (automationId && state === 'ok')
+    // a run that did not finish leaves the automation due, so it is tried again; a step's run
+    // leaves that to its workflow's
+    if (automationId && state === 'ok' && !step.parent)
       exec(
         this.world.db,
         'UPDATE automations SET last_run_at = ? WHERE id = ?',
@@ -355,7 +389,8 @@ export class AutomationRunner {
       module: module.id,
     })
     this.notify()
-    return { id: runId, state, words, result: out.result }
+    const each = out.each ? { each: out.each, cut: overBudget } : {}
+    return { id: runId, state, words, result: out.result, ...each }
   }
 
   // One run of an automation at a time, whoever asks (two could send the same email twice); a paused
@@ -387,49 +422,30 @@ export class AutomationRunner {
     return module
   }
 
+  // A module's workflow runs its steps (workflow.ts); an agent's routine wakes its agent.
   async runAutomation(
     automation: Automation,
     who?: RunFor,
     given: object = {},
-    options: { asked?: boolean } = {},
+    options: RunOptions = {},
   ): Promise<RunOutcome> {
     const module = this.refuseRun(automation, options)
-    if (automation.agent) return wake(this, automation, module, who, given, options)
-    // a tab it makes, row by row (tabs on every row, call 26)
-    const file = this.fileOf(automation.id, module)
-    if (file?.makes) return makeTabs(this, automation, module, file.makes, file.budget.minutes, who)
-    const runs = automation.runs as Runs
-    // what became of its drafts since its last run
-    const decided =
-      this.drafts?.outcomes(automation.name, module.id as string, automation.lastRunAt) ?? []
-    // the lines Alpha judges, judged first where anything changed, for the script to read; a
-    // judging that fails is said, and the script runs on with the verdicts it has
-    if (module.id)
-      await judgeLines(this.world, module.id, this.linesAsk, {
-        actor: { kind: 'automation', id: automation.name },
-        user: who?.user ?? null,
-      }).catch((err) =>
-        this.world.line({
-          actor: { kind: 'automation', id: automation.name },
-          kind: 'judging_failed',
-          words: `Alpha could not judge ${module.name}'s judged lines: ${err instanceof Error ? err.message : String(err)}`,
-          data: { module: module.id },
-          user: who?.user ?? null,
-        }),
+    if (!automation.module) return wake(this, automation, module, who, given, options)
+    // a module built before workflows stops until it is rebuilt (the workflows design, call 7)
+    if (!isWorkflowFile(automation.file))
+      throw new Refused(
+        `${automation.name} is in the shape modules had before workflows; it runs again once ${module.name} is rebuilt.`,
       )
-    return this.runScript(
+    const file = this.fileOf(automation.id, module)
+    if (!file) throw new Refused(`${automation.name}'s file is not there.`)
+    return runWorkflow(
+      this,
+      automation,
       module,
-      runs.script,
-      {
-        ...(runs.input ?? {}),
-        ...given,
-        ...(decided.length ? { decided } : {}),
-        // when it last ran, so it can look at what is new since
-        lastRun: automation.lastRunAt,
-      },
-      automation.name,
-      automation.id,
+      file,
       who,
+      given as Record<string, unknown>,
+      options,
     )
   }
 
@@ -440,24 +456,32 @@ export class AutomationRunner {
     const name = s.agent === CHIEF ? CHIEF_CARD.name : this.world.agents.get(s.agent)?.name
     if (!name) return null
     const dir = this.world.agents.dirOf(s.agent)
-    return { id: null, name, dir, ...(s.runs ? { box: dirname(join(dir, s.runs.script)) } : {}) }
+    const check = scriptOfOne(s)
+    return { id: null, name, dir, ...(check ? { box: dirname(join(dir, check.script)) } : {}) }
   }
 
   // A run with no script of its own, already over: its automation woke the agent straight away.
-  openRun(s: Automation, words: string): string {
+  openRun(
+    s: Automation,
+    words: string,
+    step: { parent: string | null; name: string | null } = { parent: null, name: null },
+  ): string {
     const id = newId('n')
     const at = now()
     exec(
       this.world.db,
-      "INSERT INTO runs (id, automation_id, module_id, started_at, ended_at, state, words) VALUES (?, ?, ?, ?, ?, 'ok', ?)",
+      "INSERT INTO runs (id, automation_id, module_id, started_at, ended_at, state, words, parent, step) VALUES (?, ?, ?, ?, ?, 'ok', ?, ?, ?)",
       id,
       s.id,
       s.module,
       at,
       at,
       words,
+      step.parent,
+      step.name,
     )
-    exec(this.world.db, 'UPDATE automations SET last_run_at = ? WHERE id = ?', at, s.id)
+    if (!step.parent)
+      exec(this.world.db, 'UPDATE automations SET last_run_at = ? WHERE id = ?', at, s.id)
     return id
   }
 
@@ -477,22 +501,37 @@ export class AutomationRunner {
 
   // A run stopped by the person: the one running here is told; a row left running by a core
   // that stopped (nothing runs it now) is ended as stopped, so Stop always does what it says.
+  // A workflow's run stops at the step it is on.
   stop(runId: string): boolean {
-    const c = this.running.get(runId)
+    const open = all<RunRowDb>(
+      this.world.db,
+      "SELECT * FROM runs WHERE (id = ? OR parent = ?) AND state = 'running'",
+      runId,
+      runId,
+    )
+    const c = open.map((r) => this.running.get(r.id)).find(Boolean)
     if (c) {
       c.abort()
       return true
     }
-    const row = this.runs(1000).find((r) => r.id === runId && r.state === 'running')
-    if (!row) return false
-    this.end(row, 'stopped', `${this.labelOf(row)} was stopped.`)
+    if (!open.length) return false
+    for (const r of open) this.end(toRun(r), 'stopped', `${this.labelOf(toRun(r))} was stopped.`)
     return true
   }
 
   // The runs a core that stopped left running (a crash, a restore): nothing runs them now, so
   // each ends as failed with its words, at the next start, rather than showing as running for ever.
+  // A workflow's run waiting on its agent's task is not cut short: nothing runs while it waits.
   private endOrphans(): void {
-    for (const row of this.runs(1000).filter((r) => r.state === 'running'))
+    const waiting = new Set(
+      all<{ id: string }>(
+        this.world.db,
+        "SELECT id FROM runs WHERE state = 'running' AND json_extract(data, '$.workflow.waiting') IS NOT NULL",
+      ).map((r) => r.id),
+    )
+    for (const row of all<RunRowDb>(this.world.db, "SELECT * FROM runs WHERE state = 'running'")
+      .map(toRun)
+      .filter((r) => !waiting.has(r.id)))
       this.end(row, 'failed', `${this.labelOf(row)} was cut short when the core stopped.`)
   }
 
@@ -528,10 +567,11 @@ export class AutomationRunner {
     this.notify()
   }
 
+  // An automation's runs, or every one, newest first: a workflow's run, its steps' runs under it.
   runsOf(automation: string, limit: number): RunRow[] {
     return all<RunRowDb>(
       this.world.db,
-      'SELECT * FROM runs WHERE automation_id = ? ORDER BY started_at DESC LIMIT ?',
+      'SELECT * FROM runs WHERE automation_id = ? AND parent IS NULL ORDER BY started_at DESC LIMIT ?',
       automation,
       limit,
     ).map(toRun)
@@ -540,8 +580,17 @@ export class AutomationRunner {
   runs(limit = 50): RunRow[] {
     return all<RunRowDb>(
       this.world.db,
-      'SELECT * FROM runs ORDER BY started_at DESC LIMIT ?',
+      'SELECT * FROM runs WHERE parent IS NULL ORDER BY started_at DESC LIMIT ?',
       limit,
+    ).map(toRun)
+  }
+
+  // A workflow's run's steps, in the order they ran.
+  stepsOf(run: string): RunRow[] {
+    return all<RunRowDb>(
+      this.world.db,
+      'SELECT * FROM runs WHERE parent = ? ORDER BY started_at, rowid',
+      run,
     ).map(toRun)
   }
 }

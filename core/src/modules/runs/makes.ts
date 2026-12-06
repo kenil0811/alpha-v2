@@ -24,17 +24,21 @@ export async function makeTabs(
   makes: Makes,
   minutes: number,
   who: RunFor = { user: null, turn: null },
+  // a workflow's step: the run it belongs to, its name, and when the workflow's minutes end
+  step: { parent?: string | null; name?: string | null; until?: number } = {},
 ): Promise<RunOutcome> {
   const world = runner.world
   const runId = newId('n')
-  const started = Date.now()
+  const until = step.until ?? Date.now() + minutes * 60_000
   exec(
     world.db,
-    "INSERT INTO runs (id, automation_id, module_id, started_at, state) VALUES (?, ?, ?, ?, 'running')",
+    "INSERT INTO runs (id, automation_id, module_id, started_at, state, parent, step) VALUES (?, ?, ?, ?, 'running', ?, ?)",
     runId,
     automation.id,
     module.id,
     now(),
+    step.parent ?? null,
+    step.name ?? null,
   )
   const finish = (state: RunOutcome['state'], words: string, data: object): RunOutcome => {
     exec(
@@ -46,7 +50,7 @@ export async function makeTabs(
       json(data),
       runId,
     )
-    if (state === 'ok')
+    if (state === 'ok' && !step.parent)
       exec(world.db, 'UPDATE automations SET last_run_at = ? WHERE id = ?', now(), automation.id)
     world.line({
       actor: { kind: 'automation', id: automation.name },
@@ -81,9 +85,9 @@ export async function makeTabs(
   // where its last run stopped, kept in that run (an automation's own cursor is its journal place)
   const last = world.db
     .prepare(
-      'SELECT data FROM runs WHERE automation_id = ? AND id != ? AND ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 1',
+      "SELECT data FROM runs WHERE automation_id = ? AND id != ? AND ended_at IS NOT NULL AND coalesce(step, '') = ? ORDER BY started_at DESC LIMIT 1",
     )
-    .get(automation.id, runId) as { data: string | null } | undefined
+    .get(automation.id, runId, step.name ?? '') as { data: string | null } | undefined
   const stopped = last?.data
     ? (JSON.parse(last.data) as { stoppedAt?: string | null }).stoppedAt
     : null
@@ -92,7 +96,7 @@ export async function makeTabs(
   const counts: Record<MadeOutcome, number> = { made: 0, unchanged: 0, failed: 0, cannot: 0 }
   let stoppedAt: string | null = null
   for (const [i, row] of todo.entries()) {
-    if (Date.now() - started > minutes * 60_000) {
+    if (Date.now() > until) {
       stoppedAt = todo[i - 1] ?? null
       break
     }

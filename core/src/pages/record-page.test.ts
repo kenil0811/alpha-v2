@@ -15,7 +15,7 @@ beforeEach(() => {
     join(kit, 'module.yaml'),
     `name: Book
 version: 0.1.0
-api: 3
+api: 7
 business_case: { for: The owner, keeps: Deals, decides: Which to buy }
 tables:
   - name: Deals

@@ -58,7 +58,7 @@ function whose(world: World, m: Module): string {
 // The files in a module's folder, by its places.
 function filesOf(m: Module): Record<string, string[]> {
   const out: Record<string, string[]> = {}
-  for (const place of ['pages', 'scripts', 'automations', 'skills', 'files', 'tests']) {
+  for (const place of ['pages', 'scripts', 'workflows', 'skills', 'files', 'tests']) {
     const dir = join(m.dir, place)
     if (!existsSync(dir)) continue
     const list = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(

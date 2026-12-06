@@ -46,6 +46,7 @@ export function removeTable(shape: Shape, tableId: string, ctx: WriteCtx): void 
       'kit_rows',
       'turned_down',
       'text_judgements',
+      'row_switches',
     ])
       run(
         shape.db,

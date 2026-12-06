@@ -189,7 +189,7 @@ rule('G2', 'an update keeps what is the firm’s, and a deleted shipped agent st
           /Florida/.test(instructionsOf(w.world, id))
         )
       },
-    'instructions the firm changed before stay on a kit before api 4, and go back to the kit on api 4, the firm’s beside':
+    'instructions the firm changed before go back to the kit on its next update, the firm’s beside':
       async (w) => {
         const id = await sourcing(w)
         // the firm's own, as they were made before step 4 (G1 of 25 Nov)
@@ -197,14 +197,9 @@ rule('G2', 'an update keeps what is the firm’s, and a deleted shipped agent st
         if (!agent) return false
         takeInstructions(w.world, agent)
         writeFileSync(join(w.world.agents.dirOf(id), 'AGENT.md'), 'Look in Ohio.\n')
-        await update(w.world, 'Sourcing', join(KITS, 'sourcing-2'), person(w))
-        const stayed =
-          instructionsOf(w.world, id) === 'Look in Ohio.' &&
-          /Texas/.test(kitInstructions(w.world, id) ?? '')
         const r = await update(w.world, 'Sourcing', join(KITS, 'sourcing-3'), person(w))
         const task = r.tasks[0] ? w.world.tasks.get(r.tasks[0]) : undefined
         return (
-          stayed &&
           /Florida/.test(instructionsOf(w.world, id)) &&
           kitInstructions(w.world, id) === null &&
           firmInstructions(w.world, id) === 'Look in Ohio.' &&

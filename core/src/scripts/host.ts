@@ -6,17 +6,32 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { shape } from '@alpha/kit-sdk'
 
-const [script, input] = process.argv.slice(2)
+const [script] = process.argv.slice(2)
 const out = (m: unknown) => process.stdout.write(`${JSON.stringify(m)}\n`)
 console.log = (...a: unknown[]) => process.stderr.write(`${a.map(String).join(' ')}\n`)
 
+// Its first line is what it is handed (and the rows of a list, when it works one); every other
+// line answers one of its calls.
+type Start = { input?: unknown; each?: unknown[] }
+let started: (s: Start) => void = () => undefined
+const start = new Promise<Start>((resolve) => {
+  started = resolve
+})
 let seq = 0
 const waiting = new Map<number, (m: { result?: unknown; error?: string; kind?: string }) => void>()
 createInterface({ input: process.stdin }).on('line', (line) => {
-  const m = JSON.parse(line) as { id: number; result?: unknown; error?: string; kind?: string }
+  const m = JSON.parse(line) as {
+    id: number
+    result?: unknown
+    error?: string
+    kind?: string
+    start?: Start
+  }
+  if (m.start) return started(m.start)
   waiting.get(m.id)?.(m)
   waiting.delete(m.id)
 })
+const given = await start
 
 function call(method: string, params: unknown): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -33,7 +48,7 @@ function call(method: string, params: unknown): Promise<unknown> {
 // `alpha` is built from the kit API's own shape (kit-sdk): each call sits at its dotted place,
 // and a script's positional arguments become the call's input by the names the schema gives;
 // an argument left out is left out of the input. alpha.input is what the run was given.
-const alpha: Record<string, unknown> = { input: JSON.parse(input ?? '{}') as unknown }
+const alpha: Record<string, unknown> = { input: given.input ?? {} }
 for (const c of shape()) {
   const path = c.name.split('.')
   let at = alpha
@@ -108,12 +123,26 @@ function over(rows: Row[], field: string, how: string) {
   }
 }
 
+const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
 try {
   const mod = (await import(pathToFileURL(script as string).href)) as {
     default: (a: unknown) => unknown
   }
-  out({ done: true, result: (await mod.default(alpha)) ?? null })
+  if (given.each) {
+    // a list worked row by row in this one process: each row answered on its own line, a row that
+    // throws kept with why while the rest go on
+    const base = (given.input ?? {}) as Record<string, unknown>
+    for (const [i, row] of given.each.entries()) {
+      alpha.input = { ...base, row }
+      try {
+        out({ row: i, result: (await mod.default(alpha)) ?? null })
+      } catch (err) {
+        out({ row: i, error: why(err) })
+      }
+    }
+    out({ done: true, result: { rows: given.each.length } })
+  } else out({ done: true, result: (await mod.default(alpha)) ?? null })
 } catch (err) {
-  out({ done: true, error: err instanceof Error ? err.message : String(err) })
+  out({ done: true, error: why(err) })
 }
 process.exit(0)

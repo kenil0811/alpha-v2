@@ -53,3 +53,18 @@ and `table_like` the tables whose names fit a pattern. A journey that needs the 
 `alpha_agents: true`, keeping Alpha's own agents at its start as a started Alpha does; the
 journeys before it count only the firm's agents. `pnpm journey <name> <name> …` runs a few as one
 round, with its summary.
+
+Workflows (the workflows design of 6 Dec) are read from the world by their own checks
+(`core/src/journeys/workflow-checks.ts`), over the firm's own modules, built or from a kit (never
+Alpha's own People and Calendar): `workflow` a workflow by its
+name, its start in words and its steps in order; `sources_as_rows` the addresses a step reads held
+as rows of a setup table; `copies` the steps that run the same code with other fixed inputs;
+`workflow_ran` what a workflow's newest run did; `in_state` the rows whose choice holds a state;
+`picked_up` whether every row in a state has a row of another table pointing at it; `named_rows`
+the rows of a table carrying a name; `step_did` what one step of a workflow's newest run added and
+changed, read from its run's own lines; and the build check's `workflows` those drawn on its brief.
+An `edit` with no field types the value into the choice field that offers it. The person's steps
+on a workflow go through the window's routes (`core/src/journeys/workflow-steps.ts`):
+`run_workflow` presses Run now on it, `switch_row` switches a source off or on from its row's
+menu, and `card` answers a waiting card on its own page; a step that starts a run ends when that
+run does. A kit's files may say `{site}`, filled with the made-up site's address.

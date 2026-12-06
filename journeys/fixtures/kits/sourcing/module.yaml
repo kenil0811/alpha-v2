@@ -2,7 +2,7 @@
 # a-kit-update-keeps-memory (docs/rules.md G1, G2): never a client's.
 name: Sourcing
 version: 0.1.0
-api: 3
+api: 7
 business_case:
   for: A buyer of small businesses.
   keeps: The firms that may be for sale.

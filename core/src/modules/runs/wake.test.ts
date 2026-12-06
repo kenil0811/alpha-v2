@@ -221,7 +221,7 @@ describe('an automation that wakes an agent', () => {
     expect(passed).toMatchObject({ name: 'Another', agent: CHIEF, by: user.id, module: null })
     const dir = world.agents.dirOf(CHIEF)
     expect(existsSync(join(dir, passed.file))).toBe(true)
-    expect(existsSync(join(dir, passed.runs?.script as string))).toBe(true)
+    expect(existsSync(join(dir, passed.steps[0]?.runs?.script as string))).toBe(true)
     expect(runner.runsOf(s.id, 5).length).toBe(1)
     // it runs from the Chief of staff's folder now, and hands it what it found
     expect((await run(passed)).state).toBe('ok')

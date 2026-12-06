@@ -7,7 +7,7 @@ import { basename, dirname, join } from 'node:path'
 import { CHIEF } from '../world/agents/index.ts'
 import { run } from '../world/db.ts'
 import type { World } from '../world/world.ts'
-import { agentAutomations, syncAgentAutomations } from './automations.ts'
+import { agentAutomations, scriptOfOne, syncAgentAutomations } from './automations.ts'
 
 // A name not yet taken among `taken`: as it is, else with "-2", "-3"… before its extension.
 function free(name: string, taken: (n: string) => boolean): string {
@@ -37,8 +37,9 @@ export function passRoutines(world: World, agent: { id: string; name: string }):
     if (text === null) continue
     let out = text
     // its script's folder, beside the Chief of staff's own under a name not yet taken there
-    if (s.runs) {
-      const folder = dirname(s.runs.script)
+    const check = scriptOfOne(s)
+    if (check) {
+      const folder = dirname(check.script)
       const target = join(
         dirname(folder),
         free(basename(folder), (n) => existsSync(join(to, dirname(folder), n))),

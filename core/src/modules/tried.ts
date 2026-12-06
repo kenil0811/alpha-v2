@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { all, run } from '../world/db.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
-import { automations } from './automations.ts'
+import { automations, stepScripts } from './automations.ts'
 import { heldForBuild } from './builds.ts'
 
 // The folder a script lives in (scripts/<name>/), and the hash of everything in it.
@@ -44,12 +44,13 @@ export function noteTried(world: World, module: Module, script: string, what: st
   })
 }
 
-// Whether an automation's code, as it is now, has a try that passed (one with no script has none
-// to try).
+// Whether an automation's code, as it is now, has a try that passed: every script its steps run
+// (one with no script has none to try).
 export function automationTried(world: World, id: string): boolean {
   const a = automations(world).find((x) => x.id === id)
   const m = a?.module ? world.shape.module(a.module) : undefined
-  return !a?.runs?.script || (!!m && tried(world, m, a.runs.script))
+  const scripts = a ? stepScripts(a) : []
+  return !scripts.length || (!!m && scripts.every((s) => tried(world, m, s)))
 }
 
 // Whether the code a script runs as it is now has a try that passed.
@@ -102,10 +103,10 @@ export function settleTried(world: World, module: Module, rel: string, ctx: Writ
     })
   }
   for (const a of automations(world, module.id)) {
-    const script = a.runs?.script
-    if (!script) continue
-    if (a.file !== rel && !rel.startsWith(`${scriptFolder(script)}/`)) continue
-    const ok = tried(world, module, script)
+    const scripts = stepScripts(a)
+    if (!scripts.length) continue
+    if (a.file !== rel && !scripts.some((s) => rel.startsWith(`${scriptFolder(s)}/`))) continue
+    const ok = scripts.every((s) => tried(world, module, s))
     const waiting = `${a.name} is paused until a try of it passes: try it with run on made-up rows, and a try that works switches it on.`
     if (!ok && a.state === 'on') {
       set(a.id, 'paused', `${a.name} waits, paused, until a try of its code passes.`)
@@ -124,9 +125,13 @@ export function settleTried(world: World, module: Module, rel: string, ctx: Writ
 export function releaseTried(world: World, module: Module, script: string): string[] {
   const out: string[] = []
   for (const a of automations(world, module.id)) {
-    const s = a.runs?.script
-    if (!s || scriptFolder(s) !== scriptFolder(script)) continue
-    if (a.state !== 'paused' || !pausedUntried(world, module, a.id) || !tried(world, module, s))
+    const scripts = stepScripts(a)
+    if (!scripts.some((s) => scriptFolder(s) === scriptFolder(script))) continue
+    if (
+      a.state !== 'paused' ||
+      !pausedUntried(world, module, a.id) ||
+      !scripts.every((s) => tried(world, module, s))
+    )
       continue
     // a build's automation waits for its Turn it on, tried or not (builds.ts)
     if (heldForBuild(world, a.id)) continue

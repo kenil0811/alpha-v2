@@ -10,9 +10,11 @@ import type { RunView } from '../api/types.ts'
 import { automations } from '../modules/automations.ts'
 import type { World } from '../world/world.ts'
 import { AS_WINDOW as HEADERS } from './headers.ts'
+import { isWorkflowStep, type WorkflowStep, workflowStep } from './workflow-steps.ts'
 
 const Row = { table: z.string(), row: z.string() }
-export const Edit = z.object({ ...Row, field: z.string(), to: z.unknown() })
+// with no field, the choice field that offers the value (Status, for Shortlisted)
+export const Edit = z.object({ ...Row, field: z.string().optional(), to: z.unknown() })
 export const Remove = z.object(Row)
 export const Reset = z.object({ ...Row, field: z.string() })
 // a tab on a row, as the person uses it (tabs on every row): opened, refreshed, its words edited and
@@ -40,7 +42,7 @@ export const MemoryPage = z.object({
   revert: z.string().optional(),
 })
 
-export interface WindowStep {
+export interface WindowStep extends WorkflowStep {
   press?: z.infer<typeof Press> | undefined
   memory_page?: z.infer<typeof MemoryPage> | undefined
   edit?: z.infer<typeof Edit> | undefined
@@ -64,7 +66,8 @@ export const isWindowStep = (s: WindowStep) =>
     s.reset ||
     s.row_tab ||
     s.memory_page ||
-    s.ask_before_sites !== undefined
+    s.ask_before_sites !== undefined ||
+    isWorkflowStep(s)
   )
 
 // What the step did, in words. A row that is not there fails the journey; a refusal is said in the
@@ -74,6 +77,7 @@ export async function inWindow(
   world: World,
   step: WindowStep,
 ): Promise<{ ok: boolean; what: string }> {
+  if (isWorkflowStep(step)) return workflowStep(app, world, step)
   if (step.row_tab) return rowTab(app, world, step.row_tab)
   if (step.press) return press(app, world, step.press)
   if (step.memory_page) return memoryPage(app, step.memory_page)
@@ -87,16 +91,23 @@ export async function inWindow(
   const s = step.edit ?? step.remove ?? step.reset
   if (!s) throw new Error('A step in the window edits, removes or resets.')
   const t = world.shape.table(s.table)
+  // by its name, its key, or the one row whose name begins with it (a job and its company)
+  const rows = t ? world.records.list(t.id) : []
+  const begins = rows.filter((r) => t && world.rowName(t, r.values).startsWith(s.row))
   const row = t
-    ? (world.records.list(t.id).find((r) => world.rowName(t, r.values) === s.row)?.id ??
-      world.records.byKey(t.id, s.row))
+    ? (rows.find((r) => world.rowName(t, r.values) === s.row)?.id ??
+      world.records.byKey(t.id, s.row) ??
+      (begins.length === 1 ? begins[0]?.id : undefined))
     : undefined
   if (!t || !row) return { ok: false, what: `**No row ${s.row} in ${s.table}.**` }
+  const to = step.edit?.to
+  const field =
+    step.edit?.field ?? t.fields.find((f) => f.choices.includes(String(to)))?.name ?? '(none)'
   const [url, body, what] = step.edit
     ? [
         `/api/tables/${t.id}/rows/${row}`,
-        { field: step.edit.field, value: step.edit.to },
-        `Typed ${JSON.stringify(step.edit.to)} over ${s.row}'s ${step.edit.field} in ${t.name}`,
+        { field, value: to },
+        `Typed ${JSON.stringify(to)} over ${s.row}'s ${field} in ${t.name}`,
       ]
     : step.remove
       ? [`/api/tables/${t.id}/rows/remove`, { rows: [row] }, `Removed ${s.row} from ${t.name}`]
@@ -147,7 +158,7 @@ async function press(
   const ended = () =>
     world.db
       .prepare(
-        "SELECT state, words FROM runs WHERE automation_id = ? AND started_at >= ? AND state != 'running' ORDER BY started_at DESC LIMIT 1",
+        "SELECT state, words FROM runs WHERE automation_id = ? AND parent IS NULL AND started_at >= ? AND state != 'running' ORDER BY started_at DESC LIMIT 1",
       )
       .get(a.id, since) as { state: string; words: string } | undefined
   const until = Date.now() + 2 * 60_000

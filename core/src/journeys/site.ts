@@ -1,8 +1,9 @@
 // A journey's made-up site, served on loopback from the repository, never a real one. A later
 // step can move it to another state: a page in the site's states/<state>/ folder is
 // served over the page of the same name, at the same address, as a real site changes its pages.
-import { existsSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
 import { join, normalize } from 'node:path'
 
 export interface Site {
@@ -37,4 +38,21 @@ export function serve(dir: string, state: string | null = null): Promise<Site> {
       r(site)
     }),
   )
+}
+
+// A made-up folder (a connector, a kit) copied for one journey, the files whose names fit said as
+// the site: {site} its address, {other} the same site by another name, {host} its host.
+export function filledCopy(from: string, url: string, files: RegExp): string {
+  const dir = mkdtempSync(join(tmpdir(), 'alpha-journey-folder-'))
+  cpSync(from, dir, { recursive: true })
+  for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' }))
+    if (files.test(f))
+      writeFileSync(
+        join(dir, f),
+        readFileSync(join(dir, f), 'utf8')
+          .replaceAll('{site}', url)
+          .replaceAll('{other}', url.replace('127.0.0.1', 'localhost'))
+          .replaceAll('{host}', new URL(url).host),
+      )
+  return dir
 }

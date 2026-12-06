@@ -183,9 +183,10 @@ export function lines(
     conds.push('turn_id LIKE ?')
     params.push(`${where.turnPrefix}%`)
   }
+  // a workflow's run holds its steps' runs: its lines are theirs too
   if (where.run !== undefined) {
-    conds.push('run_id = ?')
-    params.push(where.run)
+    conds.push('(run_id = ? OR run_id IN (SELECT id FROM runs WHERE parent = ?))')
+    params.push(where.run, where.run)
   }
   if (where.agent !== undefined) {
     if (where.agent === null) conds.push('agent_id IS NULL')

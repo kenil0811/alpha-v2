@@ -2,7 +2,7 @@
 # Revenue, which both tabs rely on. Made up.
 name: Ledger
 version: 0.2.0
-api: 6
+api: 7
 business_case:
   for: A small bookkeeping firm.
   keeps: Its clients and each client's months.

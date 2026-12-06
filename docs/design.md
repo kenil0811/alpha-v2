@@ -192,7 +192,7 @@ changed it since; a revert of memories can itself be reverted (step 5).
 How-to knowledge is skills, which agents can write for themselves; how the person wants things
 done is How to work.
 
-## Tasks and automations
+## Tasks and workflows
 
 **A task** is one piece of work: a title, a state, a place it concerns, what it touches, an owner,
 a due day, a reminder and a repeat. Given to an agent, it runs in its own thread with up to 4 at
@@ -200,26 +200,41 @@ once per agent, and the rest wait in To do. The thread ending well makes it Done
 failure makes it Waiting, with Run again. A due day alone is information. A task can be told to
 start later, and each copy of a repeat given to an agent starts on its own day.
 
-**An automation** is a file, `automations/<name>.md`, whose front matter says when, what it runs and
-what it may touch, and whose body is its brief. It sits where what starts it says (the definitions,
-27 Nov). The work starts a module's automation (a time the work needs, a row changing, a document
-filed), which outlives any agent; one that wakes an agent names it (`wakes: <agent key>` in a kit,
-or picked on Setup), else the Chief of staff. A person asking an agent for something on a clock,
-for themselves, makes a routine: an automation in that agent's folder with the person who asked, shown
-on its page. A kit's agent ships clock routines only (`pnpm kit check`), and an agent made here,
-deleted, passes its routines to the Chief of staff, still for who asked. When
-is an hour, a day, a weekday, a named day, a week, a pattern, a table changing, or a document filed.
+**A workflow** is a module's standing work (the workflows design, 6 Dec): a file,
+`workflows/<name>.md` (kit API 7), whose front matter says when it starts, the steps it runs in
+order and what it may touch, and whose body is its brief. A step `runs` a script, `wakes` an agent
+(`wakes: <agent key>` in a kit, or picked on Setup, else the Chief of staff) or `makes` a tab, and
+its `does` say in sentences what it does. It may `reads` a setup table row by row, work `on` a
+table, decide by `lines` (a table written as text, under its headings) and name `outcomes`, each a
+heading's sentence and the choice it sets. Bad shapes and names that are not there are refused at
+keep and by `pnpm kit check` (`docs/rules.md` W1, W2). The work starts a module's workflow (a time
+the work needs, a row changing, a row's button, a document filed, a row becoming a state), which
+outlives any agent. A person asking an agent for something on a clock, for themselves, makes a
+routine: a workflow of one step, `automations/<name>.md` in that agent's folder, with the person
+who asked, shown on its page. A kit's agent ships clock routines only (`pnpm kit check`), and an
+agent made here, deleted, passes its routines to the Chief of staff, still for who asked. When is
+an hour, a day, a weekday, a named day, a week, a pattern, a table changing, a document filed, a
+row's button or a row becoming a state.
 The scheduler ticks once a minute, and a background job that fails says so: a journal line each
-time and a card on Home after two in a row, or at once for a backup. One run of an automation happens at a time, a missed run becomes
-one run, and an automation with 24 runs in a day stops until the next.
+time and a card on Home after two in a row, or at once for a backup. One run of a workflow happens
+at a time, a missed run becomes one run, and a workflow with 24 runs in a day stops until the next.
 
-**What a run does.** A module's script runs in the sandbox under the walls of its file. An automation
-that wakes an agent first runs its check, when it has one: a script that returns no wake, or wake
-with what it found. A check only looks, and costs nothing. A wake opens a task in a fresh thread,
-told what to do, what was found, how late it is and what it reported last. It reports on the
-task's page, on Home and in a notice, never in the agent's chat, though the agent knows what it
-reported. A run with nothing worth telling closes silently, and a run cannot make or change
-automations. A run still open holds the next, and they become one.
+**What a run does.** A workflow's run holds one run for each step under it
+(`modules/runs/workflow.ts`). Steps run in order and a step that fails stops the run there (W3);
+the card it opens offers Run again from that step, which runs it and those after it on what the
+stopped run had done (W6). Each step is handed what the steps before it added and changed, read
+from the journal's lines of their runs, never their words (W5). A step that reads a list runs its
+script once over every row that is on, in one process: a row that fails is kept with why while
+the rest go on, a row switched off on its row is passed by, and the step fails only when none was
+read (W4); at the workflow's minutes it stops, says how far it got, and the rows not reached go
+first next run. A start on a state takes every row that became it, whoever set it, each once (W7).
+A module's script runs in the sandbox under the walls of its file. A step that wakes an agent
+first runs its check, when it has one: a script that returns no wake, or wake with what it found.
+A check only looks, and costs nothing. A wake opens a task in a fresh thread, told what to do, what
+was found, how late it is and what it reported last, and the workflow's next step waits for that
+task to end. It reports on the task's page, on Home and in a notice, never in the agent's chat,
+though the agent knows what it reported. A run with nothing worth telling closes silently, and a
+run cannot make or change workflows. A run still open holds the next, and they become one.
 
 ## Cards, rules and walls
 
@@ -402,16 +417,17 @@ the person's account instead: Outlook with two more read permissions, Google wit
 ## Modules and kits
 
 A module is a folder kept as a git repository: `module.yaml` with its business case, tables, views
-and sites, then `NOTES.md`, `pages/`, `scripts/`, `skills/`, `automations/` and `files/`. A script is
-its code (`scripts/<name>/`, with what it reads beside it), which an automation or the run tool runs; a
+and sites, then `NOTES.md`, `pages/`, `scripts/`, `skills/`, `workflows/` and `files/`. A script is
+its code (`scripts/<name>/`, with what it reads beside it), which a workflow's step or the run tool runs; a
 skill is only ever a how-to the model follows (`skills/<name>/SKILL.md`), for a module or an agent
 (the definitions, 27 Nov), and `pnpm kit check` and the keep tool refuse code in one. A module
 names the other modules whose tables its scripts read (`uses` in `module.yaml`: a kit's by the
 other kit's name, one made here by the other module's, through the shape tool's reads), and reads
 nothing else of theirs; Module details shows what it reads and what reads it, and a change that
 deletes or renames what another module reads is on a card first, by any door (`docs/rules.md` M9). A module may sit inside
-another. A kit is a module with no person's rows, and the kit API is version 3, which adds the
-agents a kit carries; version 2 kits still install (`docs/kit-api.md`).
+another. A kit is a module with no person's rows, and the kit API is version 7, whose standing
+work is workflows; a kit of an older API is not installed and is rewritten, never read in its old
+shape (Kenil's call 7, 6 Dec; `docs/kit-api.md`).
 Scripts are plain JavaScript in the sandbox, importing nothing of Alpha's and handed one `alpha`
 object. They are deterministic, and the model is reached only through named calls.
 An agent tries a module's script or automation in a world of its own (`modules/trial.ts`, rules

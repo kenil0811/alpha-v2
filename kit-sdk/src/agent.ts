@@ -33,7 +33,7 @@ export const AgentHead = part(
   {
     title: 'An agent',
     description:
-      "One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock) and rules.yaml (its own lines). Alpha's own agents ship the same way.",
+      "One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock: An agent's routine) and rules.yaml (its own lines). Alpha's own agents ship the same way.",
     when: "the kit's work needs a teammate with knowledge of its own, asked by others or woken by the module's automations. Work that only needs judgement wakes the Chief of staff instead.",
   },
 )
@@ -112,11 +112,13 @@ export function agentProblems(root: string, models?: string[]): string[] {
       const front = fm ? AutomationFront.safeParse(parse(fm[1] as string)) : null
       if (!front?.success) problems.push(`${at}'s automation ${s} is not right.`)
       else if (!(fm?.[2] ?? '').trim()) problems.push(`${at}'s automation ${s} has no brief.`)
-      // an agent's own automations are routines, on a clock: what a changed row or a filed document
-      // starts is its module's work, and goes in the module's automations/
-      else if (triggersOf(front.data.trigger).some((t) => 'changes' in t || 'filed' in t))
+      // an agent's own automations are routines, on a clock: what a changed row, a filed document
+      // or a row reaching a state starts is its module's work, a step of a workflow
+      else if (
+        triggersOf(front.data.trigger).some((t) => 'changes' in t || 'filed' in t || 'becomes' in t)
+      )
         problems.push(
-          `${at}'s automation ${s} runs when a row changes or a document is filed: that is work its module starts, so it goes in the module's automations/, waking ${a.key} (wakes: ${a.key}).`,
+          `${at}'s automation ${s} runs when a row changes, reaches a state or a document is filed: that is work its module starts, so it is a step of a workflow in the module's workflows/, waking ${a.key} (wakes: ${a.key}).`,
         )
       else if (typeof front.data.wakes === 'string')
         problems.push(

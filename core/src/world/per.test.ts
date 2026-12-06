@@ -280,7 +280,7 @@ describe('per in a kit', () => {
     mkdirSync(kit)
     const yaml = (extra: string) => `name: Book
 version: 0.1.0
-api: 2
+api: 7
 tables:
   - name: Tiers
     fields:

@@ -44,7 +44,7 @@ export const KitTestCase = part(
   z.object({
     automation: key(
       z.string().optional(),
-      'The automation it runs, by name (run as its author asking, so a paused one runs).',
+      'The workflow it runs, by name (run as its author asking, so a paused one runs).',
     ),
     script: key(z.string().optional(), 'Or a script it runs, by path: scripts/<name>/run.js.'),
     input: key(
@@ -131,7 +131,7 @@ export const KitTestCase = part(
   {
     title: 'A test',
     description:
-      "tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: an automation or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. A refusal by a wall fails it.",
+      "tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: a workflow or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. A refusal by a wall fails it.",
     when: "the module promises something that can be shown on made-up rows: each line of how we'll know it works that a test can hold.",
   },
 )

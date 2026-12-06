@@ -7,6 +7,7 @@ import { Check } from './checks.ts'
 import { Interview, PluginPress } from './plugin-steps.ts'
 import { MemberAdd, StoryPress } from './story-steps.ts'
 import { Edit, MemoryPage, Press, Remove, Reset, RowTab } from './window.ts'
+import { CardAnswer, RunWorkflow, SwitchRow } from './workflow-steps.ts'
 
 export const Journey = z.object({
   name: z.string(),
@@ -138,6 +139,10 @@ export const Journey = z.object({
       unmerge: z.string().optional(),
       row_tab: RowTab.optional(), // a tab on a row, as the person uses it (window.ts)
       press: Press.optional(), // a row's button pressed, as the person presses it (window.ts)
+      // Run now on a module's workflow, a source switched off or on, a card answered on its page
+      run_workflow: RunWorkflow.optional(),
+      switch_row: SwitchRow.optional(),
+      card: CardAnswer.optional(),
       memory_page: MemoryPage.optional(), // a memory changed, deleted or reverted (window.ts)
       // a value typed over a row's, a row removed, Reset on a value: in the window (window.ts)
       edit: Edit.optional(),

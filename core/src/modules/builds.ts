@@ -11,7 +11,7 @@ import type { Actor } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
 import { BUILD_TITLE, taskOfTurn } from '../world/tasks/types.ts'
 import type { World } from '../world/world.ts'
-import { automations } from './automations.ts'
+import { automations, stepScripts } from './automations.ts'
 
 // what New module puts before the person's words in the task's title (window/src/NewModule.tsx)
 export { BUILD_TITLE }
@@ -258,7 +258,7 @@ export function turnOn(
   const held: string[] = []
   for (const a of buildAutomations(world, task)) {
     if (a.state === 'on') continue
-    if (a.runs?.script && !tried(a.id)) {
+    if (stepScripts(a).length && !tried(a.id)) {
       held.push(a.name)
       continue
     }
@@ -444,8 +444,8 @@ const stepWords = (world: World, task: string, ids: string[]) =>
 // What Turn it on will switch on, and what stays paused untried (rules D15), as code works it out.
 export function turnOnWords(world: World, task: string, tried: (id: string) => boolean): string {
   const held = buildAutomations(world, task).filter((a) => a.state !== 'on')
-  const on = held.filter((a) => !a.runs?.script || tried(a.id)).map((a) => a.name)
-  const untried = held.filter((a) => a.runs?.script && !tried(a.id)).map((a) => a.name)
+  const on = held.filter((a) => !stepScripts(a).length || tried(a.id)).map((a) => a.name)
+  const untried = held.filter((a) => stepScripts(a).length && !tried(a.id)).map((a) => a.name)
   if (!on.length && !untried.length)
     return 'Nothing runs by itself in it: Turn it on finishes the build.'
   return [
@@ -476,6 +476,15 @@ export function openReady(
   if (missing.length)
     throw new Refused(
       `Ready lists every check of the brief the person answered, each with its result and how it was proven, or why it could not be. It leaves out: ${missing.map((m) => `“${m}”`).join(', ')}.`,
+    )
+  // what it built is tried before it is handed over, so Turn it on switches on all of it (rules
+  // D17, the workflows design's call 6)
+  const untried = buildAutomations(world, task).filter(
+    (a) => a.state !== 'on' && stepScripts(a).length && !tried(a.id),
+  )
+  if (untried.length)
+    throw new Refused(
+      `Try ${untried.map((a) => a.name).join(' and ')} first (the run tool, on made-up rows), and fix what fails: Ready comes once a try of what it runs, as its code is now, has passed.`,
     )
   // a module that works is what Ready hands over (Kenil, 2 Dec): a check that failed is fixed first,
   // and stays failed only with what could not be fixed, and why, said

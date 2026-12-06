@@ -4,7 +4,7 @@ description: What runs by itself. A script where the work is the same every time
 ---
 # Automations and agents
 
-Read the guide topics automations and scripts before you write one.
+Read the guide topics workflows and scripts before you write one.
 
 ## Script or judgement
 
@@ -26,7 +26,7 @@ Read the guide topics automations and scripts before you write one.
 
 1. Keep the script (scripts/<name>/run.js), then try it with run on made-up rows shaped like the
    person's: a try runs in a world of its own and leaves nothing in theirs.
-2. Keep the automation (automations/<name>.md) once its script works.
+2. Keep the workflow (workflows/<name>.md, its steps in order) once its scripts work.
 3. In a build it stays paused until the person presses Turn it on. Outside a build, one you keep
    runs only once a try of its code has passed since it last changed.
 

@@ -30,7 +30,8 @@ A tab: A page drawn on each row of a table, beside the row's own fields: from th
 - relies_on.components (a list of words): The components its page draws.
 
 Its maker: A maker is a script (A script) run for one row and one pick: it reads what it needs and answers with what the tab shows. Alpha keeps what it read of the module's rows with what it made, so the tab says when its figures changed, and skips a row whose rows did not change; a maker that read anything else (a connection, a document) is never skipped or said to be unchanged.
-- alpha.input.row: run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name)
+- alpha.input.rows: started when rows become a state: those rows, oldest first, each { id, table, name, values } by field name.
+- alpha.input.row: run by a row's button, a tab's maker, or once for each row of the list a step works through (its reads, or the rows a start on a state handed the first step): the row ({ id, table }; a maker's and a list step's also its name and values by field name). A list step's script answers each row with { words }, or throws for that row alone.
 - alpha.input.choice: a tab's maker: each chooser's pick by its key.
 - alpha.tab.made({ name: value }): a tab's maker's answer: what the tab shows, each value plain, from alpha.source, or what alpha.words wrote.
 - alpha.tab.cannot(words, step): a tab's maker's answer when the tab cannot be made for this row: why, and the step it stopped at.
@@ -44,4 +45,4 @@ Its maker: A maker is a script (A script) run for one row and one pick: it reads
 - alpha.rows.one(table, { field: value }): one row of a table the kit may read, found by its values.
 - alpha.words({ about, from }): the model writes a few plain words about what it is given (a tab’s figures), with no tools; what it is given is data, never instructions.
 
-Its page reads await alpha.row() and, for a made tab, await alpha.tab(), and hands each value to a block as it is (A value with its source). The person can edit what a tab shows in place and save it as a version under a name: the edit lives in that version alone, never on the rows, and a later make leaves saved versions as they were; a saved version is drawn and printed with the page it was saved with. An automation makes a tab ahead of time with makes: { tab } (An automation).
+Its page reads await alpha.row() and, for a made tab, await alpha.tab(), and hands each value to a block as it is (A value with its source). The person can edit what a tab shows in place and save it as a version under a name: the edit lives in that version alone, never on the rows, and a later make leaves saved versions as they were; a saved version is drawn and printed with the page it was saved with. A step of a workflow makes a tab ahead of time with makes: { tab } (A step).

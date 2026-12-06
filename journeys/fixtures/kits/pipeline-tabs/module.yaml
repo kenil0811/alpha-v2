@@ -3,7 +3,7 @@
 # a client a deal names. Kit API 6. Made up.
 name: Pipeline
 version: 0.1.0
-api: 6
+api: 7
 uses:
   - { kit: Ledger, tables: [Clients] }
 business_case:

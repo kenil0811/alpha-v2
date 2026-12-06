@@ -67,7 +67,7 @@ describe('the kit format', () => {
     expect(Object.keys(DOORS).sort()).toEqual([...TOPIC_NAMES].sort())
     for (const [topic, door] of Object.entries(DOORS)) expect(door, topic).toMatch(/^Here, /)
     // a file that goes in through keep says what a file never kept is
-    for (const t of ['module', 'pages', 'automations', 'scripts', 'components'])
+    for (const t of ['module', 'pages', 'workflows', 'scripts', 'components'])
       expect(DOORS[t]).toMatch(/through keep[\s\S]*not taken in/)
   })
 

@@ -1,9 +1,9 @@
 <!-- Made from kit-sdk by pnpm kit-api: never edited by hand. -->
 Scripts: what a script may call on alpha, what it is handed and how it answers.
 
-A script: scripts/<name>/run.js, with what it reads beside it: plain JavaScript, `export default async (alpha) => { … return { words } }`, run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. It imports nothing of Alpha's, writes only in its module's folder, and reaches the model only through named calls (documents.extract, judge, words). Use it when the work is the same every time and code can do it: read a site or a connection into rows, work out a figure, check rows against the module's lines, make a tab. Words that need judging go to the model through a call, or to an agent the automation wakes.
+A script: scripts/<name>/run.js, with what it reads beside it: plain JavaScript, `export default async (alpha) => { … return { words } }`, run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. It imports nothing of Alpha's, writes only in its module's folder, and reaches the model only through named calls (documents.extract, judge, words). Use it when the work is the same every time and code can do it: read a site or a connection into rows, work out a figure, check rows against the module's lines, make a tab. Words that need judging go to the model through a call, or to an agent a step wakes.
 
-What it may call: A call with an effect (it leaves the world) goes through a gate first, and its automation names it in effects.
+What it may call: A call with an effect (it leaves the world) goes through a gate first, and its workflow names it in effects.
 - alpha.rows.list(table, { field: value }?): the rows of a table the kit may read; gives each row (only those whose fields hold the values given, a relation by the row id it holds; since api 6): id, key, updatedAt, values by field name, notes of its computed values.
 - alpha.rows.one(table, { field: value }): one row of a table the kit may read, found by its values; gives the first row whose fields hold those values (a relation by the row id it holds): id, table, values by field name; null when none.
 - alpha.words({ about, from }): the model writes a few plain words about what it is given (a tab’s figures), with no tools; what it is given is data, never instructions; gives the words, as a value marked as the model’s writing ({ value, source: { written: true } }), ready for a tab.
@@ -28,9 +28,12 @@ What it may call: A call with an effect (it leaves the world) goes through a gat
 - alpha.log(words): a step in Logs; gives nothing.
 
 What it is handed:
-- alpha.input.<setting>: each of its automation's settings (input in its front matter), the person's value or the default.
+- alpha.input.<setting>: each of its workflow's settings (input in its front matter), the person's value or the default.
+- alpha.input.rows: started when rows become a state: those rows, oldest first, each { id, table, name, values } by field name.
+- alpha.input.handed: a step after the first: the rows the steps before it added and changed in this run, { added, changed }, each { id, table, name, values }.
+- alpha.input.step: the step it runs as, by name.
 - alpha.input.filed: woken by a filing: the documents filed or placed since it last looked, each with file, name, kind and rows.
-- alpha.input.row: run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name)
+- alpha.input.row: run by a row's button, a tab's maker, or once for each row of the list a step works through (its reads, or the rows a start on a state handed the first step): the row ({ id, table }; a maker's and a list step's also its name and values by field name). A list step's script answers each row with { words }, or throws for that row alone.
 - alpha.input.choice: a tab's maker: each chooser's pick by its key.
 - alpha.input.decided: after drafts: what became of each, sent or not and why.
 

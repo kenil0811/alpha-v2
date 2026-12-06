@@ -2,7 +2,14 @@
 // to the agent as a task in a fresh thread. A look that finds nothing leaves a line in the history
 // and costs nothing.
 import { scheduledText } from '../../engine/ask-words.ts'
-import { type Automation, agentName, cameDue, whenWords } from '../automations.ts'
+import {
+  type Automation,
+  agentName,
+  cameDue,
+  type Runs,
+  scriptOfOne,
+  whenWords,
+} from '../automations.ts'
 import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunOutcome, RunPlace } from './types.ts'
 
@@ -32,6 +39,16 @@ function lastReport(
   return t && line ? { at: t.doneAt ?? line.at, words: line.words } : null
 }
 
+// A workflow's step that wakes its agent: its check (when it has one), what it does in its own
+// words, and the run it belongs to. An agent's routine is its one step.
+export interface WakeStep {
+  parent?: string | null
+  name?: string
+  until?: number
+  runs?: Runs | null
+  does?: string[]
+}
+
 export async function wake(
   runner: AutomationRunner,
   s: Automation,
@@ -39,7 +56,10 @@ export async function wake(
   who: RunFor | undefined,
   given: object,
   options: { asked?: boolean },
+  step: WakeStep = {},
 ): Promise<RunOutcome> {
+  const check = step.name ? (step.runs ?? null) : scriptOfOne(s)
+  const at = { parent: step.parent ?? null, name: step.name ?? null }
   const agent = s.agent as string
   const by = s.by ?? runner.owner ?? who?.user ?? null
   const nowMs = Date.now()
@@ -47,14 +67,16 @@ export async function wake(
   const due = options.asked ? null : cameDue(s.trigger, s.lastRunAt, nowMs)
   let found: unknown = 'filed' in given ? (given as { filed: unknown }).filed : null
   let id: string
-  if (s.runs) {
+  if (check) {
     const out = await runner.runScript(
       place,
-      s.runs.script,
-      { ...(s.runs.input ?? {}), ...given, lastRun: s.lastRunAt },
+      check.script,
+      { ...(check.input ?? {}), ...given, lastRun: s.lastRunAt },
       s.name,
       s.id,
       { user: by, turn: who?.turn ?? null },
+      undefined,
+      { ...at, ...(step.until !== undefined ? { until: step.until } : {}) },
     )
     if (out.state !== 'ok') return out
     const said = checkAnswer(out.result)
@@ -69,7 +91,7 @@ export async function wake(
     }
     found = said.found ?? found
     id = out.id
-  } else id = runner.openRun(s, `${s.name} came due.`)
+  } else id = runner.openRun(s, `${step.name ?? s.name} came due.`, at)
   const person = by ? runner.world.user(by) : undefined
   if (!by || !person || !runner.give) {
     const words = `${s.name} could not start its agent: it has nobody to work for.`
@@ -77,9 +99,11 @@ export async function wake(
     return { id, state: 'failed', words, result: null }
   }
   const file = runner.fileOf(s.id, place)
+  // a step of several says which, and what it does, before the workflow's brief
+  const many = !!step.name && (file?.steps.length ?? 1) > 1
   const task = runner.world.tasks.add(
     {
-      title: s.name,
+      title: many ? `${s.name}: ${step.name}` : s.name,
       owner: { kind: 'alpha', id: agent },
       on: s.module ? { module: s.module } : null,
     },
@@ -91,7 +115,9 @@ export async function wake(
     scheduledText({
       name: s.name,
       when: whenWords(s.trigger),
-      what: file?.brief ?? '',
+      what: [many ? (step.does ?? []).join(' ') : '', file?.brief ?? '']
+        .filter(Boolean)
+        .join('\n\n'),
       found,
       due,
       nowMs,

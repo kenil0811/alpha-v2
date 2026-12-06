@@ -66,8 +66,8 @@ rule('R7', 'an agent’s check only looks, and a scheduled run cannot make or ch
         "export default async (alpha) => { await alpha.rows.land('Orders', []); return { wake: false } }\n",
       )
       writeFileSync(
-        join(m.dir, 'automations', 'watch.md'),
-        '---\nname: Watch\ntrigger: { changes: Orders }\nruns: { script: scripts/watch/check.js }\nwakes: true\n---\nLooks.\n',
+        join(m.dir, 'workflows', 'watch.md'),
+        '---\nname: Watch\ntrigger: { changes: Orders }\nsteps:\n  - name: Watch\n    does: Looks.\n    runs: { script: scripts/watch/check.js }\n    wakes: true\n---\nLooks.\n',
       )
       syncAutomations(w.world, m, 'on')
       const s = automations(w.world, m.id).find((x) => x.name === 'Watch')

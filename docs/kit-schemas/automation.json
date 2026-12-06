@@ -7,7 +7,7 @@
       "type": "string"
     },
     "description": {
-      "description": "One line on what it does, for Setup and the kit directory.",
+      "description": "One line on what it does, for its agent's page.",
       "type": "string"
     },
     "trigger": {
@@ -84,6 +84,30 @@
               ],
               "title": "When a row changes",
               "description": "A row added or changed in a table, by anyone: the run is handed what changed."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "becomes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The value a row reaches: one of the choices of a choice field."
+                },
+                "in": {
+                  "type": "string",
+                  "description": "The table whose rows it watches, by name."
+                },
+                "field": {
+                  "description": "The choice field, by name; left out, the one field of the table that offers that value.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "becomes",
+                "in"
+              ],
+              "title": "When a row becomes a state",
+              "description": "A row of a table reaching a value of one of its choice fields, whoever set it, a run or a person: each run is handed every row that became it since the last run, oldest first, as alpha.input.rows, and a row that leaves the state and comes back is handed again."
             },
             {
               "type": "object",
@@ -202,6 +226,30 @@
               {
                 "type": "object",
                 "properties": {
+                  "becomes": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The value a row reaches: one of the choices of a choice field."
+                  },
+                  "in": {
+                    "type": "string",
+                    "description": "The table whose rows it watches, by name."
+                  },
+                  "field": {
+                    "description": "The choice field, by name; left out, the one field of the table that offers that value.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "becomes",
+                  "in"
+                ],
+                "title": "When a row becomes a state",
+                "description": "A row of a table reaching a value of one of its choice fields, whoever set it, a run or a person: each run is handed every row that became it since the last run, oldest first, as alpha.input.rows, and a row that leaves the state and comes back is handed again."
+              },
+              {
+                "type": "object",
+                "properties": {
                   "filed": {
                     "type": "boolean",
                     "const": true,
@@ -242,7 +290,7 @@
       "description": "When it runs: one of the triggers below, or a list of them."
     },
     "runs": {
-      "description": "Its script and what it is handed; an automation that wakes an agent or makes a tab may go without.",
+      "description": "Its script and what it is handed; a routine that only wakes its agent may go without.",
       "type": "object",
       "properties": {
         "script": {
@@ -416,6 +464,6 @@
   "required": [
     "trigger"
   ],
-  "title": "An automation",
-  "description": "Work that runs by itself: automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief, what it does in plain words. It runs a script, makes a tab, or wakes an agent."
+  "title": "An agent's routine",
+  "description": "Work an agent does by itself on a clock: agents/<key>/automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief. A module's own standing work is a workflow (A workflow)."
 }

@@ -3,7 +3,7 @@
 # Interviewer. Its rows stay when interviews are switched off, as an ordinary module's do.
 name: Your work
 version: 0.5.1
-api: 3
+api: 7
 business_case:
   for: Each person here, about their own work
   keeps: "What the Interviewer learned of each person's work: the work they repeat, its steps, where it stalls, and what Alpha could build for it, every line saying what it rests on"

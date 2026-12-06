@@ -44,8 +44,8 @@ function twoHourly(w: RuleWorld): AutomationRunner {
   writeFileSync(join(m.dir, 'scripts', 'well.js'), "export default async () => ({ words: 'done' })")
   for (const name of ['First', 'Second'])
     writeFileSync(
-      join(m.dir, 'automations', `${name.toLowerCase()}.md`),
-      `---\nname: ${name}\ntrigger: { every: hour }\nruns: { script: scripts/well.js }\n---\n${name}.\n`,
+      join(m.dir, 'workflows', `${name.toLowerCase()}.md`),
+      `---\nname: ${name}\ntrigger: { every: hour }\nsteps:\n  - name: ${name}\n    does: ${name}.\n    runs: { script: scripts/well.js }\n---\n${name}.\n`,
     )
   syncAutomations(w.world, m, 'on')
   const runner = new AutomationRunner(w.world, () => ({}) as unknown as BrowserEngine, {

@@ -66,7 +66,7 @@ describe('installing a kit', () => {
         kit: 'Bakery',
         version: '0.1.0',
         source: KIT,
-        api: 2,
+        api: 7,
         maintainer: null,
         core: false,
       },
@@ -183,8 +183,8 @@ describe('updating a kit', () => {
       readFileSync(join(KIT, 'module.yaml'), 'utf8').replace('version: 0.1.0', 'version: 0.2.0'),
     )
     writeFileSync(
-      join(next, 'automations', 'counter.md'),
-      readFileSync(join(KIT, 'automations', 'counter.md'), 'utf8').replace(
+      join(next, 'workflows', 'counter.md'),
+      readFileSync(join(KIT, 'workflows', 'counter.md'), 'utf8').replace(
         'name: Counter',
         'name: Order counter',
       ),
@@ -366,7 +366,7 @@ describe('updating a kit', () => {
       mkdirSync(dir, { recursive: true })
       writeFileSync(
         join(dir, 'module.yaml'),
-        `name: Cafe\nversion: ${version}\napi: 3\n${uses}tables:\n  - name: Menu\n    fields:\n      - { name: Name, kind: text }\n`,
+        `name: Cafe\nversion: ${version}\napi: 7\n${uses}tables:\n  - name: Menu\n    fields:\n      - { name: Name, kind: text }\n`,
       )
       return dir
     }
@@ -689,19 +689,19 @@ describe('the contracts a kit signs', () => {
   it('refuses a kit that uses one not there, or an api this Alpha does not serve', async () => {
     const uses = copyKit((m) => `${m}uses:\n  - { kit: Orchard, min: '0.2' }\n`)
     await expect(install(world, uses, ctx)).rejects.toThrow(/uses Orchard, which is not there/)
-    const api = copyKit((m) => m.replace('api: 2', 'api: 7'))
-    await expect(install(world, api, ctx)).rejects.toThrow(/api: 7; this Alpha serves 2/)
+    const api = copyKit((m) => m.replace('api: 7', 'api: 6'))
+    await expect(install(world, api, ctx)).rejects.toThrow(/api: 6; this Alpha serves 7/)
   })
 
   it('refuses a kit that says no api', async () => {
-    const dir = copyKit((m) => m.replace('api: 2\n', ''))
+    const dir = copyKit((m) => m.replace('api: 7\n', ''))
     await expect(install(world, dir, ctx)).rejects.toThrow(/says no api/)
   })
 
   it('keeps who maintains a kit, and an automation’s description', async () => {
     const dir = copyKit((m) => `${m}maintainer: { name: Avilo, address: kits@avilo.example }\n`, {
-      'automations/counter.md':
-        '---\nname: Counter\ndescription: Counts the orders.\ntrigger: [{ every: day, at: "07:00" }, { changes: Orders }]\nruns: { script: scripts/count/run.js }\ntouches: [Orders]\nbudget: { minutes: 5 }\n---\nCounts the orders each morning.\n',
+      'workflows/counter.md':
+        '---\nname: Counter\ndescription: Counts the orders.\ntrigger: [{ every: day, at: "07:00" }, { changes: Orders }]\nsteps:\n  - name: Counter\n    does: Counts the orders each morning.\n    runs: { script: scripts/count/run.js }\ntouches: [Orders]\nbudget: { minutes: 5 }\n---\nCounts the orders each morning.\n',
     })
     const m = await install(world, dir, ctx)
     expect(installedKits(world)[0]?.maintainer).toEqual({
@@ -715,8 +715,8 @@ describe('the contracts a kit signs', () => {
 
   it('says what is wrong with a kit before anything installs', async () => {
     const dir = copyKit((m) => m, {
-      'automations/bad.md':
-        '---\nname: Bad\ntrigger: { changes: Nowhere }\nruns: { script: scripts/none/run.js }\ntouches: [Elsewhere]\neffects: [fly]\n---\n',
+      'workflows/bad.md':
+        '---\nname: Bad\ntrigger: { changes: Nowhere }\nsteps:\n  - name: Bad\n    does: Bad\n    runs: { script: scripts/none/run.js }\ntouches: [Elsewhere]\neffects: [fly]\n---\n',
     })
     await expect(install(world, dir, ctx)).rejects.toThrow(
       /runs scripts\/none\/run.js, which is not in the kit.*touches Elsewhere.*names the effect fly.*runs when Nowhere changes.*has no brief/s,
@@ -729,13 +729,10 @@ describe('a kit’s automations and its agents', () => {
   function withAgent(routine: string | null = null): string {
     const dir = join(home, 'kit-agent')
     cpSync(KIT, dir, { recursive: true })
+    writeFileSync(join(dir, 'module.yaml'), readFileSync(join(KIT, 'module.yaml'), 'utf8'))
     writeFileSync(
-      join(dir, 'module.yaml'),
-      readFileSync(join(KIT, 'module.yaml'), 'utf8').replace('api: 2', 'api: 3'),
-    )
-    writeFileSync(
-      join(dir, 'automations', 'counter.md'),
-      '---\nname: Counter\ntrigger: { changes: Orders }\nruns: { script: scripts/count/run.js }\nwakes: baker\ntouches: [Orders]\n---\nCounts the orders when one changes, and hands the baker what needs a look.\n',
+      join(dir, 'workflows', 'counter.md'),
+      '---\nname: Counter\ntrigger: { changes: Orders }\nsteps:\n  - name: Counter\n    does: Counts the orders when one changes, and hands the baker what needs a look.\n    runs: { script: scripts/count/run.js }\n    wakes: baker\ntouches: [Orders]\n---\nCounts the orders when one changes, and hands the baker what needs a look.\n',
     )
     mkdirSync(join(dir, 'agents', 'baker', 'automations'), { recursive: true })
     writeFileSync(
@@ -771,14 +768,14 @@ describe('a kit’s automations and its agents', () => {
       '---\nname: Watch\ntrigger: { changes: Orders }\nwakes: true\n---\nLooks when an order changes.\n',
     )
     writeFileSync(
-      join(dir, 'automations', 'counter.md'),
-      readFileSync(join(dir, 'automations', 'counter.md'), 'utf8').replace(
+      join(dir, 'workflows', 'counter.md'),
+      readFileSync(join(dir, 'workflows', 'counter.md'), 'utf8').replace(
         'wakes: baker',
         'wakes: miller',
       ),
     )
     await expect(install(world, dir, ctx)).rejects.toThrow(
-      /routine.md runs when a row changes or a document is filed.*Counter wakes miller, which is not one of the kit's agents \(baker\)/s,
+      /routine.md runs when a row changes, reaches a state or a document is filed.*Counter's step Counter wakes miller, which is not one of the kit's agents \(baker\)/s,
     )
   })
 })

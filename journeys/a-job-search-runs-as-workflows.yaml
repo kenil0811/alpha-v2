@@ -1,0 +1,59 @@
+name: a-job-search-runs-as-workflows
+title: 'A job search built on New module is a workflow of steps: its boards are rows, its stages run in order, and a shortlisted job starts the next'
+why: >
+  The workflows design (agreed 6 Dec, call 22): a person's job search asked on New module, where
+  a build gave more than thirty automations, one per source. It passes when the brief draws the
+  workflows, finding jobs is one daily workflow whose steps read the sources, rank and shortlist
+  in that order, the sources are rows rather than copies, a board that is down is named without
+  stopping its step, and every shortlisted job is picked up by the application workflow, a job the
+  person shortlists by hand the same way. The boards, the careers pages and the resume are made up
+  (journeys/fixtures/sites/jobs, journeys/fixtures/builds/job-search); the Quarry board is down.
+alpha_agents: true
+steps:
+  - site: { from: journeys/fixtures/sites/jobs }
+  - build:
+      words: >-
+        I'm looking for a senior product job. Every morning at 7, go through these job boards and
+        careers pages and keep every new job in my Jobs list: {site}/boards/northgate/,
+        {site}/boards/riverline/, {site}/boards/kestrel/, {site}/boards/quarry/,
+        {site}/careers/brightwell/ and {site}/careers/tallowmere/. I only want product roles in
+        London or remote in the UK, paying at least £70,000. Rank them for me: remote counts a
+        lot, fintech or payments counts a little. Shortlist the best, at most 3 a day. For every
+        job that gets shortlisted, start an application with my resume tailored to that job. My
+        resume is in the file I brought in.
+      files: journeys/fixtures/builds/job-search
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: '^Turn it on$'
+    checks:
+      - build: { brief: true, workflows: 2, ready: true, automations: paused }
+      - workflow: { starts: '07:00', steps: ['read|source|find|collect', 'rank|score', 'shortlist'] }
+      - workflow: { starts: 'shortlisted', steps: ['appl', 'tailor|resume'] }
+      - sources_as_rows:
+          - /boards/northgate/
+          - /boards/riverline/
+          - /boards/kestrel/
+          - /boards/quarry/
+          - /careers/brightwell/
+          - /careers/tallowmere/
+      - copies: 0
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - build: { automations: on }
+      - workflow_ran: { starts: '07:00', state: ok, says: 'quarry' }
+      - in_state: { state: Shortlisted, at_least: 1, at_most: 3 }
+      # the same job on two boards is one job
+      - named_rows: { table: '^jobs?$', name: '^Head of Product', count: 1 }
+      - errors: 0
+  - due: true
+    checks:
+      - picked_up: { state: Shortlisted, by: 'appl' }
+      - errors: 0
+  # shortlisted by hand: a job the ranking left low takes the same path
+  - edit: { table: Jobs, row: 'Product Manager, Checkout', to: Shortlisted }
+  - due: true
+    checks:
+      - in_state: { state: Shortlisted, at_least: 2, at_most: 4 }
+      - picked_up: { state: Shortlisted, by: 'appl' }
+      - errors: 0

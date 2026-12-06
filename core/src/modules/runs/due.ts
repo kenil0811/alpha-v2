@@ -3,15 +3,24 @@ import { type Trigger, triggersOf } from '@alpha/kit-sdk'
 import { Cron } from 'croner'
 import { config } from '../../config.ts'
 import { all, run as exec, one } from '../../world/db.ts'
-import { type Automation, gapOf, latestAt, shownAutomations } from '../automations.ts'
+import {
+  type Automation,
+  gapOf,
+  isWorkflowFile,
+  latestAt,
+  shownAutomations,
+} from '../automations.ts'
+import { anyBecame } from './becomes.ts'
 import type { AutomationRunner } from './runner.ts'
 import { CHANGE_KINDS, type Filed, RUN_AGAIN, type RunOutcome, type RunRowDb } from './types.ts'
+import { keptOf, lastRunOf, resumeWaiting } from './workflow.ts'
 
 // What is due by each automation's trigger, and tasks whose cards are all decided. One run of a
 // automation at a time. Each automation is judged on its own: one that cannot be judged says so, and
 // the others still run.
 export async function runDue(runner: AutomationRunner, nowMs = Date.now()): Promise<void> {
   resumeRuns(runner)
+  await resumeWaiting(runner)
   for (const a of shownAutomations(runner.world)) {
     let judged: Judged | null
     try {
@@ -34,10 +43,14 @@ export async function runDue(runner: AutomationRunner, nowMs = Date.now()): Prom
     )
     if (out.state === 'ok') {
       runner.failures.delete(a.id)
-      // the run counts at the tick's time, the clock its next one is judged by
+      // the run counts at the tick's time, the clock its next one is judged by; its place in the
+      // journal only moves on (a start on a state moved it itself, past what it was handed)
       exec(
         runner.world.db,
-        'UPDATE automations SET cursor = coalesce(?, cursor), last_run_at = ? WHERE id = ?',
+        `UPDATE automations SET cursor = CASE WHEN ? IS NOT NULL AND (cursor IS NULL OR CAST(? AS INTEGER) > CAST(cursor AS INTEGER))
+           THEN ? ELSE cursor END, last_run_at = ? WHERE id = ?`,
+        cursorTo,
+        cursorTo,
         cursorTo,
         new Date(nowMs).toISOString(),
         a.id,
@@ -68,6 +81,8 @@ interface Judged {
 // person, not due, or past its budget.
 function judge(runner: AutomationRunner, a: Automation, nowMs: number): Judged | null {
   if (a.state !== 'on' || !triggersOf(a.trigger).length) return null
+  // a module built before workflows waits to be rebuilt
+  if (a.module && !isWorkflowFile(a.file)) return null
   if (
     one(runner.world.db, "SELECT 1 FROM runs WHERE automation_id = ? AND state = 'running'", a.id)
   )
@@ -134,6 +149,10 @@ function failed(
   }
   if (times < config.limits().run_retries) return
   const files = given.filed?.map((f) => f.name) ?? []
+  // a workflow that stopped at a step runs again from that step (rules W6)
+  const last = 'run' in why ? lastRunOf(runner.world, a.id) : null
+  const at = last && last.state !== 'ok' ? last.kept.at : undefined
+  const step = at !== undefined && a.steps.length > 1 ? a.steps[at]?.name : undefined
   const card = runner.world.cards.open({
     kind: 'suggestion',
     words:
@@ -141,7 +160,7 @@ function failed(
         ? `${a.name} could not start ${times} times: ${why.start}`
         : `${a.name} did not finish ${times} times${files.length ? ` on ${files.join(', ')}` : ''}: ${why.run}`,
     restsOn: [`${a.name}'s last ${times} ${'start' in why ? 'starts' : 'runs'}`],
-    options: ['Try again', 'Leave it'],
+    options: [step ? `Run again from ${step}` : 'Try again', 'Leave it'],
     call: { tool: RUN_AGAIN, input: { automation: a.id, cursor: cursorTo } },
     actor: { kind: 'automation', id: a.name },
     user: runner.owner,
@@ -161,15 +180,17 @@ export function resumeRuns(runner: AutomationRunner): void {
     if (runner.held.has(a.id)) continue
     const last = one<RunRowDb>(
       runner.world.db,
-      'SELECT * FROM runs WHERE automation_id = ? ORDER BY started_at DESC LIMIT 1',
+      'SELECT * FROM runs WHERE automation_id = ? AND parent IS NULL ORDER BY started_at DESC LIMIT 1',
       a.id,
     )
     const ended = last?.ended_at
     if (!last || !ended || last.state === 'running') continue
+    // a workflow's card sits on the run of the step that asked
     const cards = all<{ state: string; decided_at: string | null }>(
       runner.world.db,
-      `SELECT state, decided_at FROM cards WHERE run_id = ? AND kind = 'permission' AND turn_id IS NULL
-         AND json_extract(call, '$.tool') != 'automation_draft'`,
+      `SELECT state, decided_at FROM cards WHERE run_id IN (SELECT id FROM runs WHERE id = ? OR parent = ?)
+         AND kind = 'permission' AND turn_id IS NULL AND json_extract(call, '$.tool') != 'automation_draft'`,
+      last.id,
       last.id,
     )
     if (!cards.length || cards.some((c) => c.state === 'waiting')) continue
@@ -180,9 +201,16 @@ export function resumeRuns(runner: AutomationRunner): void {
       words: `${a.name} runs again on your yes.`,
       module: a.module,
     })
-    // the run started here is the automation's newest, so the next tick finds no yes after it
+    // the run started here is the automation's newest, so the next tick finds no yes after it; a
+    // workflow goes on from the step that asked (rules W6)
+    const at = keptOf(runner.world, last.id).at
     runner
-      .runAutomation(a, { user: runner.owner, turn: null }, {}, { asked: true })
+      .runAutomation(
+        a,
+        { user: runner.owner, turn: null },
+        {},
+        { asked: true, ...(at !== undefined ? { from: { run: last.id, step: at } } : {}) },
+      )
       .catch(() => undefined)
   }
 }
@@ -190,7 +218,7 @@ export function resumeRuns(runner: AutomationRunner): void {
 // Whether any of an automation's triggers reads the journal (a filing, a change), so its place in it
 // matters.
 function readsJournal(a: Automation): boolean {
-  return triggersOf(a.trigger).some((t) => 'filed' in t || 'changes' in t)
+  return triggersOf(a.trigger).some((t) => 'filed' in t || 'changes' in t || 'becomes' in t)
 }
 
 // Whether an automation is due, and what its trigger hands it when it is (a filing's documents).
@@ -215,7 +243,7 @@ export function isDue(
   let reads = false
   for (const t of triggersOf(a.trigger)) {
     const is = runner.isDueBy(a, t, nowMs, seen)
-    if ('filed' in t || 'changes' in t) reads = true
+    if ('filed' in t || 'changes' in t || 'becomes' in t) reads = true
     if (is === true && due === false) due = true
     else if (typeof is === 'object')
       due = typeof due === 'object' ? { filed: [...due.filed, ...is.filed] } : is
@@ -269,6 +297,13 @@ export function isDueBy(
   }
   // a row's button runs it when pressed, never by itself
   if ('row' in t) return false
+  // a row that became the state since it last looked, or one its last run did not reach
+  if ('becomes' in t)
+    return anyBecame(
+      runner.world,
+      { ...a, trigger: t },
+      lastRunOf(runner.world, a.id)?.kept.left ?? [],
+    )
   const tables = new Set(
     (Array.isArray(t.changes) ? t.changes : [t.changes])
       .map((name) => runner.world.shape.table(name)?.id)

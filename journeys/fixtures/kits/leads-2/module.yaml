@@ -2,7 +2,7 @@
 # a boundary and a How to work line, in rules.yaml (kit API 4). Never a client's.
 name: Leads
 version: 0.2.0
-api: 4
+api: 7
 business_case:
   for: A buyer of small businesses.
   keeps: The firms that may be for sale, and how interested the buyer is in each.

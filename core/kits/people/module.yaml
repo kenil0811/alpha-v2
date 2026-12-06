@@ -4,7 +4,7 @@
 name: People
 title: Network
 version: 0.1.2
-api: 3
+api: 7
 core: true
 people: true
 description: >

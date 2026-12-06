@@ -1,6 +1,6 @@
 // A journey's checks on agents' automations and the tasks they open.
 import { z } from 'zod'
-import { agentAutomations } from '../modules/automations.ts'
+import { agentAutomations, scriptOfOne } from '../modules/automations.ts'
 import { CHIEF } from '../world/agents/index.ts'
 import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
@@ -46,11 +46,13 @@ export function automationCheck(check: object, world: World) {
     const list = agentAutomations(world, agentId(world, c.agent))
     const ok =
       (c.count === undefined || list.length === c.count) &&
-      (c.check === undefined || list.some((s) => !!s.runs === c.check))
+      (c.check === undefined || list.some((s) => !!scriptOfOne(s) === c.check))
     return {
       check: `${c.agent} keeps ${c.count ?? 'some'} automation(s)${c.check === undefined ? '' : c.check ? ' with a check' : ' with no check'}`,
       ok,
-      saw: list.map((s) => `${s.name} (${s.runs ? 'check' : 'no check'})`).join(', ') || 'none',
+      saw:
+        list.map((s) => `${s.name} (${scriptOfOne(s) ? 'check' : 'no check'})`).join(', ') ||
+        'none',
     }
   }
   if ('last_run_words' in check) {

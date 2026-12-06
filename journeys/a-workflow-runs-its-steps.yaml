@@ -1,0 +1,76 @@
+name: a-workflow-runs-its-steps
+title: 'A workflow runs its steps in order: a board that is down is named while the rest are read, each step keeps the rows it wrote, a job shortlisted by hand is picked up, a source switched off is passed by, and a step that fails stops the run until Run again from that step'
+why: >
+  The workflows design, step 2 (6 Dec): the shape and the running, on a kit written in the new
+  shape (journeys/fixtures/kits/job-watch) over the made-up job site of step 1
+  (journeys/fixtures/sites/jobs), where the Quarry board is down. Find jobs reads its sources one
+  by one, ranks the new jobs against the person's lines and shortlists the best; Prepare an
+  application starts when a job becomes Shortlisted, whoever shortlisted it. The next morning the
+  site has a new job on Northgate whose posting does not open, and one on Kestrel, which the person
+  switched off. Nothing here asks the model: the runs are the core's alone (rules W3 to W7).
+steps:
+  - site: { from: journeys/fixtures/sites/jobs }
+  - kit: { from: journeys/fixtures/kits/job-watch, automations: on }
+    checks:
+      - workflow: { name: Find jobs, steps: ['^Source jobs$', '^Rank jobs$', '^Shortlist$'] }
+      - workflow: { name: Prepare an application, starts: shortlisted }
+      - sources_as_rows:
+          - /boards/northgate/
+          - /boards/riverline/
+          - /boards/kestrel/
+          - /boards/quarry/
+          - /careers/brightwell/
+          - /careers/tallowmere/
+  - run_workflow: { name: Find jobs }
+    checks:
+      # the board that is down is named, and the step goes on with the rest
+      - workflow_ran: { name: Find jobs, state: ok, says: 'Quarry Jobs failed' }
+      # what each step wrote, from its run's own lines: a job two boards list is one job
+      - step_did: { workflow: Find jobs, step: Source jobs, added: 16, changed: 0 }
+      - step_did: { workflow: Find jobs, step: Rank jobs, added: 0, changed: 16 }
+      - step_did: { workflow: Find jobs, step: Shortlist, added: 0, changed: 3 }
+      - named_rows: { table: '^Jobs$', name: '^Head of Product$', count: 1 }
+      - in_state: { state: Shortlisted, at_least: 3, at_most: 3 }
+      - errors: 0
+  - due: true
+    checks:
+      - workflow_ran: { name: Prepare an application, state: ok }
+      - step_did: { workflow: Prepare, step: Open, added: 3 }
+      - step_did: { workflow: Prepare, step: cover note, changed: 3 }
+      - picked_up: { state: Shortlisted, by: Applications }
+      - errors: 0
+  # shortlisted by hand: a job the ranking left low takes the same path
+  - edit: { table: Jobs, row: 'Product Manager, Checkout', to: Shortlisted }
+  - due: true
+    checks:
+      - step_did: { workflow: Prepare, step: Open, added: 1 }
+      - in_state: { state: Shortlisted, at_least: 4, at_most: 4 }
+      - picked_up: { state: Shortlisted, by: Applications }
+      - errors: 0
+  # the next morning: a new job on Northgate whose posting does not open, and one on Kestrel, which
+  # the person switches off first
+  - site: { from: journeys/fixtures/sites/jobs, state: posting-down }
+  - switch_row: { table: Sources, row: Kestrel Work, on: false }
+  - due: { days: 1 }
+    checks:
+      - workflow_ran: { name: Find jobs, state: failed, says: 'stopped at Rank jobs' }
+      - step_did: { workflow: Find jobs, step: Source jobs, added: 1 }
+      - named_rows: { table: '^Jobs$', name: 'Open Banking', count: 1 }
+      - named_rows: { table: '^Jobs$', name: 'Clinics', count: 0 }
+      # the Kestrel board was read on the first morning only
+      - site_requests: { path: /boards/kestrel/, count: 2 }
+      - in_state: { state: Shortlisted, at_least: 4, at_most: 4 }
+  - due: { days: 2 }
+    checks:
+      - workflow_ran: { name: Find jobs, state: failed, says: 'stopped at Rank jobs' }
+  # the posting opens again: Run again from Rank jobs, on the card, ranks what the stopped runs
+  # found without reading the boards again
+  - site: { from: journeys/fixtures/sites/jobs, state: next-day }
+  - card: { words: 'Find jobs did not finish', choice: 'Run again from Rank jobs' }
+    checks:
+      - workflow_ran: { name: Find jobs, state: ok, says: '^Rank jobs: 1 ranked, 1 fit\. Shortlist: 1 shortlisted' }
+      - in_state: { state: Shortlisted, at_least: 5, at_most: 5 }
+  - due: true
+    checks:
+      - step_did: { workflow: Prepare, step: Open, added: 1 }
+      - picked_up: { state: Shortlisted, by: Applications }

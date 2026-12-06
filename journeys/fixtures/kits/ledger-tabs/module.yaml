@@ -4,7 +4,7 @@
 # writes it. Never a real client.
 name: Ledger
 version: 0.1.0
-api: 6
+api: 7
 business_case:
   for: A small bookkeeping firm.
   keeps: Its clients and each client's months.

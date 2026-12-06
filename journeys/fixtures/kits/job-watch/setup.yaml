@@ -1,0 +1,28 @@
+Sources:
+  - { key: northgate, values: { Name: Northgate Jobs, Kind: Board, Address: '{site}/boards/northgate/' } }
+  - { key: riverline, values: { Name: Riverline Careers Board, Kind: Board, Address: '{site}/boards/riverline/' } }
+  - { key: kestrel, values: { Name: Kestrel Work, Kind: Board, Address: '{site}/boards/kestrel/' } }
+  - { key: quarry, values: { Name: Quarry Jobs, Kind: Board, Address: '{site}/boards/quarry/' } }
+  - { key: brightwell, values: { Name: Brightwell, Kind: Careers page, Address: '{site}/careers/brightwell/' } }
+  - { key: tallowmere, values: { Name: Tallowmere, Kind: Careers page, Address: '{site}/careers/tallowmere/' } }
+Search rules:
+  - key: product
+    line: Title mentions Product
+    under: Must have
+    values: { Measures: Title, Test: Mentions, Value: Product }
+  - key: pay
+    line: Pay is at least 70000
+    under: Must have
+    values: { Measures: Pay, Test: At least, Value: '70000' }
+  - key: where
+    line: Location mentions London or Remote
+    under: Must have
+    values: { Measures: Location, Test: Mentions, Value: 'London, Remote' }
+  - key: remote
+    line: Location mentions Remote
+    under: Counts a lot
+    values: { Measures: Location, Test: Mentions, Value: Remote }
+  - key: fintech
+    line: About mentions payments or banking
+    under: Counts a little
+    values: { Measures: About, Test: Mentions, Value: 'payment, bank' }

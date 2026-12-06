@@ -86,10 +86,10 @@ describe('a module’s skills', () => {
     // its code apart, each script with the automation that runs it
     mkdirSync(join(m.dir, 'scripts', 'count'), { recursive: true })
     writeFileSync(join(m.dir, 'scripts', 'count', 'run.js'), 'export default async () => ({})\n')
-    mkdirSync(join(m.dir, 'automations'), { recursive: true })
+    mkdirSync(join(m.dir, 'workflows'), { recursive: true })
     writeFileSync(
-      join(m.dir, 'automations', 'count.md'),
-      '---\nname: Count the meals\ntrigger: { every: day, at: "20:00" }\nruns: { script: scripts/count/run.js }\n---\nCounts.\n',
+      join(m.dir, 'workflows', 'count.md'),
+      '---\nname: Count the meals\ntrigger: { every: day, at: "20:00" }\nsteps:\n  - name: Count the meals\n    does: Counts.\n    runs: { script: scripts/count/run.js }\n---\nCounts.\n',
     )
     syncAutomations(world, m, 'paused')
     const layer = startLayer(world, 'u_1', home, null)

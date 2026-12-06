@@ -10,7 +10,7 @@ A module's folder:
 - components/<name>.js: Blocks of its own, where no block fits (A component).
 - scripts/<name>/run.js: Its code, with what it reads beside it (A script).
 - skills/<name>/SKILL.md: How-tos for whoever works in the module: name and description on top, steps below, never code.
-- automations/<name>.md: Its standing work, each with its brief (An automation).
+- workflows/<name>.md: Its standing work, each with its steps and its brief (A workflow).
 - agents/<key>/: An agent it carries (An agent).
 - tests/<name>.yaml: Its tests (A test).
 - files/: Files its scripts read: a list, a template.
@@ -24,7 +24,7 @@ module.yaml: A module's heart: its name and version, what it is for, its tables,
 - maintainer.name (words): Who keeps it.
 - maintainer.address (words): Where changes the firm makes are reported.
 - managed (true or false, optional): Changed only by a newer pack signed by Kenil's key (rule M1); counts only from a signed pack. Use it when the firm relies on it working exactly as shipped and should not change it.
-- core (true or false, optional): Alpha's own kit: installed and kept up to date by the core, never uninstalled; its automations can still be paused. Use it when it is Alpha's own kit, shipped in core/kits/.
+- core (true or false, optional): Alpha's own kit: installed and kept up to date by the core, never uninstalled; its workflows can still be paused. Use it when it is Alpha's own kit, shipped in core/kits/.
 - people (true or false, optional): The module People and Organizations live in, as its tabs. Use it when it is the one kit that is the firm's People.
 - hidden (true or false, optional): Kept off the rail for everyone; it opens from its link and from search (⌘K). Use it when the module only serves others (a list another module reads) and nobody works in it directly.
 - title (words, optional): The module's name as the person sees it, when it differs from the kit's lasting name. Use it when the name the firm reads should not be the kit's key.

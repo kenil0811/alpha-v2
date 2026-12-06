@@ -10,6 +10,7 @@ import {
   agentName,
   automations,
   nextRun,
+  scriptOfOne,
   setAutomationAgent,
   whenWords,
 } from '../../modules/automations.ts'
@@ -50,7 +51,7 @@ export function automationOut(
       list.length === 1 && first && 'every' in first
         ? { every: first.every, at: first.at ?? null }
         : null,
-    hasCheck: !!s.runs,
+    hasCheck: !!scriptOfOne(s),
     next:
       s.state === 'on'
         ? (nextRun(s.trigger, s.lastRunAt, Date.now())?.toISOString() ?? null)

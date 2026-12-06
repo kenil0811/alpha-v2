@@ -3,7 +3,7 @@
 // from the desk starts on, since the person asked for it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
-import { KitTestCase, pageLookProblems } from '@alpha/kit-sdk'
+import { KitTestCase, pageLookProblems, type ShapeTable, workflowProblems } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { keepComponent } from '../pages/components.ts'
@@ -16,13 +16,14 @@ import { parseAutomation, syncAutomations, whenWords } from './automations.ts'
 import { holdForBuild } from './builds.ts'
 import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
+import { usesOf } from './runs/walls.ts'
 import { inScripts, isCode } from './scripts.ts'
 import { settleTried } from './tried.ts'
 
 export const PLACES = [
   'scripts/',
   'skills/',
-  'automations/',
+  'workflows/',
   'pages/',
   'components/',
   'files/',
@@ -34,6 +35,11 @@ export function placeOf(path: string): string {
   const rel = normalize(path.trim()).replace(/^\.\//, '')
   if (rel.startsWith('/') || rel.split('/').includes('..') || rel.includes('/.git'))
     throw new Refused(`${path} is not a place in a module.`)
+  // a module's standing work is a workflow (kit API 7): the old place is said, never kept
+  if (rel.startsWith('automations/'))
+    throw new Refused(
+      `A module's standing work is a workflow now: keep it as workflows/${rel.slice('automations/'.length)}, listing its steps (guide: workflows).`,
+    )
   if (rel !== 'NOTES.md' && !PLACES.some((p) => rel.startsWith(p) && rel.length > p.length))
     throw new Refused(
       `A module keeps NOTES.md and files under ${PLACES.join(', ')}; ${path} is none of these.`,
@@ -41,16 +47,25 @@ export function placeOf(path: string): string {
   return rel
 }
 
-function check(module: Module, rel: string, text: string): string | null {
+function check(world: World, module: Module, rel: string, text: string): string | null {
   // a skill is a how-to the model follows; what runs is a script (the definitions, 27 Nov)
   if (rel.startsWith('skills/') && isCode(rel))
     throw new Refused(`A skill is a how-to, never code: keep ${rel} under scripts/ instead.`)
-  if (/^automations\/[^/]+\.md$/.test(rel)) {
+  if (/^workflows\/[^/]+\.md$/.test(rel)) {
+    // its shape (rule W1) is the kit format's; what its start and steps name is there (W2)
     const a = parseAutomation(text, rel)
-    if (a.runs && !inScripts(a.runs.script))
-      throw new Refused(`${a.name} runs ${a.runs.script}; a module's code is kept under scripts/.`)
-    if (a.runs && !existsSync(join(module.dir, a.runs.script)))
-      throw new Refused(`${a.name} runs ${a.runs.script}, which is not kept yet: keep it first.`)
+    for (const s of a.steps) {
+      if (s.runs && !inScripts(s.runs.script))
+        throw new Refused(
+          `${a.name}'s step ${s.name} runs ${s.runs.script}; a module's code is kept under scripts/.`,
+        )
+      if (s.runs && !existsSync(join(module.dir, s.runs.script)))
+        throw new Refused(
+          `${a.name}'s step ${s.name} runs ${s.runs.script}, which is not kept yet: keep it first.`,
+        )
+    }
+    const problems = workflowProblems(a.name, a, shapeTables(world, module), usedTables(module))
+    if (problems.length) throw new Refused(problems.join(' '))
     return `${a.name} is on, ${whenWords(a.trigger)}`
   }
   // a page draws with Alpha's look alone, whoever keeps it (rules C3)
@@ -85,6 +100,23 @@ function check(module: Module, rel: string, text: string): string | null {
   }
   return null
 }
+
+// The module's tables as the walls on a workflow see them, those of the modules inside it too.
+function shapeTables(world: World, module: Module): ShapeTable[] {
+  return world.shape
+    .within(module.id)
+    .flatMap((id) => world.shape.tables(id))
+    .map((t) => ({
+      name: t.name,
+      setup: t.setup,
+      headings: t.written?.text ? Object.keys(t.written.text.headings) : null,
+      fields: t.fields.map((f) => ({ name: f.name, kind: f.kind, choices: f.choices })),
+    }))
+}
+
+// The tables of other modules it names in uses.
+const usedTables = (module: Module): Set<string> =>
+  new Set(usesOf(module.dir).flatMap((u) => u.tables))
 
 // A file a script reads, not one that runs or that Alpha is told: a source's reader, a list, a
 // mapping. Kept beside its script under scripts/, or under files/.
@@ -129,7 +161,7 @@ export async function keep(
   const full = join(module.dir, rel)
   const text = content ?? (existsSync(full) ? readFileSync(full, 'utf8') : null)
   if (text === null) throw new Refused(`${rel} is not in ${module.name} yet: give its words.`)
-  const automation = check(module, rel, text)
+  const automation = check(world, module, rel, text)
   // nothing is kept in a managed module (rules M2); a file a kit someone else maintains shipped
   // asks the person first (M4), and one the firm adds to its module, as a source's own reader,
   // is theirs. A fix the person asked for needs no second yes: a data file the kit shipped,
@@ -157,7 +189,7 @@ export async function keep(
   // nothing untried runs on the firm's rows: an automation an agent keeps waits for a passing try
   const held = settleTried(world, module, rel, ctx)
   // and one kept in a build waits for the person's Turn it on (builds.ts)
-  const build = /^automations\//.test(rel) ? holdForBuild(world, ctx.turn, module.id, rel) : null
+  const build = /^workflows\//.test(rel) ? holdForBuild(world, ctx.turn, module.id, rel) : null
   if (build) held.splice(0, held.length, build)
   const words = `${
     commit

@@ -38,8 +38,8 @@ const columns = (t: string) =>
 
 describe('the world’s shape', () => {
   it('is schema.sql and its migrations, and a fresh world is exactly schema.sql', () => {
-    expect(MIGRATIONS).toHaveLength(19)
-    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 19 })
+    expect(MIGRATIONS).toHaveLength(20)
+    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 20 })
     expect(made('table')).toEqual(named('TABLE'))
     expect(made('index')).toEqual(named('INDEX'))
     expect(made('trigger')).toEqual(named('TRIGGER'))

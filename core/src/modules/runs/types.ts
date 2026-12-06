@@ -9,6 +9,10 @@ export interface RunOutcome {
   state: 'ok' | 'failed' | 'stopped'
   words: string
   result: unknown
+  // a list worked row by row: each row's answer or why it failed, in order; none for a row not
+  // reached; cut when its minutes ended before the last
+  each?: { result: unknown; error: string | null }[]
+  cut?: boolean
 }
 
 // Where a script runs from: a module, or an agent's folder (no module), where its script keeps to
@@ -55,6 +59,8 @@ export interface RunRow {
   tokens: number | null // the model's, when the run asked it to read something
   task: string | null // the task it woke an agent with
   quiet: boolean // its check found nothing
+  parent: string | null // a step's run: its workflow's run
+  step: string | null // the step it ran, by name
 }
 
 export const CHANGE_KINDS = ['wrote', 'changed', 'landed', 'removed', 'reverted']
@@ -78,6 +84,8 @@ export interface RunRowDb {
   state: RunRow['state']
   words: string | null
   data: string
+  parent: string | null
+  step: string | null
 }
 
 export function toRun(r: RunRowDb): RunRow {
@@ -92,5 +100,7 @@ export function toRun(r: RunRowDb): RunRow {
     tokens: fromJson<{ tokens?: number | null }>(r.data, {}).tokens ?? null,
     task: fromJson<{ task?: string | null }>(r.data, {}).task ?? null,
     quiet: fromJson<{ quiet?: boolean }>(r.data, {}).quiet === true,
+    parent: r.parent ?? null,
+    step: r.step ?? null,
   }
 }

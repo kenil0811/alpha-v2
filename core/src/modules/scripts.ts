@@ -28,7 +28,11 @@ export function scriptsOf(
     .map((d) => ({
       name: d.name,
       runBy: automations
-        .filter((s) => s.runs?.script.replace(/^\.\//, '').startsWith(`${SCRIPTS}${d.name}/`))
+        .filter((s) =>
+          s.steps.some((x) =>
+            x.runs?.script.replace(/^\.\//, '').startsWith(`${SCRIPTS}${d.name}/`),
+          ),
+        )
         .map((s) => s.name),
     }))
     .sort((a, b) => a.name.localeCompare(b.name))

@@ -79,7 +79,7 @@ function reach(
 
 // What a module says it uses, from its module.yaml: a kit's or one made here (whose module.yaml
 // is not a kit's, so only its uses are read).
-function usesOf(dir: string) {
+export function usesOf(dir: string) {
   const manifest = join(dir, 'module.yaml')
   if (!existsSync(manifest)) return []
   const y = parse(readFileSync(manifest, 'utf8')) as { uses?: unknown } | null
@@ -115,12 +115,19 @@ export function wallsForTry(runner: AutomationRunner, module: RunPlace): Walls {
   }
 }
 
-export function wallsFor(runner: AutomationRunner, module: RunPlace, file: AutomationFile): Walls {
+export function wallsFor(
+  runner: AutomationRunner,
+  module: RunPlace,
+  file: AutomationFile,
+  step: string | null = null,
+): Walls {
   if (!module.id) return CHECK
   const { own, uses, connectors } = reach(runner, { id: module.id, dir: module.dir })
-  // a module's automation that wakes an agent runs a check, which only looks as an agent's does
+  // a workflow's step that wakes an agent runs a check, which only looks as an agent's does
   // (rules R7): its module's tables and what it reads, the pages on its list, and no writes
-  if (file.wakes)
+  const s =
+    file.steps.find((x) => x.name === step) ?? (file.steps.length === 1 ? file.steps[0] : undefined)
+  if (s?.wakes)
     return {
       kind: 'check',
       touches: new Set(),
@@ -148,7 +155,7 @@ export function overRuns(
   const n = Number(
     one<{ n: number }>(
       runner.world.db,
-      'SELECT count(*) AS n FROM runs WHERE automation_id = ? AND started_at >= ? AND (data IS NULL OR (data NOT LIKE \'%"skipped":true%\' AND data NOT LIKE \'%"quiet":true%\'))',
+      'SELECT count(*) AS n FROM runs WHERE automation_id = ? AND parent IS NULL AND started_at >= ? AND (data IS NULL OR (data NOT LIKE \'%"skipped":true%\' AND data NOT LIKE \'%"quiet":true%\'))',
       a.id,
       new Date(nowMs - 86_400_000).toISOString(),
     )?.n ?? 0,

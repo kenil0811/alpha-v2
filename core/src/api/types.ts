@@ -317,6 +317,8 @@ export interface TableView {
   // the buttons its module's automations put on each row (a row trigger): each runs that
   // automation on the row it is pressed on
   buttons?: { automation: string; label: string }[]
+  // the workflows that read its rows one by one, and the rows switched off, which they pass by
+  switches?: { by: string[]; off: string[] }
 }
 
 // A list kept outside a module's tables (people, organizations, tasks, automations, standing

@@ -127,7 +127,7 @@ it('is checked in a kit: one of the choices of a choice holding one', () => {
   const kit = join(home, 'kit')
   mkdirSync(kit)
   const yaml = (field: string) =>
-    `name: Desk\nversion: 0.1.0\napi: 3\ntables:\n  - name: Deals\n    fields:\n      - { name: Name, kind: text }\n      - ${field}\n`
+    `name: Desk\nversion: 0.1.0\napi: 7\ntables:\n  - name: Deals\n    fields:\n      - { name: Name, kind: text }\n      - ${field}\n`
   writeFileSync(
     join(kit, 'module.yaml'),
     yaml('{ name: Stage, kind: choice, choices: [New, Won], default: Lost }'),

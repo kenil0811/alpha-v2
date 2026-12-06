@@ -12,6 +12,7 @@ import {
   Manifest,
   reference,
   shape,
+  WorkflowFront,
 } from '@alpha/kit-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -59,6 +60,9 @@ describe('the kit API', () => {
     )
     expect(JSON.parse(readFileSync(join(docs, 'automation.json'), 'utf8'))).toEqual(
       z.toJSONSchema(AutomationFront, { io: 'input' }),
+    )
+    expect(JSON.parse(readFileSync(join(docs, 'workflow.json'), 'utf8'))).toEqual(
+      z.toJSONSchema(WorkflowFront, { io: 'input' }),
     )
     expect(JSON.parse(readFileSync(join(docs, 'rules.yaml.json'), 'utf8'))).toEqual(
       z.toJSONSchema(KitRules, { io: 'input' }),

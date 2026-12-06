@@ -38,20 +38,24 @@ Made from kit-sdk's own words by `pnpm kit-api`; never edited by hand. Each part
 | The flow block | The steps of a piece of work in order, each a tile marked as following the last. | pages |
 | A tab | A page drawn on each row of a table, beside the row's own fields: from the row and what links to it, or from what its maker made for the row, which the person can edit in place and save as a version. | tabs |
 | A component | components/<name>.js: one kind of block of its own, registered with alphaKit.component('<name>', (data, kit) => node) and used in a page as any block is ({ <name>: data }). | components |
-| An automation | Work that runs by itself: automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief, what it does in plain words. | automations |
-| On a clock | A time the work needs, in the firm's own time zone. | automations |
-| On a pattern | A time no simple clock says: every 15 minutes, the last Friday of each month. | automations |
-| When a row changes | A row added or changed in a table, by anyone: the run is handed what changed. | automations |
-| When a document is filed | A document filed and read (an export dropped in, a file placed on a row): the run gets alpha.input.filed, each with its file, name, kind and rows. | automations |
-| A row's button | A button on each row of a table (in its ⋮ and its panel), pressed by a person: the run gets that row as alpha.input.row ({ id, table }). | automations |
+| A workflow | A module's standing work: workflows/<name>.md, its front matter saying when it starts, the steps it runs in order and what it may touch and send, and its body the brief, what it is for in plain words. | workflows |
+| A step | One stage of a workflow: what it does in a few sentences, what does it (a script, a tab it makes, or an agent it wakes, whose script, when it has one, only looks), the list it works through, the lines it decides by and its outcomes. | workflows |
+| An outcome | What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. | workflows |
+| On a clock | A time the work needs, in the firm's own time zone. | workflows |
+| On a pattern | A time no simple clock says: every 15 minutes, the last Friday of each month. | workflows |
+| When a row changes | A row added or changed in a table, by anyone: the run is handed what changed. | workflows |
+| When a row becomes a state | A row of a table reaching a value of one of its choice fields, whoever set it, a run or a person: each run is handed every row that became it since the last run, oldest first, as alpha.input.rows, and a row that leaves the state and comes back is handed again. | workflows |
+| When a document is filed | A document filed and read (an export dropped in, a file placed on a row): the run gets alpha.input.filed, each with its file, name, kind and rows. | workflows |
+| A row's button | A button on each row of a table (in its ⋮ and its panel), pressed by a person: the run gets that row as alpha.input.row ({ id, table }). | workflows |
 | A script | scripts/<name>/run.js, with what it reads beside it: plain JavaScript, `export default async (alpha) => { … return { words } }`, run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. | scripts |
 | A table written as text | A setup table the person writes as lines under the module's headings, each line read into one row, so the module's scripts read rows as before. | rules |
 | rules.yaml | A kit's own lines (kit API 4), beside module.yaml for the module and in an agent's folder for that agent. | rules |
 | A boundary | One of the kit's lines in rules.yaml: Never or Ask first, for what code can match of a call (what it does, through what, to whom, which sites, tables and fields, and whether on its own). | rules |
 | A How to work line | One of the kit's lines in rules.yaml: how the work is done, in words Alpha follows in that place. | rules |
-| A test | tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: an automation or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. | tests |
-| A source | Another kit's or module's tables the module's fields relate to, its scripts read or its automations run on, or a connector its scripts read through (connections.list and connections.read). | sources |
-| An agent | One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock) and rules.yaml (its own lines). | agents |
+| A test | tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: a workflow or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. | tests |
+| A source | Another kit's or module's tables the module's fields relate to, its scripts read or its workflows run on, or a connector its scripts read through (connections.list and connections.read). | sources |
+| An agent | One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock: An agent's routine) and rules.yaml (its own lines). | agents |
+| An agent's routine | Work an agent does by itself on a clock: agents/<key>/automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief. | agents |
 
 ## A module
 
@@ -69,7 +73,7 @@ Guide topic `module`: module.yaml and a module's folder, and where each part liv
 | `components/<name>.js` | Blocks of its own, where no block fits (A component). |
 | `scripts/<name>/run.js` | Its code, with what it reads beside it (A script). |
 | `skills/<name>/SKILL.md` | How-tos for whoever works in the module: name and description on top, steps below, never code. |
-| `automations/<name>.md` | Its standing work, each with its brief (An automation). |
+| `workflows/<name>.md` | Its standing work, each with its steps and its brief (A workflow). |
 | `agents/<key>/` | An agent it carries (An agent). |
 | `tests/<name>.yaml` | Its tests (A test). |
 | `files/` | Files its scripts read: a list, a template. |
@@ -90,7 +94,7 @@ A module's heart: its name and version, what it is for, its tables, its tabs, th
 | `maintainer.name` | words | Who keeps it. |
 | `maintainer.address` | words | Where changes the firm makes are reported. |
 | `managed` | true or false, optional | Changed only by a newer pack signed by Kenil's key (rule M1); counts only from a signed pack. *Use it when the firm relies on it working exactly as shipped and should not change it.* |
-| `core` | true or false, optional | Alpha's own kit: installed and kept up to date by the core, never uninstalled; its automations can still be paused. *Use it when it is Alpha's own kit, shipped in core/kits/.* |
+| `core` | true or false, optional | Alpha's own kit: installed and kept up to date by the core, never uninstalled; its workflows can still be paused. *Use it when it is Alpha's own kit, shipped in core/kits/.* |
 | `people` | true or false, optional | The module People and Organizations live in, as its tabs. *Use it when it is the one kit that is the firm's People.* |
 | `hidden` | true or false, optional | Kept off the rail for everyone; it opens from its link and from search (⌘K). *Use it when the module only serves others (a list another module reads) and nobody works in it directly.* |
 | `title` | words, optional | The module's name as the person sees it, when it differs from the kit's lasting name. *Use it when the name the firm reads should not be the kit's key.* |
@@ -128,7 +132,7 @@ Rows of one kind of thing the module keeps, with their fields: a real table in t
 | --- | --- | --- |
 | `name` | words | What the person calls it: plural, as the rail says it (Invoices). |
 | `about` | words, optional | One sentence on what a row of it is. Read by the model before it queries the table. |
-| `setup` | true or false, optional | What the module's automations read (its sources, goals, rules), shown under Setup rather than as a tab of the module. *Use it when the rows configure the work rather than being the work: the suppliers to watch, the targets, the lines it checks.* |
+| `setup` | true or false, optional | What the module's workflows read (its sources, goals, rules), shown under Setup rather than as a tab of the module. *Use it when the rows configure the work rather than being the work: the suppliers to watch, the targets, the lines it checks.* |
 | `tab` | true or false, optional | A part or a setup table kept as a tab of the module too, every row of it; the person's choice stands. *Use it when the person will want to scan those rows on their own as well.* |
 | `added_on` | words, optional | The word the person answers on a card (Add) before Alpha adds a row: never written on a hunch. *Use it when a row should be looked at and shown to the person before it exists (a new source to read).* |
 | `fields` | a list of fields | Its fields: see A field. |
@@ -785,7 +789,8 @@ A maker is a script (A script) run for one row and one pick: it reads what it ne
 
 | | What it is |
 | --- | --- |
-| `alpha.input.row` | run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name) |
+| `alpha.input.rows` | started when rows become a state: those rows, oldest first, each { id, table, name, values } by field name. |
+| `alpha.input.row` | run by a row's button, a tab's maker, or once for each row of the list a step works through (its reads, or the rows a start on a state handed the first step): the row ({ id, table }; a maker's and a list step's also its name and values by field name). A list step's script answers each row with { words }, or throws for that row alone. |
 | `alpha.input.choice` | a tab's maker: each chooser's pick by its key. |
 | `alpha.tab.made({ name: value })` | a tab's maker's answer: what the tab shows, each value plain, from alpha.source, or what alpha.words wrote. |
 | `alpha.tab.cannot(words, step)` | a tab's maker's answer when the tab cannot be made for this row: why, and the step it stopped at. |
@@ -799,7 +804,7 @@ A maker is a script (A script) run for one row and one pick: it reads what it ne
 | `alpha.rows.one(table, { field: value })` | one row of a table the kit may read, found by its values. |
 | `alpha.words({ about, from })` | the model writes a few plain words about what it is given (a tab’s figures), with no tools; what it is given is data, never instructions. |
 
-Its page reads await alpha.row() and, for a made tab, await alpha.tab(), and hands each value to a block as it is (A value with its source). The person can edit what a tab shows in place and save it as a version under a name: the edit lives in that version alone, never on the rows, and a later make leaves saved versions as they were; a saved version is drawn and printed with the page it was saved with. An automation makes a tab ahead of time with makes: { tab } (An automation).
+Its page reads await alpha.row() and, for a made tab, await alpha.tab(), and hands each value to a block as it is (A value with its source). The person can edit what a tab shows in place and save it as a version under a name: the edit lives in that version alone, never on the rows, and a later make leaves saved versions as they were; a saved version is drawn and printed with the page it was saved with. A step of a workflow makes a tab ahead of time with makes: { tab } (A step).
 
 ## Components
 
@@ -841,29 +846,22 @@ components/<name>.js: one kind of block of its own, registered with alphaKit.com
 | `alignItems` | one of start, center, end, stretch, baseline. |
 | `justifyContent` | one of start, center, end, space-between. |
 
-## Automations
+## Workflows
 
-Guide topic `automations`: when an automation runs, what it runs or wakes, and what it may touch and send.
+Guide topic `workflows`: when a workflow starts, its steps in order, what each does and decides, and what it may touch and send.
 
-### An automation
+### A workflow
 
-Work that runs by itself: automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief, what it does in plain words. It runs a script, makes a tab, or wakes an agent.
+A module's standing work: workflows/<name>.md, its front matter saying when it starts, the steps it runs in order and what it may touch and send, and its body the brief, what it is for in plain words. The walls on what it may touch and send hold on every step, and its budget is the whole run's.
 
-**Use it when** the module should do something without being asked: read a source each morning, check what changed, make a tab, put a button on each row. A one-off is a run, not an automation.
+**Use it when** the module should do something without being asked: read its sources each morning, rank what came in, pick up a row that reached a state, make a tab, put a button on each row. A one-off is a run, not a workflow.
 
 | Key | Holds | What it is |
 | --- | --- | --- |
 | `name` | words, optional | What the person calls it; left out, its file's name. |
 | `description` | words, optional | One line on what it does, for Setup and the kit directory. |
-| `trigger` | On a clock, or On a pattern, or When a row changes, or When a document is filed, or a row's button, or a list of them | When it runs: one of the triggers below, or a list of them. |
-| `runs` | the keys below, optional | Its script and what it is handed; an automation that wakes an agent or makes a tab may go without. *Use it when the work is the same every time and code can do it (read a list, land rows, work out a figure).* |
-| `runs.script` | words | Its script, as scripts/<name>/run.js. |
-| `runs.input` | a map of names to any value, optional | What the script is handed in alpha.input, besides its settings. |
-| `makes` | the keys below, optional | A tab it makes in place of a script: its maker run row by row in one run, a row whose maker read nothing that changed since its kept result skipped, and at its minutes it stops and carries on next time. *Use it when a tab should be ready before anyone opens it: last month's statement on each client, made on the 1st.* |
-| `makes.tab` | words | One of the module's tabs, by key. |
-| `makes.where` | a map of names to any value, optional | Only the rows whose fields hold these values. |
-| `makes.choice` | a map of names to words, optional | Each chooser's pick by its key; last is the newest it offers. |
-| `wakes` | true or false, or words | Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent. *Use it when the work needs judgement (words to weigh, a reply to write), which a script cannot do; its script, when it has one, only looks and says whether to wake.* |
+| `trigger` | On a clock, or On a pattern, or When a row changes, or When a row becomes a state, or When a document is filed, or a row's button, or a list of them | When it starts: one of the starts below, or a list of them. |
+| `steps` | a list of steps | Its steps, in the order they run: at least one. A workflow of one step lists that one. |
 | `touches` | a list of words, optional | The tables it may write, a wall; left out, its own module's tables. *Use it when it writes a table of another module, or must be held to fewer than its own.* |
 | `effects` | a list of words, optional | The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run. *Always, for a run that reads the web, a connection, or drafts mail.* |
 | `needs` | the keys below | What it depends on, checked at install and shown when missing. *Use it when it cannot run without a connection or another module's table.* |
@@ -879,6 +877,46 @@ Work that runs by itself: automations/<name>.md, its front matter saying when, w
 | `budget` | the keys below | How long one run may take and how many a day: 15 minutes and 24 runs when left out. *Use it when a run reads a long list or makes a tab for many rows.* |
 | `budget.minutes` | a number | The longest one run may take. |
 | `budget.runs` | a number | The most runs in a day. |
+
+### A step
+
+One stage of a workflow: what it does in a few sentences, what does it (a script, a tab it makes, or an agent it wakes, whose script, when it has one, only looks), the list it works through, the lines it decides by and its outcomes. A step is handed what the steps before it added and changed in the same run, as alpha.input.handed.
+
+**Always: a workflow is its steps, one or many, in the order they run.**
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `name` | words | What the person calls it: Source jobs. Once in a workflow. |
+| `does` | words, or a list of words | What it does, a few sentences in the order things happen, as the person reads it in the step. |
+| `runs` | the keys below, optional | Its script and what it is handed. *Use it when the work is the same every time and code can do it (read a list, land rows, work out a figure).* |
+| `runs.script` | words | Its script, as scripts/<name>/run.js. |
+| `runs.input` | a map of names to any value, optional | What the script is handed in alpha.input, besides its settings. |
+| `makes` | the keys below, optional | A tab it makes in place of a script: its maker run row by row in one run, a row whose maker read nothing that changed since its kept result skipped, and at its minutes it stops and carries on next time. *Use it when a tab should be ready before anyone opens it: last month's statement on each client, made on the 1st.* |
+| `makes.tab` | words | One of the module's tabs, by key. |
+| `makes.where` | a map of names to any value, optional | Only the rows whose fields hold these values. |
+| `makes.choice` | a map of names to words, optional | Each chooser's pick by its key; last is the newest it offers. |
+| `wakes` | true or false, or words | Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent. *Use it when the work needs judgement (words to weigh, a reply to write), which a script cannot do; its script, when it has one, only looks and says whether to wake.* |
+| `reads` | words, optional | A setup table of its module whose rows it works through one by one, a source each: its script is called once for each row that is on, handed it as alpha.input.row. *Use it when the step reads several sources of the same kind (boards, inboxes, folders): one row each, never a step each.* |
+| `on` | words, optional | The table whose rows it works on and leaves in a state. *Use it when the step works on rows the steps before it added or changed. The first step of a workflow that starts when rows become a state works through those rows one by one, as a step that reads a list does.* |
+| `lines` | the keys below, optional | The lines it decides by: a table written as text and the headings of it this step reads. The lines stay what they are; they show in this step. *Use it when the step decides by the person's own words (what must be true, what counts a lot), which they change without changing code.* |
+| `lines.table` | words | A table of the module written as text, by name. |
+| `lines.headings` | a list of words | The headings of it the step decides by. |
+| `outcomes` | a list of outcomes, optional | What can happen to a row here, in the order that settles a clash. *Use it when the step decides something about each row.* |
+| `only_for` | words, optional | A heading of its lines that says which rows the step is for; the rest pass by it, counted. *Use it when the step is for some rows only (a team, a kind), said in lines the person can change.* |
+
+### An outcome
+
+`{ name: Must have, does: …, sets: { Fit: Not a fit } }`
+
+What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. An outcome named as one of the step's headings has that heading's lines under it.
+
+**Use it when** a step decides something about each row (a fit, a score, a team), so the person sees each way a row can go and what it leaves.
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `name` | words | What can happen to a row here, as the person says it. |
+| `does` | words | What it does to the row, in a sentence. |
+| `sets` | a map of names to words, optional | The values it leaves on the row, by field: { Status: Shortlisted }; each a choice of that field. *Use it when the outcome moves the row on (a state another workflow starts on, a team it is sorted to).* |
 
 ### On a clock
 
@@ -917,6 +955,20 @@ A row added or changed in a table, by anyone: the run is handed what changed.
 | --- | --- | --- |
 | `changes` | words, or a list of words | The table, or tables, whose rows added or changed start it. |
 
+### When a row becomes a state
+
+`{ becomes: Shortlisted, in: Jobs }`
+
+A row of a table reaching a value of one of its choice fields, whoever set it, a run or a person: each run is handed every row that became it since the last run, oldest first, as alpha.input.rows, and a row that leaves the state and comes back is handed again.
+
+**Use it when** one workflow picks up where another leaves off (a job marked Shortlisted goes on to an application, a lead sorted to Sales goes to its team), so a row moved by hand takes the same path.
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `becomes` | words | The value a row reaches: one of the choices of a choice field. |
+| `in` | words | The table whose rows it watches, by name. |
+| `field` | words, optional | The choice field, by name; left out, the one field of the table that offers that value. *Use it when two choice fields of the table offer the same value.* |
+
 ### When a document is filed
 
 `{ filed: true }`
@@ -942,7 +994,7 @@ A button on each row of a table (in its ⋮ and its panel), pressed by a person:
 | `row` | words | The table whose rows carry the button, by name. |
 | `button` | words | Its words, as the button says them: Add next month. |
 
-Under the front matter, its brief: what it does and why, in plain words, read by whoever runs or changes it.
+Under the front matter, its brief: what it is for and why, in plain words, read by whoever runs or changes it. Sources of the same kind are rows of a setup table a step reads, never a step or a workflow each; one workflow picks up where another leaves off by a state (an outcome sets it, the next starts when a row becomes it), never by copying its steps.
 
 ## Scripts
 
@@ -952,11 +1004,11 @@ Guide topic `scripts`: what a script may call on alpha, what it is handed and ho
 
 scripts/<name>/run.js, with what it reads beside it: plain JavaScript, `export default async (alpha) => { … return { words } }`, run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. It imports nothing of Alpha's, writes only in its module's folder, and reaches the model only through named calls (documents.extract, judge, words).
 
-**Use it when the work is the same every time and code can do it: read a site or a connection into rows, work out a figure, check rows against the module's lines, make a tab. Words that need judging go to the model through a call, or to an agent the automation wakes.**
+**Use it when the work is the same every time and code can do it: read a site or a connection into rows, work out a figure, check rows against the module's lines, make a tab. Words that need judging go to the model through a call, or to an agent a step wakes.**
 
 ### What it may call
 
-A call with an effect (it leaves the world) goes through a gate first, and its automation names it in effects.
+A call with an effect (it leaves the world) goes through a gate first, and its workflow names it in effects.
 
 | | What it is |
 | --- | --- |
@@ -987,9 +1039,12 @@ A call with an effect (it leaves the world) goes through a gate first, and its a
 
 | | What it is |
 | --- | --- |
-| `alpha.input.<setting>` | each of its automation's settings (input in its front matter), the person's value or the default. |
+| `alpha.input.<setting>` | each of its workflow's settings (input in its front matter), the person's value or the default. |
+| `alpha.input.rows` | started when rows become a state: those rows, oldest first, each { id, table, name, values } by field name. |
+| `alpha.input.handed` | a step after the first: the rows the steps before it added and changed in this run, { added, changed }, each { id, table, name, values }. |
+| `alpha.input.step` | the step it runs as, by name. |
 | `alpha.input.filed` | woken by a filing: the documents filed or placed since it last looked, each with file, name, kind and rows. |
-| `alpha.input.row` | run by a row's button, or a tab's maker: the row ({ id, table }; a maker's also its name and values by field name) |
+| `alpha.input.row` | run by a row's button, a tab's maker, or once for each row of the list a step works through (its reads, or the rows a start on a state handed the first step): the row ({ id, table }; a maker's and a list step's also its name and values by field name). A list step's script answers each row with { words }, or throws for that row alone. |
 | `alpha.input.choice` | a tab's maker: each chooser's pick by its key. |
 | `alpha.input.decided` | after drafts: what became of each, sent or not and why. |
 
@@ -1114,13 +1169,13 @@ Guide topic `tests`: a module's tests, on made-up rows and recorded answers, and
 
 ### A test
 
-tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: an automation or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. A refusal by a wall fails it.
+tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: a workflow or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. A refusal by a wall fails it.
 
 **Use it when** the module promises something that can be shown on made-up rows: each line of how we'll know it works that a test can hold.
 
 | Key | Holds | What it is |
 | --- | --- | --- |
-| `automation` | words, optional | The automation it runs, by name (run as its author asking, so a paused one runs). |
+| `automation` | words, optional | The workflow it runs, by name (run as its author asking, so a paused one runs). |
 | `script` | words, optional | Or a script it runs, by path: scripts/<name>/run.js. |
 | `input` | a map of names to any value | What the run is handed in alpha.input. |
 | `rows` | a map of names to list of map of names to any values | Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows. |
@@ -1165,7 +1220,7 @@ Guide topic `sources`: the other modules' tables, the connectors and the sites a
 
 ### A source
 
-Another kit's or module's tables the module's fields relate to, its scripts read or its automations run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9).
+Another kit's or module's tables the module's fields relate to, its scripts read or its workflows run on, or a connector its scripts read through (connections.list and connections.read). It reads nothing else of theirs, and a change that deletes or renames what it reads is put on a card first (rule M9).
 
 **Use it when** the module's work reads rows another module keeps (Jobs reading Customers), or a system the firm already runs (QuickBooks).
 
@@ -1179,7 +1234,7 @@ Another kit's or module's tables the module's fields relate to, its scripts read
 
 ### Reading through a connector
 
-A script reads a connector it names in uses through its connections, read only, never a change; the automation says connections.read in effects and the connector in needs. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.
+A script reads a connector it names in uses through its connections, read only, never a change; the workflow says connections.read in effects and the connector in needs. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.
 
 | | What it is |
 | --- | --- |
@@ -1194,7 +1249,7 @@ Guide topic `agents`: an agent a kit carries, its head, its folder, its routines
 
 ### An agent
 
-One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock) and rules.yaml (its own lines). Alpha's own agents ship the same way.
+One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, description and model on top and its instructions below, beside skills/, files/, automations/ (its routines, on a clock: An agent's routine) and rules.yaml (its own lines). Alpha's own agents ship the same way.
 
 **Use it when** the kit's work needs a teammate with knowledge of its own, asked by others or woken by the module's automations. Work that only needs judgement wakes the Chief of staff instead.
 
@@ -1213,5 +1268,40 @@ One of the team a kit carries, in agents/<key>/: AGENT.md with its name, title, 
 | `AGENT.md` | Its head (the keys below) between --- lines, then its instructions. |
 | `skills/<name>/SKILL.md` | Its how-tos, never code. |
 | `files/` | Files it reads. |
-| `automations/<name>.md` | Its routines, on a clock only: what a changed row or a filed document starts is its module's work, in the module's automations/, waking it (wakes: <key>). |
+| `automations/<name>.md` | Its routines, on a clock only (An agent's routine): what a changed row, a filed document or a row reaching a state starts is its module's work, a step of a workflow in the module's workflows/ that wakes it (wakes: <key>). |
 | `rules.yaml` | Its own boundaries and How to work lines. |
+
+### An agent's routine
+
+Work an agent does by itself on a clock: agents/<key>/automations/<name>.md, its front matter saying when, what it runs and what it may touch, and its body the brief. A module's own standing work is a workflow (A workflow).
+
+**Use it when** an agent should look at something on a clock of its own: a morning read, a weekly summary. What a changed row, a filed document or a row reaching a state starts is its module's work, a workflow.
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `name` | words, optional | What the person calls it; left out, its file's name. |
+| `description` | words, optional | One line on what it does, for its agent's page. |
+| `trigger` | On a clock, or On a pattern, or When a row changes, or When a row becomes a state, or When a document is filed, or a row's button, or a list of them | When it runs: one of the triggers below, or a list of them. |
+| `runs` | the keys below, optional | Its script and what it is handed; a routine that only wakes its agent may go without. *Use it when the work is the same every time and code can do it (read a list, land rows, work out a figure).* |
+| `runs.script` | words | Its script, as scripts/<name>/run.js. |
+| `runs.input` | a map of names to any value, optional | What the script is handed in alpha.input, besides its settings. |
+| `makes` | the keys below, optional | A tab it makes in place of a script: its maker run row by row in one run, a row whose maker read nothing that changed since its kept result skipped, and at its minutes it stops and carries on next time. *Use it when a tab should be ready before anyone opens it: last month's statement on each client, made on the 1st.* |
+| `makes.tab` | words | One of the module's tabs, by key. |
+| `makes.where` | a map of names to any value, optional | Only the rows whose fields hold these values. |
+| `makes.choice` | a map of names to words, optional | Each chooser's pick by its key; last is the newest it offers. |
+| `wakes` | true or false, or words | Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent. *Use it when the work needs judgement (words to weigh, a reply to write), which a script cannot do; its script, when it has one, only looks and says whether to wake.* |
+| `touches` | a list of words, optional | The tables it may write, a wall; left out, its own module's tables. *Use it when it writes a table of another module, or must be held to fewer than its own.* |
+| `effects` | a list of words, optional | The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run. *Always, for a run that reads the web, a connection, or drafts mail.* |
+| `needs` | the keys below | What it depends on, checked at install and shown when missing. *Use it when it cannot run without a connection or another module's table.* |
+| `needs.connectors` | a list of words | Connectors it needs connected. |
+| `needs.tables` | a list of words | Tables it needs, by name. |
+| `input` | a map of names to the keys below, optional | Its settings by name, each with a default, shown on Setup as a form; a value may come from a setup row. *Use it when a number the person may change sits in the work (days before due, an amount): never a constant in the script.* |
+| `input.*.default` | any value, optional | Its value until the person changes it. |
+| `input.*.about` | words, optional | What it is, in a line. |
+| `input.*.setup` | the keys below, optional | The setup row its value comes from. |
+| `input.*.setup.table` | words | A setup table. |
+| `input.*.setup.key` | words | Its row, by key. |
+| `input.*.setup.field` | words | The field holding the value. |
+| `budget` | the keys below | How long one run may take and how many a day: 15 minutes and 24 runs when left out. *Use it when a run reads a long list or makes a tab for many rows.* |
+| `budget.minutes` | a number | The longest one run may take. |
+| `budget.runs` | a number | The most runs in a day. |

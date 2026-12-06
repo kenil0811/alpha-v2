@@ -111,8 +111,8 @@ export function stepWords(tool: string, input: Input): string {
           : `Kept ${basename(s(input.path))} for ${s(input.agent)}`
       const [place, name] = s(input.path).split('/')
       const what =
-        place === 'automations'
-          ? `the automation ${(name ?? '').replace(/\.md$/, '')}`
+        place === 'workflows'
+          ? `the workflow ${(name ?? '').replace(/\.md$/, '')}`
           : place === 'skills'
             ? `the skill ${name ?? ''}`
             : place === 'pages'

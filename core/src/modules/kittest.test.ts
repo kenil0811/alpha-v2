@@ -52,7 +52,7 @@ describe('alpha kit test', () => {
     mkdirSync(join(dir, 'tests'), { recursive: true })
     writeFileSync(
       join(dir, 'module.yaml'),
-      'name: Cafe\nversion: 0.1.0\napi: 3\nuses:\n  - { kit: Bakery, tables: [Suppliers] }\ntables:\n  - name: Menu\n    fields:\n      - { name: Name, kind: text }\n      - { name: Email, kind: email }\n',
+      'name: Cafe\nversion: 0.1.0\napi: 7\nuses:\n  - { kit: Bakery, tables: [Suppliers] }\ntables:\n  - name: Menu\n    fields:\n      - { name: Name, kind: text }\n      - { name: Email, kind: email }\n',
     )
     writeFileSync(
       join(dir, 'scripts', 'copy', 'run.js'),
@@ -111,7 +111,7 @@ describe('alpha kit test', () => {
     mkdirSync(join(dir, 'tests'), { recursive: true })
     writeFileSync(
       join(dir, 'module.yaml'),
-      `name: Books\nversion: 0.1.0\napi: 3\n${uses}tables:\n  - name: Months\n    fields:\n      - { name: Client, kind: text }\n      - { name: Income, kind: number }\n`,
+      `name: Books\nversion: 0.1.0\napi: 7\n${uses}tables:\n  - name: Months\n    fields:\n      - { name: Client, kind: text }\n      - { name: Income, kind: number }\n`,
     )
     writeFileSync(
       join(dir, 'scripts', 'read', 'run.js'),

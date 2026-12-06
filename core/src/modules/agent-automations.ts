@@ -185,7 +185,11 @@ export async function changeAutomation(
     ? await keepCheck(world, runner, agent, slug, name, def.check, ctx)
     : undefined
   if (def.check === null) rmSync(join(dir, 'checks', slug), { recursive: true, force: true })
-  const script = def.check ? scriptOf(slug) : def.check === null ? null : (was.runs?.script ?? null)
+  const script = def.check
+    ? scriptOf(slug)
+    : def.check === null
+      ? null
+      : (was.steps[0]?.runs?.script ?? null)
   writeFileSync(join(dir, s.file), fileText(name, when, what, script))
   await saved(
     world,

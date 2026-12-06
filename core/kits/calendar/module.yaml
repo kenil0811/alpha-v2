@@ -2,7 +2,7 @@
 # Bridge, Outlook, Google), found by its lasting keys, so nothing is copied or kept twice.
 name: Calendar
 version: 0.2.1
-api: 3
+api: 7
 core: true
 description: >
   The person's meetings and events, from every calendar connected, on a calendar by month, week or

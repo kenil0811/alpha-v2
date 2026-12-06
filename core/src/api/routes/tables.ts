@@ -24,6 +24,7 @@ import {
 } from '../types.ts'
 import { readByOf } from './readnow.ts'
 import { fieldViews } from './rows.ts'
+import { switchesOf } from './switches.ts'
 
 // A row as a table draws it: of its values' sources only what a cell shows (a guess's mark, the
 // dot of a value kept beside it); the rest is a row's at a time, from /api/rows/:row, when its
@@ -495,6 +496,7 @@ export function registerTables(ctx: Ctx): void {
       number: tableNumber(world.db, t.id),
       readBy: readByOf(ctx, t.id),
       buttons: rowButtons(world, t),
+      ...switchesOf(world, t),
       rows: listed.map((r) => cellSources(rowOut(t, r))),
       names: {
         ...Object.fromEntries(

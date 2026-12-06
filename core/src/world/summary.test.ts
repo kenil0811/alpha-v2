@@ -319,7 +319,7 @@ describe('a summary', () => {
     mkdirSync(kit)
     const manifest = (extra: string) => `name: Studio
 version: 0.1.0
-api: 2
+api: 7
 tables:
   - name: Clients
     fields:

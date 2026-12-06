@@ -31,7 +31,7 @@ export async function runOnceOn(
   const ran: string[] = []
   for (const a of buildAutomations(world, task)) {
     const own = triggersOf(a.trigger).some((t) => 'every' in t || 'cron' in t || 'changes' in t)
-    if (a.state !== 'on' || !a.runs?.script || !own) continue
+    if (a.state !== 'on' || !a.steps.some((s) => s.runs) || !own) continue
     const out = await runner.runAutomation(a, { user, turn: null }).catch((err) => ({
       state: 'failed',
       words: err instanceof Error ? err.message : String(err),

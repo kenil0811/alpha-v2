@@ -76,10 +76,10 @@ function rentals(): string {
   )
   mkdirSync(join(m.dir, 'scripts', 'reader'), { recursive: true })
   writeFileSync(join(m.dir, 'scripts', 'reader', 'run.js'), 'export default async () => ({})\n')
-  mkdirSync(join(m.dir, 'automations'), { recursive: true })
+  mkdirSync(join(m.dir, 'workflows'), { recursive: true })
   writeFileSync(
-    join(m.dir, 'automations', 'avenue.md'),
-    '---\nname: Avenue\ndescription: Reads the Avenue page.\ntrigger: { every: day, at: "07:00" }\nruns: { script: scripts/reader/run.js }\ntouches: [Rental listings, Rental sources]\n---\nReads it.\n',
+    join(m.dir, 'workflows', 'avenue.md'),
+    '---\nname: Avenue\ndescription: Reads the Avenue page.\ntrigger: { every: day, at: "07:00" }\nsteps:\n  - name: Avenue\n    does: Reads it.\n    runs: { script: scripts/reader/run.js }\ntouches: [Rental listings, Rental sources]\n---\nReads it.\n',
   )
   mkdirSync(join(m.dir, '.claude'))
   writeFileSync(join(m.dir, '.claude', 'settings.json'), '{}')
@@ -92,13 +92,13 @@ describe('Make this a kit', () => {
     const made = makeKit(world, id, join(home, 'Desktop'), ctx)
     expect(made).toMatchObject({ name: 'Rentals', version: '0.1.0' })
     expect(made.file.endsWith('rentals-0.1.0.alphakit')).toBe(true)
-    expect(made.words).toMatch(/^Made Rentals 0\.1\.0: 2 tables, 1 automation, 1 script, no rows\./)
+    expect(made.words).toMatch(/^Made Rentals 0\.1\.0: 2 tables, 1 workflow, 1 script, no rows\./)
     const { dir } = unpack(made.file, join(home, 'kits'), { developer: true })
     const manifest = parse(readFileSync(join(dir, 'module.yaml'), 'utf8'))
     expect(manifest).toMatchObject({
       name: 'Rentals',
       version: '0.1.0',
-      api: 6,
+      api: 7,
       description: 'Homes and apartments for rent, gathered from listings pages.',
       network: [],
     })
@@ -122,7 +122,7 @@ describe('Make this a kit', () => {
       { name: 'Cheapest first', sorts: [{ field: 'Rent per month', dir: 'asc' }] },
     ])
     expect(existsSync(join(dir, 'NOTES.md'))).toBe(true)
-    expect(existsSync(join(dir, 'automations', 'avenue.md'))).toBe(true)
+    expect(existsSync(join(dir, 'workflows', 'avenue.md'))).toBe(true)
     expect(existsSync(join(dir, 'scripts', 'reader', 'run.js'))).toBe(true)
     expect(existsSync(join(dir, '.claude'))).toBe(false)
     expect(existsSync(join(dir, 'setup.yaml'))).toBe(false)
@@ -204,7 +204,7 @@ describe('Make this a kit', () => {
     const made = makeKit(world, m.id, join(home, 'Desktop'), ctx)
     expect(made.file.endsWith('bakery-0.1.0.alphakit')).toBe(true)
     expect(made.words).toMatch(
-      /^Packed Bakery 0\.1\.0: 2 tables, 1 automation, 2 scripts, 1 skill, no rows\./,
+      /^Packed Bakery 0\.1\.0: 2 tables, 1 workflow, 2 scripts, 1 skill, no rows\./,
     )
     const { dir } = unpack(made.file, join(home, 'kits'), { developer: true })
     expect(readFileSync(join(dir, 'NOTES.md'), 'utf8')).toContain('Changed by the person')

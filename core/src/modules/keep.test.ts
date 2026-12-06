@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 const AUTOMATION =
-  '---\nname: Reader\ntrigger: { every: day, at: "06:30" }\nruns: { script: scripts/read/run.js }\n---\nReads the list each morning.\n'
+  '---\nname: Reader\ntrigger: { every: day, at: "06:30" }\nsteps:\n  - name: Reader\n    does: Reads the list each morning.\n    runs: { script: scripts/read/run.js }\n---\nReads the list each morning.\n'
 
 describe('keep', () => {
   it('keeps code under scripts/ only: a skill is a how-to, and an automation runs a script', async () => {
@@ -33,19 +33,13 @@ describe('keep', () => {
       keep(world, m, 'skills/read/run.js', 'export default async () => ({})\n', ctx),
     ).rejects.toThrow(/A skill is a how-to, never code: keep skills\/read\/run.js under scripts\//)
     await expect(
-      keep(
-        world,
-        m,
-        'automations/reader.md',
-        AUTOMATION.replace('scripts/read', 'skills/read'),
-        ctx,
-      ),
+      keep(world, m, 'workflows/reader.md', AUTOMATION.replace('scripts/read', 'skills/read'), ctx),
     ).rejects.toThrow(/Reader runs skills\/read\/run.js; a module's code is kept under scripts\//)
   })
 
   it('keeps a reader and its automation as commits, and the automation is on', async () => {
     const m = world.shape.makeModule('Listings', ctx)
-    await expect(keep(world, m, 'automations/reader.md', AUTOMATION, ctx)).rejects.toThrow(
+    await expect(keep(world, m, 'workflows/reader.md', AUTOMATION, ctx)).rejects.toThrow(
       /scripts\/read\/run.js, which is not kept yet/,
     )
     await keep(
@@ -63,15 +57,15 @@ describe('keep', () => {
       ctx,
     )
     // nothing untried runs on the firm's rows: kept by an agent before a try, it waits paused
-    const said = await keep(world, m, 'automations/reader.md', AUTOMATION, ctx)
+    const said = await keep(world, m, 'workflows/reader.md', AUTOMATION, ctx)
     expect(said).toBe(
-      'Kept automations/reader.md in Listings. Reader is paused until a try of it passes: try it with run on made-up rows, and a try that works switches it on.',
+      'Kept workflows/reader.md in Listings. Reader is paused until a try of it passes: try it with run on made-up rows, and a try that works switches it on.',
     )
     expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'paused']])
     // a try of its code passed: kept again, it goes on
     noteTried(world, m, 'scripts/read/run.js', 'Reader')
-    expect(await keep(world, m, 'automations/reader.md', undefined, ctx)).toBe(
-      'automations/reader.md in Listings was already kept as it is. Reader is on: a try of its code passed.',
+    expect(await keep(world, m, 'workflows/reader.md', undefined, ctx)).toBe(
+      'workflows/reader.md in Listings was already kept as it is. Reader is on: a try of its code passed.',
     )
     expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'on']])
     // its code changed since: the next keep of its script pauses it again until it is tried
@@ -84,16 +78,16 @@ describe('keep', () => {
     )
     expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'paused']])
     noteTried(world, m, 'scripts/read/run.js', 'Reader')
-    await keep(world, m, 'automations/reader.md', undefined, ctx)
+    await keep(world, m, 'workflows/reader.md', undefined, ctx)
     expect((await history(m.dir)).map((c) => c.message)).toEqual([
       'Kept scripts/read/run.js',
-      'Kept automations/reader.md',
+      'Kept workflows/reader.md',
       'Kept scripts/read/run.js',
       'Kept skills/read/SKILL.md',
     ])
     expect(readFileSync(join(m.dir, 'scripts/read/run.js'), 'utf8')).toContain('words')
-    expect(await keep(world, m, 'automations/reader.md', undefined, ctx)).toBe(
-      'automations/reader.md in Listings was already kept as it is.',
+    expect(await keep(world, m, 'workflows/reader.md', undefined, ctx)).toBe(
+      'workflows/reader.md in Listings was already kept as it is.',
     )
     // a person's own keep (a card's Do it now) is theirs: no try is asked of them
     const person = { actor: { kind: 'person' as const, id: 'u_1' }, user: 'u_1' }
@@ -119,7 +113,7 @@ describe('keep', () => {
       /needs front matter/,
     )
     await expect(
-      keep(world, m, 'automations/bad.md', '---\ntrigger: { every: fortnight }\n---\n', ctx),
+      keep(world, m, 'workflows/bad.md', '---\ntrigger: { every: fortnight }\n---\n', ctx),
     ).rejects.toThrow(/is not right/)
   })
 })

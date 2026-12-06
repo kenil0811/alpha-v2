@@ -18,7 +18,10 @@ const NEXT = `export default async (alpha) => {
 const BUTTON = `---
 name: Add the next visit
 trigger: { row: Suppliers, button: Add the next visit }
-runs: { script: scripts/next/run.js }
+steps:
+  - name: Add the next visit
+    does: Adds the next visit to a supplier.
+    runs: { script: scripts/next/run.js }
 touches: [Supplier visits]
 effects: []
 ---
@@ -40,7 +43,7 @@ async function withButton(w: RuleWorld) {
     ctx,
   )
   await keep(w.world, bakery, 'scripts/next/run.js', NEXT, ctx)
-  await keep(w.world, bakery, 'automations/add-the-next-visit.md', BUTTON, ctx)
+  await keep(w.world, bakery, 'workflows/add-the-next-visit.md', BUTTON, ctx)
   const engine = {} as unknown as BrowserEngine
   const tooling = {
     world: w.world,
@@ -119,7 +122,7 @@ rule('D15', 'nothing untried runs on the firm’s rows: a kept automation waits 
       })
       const bakery = w.table('Suppliers').module
       const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: 't1' }
-      await keep(w.world, bakery, 'automations/add-the-next-visit.md', undefined, ctx)
+      await keep(w.world, bakery, 'workflows/add-the-next-visit.md', undefined, ctx)
       const after = state()
       // its script changed: paused again until it is tried
       await keep(

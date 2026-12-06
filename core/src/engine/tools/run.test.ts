@@ -33,7 +33,7 @@ beforeEach(async () => {
   user = world.owner('Kenil')
   module = world.shape.makeModule('Reading room', { actor: { kind: 'alpha' } })
   mkdirSync(join(module.dir, 'scripts', 'read'), { recursive: true })
-  mkdirSync(join(module.dir, 'automations'), { recursive: true })
+  mkdirSync(join(module.dir, 'workflows'), { recursive: true })
   writeFileSync(
     join(module.dir, 'scripts', 'read', 'quick.js'),
     'export default async (alpha) => ({ words: `Read ${alpha.input.what}.` })\n',
@@ -43,8 +43,8 @@ beforeEach(async () => {
     `export default async () => {\n  await new Promise((r) => setTimeout(r, ${SLOW_MS}))\n  return { words: 'Every source read.' }\n}\n`,
   )
   writeFileSync(
-    join(module.dir, 'automations', 'read-everything.md'),
-    '---\nname: Read everything\ntrigger: { every: day, at: "07:00" }\nruns: { script: scripts/read/slow.js }\n---\nReads every source.\n',
+    join(module.dir, 'workflows', 'read-everything.md'),
+    '---\nname: Read everything\ntrigger: { every: day, at: "07:00" }\nsteps:\n  - name: Read everything\n    does: Reads every source.\n    runs: { script: scripts/read/slow.js }\n---\nReads every source.\n',
   )
   syncAutomations(world, module, 'on')
   runner = new AutomationRunner(world, () => ({}) as unknown as BrowserEngine, { owner: user.id })

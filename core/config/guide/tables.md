@@ -4,7 +4,7 @@ Tables and fields: tables, fields and their kinds, summaries, setup tables and t
 A table: Rows of one kind of thing the module keeps, with their fields: a real table in the world, each value with where it came from. Use it when the module keeps many of one kind of thing (jobs, invoices, suppliers). One kind of thing is one table, never a table per month or per person; a list of the same table answers that.
 - name (words): What the person calls it: plural, as the rail says it (Invoices).
 - about (words, optional): One sentence on what a row of it is. Read by the model before it queries the table.
-- setup (true or false, optional): What the module's automations read (its sources, goals, rules), shown under Setup rather than as a tab of the module. Use it when the rows configure the work rather than being the work: the suppliers to watch, the targets, the lines it checks.
+- setup (true or false, optional): What the module's workflows read (its sources, goals, rules), shown under Setup rather than as a tab of the module. Use it when the rows configure the work rather than being the work: the suppliers to watch, the targets, the lines it checks.
 - tab (true or false, optional): A part or a setup table kept as a tab of the module too, every row of it; the person's choice stands. Use it when the person will want to scan those rows on their own as well.
 - added_on (words, optional): The word the person answers on a card (Add) before Alpha adds a row: never written on a hunch. Use it when a row should be looked at and shown to the person before it exists (a new source to read).
 - fields (a list of fields): Its fields: see A field.

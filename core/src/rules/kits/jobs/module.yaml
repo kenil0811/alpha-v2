@@ -1,0 +1,41 @@
+# A made-up kit for the workflow rules (docs/rules.md, W1 to W7): jobs read from made-up sources,
+# ranked and shortlisted, and an application opened for each shortlisted job. Never a client's.
+name: Job watch
+version: 0.1.0
+api: 7
+tables:
+  - name: Sources
+    setup: true
+    about: A board or careers page to read, one row each.
+    fields:
+      - { name: Name, kind: text, about: What the source is called. }
+      - { name: Kind, kind: choice, choices: [Board, Careers page], about: What kind of source it is. }
+      - { name: Lists, kind: text, about: "The jobs it lists, made up: titles with commas between, or down when it does not answer." }
+  - name: Jobs
+    about: One job found on a source.
+    fields:
+      - { name: Title, kind: text, about: The job's title. }
+      - { name: Source, kind: text, about: The source it was found on. }
+      - { name: Score, kind: number, about: How well it fits the search rules. }
+      - { name: Status, kind: choice, choices: [New, Shortlisted, Applied, Not a fit], about: Where the job stands. }
+  - name: Applications
+    about: One application opened for a shortlisted job.
+    fields:
+      - { name: Job, kind: text, about: The job's title. }
+  - name: Search rules
+    setup: true
+    about: What a job is measured against, one line each, written by the person.
+    text:
+      heading: Need
+      headings: { Must have: Must have, Counts a lot: Counts a lot }
+      measures: Jobs
+      field: Measures
+      test: Test
+      value: Value
+      words: Line
+    fields:
+      - { name: Line, kind: text, about: The line as the person wrote it. }
+      - { name: Need, kind: choice, choices: [Must have, Counts a lot], about: The heading the line is under. }
+      - { name: Measures, kind: text, about: The field of Jobs it measures. }
+      - { name: Test, kind: choice, choices: [At most, At least, Is one of, Is not one of, Mentions, Does not mention], about: How it measures. }
+      - { name: Value, kind: text, about: What it measures against. }

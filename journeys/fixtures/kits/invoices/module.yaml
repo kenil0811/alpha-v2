@@ -3,7 +3,7 @@
 # (tests/). Never a client's.
 name: Invoices
 version: 0.1.0
-api: 6
+api: 7
 business_case:
   for: A small plumbing firm.
   keeps: The invoices its suppliers send.

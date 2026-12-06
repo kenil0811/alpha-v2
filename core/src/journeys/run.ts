@@ -4,7 +4,6 @@
 // folder. A client's journeys, paths and reports live in its own repository (--from ../<client>).
 import {
   copyFileSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -49,7 +48,7 @@ import { interviewCheck } from './interview-checks.ts'
 import { Journey } from './journey.ts'
 import { kitStep } from './kit-step.ts'
 import { interview, press, turnEnds } from './plugin-steps.ts'
-import { type Site, serve } from './site.ts'
+import { filledCopy, type Site, serve } from './site.ts'
 import { spentIn } from './spent.ts'
 import { personNamed, storyCheck, storyStep } from './story-steps.ts'
 import { webCheck } from './web-checks.ts'
@@ -306,18 +305,11 @@ export async function runOne(
       )
     } else if (step.connector) {
       const c = step.connector
-      const dir = mkdtempSync(join(tmpdir(), 'alpha-journey-connector-'))
-      cpSync(resolve(base, c.from), dir, { recursive: true })
-      const url = site?.url ?? 'http://127.0.0.1:9'
-      for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' }))
-        if (/\.(js|json)$/.test(f))
-          writeFileSync(
-            join(dir, f),
-            readFileSync(join(dir, f), 'utf8')
-              .replaceAll('{site}', url)
-              .replaceAll('{other}', url.replace('127.0.0.1', 'localhost'))
-              .replaceAll('{host}', new URL(url).host),
-          )
+      const dir = filledCopy(
+        resolve(base, c.from),
+        site?.url ?? 'http://127.0.0.1:9',
+        /\.(js|json)$/,
+      )
       // the SDK and zod, linked to the core's own copies, as an added connector's are
       linkShared(dir)
       const loaded = await loadConnector(
@@ -452,7 +444,8 @@ export async function runOne(
     } else if (step.kit) {
       // a kit the core refuses fails the journey, and the journeys after it still run
       try {
-        what = await kitStep(world, step.kit, resolve(base, step.kit.from), home, user.id)
+        const from = resolve(base, step.kit.from)
+        what = await kitStep(world, step.kit, from, home, user.id, site?.url)
       } catch (err) {
         if (!(err instanceof Refused)) throw err
         passed = false
@@ -504,10 +497,10 @@ export async function runOne(
     // agents asking each other go on after the first turn ends
     for (let w = 0; w < 3000 && engine.working(user); w++)
       await new Promise((ok) => setTimeout(ok, 200))
-    // an automation's run the turn started (on a task, say) ends before the world is judged
+    // a run the step started (on a task, Turn it on) ends before the world is judged, in its minutes
     for (
       let w = 0;
-      w < 300 && world.db.prepare("SELECT 1 FROM runs WHERE state = 'running'").get();
+      w < limit / 200 && world.db.prepare("SELECT 1 FROM runs WHERE state = 'running'").get();
       w++
     )
       await new Promise((ok) => setTimeout(ok, 200))

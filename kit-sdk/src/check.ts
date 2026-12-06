@@ -6,12 +6,13 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { agentProblems, readAgents } from './agent.ts'
-import { AutomationFront, triggersOf } from './automation.ts'
+import { triggersOf } from './automation.ts'
 import { CALLS } from './index.ts'
 import { API_VERSIONS_SERVED } from './kinds.ts'
 import { type KitManifest, Manifest, Setup } from './manifest.ts'
 import { componentProblems, pageLookProblems } from './page-look.ts'
 import { rulesProblems } from './rules.ts'
+import { type ShapeTable, WorkflowFront, workflowProblems } from './workflow.ts'
 
 export interface CheckOptions {
   // the kits a `uses` may name, with their versions, when known (the installed ones, or the
@@ -112,16 +113,11 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     problems.push(
       `module.yaml says api: ${m.api}; this Alpha serves ${API_VERSIONS_SERVED.join(', ')}.`,
     )
-  // its automations live in automations/ (api 5: they were schedules/ before); one still in the
-  // old folder is said, never read from there and never lost without a word
-  if (existsSync(join(dir, 'schedules')))
+  // a module's standing work is its workflows (kit API 7): one still in automations/ is said, never
+  // read in its old shape
+  if (existsSync(join(dir, 'automations')) || existsSync(join(dir, 'schedules')))
     problems.push(
-      'The kit keeps its automations in schedules/: move them to automations/ (kit API 5).',
-    )
-  const agentsOld = oldAgentFolders(dir)
-  if (agentsOld.length)
-    problems.push(
-      `Its agents ${agentsOld.join(', ')} keep their automations in schedules/: move them to automations/ (kit API 5).`,
+      "The kit keeps its standing work in automations/: since kit API 7 a module's are workflows, in workflows/, each listing its steps.",
     )
   // the agents it carries, from api 3
   if (existsSync(join(dir, 'agents'))) {
@@ -247,54 +243,66 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     for (const a of readdirSync(join(dir, 'agents')))
       for (const f of codeIn(join(dir, 'agents', a, 'skills'), `agents/${a}/skills`))
         problems.push(`${f} is code in a skill: an agent's skills are how-tos only.`)
-  const automationsDir = join(dir, 'automations')
-  const automationFiles = existsSync(automationsDir)
-    ? readdirSync(automationsDir).filter((f) => f.endsWith('.md'))
+  const shapes: ShapeTable[] = m.tables.map((t) => ({
+    name: t.name,
+    setup: !!t.setup,
+    headings: t.text ? Object.keys(t.text.headings) : null,
+    fields: t.fields.map((f) => ({ name: f.name, kind: f.kind, choices: f.choices ?? [] })),
+  }))
+  const workflowsDir = join(dir, 'workflows')
+  const workflowFiles = existsSync(workflowsDir)
+    ? readdirSync(workflowsDir).filter((f) => f.endsWith('.md'))
     : []
-  for (const f of automationFiles) {
-    const text = readFileSync(join(automationsDir, f), 'utf8')
+  for (const f of workflowFiles) {
+    const text = readFileSync(join(workflowsDir, f), 'utf8')
     const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
     if (!fm) {
-      problems.push(`automations/${f} has no front matter.`)
+      problems.push(`workflows/${f} has no front matter.`)
       continue
     }
-    const front = AutomationFront.safeParse(parse(fm[1] as string))
+    const front = WorkflowFront.safeParse(parse(fm[1] as string))
     if (!front.success) {
-      problems.push(`automations/${f} is not right: ${z.prettifyError(front.error)}`)
+      problems.push(`workflows/${f} is not right: ${z.prettifyError(front.error)}`)
       continue
     }
-    const a = front.data
-    const name = a.name ?? f.replace(/\.md$/, '')
-    if (a.runs && !/^(\.\/)?scripts\/./.test(a.runs.script))
-      problems.push(`${name} runs ${a.runs.script}; a module's code is kept under scripts/<name>/.`)
-    else if (a.runs && !existsSync(join(dir, a.runs.script)))
-      problems.push(`${name} runs ${a.runs.script}, which is not in the kit.`)
-    // a tab it makes is one of the kit's own, with a maker (tabs on every row, api 6)
-    const made = a.makes ? (m.tabs ?? []).find((t) => t.key === a.makes?.tab) : undefined
-    if (a.makes && !made)
-      problems.push(`${name} makes the tab ${a.makes.tab}, which the kit does not have.`)
-    else if (made && !made.maker)
-      problems.push(`${name} makes the tab ${made.key}, which has no maker to make it.`)
-    if (typeof a.wakes === 'string' && !agentKeys.has(a.wakes))
-      problems.push(
-        `${name} wakes ${a.wakes}, which is not one of the kit's agents${agentKeys.size ? ` (${[...agentKeys].join(', ')})` : ''}.`,
-      )
-    for (const t of a.touches ?? [])
+    const w = front.data
+    const name = w.name ?? f.replace(/\.md$/, '')
+    for (const step of w.steps) {
+      const at = `${name}'s step ${step.name}`
+      if (step.runs && !/^(\.\/)?scripts\/./.test(step.runs.script))
+        problems.push(
+          `${at} runs ${step.runs.script}; a module's code is kept under scripts/<name>/.`,
+        )
+      else if (step.runs && !existsSync(join(dir, step.runs.script)))
+        problems.push(`${at} runs ${step.runs.script}, which is not in the kit.`)
+      // a tab it makes is one of the kit's own, with a maker (tabs on every row, api 6)
+      const made = step.makes ? (m.tabs ?? []).find((t) => t.key === step.makes?.tab) : undefined
+      if (step.makes && !made)
+        problems.push(`${at} makes the tab ${step.makes.tab}, which the kit does not have.`)
+      else if (made && !made.maker)
+        problems.push(`${at} makes the tab ${made.key}, which has no maker to make it.`)
+      if (typeof step.wakes === 'string' && !agentKeys.has(step.wakes))
+        problems.push(
+          `${at} wakes ${step.wakes}, which is not one of the kit's agents${agentKeys.size ? ` (${[...agentKeys].join(', ')})` : ''}.`,
+        )
+    }
+    problems.push(...workflowProblems(name, w, shapes, usedTables))
+    for (const t of w.touches ?? [])
       if (!own.has(t) && !usedTables.has(t))
         problems.push(
           `${name} touches ${t}, which is neither the kit's own table nor one named in uses.`,
         )
-    for (const e of a.effects ?? [])
+    for (const e of w.effects ?? [])
       if (!gated.has(e))
         problems.push(
           `${name} names the effect ${e}; the calls with an effect are ${[...gated].join(', ')}.`,
         )
-    for (const t of a.needs.tables)
+    for (const t of w.needs.tables)
       if (!own.has(t) && !usedTables.has(t))
         problems.push(
           `${name} needs ${t}, which is neither the kit's own table nor one named in uses.`,
         )
-    for (const t of triggersOf(a.trigger))
+    for (const t of triggersOf(w.trigger))
       if ('changes' in t)
         for (const table of Array.isArray(t.changes) ? t.changes : [t.changes])
           if (!own.has(table) && !usedTables.has(table))
@@ -364,13 +372,6 @@ function textProblems(m: KitManifest, t: KitManifest['tables'][number]): string[
       out.push(`${x.measures} has no field ${x.leads} for an effect to lead with.`)
   }
   return out
-}
-
-// The agents whose automations are still in the folder kit API 4 used.
-function oldAgentFolders(dir: string): string[] {
-  const agents = join(dir, 'agents')
-  if (!existsSync(agents)) return []
-  return readdirSync(agents).filter((a) => existsSync(join(agents, a, 'schedules')))
 }
 
 // Tabs on a table's rows (kit API 6): each key once, on a table the kit has or names in uses, drawn

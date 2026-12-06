@@ -17,7 +17,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { API_VERSIONS_SERVED, checkKit } from '@alpha/kit-sdk'
+import { API_VERSIONS_SERVED, checkKit, triggersOf } from '@alpha/kit-sdk'
 import { parse, stringify } from 'yaml'
 import { componentsUsedBy } from '../pages/components.ts'
 import { one } from '../world/db.ts'
@@ -30,7 +30,7 @@ import { installedKits } from './kits/index.ts'
 import { pack } from './packs.ts'
 
 // What of a module's folder goes with the kit: never its git history or a tool's own folder.
-const TAKEN = ['NOTES.md', 'automations', 'scripts', 'skills', 'pages']
+const TAKEN = ['NOTES.md', 'workflows', 'scripts', 'skills', 'pages']
 const FIRST_VERSION = '0.1.0'
 
 export interface MadeKit {
@@ -76,11 +76,15 @@ function usesOf(
       const target = world.shape.table(f.relatesTo)
       if (target) reach(target.name, `${t.name}'s ${f.name}`)
     }
-  const automationsDir = join(dir, 'automations')
-  if (existsSync(automationsDir))
-    for (const f of readdirSync(automationsDir).filter((x) => x.endsWith('.md'))) {
-      const a = parseAutomation(readFileSync(join(automationsDir, f), 'utf8'), `automations/${f}`)
-      for (const t of [...(a.touches ?? []), ...a.needs.tables]) reach(t, a.name)
+  // the tables its workflows write, need, start on and work on
+  const workflowsDir = join(dir, 'workflows')
+  if (existsSync(workflowsDir))
+    for (const f of readdirSync(workflowsDir).filter((x) => x.endsWith('.md'))) {
+      const a = parseAutomation(readFileSync(join(workflowsDir, f), 'utf8'), `workflows/${f}`)
+      const starts = triggersOf(a.trigger).flatMap((t) => ('becomes' in t ? [t.in] : []))
+      const steps = a.steps.flatMap((s) => (s.on ? [s.on] : []))
+      for (const t of [...(a.touches ?? []), ...a.needs.tables, ...starts, ...steps])
+        reach(t, a.name)
     }
   const kits = installedKits(world)
   return [...reached].map(([id, tables]) => {
@@ -227,8 +231,8 @@ export function makeKit(world: World, moduleId: string, outDir: string, ctx: Wri
       tables: unknown[]
     }
     const file = pack(dir, outDir)
-    const automations = existsSync(join(dir, 'automations'))
-      ? readdirSync(join(dir, 'automations')).filter((f) => f.endsWith('.md')).length
+    const workflows = existsSync(join(dir, 'workflows'))
+      ? readdirSync(join(dir, 'workflows')).filter((f) => f.endsWith('.md')).length
       : 0
     const scripts = existsSync(join(dir, 'scripts'))
       ? readdirSync(join(dir, 'scripts'), { withFileTypes: true }).filter((e) => e.isDirectory())
@@ -241,7 +245,7 @@ export function makeKit(world: World, moduleId: string, outDir: string, ctx: Wri
     const pages = existsSync(join(dir, 'pages')) ? readdirSync(join(dir, 'pages')).length : 0
     const parts = [
       count(manifest.tables?.length ?? 0, 'table'),
-      automations ? count(automations, 'automation') : '',
+      workflows ? count(workflows, 'workflow') : '',
       scripts ? count(scripts, 'script') : '',
       skills ? count(skills, 'skill') : '',
       pages ? count(pages, 'page') : '',

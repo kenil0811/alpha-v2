@@ -2,7 +2,7 @@
 # the person writes as lines, and its terms as lines too. Never a client's.
 name: Bids
 version: 0.2.0
-api: 4
+api: 7
 business_case:
   for: A buyer weighing bids on small jobs.
   keeps: The bids that came in, and how each measures against the buyer's criteria.

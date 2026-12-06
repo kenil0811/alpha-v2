@@ -338,4 +338,23 @@ CREATE TRIGGER agent_memories_indexed AFTER INSERT ON agent_memories BEGIN INSER
 CREATE TRIGGER agent_memories_gone AFTER DELETE ON agent_memories BEGIN INSERT INTO agent_memories_fts (agent_memories_fts, rowid, text) VALUES ('delete', old.rowid, old.text); END;
 CREATE TRIGGER agent_memories_changed AFTER UPDATE OF text ON agent_memories BEGIN INSERT INTO agent_memories_fts (agent_memories_fts, rowid, text) VALUES ('delete', old.rowid, old.text); INSERT INTO agent_memories_fts (rowid, text) VALUES (new.rowid, new.text); END;`)
   },
+  // 20, 6 Dec 2026: workflows (step 2): an automation's steps, a step's run under its workflow's
+  // run, and a source switched off on its row; a world made from schema.sql has them
+  (db) => {
+    const cols = (table: string) =>
+      (
+        db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]
+      ).map((c) => c.name)
+    if (!cols('automations').includes('steps'))
+      db.exec('ALTER TABLE automations ADD COLUMN steps TEXT')
+    const runs = cols('runs')
+    if (!runs.includes('parent')) db.exec('ALTER TABLE runs ADD COLUMN parent TEXT')
+    if (!runs.includes('step')) db.exec('ALTER TABLE runs ADD COLUMN step TEXT')
+    db.exec(`CREATE INDEX IF NOT EXISTS runs_parent ON runs (parent);
+CREATE TABLE IF NOT EXISTS row_switches (
+  record_id TEXT PRIMARY KEY,
+  off_at TEXT NOT NULL,
+  off_by TEXT
+);`)
+  },
 ]

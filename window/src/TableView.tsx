@@ -21,7 +21,7 @@ import { useFieldsAt } from './table/AddFieldForm.tsx'
 import { AddRow } from './table/AddRow.tsx'
 import { Board } from './table/Board.tsx'
 import { rowActions, useCardMenu } from './table/CardMenu.tsx'
-import { TableName } from './table/context.ts'
+import { TableName, tableNameOf } from './table/context.ts'
 import { setRule } from './table/edits.ts'
 import { columns, complete, differs, viewRows } from './table/engine.ts'
 import { FootBar } from './table/FootBar.tsx'
@@ -284,9 +284,7 @@ export function TableView({
   const count = loading || totalsRow ? null : rowCount(rows.length, data.rows.length)
 
   return (
-    <TableName.Provider
-      value={{ name: data.name, id: own ? null : data.id, buttons: data.buttons }}
-    >
+    <TableName.Provider value={tableNameOf(data, !!own)}>
       <ShapeFixed.Provider value={managedWhy(data.managed)}>
         <div className="flex h-full min-h-0">
           {menu}

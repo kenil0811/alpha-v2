@@ -42,7 +42,10 @@ const NEXT_MONTH = `export default async (alpha) => {
 const BUTTON = `---
 name: Add the next month
 trigger: { row: Studio clients, button: Add the next month }
-runs: { script: scripts/next-month/run.js }
+steps:
+  - name: Add the next month
+    does: Adds the month after a client's latest.
+    runs: { script: scripts/next-month/run.js }
 touches: [Studio months]
 effects: []
 ---
@@ -76,7 +79,7 @@ beforeEach(async () => {
     ctx,
   )
   await keep(world, studio, 'scripts/next-month/run.js', NEXT_MONTH, ctx)
-  await keep(world, studio, 'automations/add-the-next-month.md', BUTTON, ctx)
+  await keep(world, studio, 'workflows/add-the-next-month.md', BUTTON, ctx)
 })
 
 afterEach(() => {

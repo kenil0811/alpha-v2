@@ -36,8 +36,8 @@ async function kitWith(front: string, script: string) {
   mkdirSync(join(dir, 'scripts', 'walled'), { recursive: true })
   writeFileSync(join(dir, 'scripts', 'walled', 'run.js'), script)
   writeFileSync(
-    join(dir, 'automations', 'walled.md'),
-    `---\nname: Walled\n${front}\nruns: { script: scripts/walled/run.js }\n---\nA made-up automation for the walls.\n`,
+    join(dir, 'workflows', 'walled.md'),
+    `---\nname: Walled\n${front}\nsteps:\n  - name: Walled\n    does: Does what the walls are tried on.\n    runs: { script: scripts/walled/run.js }\n---\nA made-up workflow for the walls.\n`,
   )
   const m = await install(world, dir, ctx)
   const automation = automations(world, m.id).find((a) => a.name === 'Walled')
@@ -93,8 +93,8 @@ describe('the walls of an automation', () => {
       "export default async (alpha) => alpha.rows.land('Secrets', [{ key: 's', values: { Name: 'X' } }])",
     )
     writeFileSync(
-      join(m.dir, 'automations', 'walled.md'),
-      '---\nname: Walled\ntrigger: { every: day }\ntouches: [Secrets]\nruns: { script: scripts/walled/run.js }\n---\nEdited.\n',
+      join(m.dir, 'workflows', 'walled.md'),
+      '---\nname: Walled\ntrigger: { every: day }\nsteps:\n  - name: Walled\n    does: Edited.\n    runs: { script: scripts/walled/run.js }\ntouches: [Secrets]\n---\nEdited.\n',
     )
     const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.words).toMatch(/Secrets is not one of Bakery's tables/)

@@ -155,6 +155,7 @@ export function takeOut(
       'kit_rows',
       'turned_down',
       'text_judgements',
+      'row_switches',
     ])
       run(records.db, `DELETE FROM ${side} WHERE record_id = ?`, id)
     forgetRowTabs(records.db, id)

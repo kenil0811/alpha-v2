@@ -33,6 +33,7 @@ export const KITS = {
   managedNext: join(SRC, 'rules', 'kits', 'case-desk-next'),
   maintained: join(SRC, 'rules', 'kits', 'supply'),
   alpha: join(import.meta.dirname, 'kits', 'own'),
+  jobs: join(SRC, 'rules', 'kits', 'jobs'),
 }
 
 // A made-up mailbox, landed as the connector service lands a connection's items.
@@ -95,7 +96,7 @@ export class RuleWorld {
   }
 
   static async open(
-    kits: ('managed' | 'maintained' | 'alpha')[] = [],
+    kits: ('managed' | 'maintained' | 'alpha' | 'jobs')[] = [],
     options: { plugin?: boolean } = {},
   ): Promise<RuleWorld> {
     const home = mkdtempSync(join(tmpdir(), 'alpha-rules-'))

@@ -11,6 +11,7 @@ import {
   OnAClock,
   OnAPattern,
   WhenADocumentIsFiled,
+  WhenARowBecomes,
   WhenARowChanges,
 } from './automation.ts'
 import { TESTS } from './check.ts'
@@ -48,6 +49,7 @@ import { KitBoundarySpec, KitHowSpec, KitRules } from './rules.ts'
 import { KitTestCase } from './tests.ts'
 import { FILTER_OP_WORDS, ViewConfig } from './views.ts'
 import { isPart, keysOf, objectIn, optionsOf, type Words, wordsOf, wordsProblems } from './words.ts'
+import { Outcome, Step, WorkflowFront } from './workflow.ts'
 
 // One piece of a topic: a part with its keys, a list of named things with their words, a part
 // with no schema (words only), or a paragraph.
@@ -73,7 +75,7 @@ const SCRIPT: Words = {
   title: 'A script',
   description:
     "scripts/<name>/run.js, with what it reads beside it: plain JavaScript, `export default async (alpha) => { … return { words } }`, run in a sandbox with no network, handed one object, `alpha`, whose every call goes to the core. It imports nothing of Alpha's, writes only in its module's folder, and reaches the model only through named calls (documents.extract, judge, words).",
-  when: "the work is the same every time and code can do it: read a site or a connection into rows, work out a figure, check rows against the module's lines, make a tab. Words that need judging go to the model through a call, or to an agent the automation wakes.",
+  when: "the work is the same every time and code can do it: read a site or a connection into rows, work out a figure, check rows against the module's lines, make a tab. Words that need judging go to the model through a call, or to an agent a step wakes.",
 }
 
 const FOLDER: Item[] = [
@@ -93,8 +95,8 @@ const FOLDER: Item[] = [
       'How-tos for whoever works in the module: name and description on top, steps below, never code.',
   },
   {
-    name: 'automations/<name>.md',
-    words: 'Its standing work, each with its brief (An automation).',
+    name: 'workflows/<name>.md',
+    words: 'Its standing work, each with its steps and its brief (A workflow).',
   },
   { name: 'agents/<key>/', words: 'An agent it carries (An agent).' },
   { name: 'tests/<name>.yaml', words: 'Its tests (A test).' },
@@ -111,7 +113,7 @@ const AGENT_FOLDER: Item[] = [
   {
     name: 'automations/<name>.md',
     words:
-      "Its routines, on a clock only: what a changed row or a filed document starts is its module's work, in the module's automations/, waking it (wakes: <key>).",
+      "Its routines, on a clock only (An agent's routine): what a changed row, a filed document or a row reaching a state starts is its module's work, a step of a workflow in the module's workflows/ that wakes it (wakes: <key>).",
   },
   { name: 'rules.yaml', words: 'Its own boundaries and How to work lines.' },
 ]
@@ -214,7 +216,7 @@ export const TOPICS: Topic[] = [
         ],
       },
       {
-        text: 'Its page reads await alpha.row() and, for a made tab, await alpha.tab(), and hands each value to a block as it is (A value with its source). The person can edit what a tab shows in place and save it as a version under a name: the edit lives in that version alone, never on the rows, and a later make leaves saved versions as they were; a saved version is drawn and printed with the page it was saved with. An automation makes a tab ahead of time with makes: { tab } (An automation).',
+        text: 'Its page reads await alpha.row() and, for a made tab, await alpha.tab(), and hands each value to a block as it is (A value with its source). The person can edit what a tab shows in place and save it as a version under a name: the edit lives in that version alone, never on the rows, and a later make leaves saved versions as they were; a saved version is drawn and printed with the page it was saved with. A step of a workflow makes a tab ahead of time with makes: { tab } (A step).',
       },
     ],
   },
@@ -245,18 +247,21 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
-    name: 'automations',
-    title: 'Automations',
-    line: 'when an automation runs, what it runs or wakes, and what it may touch and send',
+    name: 'workflows',
+    title: 'Workflows',
+    line: 'when a workflow starts, its steps in order, what each does and decides, and what it may touch and send',
     pieces: () => [
-      { part: AutomationFront },
+      { part: WorkflowFront },
+      { part: Step },
+      { part: Outcome, form: '{ name: Must have, does: …, sets: { Fit: Not a fit } }' },
       { part: OnAClock, form: "{ every: day, at: '07:30' }" },
       { part: OnAPattern, form: "{ cron: '*/15 * * * *' }" },
       { part: WhenARowChanges, form: '{ changes: Invoices }' },
+      { part: WhenARowBecomes, form: '{ becomes: Shortlisted, in: Jobs }' },
       { part: WhenADocumentIsFiled, form: '{ filed: true }' },
       { part: ARowsButton, form: '{ row: Clients, button: Add next month }' },
       {
-        text: 'Under the front matter, its brief: what it does and why, in plain words, read by whoever runs or changes it.',
+        text: 'Under the front matter, its brief: what it is for and why, in plain words, read by whoever runs or changes it. Sources of the same kind are rows of a setup table a step reads, never a step or a workflow each; one workflow picks up where another leaves off by a state (an outcome sets it, the next starts when a row becomes it), never by copying its steps.',
       },
     ],
   },
@@ -269,7 +274,7 @@ export const TOPICS: Topic[] = [
       {
         list: 'What it may call',
         intro:
-          'A call with an effect (it leaves the world) goes through a gate first, and its automation names it in effects.',
+          'A call with an effect (it leaves the world) goes through a gate first, and its workflow names it in effects.',
         items: CALLS.map((c) => ({
           name: c.signature,
           words: `${c.words}; gives ${c.answer}${c.effect ? ` (${c.effect.replace('_', ' ')})` : ''}`,
@@ -320,7 +325,7 @@ export const TOPICS: Topic[] = [
       {
         list: 'Reading through a connector',
         intro:
-          "A script reads a connector it names in uses through its connections, read only, never a change; the automation says connections.read in effects and the connector in needs. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.",
+          "A script reads a connector it names in uses through its connections, read only, never a change; the workflow says connections.read in effects and the connector in needs. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.",
         items: CALLS.filter((c) => c.name.startsWith('connections.')).map((c) => ({
           name: c.signature,
           words: c.words,
@@ -335,7 +340,11 @@ export const TOPICS: Topic[] = [
     name: 'agents',
     title: 'Agents',
     line: 'an agent a kit carries, its head, its folder, its routines and its lines',
-    pieces: () => [{ part: AgentHead }, { list: "An agent's folder", items: AGENT_FOLDER }],
+    pieces: () => [
+      { part: AgentHead },
+      { list: "An agent's folder", items: AGENT_FOLDER },
+      { part: AutomationFront },
+    ],
   },
 ]
 
@@ -518,6 +527,7 @@ export function kitFormat(): string {
 const ROOTS: z.ZodType[] = [
   Manifest,
   SetupRow,
+  WorkflowFront,
   AutomationFront,
   KitRules,
   AgentHead,

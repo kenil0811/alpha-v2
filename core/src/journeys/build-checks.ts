@@ -13,6 +13,7 @@ import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
 import { cardsOf, cardText, newestBuild } from './build-steps.ts'
 import { ModuleState, moduleState } from './module-checks.ts'
+import { WorkflowChecks, workflowCheck } from './workflow-checks.ts'
 
 export const BuildChecks = [
   z.object({
@@ -30,6 +31,7 @@ export const BuildChecks = [
       says: z.string().optional(), // a pattern something the builder said in it fits
       searched: z.object({ at_least: z.number(), never: z.string().optional() }).optional(),
       made: z.number().optional(), // how many modules the build made (a change makes none)
+      workflows: z.number().optional(), // at least so many workflows drawn on its brief
     }),
   }),
   // a module's tabs on a table (or on any of a module's tables): at least so many
@@ -62,6 +64,7 @@ export const BuildChecks = [
       state: z.enum(['on', 'paused']).optional(),
     }),
   }),
+  ...WorkflowChecks, // workflows, their sources and runs (workflow-checks.ts)
 ] as const
 
 type Saw = { check: string; ok: boolean; saw: string }
@@ -79,6 +82,8 @@ const checksIn = (text: string) =>
     .slice(0, 20)
 
 export async function buildCheck(check: object, world: World): Promise<Saw | null> {
+  const flow = workflowCheck(check, world)
+  if (flow) return flow
   if ('module_state' in check)
     return moduleState(check.module_state as Parameters<typeof moduleState>[0], world)
   if ('module_buttons' in check) {
@@ -260,6 +265,14 @@ export async function buildCheck(check: object, world: World): Promise<Saw | nul
       `the automations of what it built are ${c.automations}`,
       list.length > 0 && list.every((a) => a.state === c.automations),
       list.map((a) => `${a.name} (${a.state})`).join(', ') || 'no automations',
+    )
+  }
+  if (c.workflows !== undefined) {
+    const drawn = (theBrief?.call?.input as { workflows?: unknown[] } | undefined)?.workflows ?? []
+    add(
+      `at least ${c.workflows} workflow(s) drawn on the brief`,
+      drawn.length >= c.workflows,
+      theBrief ? `${drawn.length}` : 'no brief',
     )
   }
   if (c.made !== undefined) {

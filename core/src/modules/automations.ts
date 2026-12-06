@@ -1,15 +1,19 @@
-// Automations: an automation is a file `automations/<name>.md` in its module, with front matter
-// (its trigger, what it runs, what it may touch) and its brief. The world keeps each automation's state
-// (on or paused) and its trigger as read; the file stays the truth.
+// Automations: a module's standing work is a workflow, a file `workflows/<name>.md` in its module
+// (kit API 7), its front matter saying when it starts, the steps it runs in order and what it may
+// touch, and its brief; an agent's own routine is a file `automations/<name>.md` in its folder, one
+// step on a clock. The world keeps each one's state (on or paused), its start and its steps as read;
+// the file stays the truth.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   AutomationFront,
   type AutomationFrontMatter,
   type Runs,
+  type StepFront,
   type Trigger,
   triggersOf,
   WEEK_DAYS,
+  WorkflowFront,
 } from '@alpha/kit-sdk'
 import { Cron } from 'croner'
 import { parse } from 'yaml'
@@ -38,6 +42,7 @@ function oneWhen(t: Trigger): string {
   if ('cron' in t) return cronWords(t.cron)
   if ('filed' in t) return 'when a document is filed'
   if ('row' in t) return `when someone presses ${t.button} on a row of ${t.row}`
+  if ('becomes' in t) return `when a row of ${t.in} becomes ${t.becomes}`
   const tables = Array.isArray(t.changes) ? t.changes : [t.changes]
   return `when ${tables.join(' or ')} change${tables.length === 1 ? 's' : ''}`
 }
@@ -133,62 +138,153 @@ function nextRunOf(t: Trigger, lastRunAt: string | null, nowMs: number): Date | 
   return null
 }
 
+// A step as the world keeps it: its name and what does it.
+export interface StepRow {
+  name: string
+  runs: Runs | null
+  wakes: boolean
+  makes: string | null // the tab it makes, by key
+  reads?: string | null // the setup table whose rows it works through
+}
+
 export interface Automation {
   id: string
   module: string | null // none: it sits in an agent's own folder
-  agent: string | null // who it wakes; none: a module's script alone
+  agent: string | null // who its waking step wakes; none: no step wakes one
   by: string | null // who asked for an agent's own
   name: string
   description: string | null
   file: string
   state: 'on' | 'paused'
   trigger: Trigger | Trigger[]
-  runs: Runs | null // its script; none: it wakes the agent every time
+  steps: StepRow[] // one or more, in the order they run; an agent's routine is one
   cursor: string | null
   lastRunAt: string | null
+}
+
+// The scripts an automation's steps run, in order.
+export const stepScripts = (a: { steps: StepRow[] }): string[] =>
+  a.steps.flatMap((s) => (s.runs ? [s.runs.script] : []))
+
+// An agent's routine's check, or a one-step workflow's script: the script of its one step.
+export const scriptOfOne = (a: { steps: StepRow[] }): Runs | null =>
+  a.steps.length === 1 ? (a.steps[0]?.runs ?? null) : null
+
+// A step as its file says it.
+export interface StepFile {
+  name: string
+  does: string[]
+  runs: Runs | null
+  makes: AutomationFrontMatter['makes'] | null // a tab it makes row by row (tabs on every row)
+  wakes: boolean | string // true, or the key of one of its kit's agents
+  reads: string | null // a setup table whose rows it works through, one by one
+  on: string | null // the table whose rows it works on
+  lines: { table: string; headings: string[] } | null
+  outcomes: { name: string; does: string; sets: Record<string, string> | null }[]
+  onlyFor: string | null
 }
 
 export interface AutomationFile {
   name: string
   description: string | null
   trigger: Trigger | Trigger[] | null
-  runs: Runs | null
-  makes: AutomationFrontMatter['makes'] | null // a tab it makes row by row (tabs on every row)
-  wakes: boolean | string // a module's: true, or the key of one of its kit's agents
+  steps: StepFile[] // one or more, in order
   touches: string[] | null // null: it names none, so its module's own tables
   effects: string[] | null // null: the file says nothing, an older one
   needs: { connectors: string[]; tables: string[] }
   input: AutomationFrontMatter['input'] | null
   budget: { minutes: number; runs: number }
   brief: string
+  workflow: boolean // a module's workflow (workflows/), not an agent's routine
 }
+
+// A file's place says what it is: a module's workflow, or an agent's routine.
+export const isWorkflowFile = (file: string) => /(^|\/)workflows\/[^/]+\.md$/.test(file)
 
 export function readAutomation(file: string): AutomationFile {
   return parseAutomation(readFileSync(file, 'utf8'), file)
 }
 
+const stepOf = (s: StepFront): StepFile => ({
+  name: s.name,
+  does: Array.isArray(s.does) ? s.does : [s.does],
+  runs: s.runs ?? null,
+  makes: s.makes ?? null,
+  wakes: s.wakes,
+  reads: s.reads ?? null,
+  on: s.on ?? null,
+  lines: s.lines ?? null,
+  outcomes: (s.outcomes ?? []).map((o) => ({ name: o.name, does: o.does, sets: o.sets ?? null })),
+  onlyFor: s.only_for ?? null,
+})
+
 export function parseAutomation(text: string, file: string): AutomationFile {
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
   if (!m) throw new Refused(`${file} has no front matter.`)
-  const front = AutomationFront.safeParse(parse(m[1] as string))
+  const raw = parse(m[1] as string)
+  const fileName = (file.split('/').pop() as string).replace(/\.md$/, '')
+  const brief = (m[2] as string).trim()
+  if (isWorkflowFile(file)) {
+    const front = WorkflowFront.safeParse(raw)
+    if (!front.success)
+      throw new Refused(`The workflow ${file} is not right: ${z.prettifyError(front.error)}`)
+    const w = front.data
+    return {
+      name: w.name ?? fileName,
+      description: w.description ?? null,
+      trigger: w.trigger,
+      steps: w.steps.map(stepOf),
+      touches: w.touches ?? null,
+      effects: w.effects ?? null,
+      needs: w.needs,
+      input: w.input ?? null,
+      budget: w.budget,
+      brief,
+      workflow: true,
+    }
+  }
+  const front = AutomationFront.safeParse(raw)
   if (!front.success)
     throw new Refused(`The automation ${file} is not right: ${z.prettifyError(front.error)}`)
-  const name = front.data.name ?? (file.split('/').pop() as string).replace(/\.md$/, '')
+  const name = front.data.name ?? fileName
   return {
     name,
     description: front.data.description ?? null,
     trigger: front.data.trigger,
-    runs: front.data.runs ?? null,
-    makes: front.data.makes ?? null,
-    wakes: front.data.wakes,
+    // a routine is one step, named as it is
+    steps: [
+      {
+        name,
+        does: [],
+        runs: front.data.runs ?? null,
+        makes: front.data.makes ?? null,
+        wakes: front.data.wakes,
+        reads: null,
+        on: null,
+        lines: null,
+        outcomes: [],
+        onlyFor: null,
+      },
+    ],
     touches: front.data.touches ?? null,
     effects: front.data.effects ?? null,
     needs: front.data.needs,
     input: front.data.input ?? null,
     budget: front.data.budget,
-    brief: (m[2] as string).trim(),
+    brief,
+    workflow: false,
   }
 }
+
+// The steps of a file as the world keeps them.
+export const stepRows = (a: AutomationFile): StepRow[] =>
+  a.steps.map((s) => ({
+    name: s.name,
+    runs: s.runs,
+    wakes: !!s.wakes,
+    makes: s.makes?.tab ?? null,
+    reads: s.reads,
+  }))
 
 // The module's automations as its files say: new ones start in `state`, known ones keep theirs, and
 // one whose file is gone goes. An automation is known by its file first, then its name, so a rename
@@ -213,7 +309,9 @@ type Home =
   | { module: null; agent: string; by: string | null }
 
 function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused'): number {
-  const dir = join(root, 'automations')
+  // a module's standing work is its workflows; an agent's, its routines
+  const place = home.module ? 'workflows' : 'automations'
+  const dir = join(root, place)
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')) : []
   const kept = new Set<string>() // the ids of the automations still there
   const of = home.module ? 'module_id = ?' : 'module_id IS NULL AND agent = ?'
@@ -221,12 +319,13 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
   const module = home.module?.id ?? null
   for (const f of files) {
     const a = readAutomation(join(dir, f))
+    const waking = a.steps.find((x) => x.wakes)?.wakes ?? false
     type Known = { id: string; name: string; agent: string | null }
     const byFile = all<Known>(
       world.db,
       `SELECT id, name, agent FROM automations WHERE ${of} AND file = ?`,
       key,
-      `automations/${f}`,
+      `${place}/${f}`,
     )[0]
     const known =
       (byFile && !kept.has(byFile.id) ? byFile : undefined) ??
@@ -241,21 +340,22 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
     // install syncs again), else the Chief of staff. An agent's own automation wakes that agent.
     const wakes = (was: string | null): string | null => {
       if (!home.module) return home.agent
-      if (!a.wakes) return null
+      if (!waking) return null
       if (was) return was
-      if (typeof a.wakes === 'string')
-        return world.agents.shipped(home.module.id, a.wakes)?.id ?? null
+      if (typeof waking === 'string')
+        return world.agents.shipped(home.module.id, waking)?.id ?? null
       return CHIEF
     }
     if (known) {
       kept.add(known.id)
       run(
         world.db,
-        'UPDATE automations SET name = ?, file = ?, trigger = ?, runs = ?, description = ?, agent = ? WHERE id = ?',
+        'UPDATE automations SET name = ?, file = ?, trigger = ?, runs = ?, steps = ?, description = ?, agent = ? WHERE id = ?',
         a.name,
-        `automations/${f}`,
+        `${place}/${f}`,
         json(a.trigger),
-        a.runs ? json(a.runs) : null,
+        a.steps[0]?.runs ? json(a.steps[0].runs) : null,
+        json(stepRows(a)),
         a.description,
         wakes(known.agent),
         known.id,
@@ -273,18 +373,21 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
       kept.add(id)
       run(
         world.db,
-        'INSERT INTO automations (id, module_id, agent, made_by, name, file, state, trigger, runs, description, last_run_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO automations (id, module_id, agent, made_by, name, file, state, trigger, runs, steps, description, last_run_at, cursor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         module,
         wakes(null),
         home.by,
         a.name,
-        `automations/${f}`,
+        `${place}/${f}`,
         state,
         json(a.trigger),
-        a.runs ? json(a.runs) : null,
+        a.steps[0]?.runs ? json(a.steps[0].runs) : null,
+        json(stepRows(a)),
         a.description,
         home.module ? null : now(),
+        // a start on a state counts rows that become it from now on, never the ones already there
+        triggersOf(a.trigger).some((t) => 'becomes' in t) ? String(world.lastLineId()) : null,
       )
     }
   }
@@ -314,6 +417,7 @@ interface AutomationRow {
   state: 'on' | 'paused'
   trigger: string
   runs: string | null
+  steps: string | null // none: kept before workflows, read from runs as one step
   cursor: string | null
   last_run_at: string | null
 }
@@ -333,7 +437,16 @@ export function automations(world: World, moduleId?: string): Automation[] {
     state: r.state,
     description: r.description,
     trigger: JSON.parse(r.trigger) as Trigger | Trigger[],
-    runs: r.runs ? (JSON.parse(r.runs) as Runs) : null,
+    steps: r.steps
+      ? (JSON.parse(r.steps) as StepRow[])
+      : [
+          {
+            name: r.name,
+            runs: r.runs ? (JSON.parse(r.runs) as Runs) : null,
+            wakes: !!r.agent,
+            makes: null,
+          },
+        ],
     cursor: r.cursor,
     lastRunAt: r.last_run_at,
   }))

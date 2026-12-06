@@ -20,7 +20,7 @@ import type { Module, Table } from '../world/shape/index.ts'
 import { setBusinessCase } from '../world/shape/manifest.ts'
 import { syncTabs } from '../world/tabs/store.ts'
 import { World } from '../world/world.ts'
-import { automations, syncAutomations } from './automations.ts'
+import { automations, stepScripts, syncAutomations } from './automations.ts'
 import type { Drafts } from './drafts.ts'
 import { installedKits } from './kits/index.ts'
 import { fieldsOf } from './kits/shape.ts'
@@ -34,6 +34,7 @@ type Values = Record<string, unknown>
 
 export interface TryAsk {
   automation?: string // by its name, or its file's
+  step?: string // one step of that workflow, by name, handed what input gives it (rows, handed)
   script?: string // by its name (scripts/<name>/) or its path
   input?: Values
   // made-up rows by table, values by field name; a relation by the name of a made-up row there
@@ -245,7 +246,7 @@ export async function buildTogether(world: World, order: string[], main: string)
   for (const { dir, manifest } of staged) {
     const m = world.shape.makeModule(manifest.title ?? manifest.name, CTX, manifest.name)
     made.set(dir, m)
-    for (const place of ['NOTES.md', 'pages', 'scripts', 'automations', 'skills', 'files', 'tests'])
+    for (const place of ['NOTES.md', 'pages', 'scripts', 'workflows', 'skills', 'files', 'tests'])
       if (existsSync(join(dir, place)))
         cpSync(join(dir, place), join(m.dir, place), { recursive: true })
     for (const c of kitComponents(dir)) keepComponent(world, c.name, c.code)
@@ -369,7 +370,7 @@ export async function tryModule(
       const a = automations(world, own.id).find(
         (x) =>
           x.name.toLowerCase() === (ask.automation as string).toLowerCase() ||
-          x.file?.replace(/^automations\//, '').replace(/\.md$/, '') === ask.automation,
+          x.file?.replace(/^(automations|workflows)\//, '').replace(/\.md$/, '') === ask.automation,
       )
       if (!a) throw new Refused(`${module.name} has no automation called ${ask.automation}.`)
       // a try proves the run that will happen: it is handed only what its own runs are handed
@@ -379,6 +380,8 @@ export async function tryModule(
         if ('filed' in t) handed.add('filed')
         if ('row' in t) handed.add('row')
       }
+      // a try of one step of it (D14): that step, handed what the steps before it would hand it
+      if (ask.step) for (const k of ['step', 'rows', 'handed']) handed.add(k)
       const extra = Object.keys(input).filter((k) => !handed.has(k))
       if (extra.length)
         throw new Refused(
@@ -393,7 +396,14 @@ export async function tryModule(
         if (!id) throw new Refused(`The try gives no row ${press} in ${trig.row} to press it on.`)
         input.row = { id, table: trig.row }
       }
-      out = await runner.runAutomation(a, who, input, { asked: true })
+      if (ask.step && !a.steps.some((s) => s.name.toLowerCase() === ask.step?.toLowerCase()))
+        throw new Refused(
+          `${a.name} has no step called ${ask.step}: its steps are ${a.steps.map((s) => s.name).join(', ')}.`,
+        )
+      out = await runner.runAutomation(a, who, input, {
+        asked: true,
+        ...(ask.step ? { only: ask.step } : {}),
+      })
     } else {
       const s = ask.script as string
       const path = /^scripts\//.test(s) ? s : `scripts/${s.replace(/\/?(run\.js)?$/, '')}/run.js`
@@ -405,21 +415,28 @@ export async function tryModule(
       .filter((l) => l.words.startsWith('Refused: '))
       .map((l) => l.words)
     // a try that worked notes the code it ran, so its automation may run on the firm's rows
-    const ran =
-      ask.script ??
-      automations(world, own.id).find((x) => x.name.toLowerCase() === ask.automation?.toLowerCase())
-        ?.runs?.script
-    const path = ran
-      ? /^scripts\//.test(ran)
-        ? ran
-        : `scripts/${ran.replace(/\/?(run\.js)?$/, '')}/run.js`
-      : null
+    const tried = automations(world, own.id).find(
+      (x) => x.name.toLowerCase() === ask.automation?.toLowerCase(),
+    )
+    const ran = ask.script
+      ? [ask.script]
+      : tried
+        ? stepScripts({
+            steps: tried.steps.filter(
+              (s) => !ask.step || s.name.toLowerCase() === ask.step.toLowerCase(),
+            ),
+          })
+        : []
+    const paths = ran.map((r) =>
+      /^scripts\//.test(r) ? r : `scripts/${r.replace(/\/?(run\.js)?$/, '')}/run.js`,
+    )
     // an automation the wall paused for this code goes on now (rules D15)
     const switched: string[] = []
-    if (out.state === 'ok' && !refused.length && path) {
-      noteTried(real, module, path, ask.automation ?? ran ?? path)
-      switched.push(...releaseTried(real, module, path))
-    }
+    if (out.state === 'ok' && !refused.length)
+      for (const path of paths) {
+        noteTried(real, module, path, ask.automation ?? path)
+        switched.push(...releaseTried(real, module, path))
+      }
     const left: TryOutcome['left'] = []
     for (const [table, rows] of after) {
       const was = before.get(table) ?? new Map()
