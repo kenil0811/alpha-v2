@@ -11,12 +11,14 @@ import { OPEN } from '../../world/tasks/types.ts'
 import type { World } from '../../world/world.ts'
 import { type Automation, type AutomationFile, automations, type StepFile } from '../automations.ts'
 import { becameRows } from './becomes.ts'
+import { keepCaught } from './caught.ts'
 import { judgeLines } from './judge-lines.ts'
 import { makeTabs } from './makes.ts'
 import { type RowOut, rowOut, tableNamed } from './rows.ts'
 import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunOutcome, RunPlace } from './types.ts'
 import { wake } from './wake.ts'
+import { keepWrote, wroteIn } from './wrote.ts'
 
 export interface Handed {
   added: RowOut[]
@@ -210,6 +212,9 @@ async function runStep(
       ...(rows ? { each: rows } : {}),
     },
   )
+  if (out.id && step.lines) noteCaught(world, a, step, out, rows, ctx.handed)
+  // what it wrote, field by field, kept for its tile and its panel
+  if (out.id) keepWrote(world, out.id, wroteIn(world, [out.id], null, step))
   if (!rows || !out.each) return out
   // each row's result, kept on the step's run; the step fails only when no row could be read
   const results = rows.map((r, i) => {
@@ -244,6 +249,28 @@ const saidOf = (r: unknown): string | null =>
 
 function handedIn(ctx: { handed: Handed }): { handed?: Handed } {
   return ctx.handed.added.length || ctx.handed.changed.length ? { handed: ctx.handed } : {}
+}
+
+// The rows each line caught, as the script answered (rules W10), kept on the step's run.
+function noteCaught(
+  world: World,
+  a: Automation,
+  step: StepFile,
+  out: RunOutcome,
+  rows: RowOut[] | null,
+  handed: Handed,
+): void {
+  const table = step.lines ? tableNamed(world, a, step.lines.table) : undefined
+  if (!table) return
+  const did = didIn(world, [out.id])
+  const touched = new Set([
+    ...[...handed.added, ...handed.changed, ...(rows ?? [])].map((r) => r.id),
+    ...did.added.keys(),
+    ...did.changed.keys(),
+  ])
+  const answers = out.each ? out.each.map((e) => e?.result) : [out.result]
+  const lines = new Set(world.records.list(table.id).map((r) => r.id))
+  keepCaught(world, out.id, answers, lines, touched)
 }
 
 // Its words as a step: what it said, without the workflow's name the runner put before it, ended
@@ -297,13 +324,15 @@ export async function runWorkflow(
   const carried = handedOf(world, before?.id)
   // a run of several steps is a run of its own, each step's run under it
   const id = newId('n')
+  // Run again from a step keeps which run and step it went on from, for the steps before it
   exec(
     world.db,
-    "INSERT INTO runs (id, automation_id, module_id, started_at, state) VALUES (?, ?, ?, ?, 'running')",
+    "INSERT INTO runs (id, automation_id, module_id, started_at, state, data) VALUES (?, ?, ?, ?, 'running', ?)",
     id,
     a.id,
     module.id,
     now(),
+    json(options.from ? { from: options.from } : {}),
   )
   world.line({
     actor: { kind: 'automation', id: a.name },
@@ -474,6 +503,16 @@ export async function resumeWaiting(runner: AutomationRunner): Promise<void> {
     const said = `${a.name}'s agent finished its task.`
     const { waiting: _, ...rest } = k
     keep(world, r.id, rest)
+    // what the agent wrote, kept on its step's run as on any step's
+    const woke = file.steps[k.waiting.next - 1]
+    const stepRun = one<{ id: string }>(
+      world.db,
+      "SELECT id FROM runs WHERE parent = ? AND json_extract(data, '$.task') = ?",
+      r.id,
+      k.waiting.task,
+    )
+    if (woke && stepRun)
+      keepWrote(world, stepRun.id, wroteIn(world, [stepRun.id], k.waiting.task, woke))
     world.line({
       actor: { kind: 'automation', id: a.name },
       kind: 'run_step',

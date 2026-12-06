@@ -1,7 +1,9 @@
 // A section of a page: its title in serif, an ⓘ with what it is, then its rows; no card around it,
 // so what it holds (a list, a table) is the only frame (no card inside a card).
 import type { ReactNode } from 'react'
+import { cn } from './cn.ts'
 import { Info } from './info.tsx'
+import { useInCard } from './part.tsx'
 
 export function Section({
   title,
@@ -32,10 +34,16 @@ export function Section({
   )
 }
 
-// What an empty section shows: a dashed card saying what would be here and how it comes.
+// What an empty section shows: a dashed card saying what would be here and how it comes; in a
+// card, only the words.
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line border-dashed px-4 py-5 text-center text-ink-3 text-md">
+    <div
+      className={cn(
+        'px-4 text-center text-ink-3 text-md',
+        useInCard() ? 'py-2' : 'rounded-lg border border-line border-dashed py-5',
+      )}
+    >
       {children}
     </div>
   )

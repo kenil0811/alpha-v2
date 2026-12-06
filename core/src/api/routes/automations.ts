@@ -15,6 +15,7 @@ import {
   whenWords,
 } from '../../modules/automations.ts'
 import type { AutomationRunner } from '../../modules/runs/index.ts'
+import { changeStart } from '../../modules/workflow-start.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { World } from '../../world/world.ts'
@@ -118,15 +119,19 @@ export function registerAutomations(ctx: Ctx): void {
     return made
   })
 
+  // An agent's routine, changed on its page; a module's workflow, its start changed in place
   app.post('/api/automations/:id/change', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
-    const done = await changeAutomation(
-      world,
-      hands(),
-      agentsOwn(id),
-      Def.parse(req.body),
-      asPerson,
-    )
+    const def = Def.parse(req.body)
+    const workflow = automations(world).find((x) => x.id === id && x.module !== null)
+    if (workflow && (!def.when || def.name !== undefined || def.what !== undefined))
+      throw new Refused(
+        `${workflow.name}'s start changes here; its name and what it does, by asking Alpha.`,
+      )
+    const done =
+      workflow && def.when
+        ? await changeStart(world, workflow, def.when, asPerson)
+        : await changeAutomation(world, hands(), agentsOwn(id), def, asPerson)
     live()
     return done
   })

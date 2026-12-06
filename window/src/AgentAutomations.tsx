@@ -12,32 +12,18 @@ import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
 import { Failed, Gone, useFailed } from './ui/failed.tsx'
-import { Field, FOCUS, Select } from './ui/field.tsx'
+import { Field, FOCUS } from './ui/field.tsx'
 import { Frame } from './ui/frame.tsx'
 import { Info } from './ui/info.tsx'
 import { List, Row } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
 import { DeleteItem } from './ui/popover.tsx'
+import { type Start, StartField, startOf } from './ui/start-field.tsx'
 import { Switch } from './ui/switch.tsx'
 import { Waiting } from './ui/waiting.tsx'
 import { Words } from './ui/words.tsx'
 import { SaveCancel } from './ui/yes-no.tsx'
-
-const EVERY: [string, string][] = [
-  ['day', 'Every day'],
-  ['weekday', 'Every weekday'],
-  ['monday', 'Every Monday'],
-  ['tuesday', 'Every Tuesday'],
-  ['wednesday', 'Every Wednesday'],
-  ['thursday', 'Every Thursday'],
-  ['friday', 'Every Friday'],
-  ['saturday', 'Every Saturday'],
-  ['sunday', 'Every Sunday'],
-  ['week', 'Every week'],
-  ['month', 'Every month'],
-  ['hour', 'Every hour'],
-]
 
 const money = (usd: number | null) => (usd === null ? '' : ` ($${usd.toFixed(2)})`)
 
@@ -54,29 +40,27 @@ function AutomationForm({
 }) {
   const [name, setName] = useState(was?.name ?? '')
   const [what, setWhat] = useState(was?.what ?? '')
-  const [every, setEvery] = useState(was?.every?.every ?? 'day')
-  const [at, setAt] = useState(was?.every?.at ?? '08:00')
+  const [start, setStart] = useState<Start>({
+    every: was?.every?.every ?? 'day',
+    at: was?.every?.at ?? '08:00',
+  })
   const [next, setNext] = useState<string | null>(null)
   // a pattern or a change in a table is kept as it is here: the agent changes those in chat
   const fixed = !!was && !was.every
   useEffect(() => {
     if (fixed) return
-    api
-      .post<{ next: string | null }>('/api/automations/when', {
-        when: every === 'hour' ? { every } : { every, at },
-      })
-      .then(
-        (r) => setNext(r.next),
-        () => setNext(null),
-      )
-  }, [every, at, fixed])
+    api.post<{ next: string | null }>('/api/automations/when', { when: startOf(start) }).then(
+      (r) => setNext(r.next),
+      () => setNext(null),
+    )
+  }, [start, fixed])
   const { busy, problem, act } = useAct(onDone)
   const save = () =>
     act(() => {
       const body = {
         name: name.trim(),
         what: what.trim(),
-        ...(fixed ? {} : { when: every === 'hour' ? { every } : { every, at } }),
+        ...(fixed ? {} : { when: startOf(start) }),
       }
       return was
         ? api.post(`/api/automations/${was.id}/change`, body)
@@ -106,19 +90,11 @@ function AutomationForm({
           <Info help="Ask the agent to change this." />
         </p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={every} aria-label="How often" onChange={(e) => setEvery(e.target.value)}>
-            {EVERY.map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          {every !== 'hour' && (
-            <Field type="time" aria-label="At" value={at} onChange={(e) => setAt(e.target.value)} />
-          )}
-          {next && <span className="text-ink-3 text-sm">Next {dayWords(next)}</span>}
-        </div>
+        <StartField
+          value={start}
+          onChange={setStart}
+          after={next && <span className="text-ink-3 text-sm">Next {dayWords(next)}</span>}
+        />
       )}
       <div className="flex items-center gap-2">
         <SaveCancel

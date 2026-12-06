@@ -14,6 +14,7 @@ import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { parseAutomation, syncAutomations, whenWords } from './automations.ts'
 import { holdForBuild } from './builds.ts'
+import { refuseDoesBehind } from './does.ts'
 import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
 import { usesOf } from './runs/walls.ts'
@@ -162,6 +163,8 @@ export async function keep(
   const text = content ?? (existsSync(full) ? readFileSync(full, 'utf8') : null)
   if (text === null) throw new Refused(`${rel} is not in ${module.name} yet: give its words.`)
   const automation = check(world, module, rel, text)
+  // what a step does is said again whenever its script changed (rules W9)
+  await refuseDoesBehind(module, rel, text)
   // nothing is kept in a managed module (rules M2); a file a kit someone else maintains shipped
   // asks the person first (M4), and one the firm adds to its module, as a source's own reader,
   // is theirs. A fix the person asked for needs no second yes: a data file the kit shipped,

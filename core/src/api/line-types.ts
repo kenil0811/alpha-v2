@@ -67,6 +67,9 @@ export interface TextLineView {
   whose: 'yours' | 'assumed'
   read: boolean
   why: string | null
+  // how it is held, said once beside it: a check a field holds, one Alpha judges from each row's
+  // own words, or a term a step uses (a number, a list); none while it is not read
+  held: 'check' | 'judged' | 'term' | null
   reading: string | null
   measured: boolean // a check a script measures and says what it found; a term is not
   found: string | null
@@ -81,5 +84,14 @@ export interface TextTableView {
   name: string
   about: string | null
   judge: boolean // a line code can't hold may be judged from a row's own words instead
-  headings: { under: string; lines: TextLineView[] }[]
+  // each heading with the steps that decide by it: a heading a step decides by shows in that step's
+  // panel, and only there (the workflows design: a line has one home)
+  headings: { under: string; lines: TextLineView[]; steps: StepRef[] }[]
+}
+
+// A step of a workflow, by its workflow and its place in it.
+export interface StepRef {
+  workflow: { id: string; name: string }
+  step: string
+  index: number
 }

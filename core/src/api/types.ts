@@ -234,6 +234,7 @@ export interface TableSummary {
   tab: boolean // a part or setup table kept as a tab too
   number: string | null // its address: 1.3 is the first module's third (shape/numbers.ts)
   view: ViewKind // how it opens for everyone, until a person picks another
+  lists: { id: string; name: string; isDefault: boolean }[] // its saved lists, by name
 }
 
 export interface ModuleSummary {
@@ -551,6 +552,7 @@ export interface RunView {
   name: string
   module: string | null // its name
   moduleId: string | null
+  workflow: string | null // the workflow it is a run of, by id: Logs shows one workflow's runs
   startedAt: string
   ms: number | null // how long it took, once it ended
   state: 'running' | 'ok' | 'failed' | 'stopped'
@@ -633,3 +635,4 @@ export type * from './module-types.ts'
 export type * from './read-types.ts'
 export type * from './say-types.ts'
 export type * from './story-types.ts'
+export type * from './workflow-types.ts'

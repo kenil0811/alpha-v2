@@ -37,11 +37,11 @@ A step: One stage of a workflow: what it does in a few sentences, what does it (
 - on (words, optional): The table whose rows it works on and leaves in a state. Use it when the step works on rows the steps before it added or changed. The first step of a workflow that starts when rows become a state works through those rows one by one, as a step that reads a list does.
 - lines (the keys below, optional): The lines it decides by: a table written as text and the headings of it this step reads. The lines stay what they are; they show in this step. Use it when the step decides by the person's own words (what must be true, what counts a lot), which they change without changing code.
 - lines.table (words): A table of the module written as text, by name.
-- lines.headings (a list of words): The headings of it the step decides by.
+- lines.headings (a list of words): The headings of it the step decides by, each one of the step's outcomes (or its only_for).
 - outcomes (a list of outcomes, optional): What can happen to a row here, in the order that settles a clash. Use it when the step decides something about each row.
 - only_for (words, optional): A heading of its lines that says which rows the step is for; the rest pass by it, counted. Use it when the step is for some rows only (a team, a kind), said in lines the person can change.
 
-An outcome, written { name: Must have, does: …, sets: { Fit: Not a fit } }: What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. An outcome named as one of the step's headings has that heading's lines under it. Use it when a step decides something about each row (a fit, a score, a team), so the person sees each way a row can go and what it leaves.
+An outcome, written { name: Must have, does: …, sets: { Fit: Not a fit } }: What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. Each heading the step decides by is one of its outcomes, with that heading's lines under it. Use it when a step decides something about each row (a fit, a score, a team), so the person sees each way a row can go and what it leaves.
 - name (words): What can happen to a row here, as the person says it.
 - does (words): What it does to the row, in a sentence.
 - sets (a map of names to words, optional): The values it leaves on the row, by field: { Status: Shortlisted }; each a choice of that field. Use it when the outcome moves the row on (a state another workflow starts on, a team it is sorted to).

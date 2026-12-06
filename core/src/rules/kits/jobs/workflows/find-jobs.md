@@ -14,6 +14,9 @@ steps:
     on: Jobs
     runs: { script: scripts/rank.js }
     lines: { table: Search rules, headings: [Must have, Counts a lot] }
+    outcomes:
+      - { name: Must have, does: A job that misses one scores nothing. }
+      - { name: Counts a lot, does: Adds three to the job's score. }
   - name: Shortlist
     does: Marks the new jobs that scored Shortlisted.
     on: Jobs

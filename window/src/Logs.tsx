@@ -8,8 +8,9 @@ import type { RunView, UndoView } from '@alpha/core/api'
 import { RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
+import { openLink } from './opened.ts'
 import { RUN_STATE } from './runState.ts'
-import { dateWords } from './time.ts'
+import { dateWords, tookWords } from './time.ts'
 import { usdWords } from './Usage.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
@@ -22,16 +23,10 @@ import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
 import { MenuItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
+import { Tag } from './ui/tag.tsx'
 
 // a run's time in the mono column: 24-hour, so it never wraps
 const time = (at: string) => dateWords(at, 'clock')
-
-function took(ms: number | null): string {
-  if (ms === null) return ''
-  if (ms < 1000) return 'under a second'
-  const s = Math.round(ms / 1000)
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
-}
 
 function dayOf(at: string): string {
   const d = new Date(at)
@@ -64,7 +59,13 @@ function fold(runs: RunView[]): Line[] {
   return out
 }
 
-export function Logs({ version }: { version: number }) {
+export function Logs({
+  version,
+  workflow,
+}: {
+  version: number
+  workflow?: string | null // one workflow's runs alone, from its head line
+}) {
   const [runs, setRuns] = useState<RunView[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [only, setOnly] = useState<'all' | 'failed'>('all')
@@ -76,7 +77,9 @@ export function Logs({ version }: { version: number }) {
     if (version >= 0) load()
   }, [load, version])
 
-  const shown = (runs ?? []).filter((r) => only === 'all' || r.state === 'failed')
+  const its = (runs ?? []).filter((r) => !workflow || r.workflow === workflow)
+  const shown = its.filter((r) => only === 'all' || r.state === 'failed')
+  const named = workflow ? runs?.find((r) => r.workflow === workflow)?.name : undefined
   const days: [string, RunView[]][] = []
   for (const r of shown) {
     const d = dayOf(r.startedAt)
@@ -92,12 +95,16 @@ export function Logs({ version }: { version: number }) {
       action={
         // cuts of one list, each with its count
         <Cuts label="Show">
-          <Cut on={only === 'all'} count={runs?.length} onClick={() => setOnly('all')}>
+          <Cut
+            on={only === 'all'}
+            count={runs ? its.length : undefined}
+            onClick={() => setOnly('all')}
+          >
             All
           </Cut>
           <Cut
             on={only === 'failed'}
-            count={runs?.filter((r) => r.state === 'failed').length}
+            count={runs ? its.filter((r) => r.state === 'failed').length : undefined}
             onClick={() => setOnly('failed')}
           >
             {RUN_STATE.failed[0]}
@@ -107,6 +114,11 @@ export function Logs({ version }: { version: number }) {
     >
       <div className="flex flex-col">
         {failed && <Failed words={failed} onRetry={load} />}
+        {workflow && (
+          <Tag drop="Show every run" onDrop={() => openLink('#/settings/logs')}>
+            Only {named ?? 'one workflow'}
+          </Tag>
+        )}
         {days.map(([day, list]) => (
           <section key={day}>
             <div className="mt-4.5 mb-2 font-semibold text-ink-3 text-sm">{day}</div>
@@ -208,7 +220,7 @@ export function RunRow({
             <>
               {ran && (
                 <>
-                  <span>{took(r.ms)}</span>
+                  <span>{tookWords(r.ms)}</span>
                   <span>
                     {r.tokens === null ? 'No AI used' : `${r.tokens.toLocaleString()} tokens`}
                   </span>

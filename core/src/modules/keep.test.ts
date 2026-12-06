@@ -78,8 +78,17 @@ describe('keep', () => {
     )
     expect(automations(world, m.id).map((a) => [a.name, a.state])).toEqual([['Reader', 'paused']])
     noteTried(world, m, 'scripts/read/run.js', 'Reader')
-    await keep(world, m, 'workflows/reader.md', undefined, ctx)
+    // what it does is said again with its code (rules W9): kept with the same words, it is refused
+    await expect(keep(world, m, 'workflows/reader.md', undefined, ctx)).rejects.toThrow(
+      /say what Reader does now/,
+    )
+    const says = AUTOMATION.replace(
+      'does: Reads the list each morning.',
+      'does: Reads the list each morning and says it went ok.',
+    )
+    await keep(world, m, 'workflows/reader.md', says, ctx)
     expect((await history(m.dir)).map((c) => c.message)).toEqual([
+      'Kept workflows/reader.md',
       'Kept scripts/read/run.js',
       'Kept workflows/reader.md',
       'Kept scripts/read/run.js',

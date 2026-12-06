@@ -3,7 +3,7 @@
 // what it is about when another screen opened it on something (✕ drops it), which Alpha reads
 // behind the person's words.
 import type { AgentView } from '@alpha/core/api'
-import { ArrowUp, Bot, FolderUp, ImageUp, Plus, Square, X } from 'lucide-react'
+import { ArrowUp, Bot, FolderUp, ImageUp, Plus, Square } from 'lucide-react'
 import { type KeyboardEvent, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ModelPicker } from './Agents.tsx'
 import { api, Problem } from './api.ts'
@@ -15,6 +15,7 @@ import { IconButton } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { FOCUS_WITHIN } from './ui/field.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
+import { Tag } from './ui/tag.tsx'
 
 // The words before the caret that address a teammate: "@" at the start or after a space, then a name.
 export function mentionAt(text: string): string | null {
@@ -142,12 +143,9 @@ export function Composer({
   return (
     <div className="flex flex-col gap-1.5">
       {about && (
-        <span className="flex max-w-full items-center gap-1 self-start rounded-md bg-accent-soft py-0.5 pr-0.5 pl-2 text-ink-2 text-sm">
-          <span className="truncate">About {about.label}</span>
-          <IconButton label="Not about this" className="size-6" onClick={() => onAbout(null)}>
-            <X className="size-3" />
-          </IconButton>
-        </span>
+        <Tag drop="Not about this" onDrop={() => onAbout(null)}>
+          About {about.label}
+        </Tag>
       )}
       <div
         className={cn(

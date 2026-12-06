@@ -51,3 +51,32 @@ export async function restoreFile(dir: string, commit: string, path: string): Pr
     fs.rmSync(full, { force: true })
   }
 }
+
+// A file as it was last kept, or null when it never was.
+export async function keptText(dir: string, path: string): Promise<string | null> {
+  if (!fs.existsSync(`${dir}/.git`)) return null
+  try {
+    const oid = await git.resolveRef({ fs, dir, ref: 'HEAD' })
+    const { blob } = await git.readBlob({ fs, dir, oid, filepath: path })
+    return Buffer.from(blob).toString('utf8')
+  } catch {
+    return null
+  }
+}
+
+// Whether `a` was last kept after `b`, by the folder's history (newest first); a file never kept
+// is older than any.
+export async function keptAfter(dir: string, a: string, b: string): Promise<boolean> {
+  if (!fs.existsSync(`${dir}/.git`)) return false
+  const order = (await git.log({ fs, dir })).map((c) => c.oid)
+  // the newest commit that touched it comes first
+  const last = (filepath: string) =>
+    git.log({ fs, dir, filepath, depth: 1 }).then(
+      (l) => l[0]?.oid,
+      () => undefined,
+    )
+  const [ca, cb] = await Promise.all([last(a), last(b)])
+  if (!ca) return false
+  if (!cb) return true
+  return order.indexOf(ca) < order.indexOf(cb)
+}

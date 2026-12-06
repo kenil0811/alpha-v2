@@ -236,6 +236,23 @@ task to end. It reports on the task's page, on Home and in a notice, never in th
 though the agent knows what it reported. A run with nothing worth telling closes silently, and a
 run cannot make or change workflows. A run still open holds the next, and they become one.
 
+**What a person sees of one** (step 4, 6 Dec): one view of each workflow (`api/workflow-view.ts`)
+gives each step's uses (the rows of the table it reads, the lines it decides by under its
+outcomes, W8) and how it went in a run: rows read, failed and not reached, rows added and changed
+and the fields written on them, each outcome's rows and the rows each line caught, all from that
+step's run's records and each opening those rows (W10). A step that decides by lines says which
+rows each line caught, and only rows its run touched are kept; a step's `does` are said again
+whenever its script changes (W9). A workflow's start on the clock is changed where it shows, and
+its file is then the firm's own. A module's workflows are the first card on its Setup (ui-rules
+M6, after the 5 Dec proposal: say each thing once, a summary first, the detail one click away):
+each workflow a summary, its steps as chips by number and name, and a click opening the steps with one line each of what it did, every count opening its rows beside the
+page; earlier runs live in Logs. A step opens beside the page as its panel (M7): what starts it,
+what it does, the rows it reads with their switches, its rules (each outcome a group with what it
+does and the lines under it), and Run again from this step where a run stopped there. A heading of lines
+a step decides by lives in that step's panel alone, never also on Setup's Rules. Change this
+workflow opens Change this module with the workflow as its tag (a step's panel with the step),
+and its runs show alone in Logs.
+
 ## Cards, rules and walls
 
 **Walls refuse; gates ask.** A rule for the model is one or the other, in code, or it is not

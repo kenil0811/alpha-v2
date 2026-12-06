@@ -1,13 +1,26 @@
 // Tasks' Setup, as a module's: the automations that make tasks, the agents holding them and the
 // properties a task has, each a part in the module Setup's own look.
-import type { AutomationView, FieldView, TasksView, WorkingModuleView } from '@alpha/core/api'
+import type {
+  AgentView,
+  AutomationView,
+  FieldView,
+  TasksView,
+  WorkingModuleView,
+} from '@alpha/core/api'
+import { CalendarClock } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api } from './api.ts'
-import { OneAutomation } from './ModuleSetup.tsx'
+import { when } from './Modules.tsx'
+import { Refusal, useAct } from './ui/act.tsx'
+import { Button } from './ui/button.tsx'
+import { Confirm } from './ui/dialog.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
+import { Select } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Part } from './ui/part.tsx'
+import { Pill } from './ui/pill.tsx'
+import { Switch } from './ui/switch.tsx'
 
 export function TasksSetup({ version, fields }: { version: number; fields: FieldView[] }) {
   const [modules, setModules] = useState<WorkingModuleView[]>([])
@@ -95,5 +108,85 @@ export function TasksSetup({ version, fields }: { version: number; fields: Field
         </Part>
       </div>
     </div>
+  )
+}
+
+// One automation that hands an agent a task: Run now, on or paused, and the agent it runs with,
+// changed after a question, since that holds for every run from then on.
+function OneAutomation({
+  a,
+  agents,
+  onChange,
+}: {
+  a: AutomationView
+  agents: AgentView[]
+  onChange: () => void
+}) {
+  const { busy, problem, act } = useAct(onChange)
+  // who it wakes changes every run from then on: asked first (ui-rules M2)
+  const [picked, setPicked] = useState<AgentView | null>(null)
+  return (
+    <>
+      <Row
+        lead={<CalendarClock className="size-4 text-ink-3" />}
+        title={
+          <a href={`#/automation/${a.id}`} className="hover:underline">
+            {a.name}
+          </a>
+        }
+        sub={`${a.state === 'on' ? 'Runs' : 'Would run'} ${a.when} · last ran ${when(a.lastRunAt)}${
+          a.needs ? ` · ${a.needs}` : ''
+        }`}
+        actions={
+          <>
+            <Refusal words={problem} />
+            {a.running && <Pill tone="accent">Running</Pill>}
+            {a.wakes && (
+              <Select
+                value={a.wakes.id}
+                aria-label={`The agent ${a.name} runs with`}
+                disabled={busy}
+                onChange={(e) => setPicked(agents.find((x) => x.id === e.target.value) ?? null)}
+              >
+                {agents.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy || a.running}
+              onClick={() => act(() => api.post(`/api/automations/${a.id}/run`))}
+            >
+              Run now
+            </Button>
+            <Switch
+              checked={a.state === 'on'}
+              disabled={busy}
+              label={a.name}
+              onChange={(on) =>
+                act(() => api.post(`/api/automations/${a.id}`, { state: on ? 'on' : 'paused' }))
+              }
+            />
+          </>
+        }
+      />
+      {picked && a.wakes && (
+        <Confirm
+          open
+          title={`Run with ${picked.name} instead?`}
+          yes="Change"
+          done={{ words: `${a.name} now runs with ${picked.name}.` }}
+          busy={busy}
+          onClose={() => setPicked(null)}
+          onYes={() => act(() => api.post(`/api/automations/${a.id}/agent`, { agent: picked.id }))}
+        >
+          {a.name} runs with {picked.name} every time from now on, in place of {a.wakes.name}.
+        </Confirm>
+      )}
+    </>
   )
 }

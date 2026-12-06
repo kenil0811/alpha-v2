@@ -34,7 +34,7 @@ trigger: { every: day, at: '07:00' }
 steps:
   - name: Count the suppliers
     does: Counts the suppliers each morning.
-    runs: { script: scripts/count/run.js }
+    runs: { script: scripts/suppliers/run.js }
 touches: []
 effects: []
 ---
@@ -243,7 +243,7 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
       b.answer(b.cards()[0], 'Build it')
       const bakery = w.table('Suppliers').module
       const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
-      await keep(w.world, bakery, 'scripts/count/run.js', COUNT, ctx)
+      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
       await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx)
       const ready = () =>
         b.call('build', {
@@ -254,7 +254,7 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
           },
         })
       const untried = await ready()
-      noteTried(w.world, bakery, 'scripts/count/run.js', 'Count the suppliers')
+      noteTried(w.world, bakery, 'scripts/suppliers/run.js', 'Count the suppliers')
       const tried = await ready()
       return (
         untried.refused &&
@@ -275,8 +275,8 @@ rule('D18', 'an automation kept in a build waits paused until the person turns t
       b.answer(b.cards()[0], 'Build it')
       const bakery = w.table('Suppliers').module
       const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
-      await keep(w.world, bakery, 'scripts/count/run.js', COUNT, ctx)
-      noteTried(w.world, bakery, 'scripts/count/run.js', 'Count the suppliers')
+      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
+      noteTried(w.world, bakery, 'scripts/suppliers/run.js', 'Count the suppliers')
       const said = await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx)
       const state = () =>
         automations(w.world, bakery.id).find((a) => a.name === 'Count the suppliers')?.state

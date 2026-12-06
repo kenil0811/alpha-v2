@@ -55,6 +55,7 @@ export function TableView({
   data,
   row: openRow,
   only = null,
+  onlyAre,
   of = null,
   summary = null,
   field: openField = null,
@@ -66,6 +67,7 @@ export function TableView({
   data: TableData
   row?: string | null
   only?: string[] | null // the rows a page opened: only these, until Show all
+  onlyAre?: string // what they are, if not a page's count: "the ones this run added"
   of?: string | null // a row whose parts these are, from its view: only those, until Show all
   summary?: TableSummary | null // where it sits in its module, and whether it is kept as a tab
   field?: string | null // with row: that value's panel, by the field's name
@@ -144,7 +146,6 @@ export function TableView({
       .get<Record<string, number>>(`/api/tables/${data.id}/tasks`)
       .then(setTaskCounts, () => setTaskCounts({}))
   }, [data, kept])
-
   // a row's notes are on its view, not a column
   const fields = useMemo(() => data.fields.filter((f) => f.kind !== 'notes'), [data.fields])
   const shown = columns(fields, config)
@@ -271,7 +272,6 @@ export function TableView({
   const openedRow = opened ? data.rows.find((r) => r.id === opened) : undefined
   const pickedRow = picked ? data.rows.find((r) => r.id === picked.row) : undefined
   const pickedField = picked ? data.fields.find((f) => f.slug === picked.field) : undefined
-
   // the rows a page at a time, PAGE to a page; a changed view starts again at the first
   const pages = Math.max(1, Math.ceil(rows.length / size))
   const at = Math.min(page, pages - 1)
@@ -408,7 +408,7 @@ export function TableView({
             <Showing
               shown={rows.length}
               total={data.rows.length}
-              came={only ? 'page' : of ? 'row' : null}
+              came={only ? (onlyAre ? { are: onlyAre } : 'page') : of ? 'row' : null}
               allHref={`#/table/${data.id}`}
             />
             {/* the line under the lists holds a paste waiting, ticked rows or the list's chips, at one

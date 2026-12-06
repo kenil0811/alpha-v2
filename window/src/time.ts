@@ -63,6 +63,14 @@ export function dayWords(at: string): string {
   return `${dateWords(d, 'weekday')} at ${clock(d)}`
 }
 
+// How long something took: "under a second", "12 s", "4 min 3 s".
+export function tookWords(ms: number | null): string {
+  if (ms === null) return ''
+  if (ms < 1000) return 'under a second'
+  const s = Math.round(ms / 1000)
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+}
+
 // A due as a person says it: Today, Tomorrow, Fri 24 Oct, with its time when it has one.
 export function dueWords(due: string): string {
   const d = new Date(due.includes('T') ? due : `${due}T12:00:00`)

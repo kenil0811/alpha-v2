@@ -1,5 +1,6 @@
-// A list: rows in one bordered box, each with what it is, a line under it, and its actions. A row
-// that arrives after the list first drew fades and rises in once; the rows it opened with never move.
+// A list: rows in one bordered box, each with what it is, a line under it, and its actions; in a
+// card, the card is its box and its rows run edge to edge between hairlines (R1). A row that arrives
+// after the list first drew fades and rises in once; the rows it opened with never move.
 import {
   Children,
   createContext,
@@ -12,6 +13,7 @@ import {
 import { cn } from './cn.ts'
 import { FRAME } from './frame.tsx'
 import { Info } from './info.tsx'
+import { useInCard } from './part.tsx'
 
 const Drawn = createContext(false)
 
@@ -33,8 +35,16 @@ export function useArrived(): boolean {
 }
 
 export function List({ children, className }: { children: ReactNode; className?: string }) {
+  const inCard = useInCard()
   return (
-    <div className={cn(FRAME, 'overflow-hidden', className)}>
+    <div
+      data-list={inCard || undefined}
+      className={cn(
+        inCard ? '-mx-4 border-hair border-t last:rounded-b-lg' : FRAME,
+        'overflow-hidden',
+        className,
+      )}
+    >
       <Arrivals>{children}</Arrivals>
     </div>
   )

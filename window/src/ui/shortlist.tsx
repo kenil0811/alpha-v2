@@ -17,8 +17,8 @@ import { List, Row } from './list.tsx'
 import { More } from './more.tsx'
 import { NewLine } from './new-line.tsx'
 import { notify } from './notice.tsx'
+import { Part } from './part.tsx'
 import { DeleteItem, MenuItem, MenuLine, Popover } from './popover.tsx'
-import { Section } from './section.tsx'
 import { tipNow } from './tooltip.tsx'
 import { SaveCancel } from './yes-no.tsx'
 
@@ -271,8 +271,8 @@ export function ShortList<T>({
       {!adding && add}
     </div>
   ) : (
-    <Section title={title} {...(about ? { about } : {})} action={add}>
+    <Part title={title} {...(about ? { about } : {})} action={add}>
       {body}
-    </Section>
+    </Part>
   )
 }

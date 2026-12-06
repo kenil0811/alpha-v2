@@ -1,7 +1,8 @@
 // Tasks, runs, people and rows open beside the page, kept in the address.
 import { describe, expect, it } from 'vitest'
-import { linkBeside, pageOf, splitBeside, withBeside } from './opened.ts'
+import { linkBeside, pageOf, ranHref, splitBeside, withBeside } from './opened.ts'
 import { placeOf } from './place.ts'
+import { stepHref } from './WorkflowDid.tsx'
 
 describe('what is open beside the page', () => {
   it('is kept in the address, beside the page’s own', () => {
@@ -54,5 +55,34 @@ describe('what is open beside the page', () => {
       id: '0123456789abcdef',
     })
     expect(pageOf({ kind: 'file', id: '0123456789abcdef' })).toBe('#/file/0123456789abcdef')
+  })
+
+  // a count of a workflow's step opens the rows that step's run counted (ui-rules M6)
+  it('opens the rows a count of a step counted, a name kept whole, its page the run', () => {
+    const href = ranHref('r_7', 'outcome', "Counts a lot (the job's)")
+    expect(href).toBe('#/run/r_7?rows=outcome:Counts%20a%20lot%20%28the%20job%27s%29')
+    const ran = linkBeside(href, '#/module/m_1/setup')
+    expect(ran).toEqual({ kind: 'ran', id: 'r_7:outcome:Counts%20a%20lot%20%28the%20job%27s%29' })
+    const at = withBeside('#/module/m_1/setup', ran)
+    expect(splitBeside(at)).toEqual({ base: '#/module/m_1/setup', opened: ran })
+    expect(linkBeside(ranHref('r_7', 'added', 't_3'), '#/')).toEqual({
+      kind: 'ran',
+      id: 'r_7:added:t_3',
+    })
+    expect(pageOf({ kind: 'ran', id: 'r_7:failed' })).toBe('#/run/r_7')
+    // a ⌘-click goes to the run's page
+    expect(placeOf(href)).toEqual({ at: 'item', kind: 'run', id: 'r_7' })
+  })
+
+  // a step's chip or › on the Workflows card opens its panel (ui-rules M7)
+  it('opens a workflow’s step beside the page, its page the workflow', () => {
+    const href = stepHref('sch_1', 1)
+    expect(href).toBe('#/automation/sch_1?step=2')
+    const step = linkBeside(href, '#/module/m_1/setup')
+    expect(step).toEqual({ kind: 'step', id: 'sch_1:2' })
+    const at = withBeside('#/module/m_1/setup', step)
+    expect(splitBeside(at)).toEqual({ base: '#/module/m_1/setup', opened: step })
+    expect(pageOf({ kind: 'step', id: 'sch_1:2' })).toBe('#/automation/sch_1')
+    expect(placeOf(href)).toEqual({ at: 'item', kind: 'automation', id: 'sch_1' })
   })
 })

@@ -409,6 +409,8 @@ export function App() {
                       setup={place.setup}
                       task={place.task}
                       change={place.change ?? null}
+                      workflow={place.workflow ?? null}
+                      step={place.step ?? null}
                       version={version}
                     />
                   ) : place.at === 'parts' ? (

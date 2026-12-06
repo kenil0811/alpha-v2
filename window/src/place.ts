@@ -7,7 +7,14 @@ export type Place =
   | { at: 'home' }
   | { at: 'conversation'; setup: boolean } // Agents: the chosen agent's chat, or its Setup
   | { at: 'parts' }
-  | { at: 'new'; setup: boolean; task: string | null; change?: string } // New module: what it should do, then the build's task; or a change to a module (its id)
+  | {
+      at: 'new'
+      setup: boolean
+      task: string | null
+      change?: string
+      workflow?: string
+      step?: string
+    } // New module: what it should do, then the build's task; or a change to a module (its id), about one of its workflows or a step of it
   | { at: 'plugin'; name: string } // a plugin's own page
   | { at: 'item'; kind: 'automation' | 'run' | 'rule'; id: string }
   | { at: 'agent'; id: string }
@@ -82,6 +89,9 @@ export function placeOf(address: string): Place {
   // Files on one module's files, from its Setup
   const fm = /^#\/(?:settings|intelligence)\/files\?module=([\w-]+)$/.exec(hash)
   if (fm) return { at: 'settings', section: 'files', open: fm[1] ?? null }
+  // Logs on one workflow's runs, from its head line's ⋮
+  const lw = /^#\/settings\/logs\?workflow=([\w-]+)$/.exec(hash)
+  if (lw) return { at: 'settings', section: 'logs', open: lw[1] ?? null }
   const s = /^#\/(?:settings|intelligence)(?:\/(\w+))?$/.exec(hash)
   if (s) return { at: 'settings', section: s[1] ?? null, open: null }
   const work = /^#\/tasks\/([\w-]+)\/work$/.exec(hash)
@@ -101,8 +111,16 @@ export function placeOf(address: string): Place {
   if (hash === '#/conversation' || hash === '#/conversation/setup')
     return { at: 'conversation', setup: hash.endsWith('/setup') }
   // New module, its Setup, or the build it started: the task in the address, so it reopens there
-  const ch = /^#\/new\/change\/([\w-]+)$/.exec(hash)
-  if (ch?.[1]) return { at: 'new', setup: false, task: null, change: ch[1] }
+  const ch = /^#\/new\/change\/([\w-]+)(?:\?workflow=([\w-]+)(?:&step=([^&]+))?)?$/.exec(hash)
+  if (ch?.[1])
+    return {
+      at: 'new',
+      setup: false,
+      task: null,
+      change: ch[1],
+      ...(ch[2] ? { workflow: ch[2] } : {}),
+      ...(ch[3] ? { step: decodeURIComponent(ch[3]) } : {}),
+    }
   const nm = /^#\/new(?:\/([\w-]+))?$/.exec(hash)
   if (nm)
     return nm[1] === 'setup'
@@ -118,7 +136,9 @@ export function placeOf(address: string): Place {
   if (pc?.[1]) return { at: 'computer', id: pc[1] }
   const ag = /^#\/agent\/([\w-]+)$/.exec(hash)
   if (ag?.[1]) return { at: 'agent', id: ag[1] }
-  const it = /^#\/(automation|run|rule)\/([\w-]+)$/.exec(hash)
+  // a run's page, also where the rows a count of it opened go on a ⌘-click (opened.ts ranHref),
+  // and a workflow's, where a step's panel goes (stepHref)
+  const it = /^#\/(automation|run|rule)\/([\w-]+)(?:\?(?:rows=[\w%.:-]+|step=\d+))?$/.exec(hash)
   if (it?.[1] && it[2])
     return { at: 'item', kind: it[1] as 'automation' | 'run' | 'rule', id: it[2] }
   const mod = /^#\/module\/([^/]+)(?:\/(overview|setup|details|page\/([\w-]+)))?$/.exec(hash)

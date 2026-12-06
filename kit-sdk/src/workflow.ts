@@ -30,7 +30,7 @@ export const Outcome = part(
   {
     title: 'An outcome',
     description:
-      "What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. An outcome named as one of the step's headings has that heading's lines under it.",
+      "What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. Each heading the step decides by is one of its outcomes, with that heading's lines under it.",
     when: 'a step decides something about each row (a fit, a score, a team), so the person sees each way a row can go and what it leaves.',
   },
 )
@@ -39,7 +39,10 @@ export const StepLines = key(
   z
     .object({
       table: key(z.string(), 'A table of the module written as text, by name.'),
-      headings: key(z.array(z.string()).min(1), 'The headings of it the step decides by.'),
+      headings: key(
+        z.array(z.string()).min(1),
+        "The headings of it the step decides by, each one of the step's outcomes (or its only_for).",
+      ),
     })
     .optional(),
   'The lines it decides by: a table written as text and the headings of it this step reads. The lines stay what they are; they show in this step.',
@@ -91,7 +94,20 @@ export const Step = part(
     })
     .refine((s) => !s.only_for || s.lines?.headings.includes(s.only_for), {
       message: 'only_for names one of the headings of the step’s lines.',
-    }),
+    })
+    // every line sits under an outcome, with the sentence on what it does (rule W8)
+    .refine(
+      (s) =>
+        (s.lines?.headings ?? []).every(
+          (h) =>
+            h === s.only_for ||
+            (s.outcomes ?? []).some((o) => o.name.toLowerCase() === h.toLowerCase()),
+        ),
+      {
+        message:
+          'Each heading a step decides by is one of its outcomes, with a sentence on what it does: name it under outcomes.',
+      },
+    ),
   {
     title: 'A step',
     description:

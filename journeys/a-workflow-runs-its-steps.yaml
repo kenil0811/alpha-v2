@@ -1,5 +1,5 @@
 name: a-workflow-runs-its-steps
-title: 'A workflow runs its steps in order: a board that is down is named while the rest are read, each step keeps the rows it wrote, a job shortlisted by hand is picked up, a source switched off is passed by, and a step that fails stops the run until Run again from that step'
+title: 'A workflow runs its steps in order: a board that is down is named while the rest are read, each step keeps the rows it wrote and its view counts them as its records say, a job shortlisted by hand is picked up, a source switched off is passed by, and a step that fails stops the run until Run again from that step'
 why: >
   The workflows design, step 2 (6 Dec): the shape and the running, on a kit written in the new
   shape (journeys/fixtures/kits/job-watch) over the made-up job site of step 1
@@ -31,12 +31,15 @@ steps:
       - step_did: { workflow: Find jobs, step: Shortlist, added: 0, changed: 3 }
       - named_rows: { table: '^Jobs$', name: '^Head of Product$', count: 1 }
       - in_state: { state: Shortlisted, at_least: 3, at_most: 3 }
+      # the counts its tiles show are what each step's run did by its records (step 4, W10)
+      - workflow_view: { workflow: Find jobs }
       - errors: 0
   - due: true
     checks:
       - workflow_ran: { name: Prepare an application, state: ok }
       - step_did: { workflow: Prepare, step: Open, added: 3 }
       - step_did: { workflow: Prepare, step: cover note, changed: 3 }
+      - workflow_view: { workflow: Prepare an application }
       - picked_up: { state: Shortlisted, by: Applications }
       - errors: 0
   # shortlisted by hand: a job the ranking left low takes the same path
@@ -70,6 +73,8 @@ steps:
     checks:
       - workflow_ran: { name: Find jobs, state: ok, says: '^Rank jobs: 1 ranked, 1 fit\. Shortlist: 1 shortlisted' }
       - in_state: { state: Shortlisted, at_least: 5, at_most: 5 }
+      # Source jobs shown from the run it went on from, Rank jobs and Shortlist from this one
+      - workflow_view: { workflow: Find jobs }
   - due: true
     checks:
       - step_did: { workflow: Prepare, step: Open, added: 1 }

@@ -277,4 +277,21 @@ export function registerKits(ctx: Ctx): void {
       .catch(() => undefined)
     return { ok: true }
   })
+
+  // Run a workflow again from the step its last run stopped at (rules W6), from that step's panel:
+  // the card that offered the same is answered so too.
+  app.post('/api/automations/:id/again', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const runner = engine.hands?.runner
+    const a = automations(world).find((x) => x.id === id)
+    if (!runner || !a) throw new Refused('That workflow is not there.', 'gone')
+    runner.refuseRun(a, { asked: true })
+    const held = runner.held.get(a.id)
+    const card = held ? world.cards.get(held) : undefined
+    if (card?.state === 'waiting' && card.options[0])
+      world.cards.answer(card.id, card.options[0], person)
+    void runner.retry(a.id, { user: user.id, turn: null }).catch(() => undefined)
+    live()
+    return { ok: true }
+  })
 }

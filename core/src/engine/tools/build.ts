@@ -2,7 +2,8 @@
 // the brief before anything is built (Build it) and Ready before anything runs (Turn it on). The
 // walls that hold them are in modules/builds.ts.
 import { z } from 'zod'
-import { openBrief, openReady } from '../../modules/builds.ts'
+import { buildModules, openBrief, openReady } from '../../modules/builds.ts'
+import { doesBehind } from '../../modules/does.ts'
 import { automationTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
@@ -101,17 +102,23 @@ export function buildTools({ world, here, ctx }: Tooling): ToolEntry[] {
         brief: Brief.optional(),
         ready: Ready.optional(),
       },
-      async (a) =>
-        guard(() => {
-          const c = ctx()
+      async (a) => {
+        const c = ctx()
+        // a step's words older than its script hold Ready (rules W9), read from the modules' history
+        const behind =
+          a.action === 'ready' ? await doesBehind(world, buildModules(world, c.turn)) : []
+        return guard(() => {
           const by = { actor: c.actor, user: here.current.user.id }
           if (a.action === 'brief') {
             if (!a.brief) throw new Refused('Give the brief.')
             return ok(openBrief(world, c.turn, a.brief, by))
           }
           if (!a.ready) throw new Refused('Give what Ready says.')
-          return ok(openReady(world, c.turn, a.ready, by, (id) => automationTried(world, id)))
-        }),
+          return ok(
+            openReady(world, c.turn, a.ready, by, (id) => automationTried(world, id), behind),
+          )
+        })
+      },
     ),
   ]
 }

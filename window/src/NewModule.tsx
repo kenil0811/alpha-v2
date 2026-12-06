@@ -16,6 +16,7 @@ import { cn } from './ui/cn.ts'
 import { FOCUS } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
 import { Tabs } from './ui/tabs.tsx'
+import { Tag } from './ui/tag.tsx'
 
 const noName = () => undefined
 
@@ -45,13 +46,16 @@ export const underWay = (lines: TaskLineView[]) =>
 // the page then shows that task's work.
 export async function giveBuilder(
   words: string,
-  change?: { id: string; name: string },
+  change?: { id: string; name: string; about?: string | undefined },
 ): Promise<string> {
   const b = await api.get<{ id: string | null }>('/api/agents/builder').catch(() => null)
   // a change to a module that is there: the build sits on that module (Change this module)
   const t = await api.post<{ id: string }>('/api/tasks', {
     title: `${BUILD}${change ? `Change ${change.name}: ` : ''}${words.split('\n')[0]?.slice(0, 60) ?? ''}`,
-    notes: change ? `Change the module ${change.name}: ${words}` : words,
+    // what it is about rides behind the person's words, never in them (L45)
+    notes: change
+      ? `Change the module ${change.name}${change.about ? `, about ${change.about}` : ''}: ${words}`
+      : words,
     owner: { kind: 'alpha', id: b?.id ?? CHIEF },
     ...(change ? { on: { module: change.id } } : {}),
   })
@@ -71,14 +75,21 @@ export function NewModule({
   setup,
   task,
   change = null,
+  workflow = null,
+  step = null,
   version,
   onBuild = giveBuilder,
 }: {
   setup: boolean
   task: string | null // the build this page started, from the address
   change?: string | null // a module to change (Change this module, in its menu), by id
+  workflow?: string | null // the workflow of it the change is about (Change this workflow), by id
+  step?: string | null // and the step of it, by name (Ask Alpha to change this step)
   version: number
-  onBuild?: (words: string, change?: { id: string; name: string }) => Promise<string> // the task made; the Module builder's by default
+  onBuild?: (
+    words: string,
+    change?: { id: string; name: string; about?: string | undefined },
+  ) => Promise<string> // the task made; the Module builder's by default
 }) {
   const [words, setWords] = useState('')
   // the module this page changes, by its name
@@ -93,6 +104,19 @@ export function NewModule({
       () => setChanging(null),
     )
   }, [change])
+  // the workflow it is about, a tag above the box until ✕ drops it
+  const [about, setAbout] = useState<string | null>(null)
+  useEffect(() => {
+    if (!workflow) {
+      setAbout(null)
+      return
+    }
+    api.get<{ name: string }>(`/api/workflows/${workflow}`).then(
+      (w) =>
+        setAbout(step ? `the step ${step} of its workflow ${w.name}` : `its workflow ${w.name}`),
+      () => setAbout(null),
+    )
+  }, [workflow, step])
   const [files, setFiles] = useState<{ name: string; hash: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -132,7 +156,10 @@ export function NewModule({
   const build = async () => {
     setProblem(null)
     try {
-      const id = await onBuild(askFor(words, files), changing ?? undefined)
+      const id = await onBuild(
+        askFor(words, files),
+        changing ? { ...changing, about: about ?? undefined } : undefined,
+      )
       window.location.hash = `#/new/${id}`
     } catch (e) {
       setProblem(e instanceof Problem ? e.message : 'That did not go to the Module builder.')
@@ -162,6 +189,11 @@ export function NewModule({
               ? `What should change in ${changing.name}?`
               : 'What are you planning to build today?'}
           </h1>
+          {changing && about && (
+            <Tag drop="Not about this" onDrop={() => setAbout(null)}>
+              About {about}
+            </Tag>
+          )}
           <textarea
             aria-label={
               changing

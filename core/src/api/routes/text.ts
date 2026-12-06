@@ -2,9 +2,12 @@
 // lines under the kit's headings, each with how Alpha read it and what it last found; a line kept
 // as it is read (one code can't hold, Alpha judges on its own); a line deleted or made the person's
 // own; a kit's newer wording beside a line the firm changed, taken or dismissed (step 4). Its terms
-// are lines among them (29 Nov). Everyone signed in may change them for now (the rules doc, call
-// 14).
+// are lines among them (29 Nov). Each heading names the workflow steps that decide by it: their
+// lines show in those steps' panels, not on Setup (the workflows design, 6 Dec). Everyone signed in
+// may change them for now (the rules doc, call 14).
 import { z } from 'zod'
+import { automations } from '../../modules/automations.ts'
+import { tableNamed } from '../../modules/runs/rows.ts'
 import { Refused } from '../../world/kinds.ts'
 import { kitOf } from '../../world/kit-lines.ts'
 import type { Table } from '../../world/shape/index.ts'
@@ -12,7 +15,8 @@ import { type Outcome, readLine, type TextLine, textSpecOf } from '../../world/t
 import { settleOffer } from '../../world/text-kit.ts'
 import { SETS } from '../../world/text-terms.ts'
 import type { Ctx } from '../ctx.ts'
-import type { TextLineView, TextTableView } from '../types.ts'
+import type { StepRef, TextLineView, TextTableView } from '../types.ts'
+import { fileOfWorkflow, stepsOf } from '../workflow-view.ts'
 
 const Line = z.object({
   key: z.string().nullable().optional(),
@@ -49,6 +53,13 @@ export function registerText(ctx: Ctx): void {
     whose: l.whose,
     read: l.state === 'read',
     why: l.why,
+    held: !l.reading
+      ? null
+      : l.reading.test === specOf(t).judge
+        ? 'judged'
+        : l.reading.test === SETS
+          ? 'term'
+          : 'check',
     reading: !l.reading
       ? null
       : l.reading.test === specOf(t).judge
@@ -63,6 +74,22 @@ export function registerText(ctx: Ctx): void {
   })
   const read = async (t: Table, under: string, words: string, key: string | null) =>
     readLine(world, t, under, words, runner()?.ask ?? null, key)
+  // the steps of a module's workflows that decide by a table's headings, by heading, lower case
+  const stepsByHeading = (module: string, t: Table): Map<string, StepRef[]> => {
+    const out = new Map<string, StepRef[]>()
+    for (const a of automations(world, module))
+      stepsOf(a, fileOfWorkflow(world, a)).forEach((s, index) => {
+        if (!s.lines || tableNamed(world, a, s.lines.table)?.id !== t.id) return
+        for (const h of s.lines.headings) {
+          const k = h.toLowerCase()
+          out.set(k, [
+            ...(out.get(k) ?? []),
+            { workflow: { id: a.id, name: a.name }, step: s.name, index },
+          ])
+        }
+      })
+    return out
+  }
   // A module's tables written as text, for its one Rules part on Setup: each table's lines under
   // the kit's headings, then under any heading a line still holds that the kit no longer has.
   app.get('/api/modules/:id/texts', async (req): Promise<TextTableView[]> => {
@@ -72,6 +99,7 @@ export function registerText(ctx: Ctx): void {
       if (!s) return []
       const lines = world.text.list(t.id)
       const heads = [...new Set([...Object.keys(s.headings), ...lines.map((l) => l.under)])]
+      const steps = stepsByHeading(id, t)
       return [
         {
           id: t.id,
@@ -81,6 +109,7 @@ export function registerText(ctx: Ctx): void {
           headings: heads.map((under) => ({
             under,
             lines: lines.filter((l) => l.under === under).map((l) => lineOut(t, l)),
+            steps: steps.get(under.toLowerCase()) ?? [],
           })),
         },
       ]

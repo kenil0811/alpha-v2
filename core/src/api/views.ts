@@ -51,6 +51,9 @@ export function tableSummary(world: BaseCtx['world'], t: Table): TableSummary {
     tab: t.tab,
     number: tableNumber(world.db, t.id),
     view: (t.startView?.kind ?? 'table') as TableSummary['view'],
+    // its saved lists, for the one it opens on (the first in the person's own order, else its
+    // default, else All)
+    lists: world.views.list(t.id).map((v) => ({ id: v.id, name: v.name, isDefault: v.isDefault })),
   }
 }
 

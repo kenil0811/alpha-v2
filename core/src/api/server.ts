@@ -53,6 +53,7 @@ import { registerTables } from './routes/tables.ts'
 import { registerTasks } from './routes/tasks.ts'
 import { registerText } from './routes/text.ts'
 import { registerUsage } from './routes/usage.ts'
+import { registerWorkflows } from './routes/workflows.ts'
 import type { Health } from './types.ts'
 import { deny, makeViews } from './views.ts'
 import { watchTab } from './watch.ts'
@@ -252,6 +253,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerAgents(ctx)
   registerMemories(ctx)
   registerAutomations(ctx)
+  registerWorkflows(ctx)
   registerKits(ctx)
   registerModules(ctx)
   registerSettings(ctx)

@@ -135,7 +135,7 @@ export function Settings({
       <Connections view={view} open={open} version={version} owner={!member} onChange={load} />
     ),
     boundaries: <BoundariesPart version={version} owner={!member} />,
-    logs: <Logs version={version} />,
+    logs: <Logs version={version} workflow={open} />,
     read: <ReadReport version={version} />,
     backup: <DataSection />,
     files: <KeptFiles version={version} module={open} />,

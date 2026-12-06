@@ -280,6 +280,7 @@ export const DOORS: Door[] = [
     where: [
       'POST /api/automations/:id',
       'POST /api/automations/:id/run',
+      'POST /api/automations/:id/again',
       'POST /api/modules/:id/automations',
       'POST /api/agents/:id/automations',
       'POST /api/automations/:id/change',

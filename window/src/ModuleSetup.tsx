@@ -1,86 +1,82 @@
-// A module's Setup, its last tab and its one place: what runs on its own in it, every table it
-// has, the files on its rows and the rules that hold in it, and no more. The rest about a module is its details, a page of its own a link on Setup opens: where
-// it comes from, what it is for, the agents it brings, the notes Alpha reads first, what is the
-// person's against the module's own, and on a developer's Alpha, Update from its folder.
+// A module's Setup, its last tab and its one place: its workflows first (Workflows.tsx), then the
+// rules no workflow's step decides by, its boundaries and how to work in it, every table it has
+// and the files on its rows, and no more. The rest about a module is its details, a page of its own
+// a link on Setup opens: where it comes from, what it is for, the agents it brings, the notes
+// Alpha reads first, what is the person's against the module's own, and on a developer's Alpha,
+// Update from its folder.
 // The core calls a module's package a kit; a person never reads that word.
-import type {
-  AgentView,
-  AutomationView,
-  Me,
-  ModuleFileView,
-  ModuleView,
-  RuleView,
-} from '@alpha/core/api'
-import { CalendarClock, ChevronRight, FileText, Plus } from 'lucide-react'
+import type { Me, ModuleFileView, ModuleView } from '@alpha/core/api'
+import { ChevronRight, FileText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { HowToWork } from './HowToWork.tsx'
+import { useLayout } from './layout.ts'
 import { ModuleCase } from './ModuleCase.tsx'
 import { ModuleChecks } from './ModuleChecks.tsx'
-import { originWords, when } from './Modules.tsx'
+import { originWords } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
 import { Rules } from './RulesText.tsx'
 import { TableTab } from './TableTab.tsx'
 import { KINDS } from './table/KindPicker.tsx'
-import { dayWords } from './time.ts'
-import { Refusal, useAct } from './ui/act.tsx'
+import { openOn } from './table/working.ts'
+import { Refusal } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
-import { Confirm } from './ui/dialog.tsx'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
-import { Select } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
-import { NewLine } from './ui/new-line.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
-import { Pill } from './ui/pill.tsx'
-import { SIDE_WORDS } from './ui/sides.ts'
-import { Switch } from './ui/switch.tsx'
 import { updatedWords } from './ui/update-now.tsx'
 import { Words } from './ui/words.tsx'
+import { WorkflowsCard } from './Workflows.tsx'
 
-export function ModuleSetup({ m, onChange }: { m: ModuleView; onChange: () => void }) {
+export function ModuleSetup({ m }: { m: ModuleView }) {
   // the lines read again whenever the module is
   const [version, setVersion] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh module view reloads its lines
   useEffect(() => setVersion((v) => v + 1), [m])
   return (
     <div className="h-full overflow-y-auto">
-      <div className="flex max-w-page flex-col gap-7 px-7 py-6">
-        <Rules module={m.id} version={version} />
-        <Boundaries
-          version={version}
-          shows={(r) => r.module === m.id}
-          place={{ module: m.id }}
-          about={`What Alpha never does, asks you before, or may do without asking in ${m.name}, held in code on every call; one about its rows holds wherever it is asked from.`}
-          forEveryone
-        />
-        <HowToWork version={version} module={{ id: m.id, name: m.name }} />
-        {m.skills.length > 0 && (
-          <Part
-            title="Skills"
-            about={`How a kind of job in ${m.name} is done, which Alpha follows whoever does it.`}
-          >
-            <List>
-              {m.skills.map((s) => (
-                <Row key={s.name} title={s.name} sub={s.description} />
-              ))}
-            </List>
-          </Part>
-        )}
-        <Automations m={m} onChange={onChange} />
-        <Tables m={m} />
-        <Files m={m} />
-        <a
-          href={`#/module/${m.id}/details`}
-          className="flex items-center gap-1 self-start text-accent text-md hover:underline"
-        >
-          Module details
-          <ChevronRight className="size-3.5" />
-        </a>
+      <div className="flex max-w-page flex-col gap-5 px-7 py-6">
+        <WorkflowsCard m={m} version={version} />
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <Rules module={m.id} version={version} />
+            <Boundaries
+              version={version}
+              shows={(r) => r.module === m.id}
+              place={{ module: m.id }}
+              about={`What Alpha never does, asks you before, or may do without asking in ${m.name}, held in code on every call; one about its rows holds wherever it is asked from.`}
+              forEveryone
+            />
+            <HowToWork version={version} module={{ id: m.id, name: m.name }} />
+            {m.skills.length > 0 && (
+              <Part
+                title="Skills"
+                about={`How a kind of job in ${m.name} is done, which Alpha follows whoever does it.`}
+              >
+                <List>
+                  {m.skills.map((s) => (
+                    <Row key={s.name} title={s.name} sub={s.description} />
+                  ))}
+                </List>
+              </Part>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <Tables m={m} />
+            <Files m={m} />
+            <a
+              href={`#/module/${m.id}/details`}
+              className="flex items-center gap-1 self-start text-accent text-md hover:underline"
+            >
+              Module details
+              <ChevronRight className="size-3.5" />
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -103,72 +99,82 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
     .join(' · ')
   return (
     <div className="h-full overflow-y-auto">
-      <div className="flex max-w-page flex-col gap-7 px-7 py-6">
-        {about && <p className="text-ink-3 text-sm">{about}</p>}
+      <div className="flex max-w-page flex-col gap-5 px-7 py-6">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-medium font-serif text-2xl text-ink">Module details</h1>
+          {about && <p className="text-ink-3 text-sm">{about}</p>}
+        </div>
         <ModuleCase m={m} onChange={onChange} />
-        <ModuleChecks m={m} onChange={onChange} />
-        <KitAgents m={m} />
-        <Part
-          title="Notes"
-          about={`What Alpha reads about ${m.name} before it works on it; ask Alpha to change them.`}
-        >
-          <div className="text-md">
-            <Words text={m.notes.replace(/^# .*\n+/, '')} />
+        {/* the rest side by side: what explains it, then what is in it */}
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-5">
+            <ModuleChecks m={m} onChange={onChange} />
+            <Part
+              title="Notes"
+              about={`What Alpha reads about ${m.name} before it works on it; ask Alpha to change them.`}
+            >
+              <div className="text-md">
+                <Words text={m.notes.replace(/^# .*\n+/, '')} />
+              </div>
+            </Part>
+            {(m.reads.length > 0 || m.readBy.length > 0) && (
+              <Part
+                title="Other modules"
+                about={`The modules whose tables ${m.name}’s scripts read, and those that read ${m.name}’s. A change that would break one asks you first.`}
+              >
+                <List>
+                  {m.reads.map((r) => (
+                    <Row
+                      key={`r-${r.name}`}
+                      title={
+                        r.id ? (
+                          <a href={`#/module/${r.id}`} className="hover:underline">
+                            Reads {r.name}
+                          </a>
+                        ) : (
+                          `Reads ${r.name}, not on this Alpha`
+                        )
+                      }
+                      sub={r.tables.join(', ')}
+                    />
+                  ))}
+                  {m.readBy.map((r) => (
+                    <Row
+                      key={`b-${r.id}`}
+                      title={
+                        <a href={`#/module/${r.id}`} className="hover:underline">
+                          Read by {r.name}
+                        </a>
+                      }
+                      sub={r.tables.join(', ')}
+                    />
+                  ))}
+                </List>
+              </Part>
+            )}
           </div>
-        </Part>
-        {m.scripts.length > 0 && (
-          <Part
-            title="Scripts"
-            about={`The code that does ${m.name}’s work by itself, the same way every time. Ask Alpha to change one.`}
-          >
-            <List>
-              {m.scripts.map((s) => (
-                <Row
-                  key={s.name}
-                  title={s.name}
-                  sub={s.runBy.length ? `Run by ${s.runBy.join(', ')}` : 'Run when asked'}
-                />
-              ))}
-            </List>
-          </Part>
-        )}
-        {(m.reads.length > 0 || m.readBy.length > 0) && (
-          <Part
-            title="Other modules"
-            about={`The modules whose tables ${m.name}’s scripts read, and those that read ${m.name}’s. A change that would break one asks you first.`}
-          >
-            <List>
-              {m.reads.map((r) => (
-                <Row
-                  key={`r-${r.name}`}
-                  title={
-                    r.id ? (
-                      <a href={`#/module/${r.id}`} className="hover:underline">
-                        Reads {r.name}
-                      </a>
-                    ) : (
-                      `Reads ${r.name}, not on this Alpha`
-                    )
-                  }
-                  sub={r.tables.join(', ')}
-                />
-              ))}
-              {m.readBy.map((r) => (
-                <Row
-                  key={`b-${r.id}`}
-                  title={
-                    <a href={`#/module/${r.id}`} className="hover:underline">
-                      Read by {r.name}
-                    </a>
-                  }
-                  sub={r.tables.join(', ')}
-                />
-              ))}
-            </List>
-          </Part>
-        )}
-        {m.kit && <Yours moduleId={m.id} onChange={onChange} />}
-        {!!m.kit && !!me?.developer && me.user.role === 'owner' && <FromFolder m={m} />}
+          <div className="flex min-w-0 flex-col gap-5">
+            <KitAgents m={m} />
+            {m.scripts.length > 0 && (
+              <Part
+                title="Scripts"
+                about={`The code that does ${m.name}’s work by itself, the same way every time. Ask Alpha to change one.`}
+              >
+                <List>
+                  {m.scripts.map((s) => (
+                    <Row
+                      key={s.name}
+                      title={s.name}
+                      sub={s.runBy.length ? `Run by ${s.runBy.join(', ')}` : 'Run when asked'}
+                    />
+                  ))}
+                </List>
+              </Part>
+            )}
+            {m.kit && <Yours moduleId={m.id} onChange={onChange} />}
+            {!!m.kit && !!me?.developer && me.user.role === 'owner' && <FromFolder m={m} />}
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -198,161 +204,12 @@ function KitAgents({ m }: { m: ModuleView }) {
   )
 }
 
-// The module's automations, listed only when it has some; Add opens a row to write one in,
-// whose words go to Alpha, where automations are made, saying it is this module's.
-function Automations({ m, onChange }: { m: ModuleView; onChange: () => void }) {
-  const agents = useAgents(0)
-  const [adding, setAdding] = useState(false)
-  const keep = async (words: string) => {
-    await api.post('/api/say', { words, about: { kind: 'automation', module: m.id } })
-    notify({ words: 'Sent to Alpha: the automation shows here once it is made.' })
-  }
-  return (
-    <Part
-      title="Automations"
-      action={
-        <>
-          {m.automations.length > 1 && (
-            <AllAutomations moduleId={m.id} automations={m.automations} onChange={onChange} />
-          )}
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="size-3.5" />
-            Add
-          </Button>
-        </>
-      }
-    >
-      {(m.automations.length > 0 || adding) && (
-        <List>
-          {m.automations.map((a) => (
-            <OneAutomation key={a.id} a={a} agents={agents} onChange={onChange} />
-          ))}
-          {adding && (
-            <NewLine
-              label="When it runs and what it does"
-              onKeep={keep}
-              onClose={() => setAdding(false)}
-            />
-          )}
-        </List>
-      )}
-    </Part>
-  )
-}
-
-export function OneAutomation({
-  a,
-  agents,
-  onChange,
-}: {
-  a: AutomationView
-  agents: AgentView[]
-  onChange: () => void
-}) {
-  const { busy, problem, act } = useAct(onChange)
-  // who it wakes changes every run from then on: asked first (ui-rules M2)
-  const [picked, setPicked] = useState<AgentView | null>(null)
-  return (
-    <>
-      <Row
-        lead={<CalendarClock className="size-4 text-ink-3" />}
-        title={
-          <a href={`#/automation/${a.id}`} className="hover:underline">
-            {a.name}
-          </a>
-        }
-        sub={`${a.state === 'on' ? 'Runs' : 'Would run'} ${a.when} · last ran ${when(a.lastRunAt)}${
-          a.needs ? ` · ${a.needs}` : ''
-        }`}
-        actions={
-          <>
-            <Refusal words={problem} />
-            {a.running && <Pill tone="accent">Running</Pill>}
-            {a.wakes && (
-              <Select
-                value={a.wakes.id}
-                aria-label={`The agent ${a.name} runs with`}
-                disabled={busy}
-                onChange={(e) => setPicked(agents.find((x) => x.id === e.target.value) ?? null)}
-              >
-                {agents.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || a.running}
-              onClick={() => act(() => api.post(`/api/automations/${a.id}/run`))}
-            >
-              Run now
-            </Button>
-            <Switch
-              checked={a.state === 'on'}
-              disabled={busy}
-              label={a.name}
-              onChange={(on) =>
-                act(() => api.post(`/api/automations/${a.id}`, { state: on ? 'on' : 'paused' }))
-              }
-            />
-          </>
-        }
-      />
-      {picked && a.wakes && (
-        <Confirm
-          open
-          title={`Run with ${picked.name} instead?`}
-          yes="Change"
-          done={{ words: `${a.name} now runs with ${picked.name}.` }}
-          busy={busy}
-          onClose={() => setPicked(null)}
-          onYes={() => act(() => api.post(`/api/automations/${a.id}/agent`, { agent: picked.id }))}
-        >
-          {a.name} runs with {picked.name} every time from now on, in place of {a.wakes.name}.
-        </Confirm>
-      )}
-    </>
-  )
-}
-
-// Every automation of a module on at once, or all paused once they are all on.
-function AllAutomations({
-  moduleId,
-  automations,
-  onChange,
-}: {
-  moduleId: string
-  automations: AutomationView[]
-  onChange: () => void
-}) {
-  const { busy, problem, act } = useAct(onChange)
-  const allOn = automations.every((a) => a.state === 'on')
-  return (
-    <>
-      <Refusal words={problem} />
-      <Button
-        size="sm"
-        disabled={busy}
-        onClick={() =>
-          act(() =>
-            api.post(`/api/modules/${moduleId}/automations`, { state: allOn ? 'paused' : 'on' }),
-          )
-        }
-      >
-        {allOn ? 'Pause all' : 'Turn on all'}
-      </Button>
-    </>
-  )
-}
-
 // Every table of the module in the order of its number (shape/numbers.ts), a name that opens
-// it, how it opens for everyone, and how many rows it has. Right-click a table's name for Rename,
+// it, the list it opens on for this person and how it is drawn, and how many rows it has. Right-click a table's name for Rename,
 // Pin to header and Hide from header, kept per person; a double-click renames it. Whether a setup
 // table or a part is kept as a tab for everyone is on that table's own ⋮ menu.
 function Tables({ m }: { m: ModuleView }) {
+  const { layout } = useLayout()
   const at = (t: { number: string | null }) => Number(t.number?.split('.').pop() ?? 0)
   const all = [...m.tables].sort((a, b) => at(a) - at(b))
   if (!all.length) return null
@@ -364,13 +221,15 @@ function Tables({ m }: { m: ModuleView }) {
           <tr>
             <th className={cn(head, 'w-20')}>No.</th>
             <th className={head}>Table</th>
-            <th className={cn(head, 'w-36')}>Default view</th>
+            <th className={cn(head, 'w-40')}>Opens on</th>
             <th className={cn(head, 'w-16 text-right')}>Rows</th>
           </tr>
         </thead>
         <tbody>
           {all.map((t) => {
-            const view = KINDS.find((k) => k.kind === t.view)
+            // as the table itself opens for this person: their first list, drawn their way
+            const view = KINDS.find((k) => k.kind === (layout.viewOf[t.id]?.kind ?? t.view))
+            const list = openOn(t.lists, layout.listOrder[t.id] ?? [])
             return (
               <tr key={t.id} className="border-hair border-t">
                 <td className="py-1.5 text-ink-3 tabular-nums">{t.number}</td>
@@ -385,10 +244,12 @@ function Tables({ m }: { m: ModuleView }) {
                     )}
                   </TableTab>
                 </td>
-                <td className="py-1.5 text-ink-2">
-                  <span className="flex items-center gap-1.5">
+                <td className="max-w-0 py-1.5 text-ink-2">
+                  <span className="flex items-center gap-1.5" data-tip={view?.words}>
                     {view?.icon}
-                    {view?.words ?? t.view}
+                    <span className="truncate">
+                      {t.lists.find((v) => v.id === list)?.name ?? 'All'}
+                    </span>
                   </span>
                 </td>
                 <td className="py-1.5 text-right text-ink-3 tabular-nums">

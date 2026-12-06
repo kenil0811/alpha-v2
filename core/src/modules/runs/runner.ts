@@ -27,6 +27,7 @@ import { Reviews } from '../reviews.ts'
 import { inScripts } from '../scripts.ts'
 import * as apiOf from './api.ts'
 import * as dueOf from './due.ts'
+import { doneCounting, listed } from './progress.ts'
 import * as reachOf from './reach.ts'
 import {
   type ConnectionReads,
@@ -322,7 +323,7 @@ export class AutomationRunner {
         script: path,
         moduleDir: module.box ?? module.dir,
         input,
-        ...(step.each ? { each: step.each } : {}),
+        ...listed(runId, step.each, this.notify),
         api: this.api(module, label, runId, who, automationId, walls),
         signal: stop.signal,
       })
@@ -338,6 +339,7 @@ export class AutomationRunner {
     } finally {
       if (timer) clearTimeout(timer)
       this.running.delete(runId)
+      doneCounting(runId)
     }
     // a list stopped at its minutes did what it reached: the rest carry on to the next run
     const state: RunOutcome['state'] =

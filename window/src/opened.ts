@@ -1,6 +1,7 @@
 // What is open beside the page: a task, a run, a person, a row, a file, an automation, a rule, the rows a
-// figure counted, the day (Home's Next), a module's Setup (an app card's, on Home) or a card (Needs
-// you's), opened from a link to it, kept in the address as beside=<kind>/<id> after the page's own,
+// figure counted, the rows a count of a workflow's step opens (`ran`), a workflow's step (its
+// panel, StepPanel.tsx), the day (Home's Next), a
+// module's Setup (an app card's, on Home) or a card (Needs you's), opened from a link to it, kept in the address as beside=<kind>/<id> after the page's own,
 // so a reload keeps it. A link inside the panel replaces what it shows. Its own page is one click
 // away (Open page). A task opens beside on Tasks too (Kenil, 30 Nov); a person on People opens there.
 
@@ -13,15 +14,17 @@ export type OpenedKind =
   | 'rule'
   | 'file'
   | 'rows'
+  | 'ran'
+  | 'step'
   | 'day'
   | 'setup'
   | 'card'
 export interface Opened {
   kind: OpenedKind
-  id: string // rows: <table>:<row>,<row>
+  id: string // rows: <table>:<row>,<row>; ran: <run>:<of>[:<table, outcome or line>]; step: <workflow>:<n>
 }
 
-const PAGE: Record<Exclude<OpenedKind, 'rows' | 'day'>, string> = {
+const PAGE: Record<Exclude<OpenedKind, 'rows' | 'ran' | 'step' | 'day'>, string> = {
   task: '#/tasks/',
   run: '#/run/',
   person: '#/people/',
@@ -35,6 +38,10 @@ const PAGE: Record<Exclude<OpenedKind, 'rows' | 'day'>, string> = {
 // a link to each kind's page, and the screen where that kind opens itself
 const LINK = /^#\/(tasks|run|people|row|automation|rule|file|module-setup|card)\/([\w-]+)$/
 const ROWS = /^#\/table\/([\w-]+)\?only=([\w,-]+)$/
+// the rows a count of a step's run opens, read from that run (GET /api/runs/:id/rows)
+const RAN = /^#\/run\/([\w-]+)\?rows=([\w%.-]+(?::[\w%.-]+)?)$/
+// a workflow's step by its place in it, from 1: its panel
+const STEP = /^#\/automation\/([\w-]+)\?step=(\d+)$/
 const KIND: Record<string, OpenedKind> = {
   tasks: 'task',
   run: 'run',
@@ -47,12 +54,15 @@ const KIND: Record<string, OpenedKind> = {
   card: 'card',
 }
 const OWN: Partial<Record<OpenedKind, RegExp>> = { person: /^#\/people\b/ }
-const ONE = /^(task|run|person|row|automation|rule|file|rows|day|setup|card)\/([\w,:-]+)$/
+const ONE =
+  /^(task|run|person|row|automation|rule|file|rows|ran|step|day|setup|card)\/([\w,:%.-]+)$/
 
 // the day's own page is the Calendar, which the panel learns from the day itself
 export const pageOf = (o: Opened) => {
   if (o.kind === 'day') return '#/'
   if (o.kind === 'setup') return `#/module/${o.id}/setup`
+  if (o.kind === 'ran') return `#/run/${o.id.split(':')[0]}`
+  if (o.kind === 'step') return `#/automation/${o.id.split(':')[0]}`
   if (o.kind !== 'rows') return `${PAGE[o.kind]}${o.id}`
   const [table, rows] = o.id.split(':')
   return `#/table/${table}?only=${rows}`
@@ -60,7 +70,7 @@ export const pageOf = (o: Opened) => {
 
 // The page's own address, and what is open beside it.
 export function splitBeside(hash: string): { base: string; opened: Opened | null } {
-  const m = /^(.*?)[?&]beside=([\w,:/-]+)(.*)$/.exec(hash)
+  const m = /^(.*?)[?&]beside=([\w,:%./-]+)(.*)$/.exec(hash)
   const one = m ? ONE.exec(m[2] ?? '') : null
   if (!m || !one) return { base: hash, opened: null }
   const rest = (m[3] ?? '').replace(/^&/, '')
@@ -76,6 +86,10 @@ export function linkBeside(href: string, base: string): Opened | null {
   const rows = ROWS.exec(href)
   if (rows?.[1] && rows[2])
     return base === href ? null : { kind: 'rows', id: `${rows[1]}:${rows[2]}` }
+  const ran = RAN.exec(href)
+  if (ran?.[1] && ran[2]) return { kind: 'ran', id: `${ran[1]}:${ran[2]}` }
+  const step = STEP.exec(href)
+  if (step?.[1] && step[2]) return { kind: 'step', id: `${step[1]}:${step[2]}` }
   const m = LINK.exec(href)
   if (!m?.[1] || !m[2]) return null
   const kind = KIND[m[1]] as OpenedKind
@@ -99,4 +113,18 @@ export function openLink(href: string, e?: { metaKey: boolean; ctrlKey: boolean 
   document.body.append(a)
   a.click()
   a.remove()
+}
+
+// A link to the rows a count of a step's run counted: those it added or changed in a table, those
+// it did, those that failed and those it never reached, an outcome's, a line's catch. A name is
+// written so the address keeps it whole.
+export function ranHref(
+  run: string,
+  of: 'added' | 'changed' | 'done' | 'failed' | 'left' | 'outcome' | 'caught',
+  arg?: string,
+): string {
+  const kept = arg
+    ? `:${encodeURIComponent(arg).replace(/[!'()*~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`
+    : ''
+  return `#/run/${run}?rows=${of}${kept}`
 }

@@ -78,7 +78,10 @@ function stored(key: string): Working | null {
 
 // Where a table opens: the first of the person's own order ('all' is All), else the core's default
 // list, else All.
-export function openOn(given: SavedView[], order: string[]): string | null {
+export function openOn(
+  given: Pick<SavedView, 'id' | 'isDefault'>[],
+  order: string[],
+): string | null {
   const first = order[0]
   if (first === 'all') return null
   const named = given.find((v) => v.id === first)

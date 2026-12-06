@@ -1,5 +1,5 @@
-// What a module is for: who it is for, what it keeps track of and the decisions it serves, at the
-// top of Setup. Alpha's words show as assumed until the person changes them; Edit makes them
+// What a module is for: who it is for, what it keeps track of and the decisions it serves, first
+// on its details. Alpha's words show as assumed until the person changes them; Edit makes them
 // theirs, and a kit's update never writes over theirs.
 import type { ModuleView } from '@alpha/core/api'
 import { Pencil } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Refusal } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
 import { Field } from './ui/field.tsx'
 import { Foot } from './ui/foot.tsx'
-import { Info } from './ui/info.tsx'
+import { Part } from './ui/part.tsx'
 
 const BY = { kit: 'From the module', alpha: 'Assumed by Alpha', person: 'Yours' } as const
 
@@ -19,7 +19,15 @@ const PARTS = [
   ['decides', 'Decides', 'The decisions it serves'],
 ] as const
 
-export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => void }) {
+export function ModuleCase({
+  m,
+  onChange,
+  className,
+}: {
+  m: ModuleView
+  onChange: () => void
+  className?: string | undefined // its place in the page's grid
+}) {
   const c = m.businessCase
   const [editing, setEditing] = useState(false)
   const [typed, setTyped] = useState({ for: '', keeps: '', decides: '' })
@@ -40,26 +48,24 @@ export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => voi
     )
   }
   return (
-    <section className="flex flex-col">
-      <div className="flex items-center justify-between">
-        <h2 className="font-medium font-serif text-ink text-xl">What it is for</h2>
-        {!editing && (
+    <Part
+      title="What it is for"
+      about={
+        c
+          ? `Alpha reads it before anything it does in ${m.name}.`
+          : `Alpha writes it before it adds a table to ${m.name}, or write it now.`
+      }
+      action={
+        !editing && (
           <Button size="sm" variant="ghost" onClick={open}>
             <Pencil className="size-3.25" />
             {c ? 'Edit' : 'Write'}
           </Button>
-        )}
-      </div>
-      <p className="mt-0.5 mb-2.5 flex items-center gap-1.5 text-ink-3 text-sm">
-        {c ? BY[c.by] : 'Not written yet.'}
-        <Info
-          help={
-            c
-              ? `Alpha reads it before anything it does in ${m.name}.`
-              : `Alpha writes it before it adds a table to ${m.name}, or write it now.`
-          }
-        />
-      </p>
+        )
+      }
+      className={className}
+    >
+      <p className="-mt-2 text-ink-3 text-sm">{c ? BY[c.by] : 'Not written yet.'}</p>
       {editing ? (
         <form onSubmit={save} className="flex flex-col gap-2.5">
           {PARTS.map(([key, label, hint]) => (
@@ -100,6 +106,6 @@ export function ModuleCase({ m, onChange }: { m: ModuleView; onChange: () => voi
           </dl>
         )
       )}
-    </section>
+    </Part>
   )
 }

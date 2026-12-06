@@ -34,6 +34,7 @@ export async function runScript(options: {
   // rows to work one by one in this one process: the script is called once for each, handed it as
   // alpha.input.row (workflows, a step that reads a list)
   each?: unknown[]
+  onRow?: (done: number) => void // each row answered, counted as it comes
   api: ScriptApi
   signal?: AbortSignal
 }): Promise<ScriptRun> {
@@ -107,6 +108,7 @@ export async function runScript(options: {
       // one row of a list, answered
       if (typeof m.row === 'number' && m.id === undefined) {
         each[m.row] = { result: m.result ?? null, error: m.error ?? null }
+        options.onRow?.(each.filter(Boolean).length)
         return
       }
       if (m.id === undefined || !m.method) return

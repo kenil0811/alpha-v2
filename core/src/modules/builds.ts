@@ -198,15 +198,24 @@ export function missingChecks(
 }
 
 // The automations kept in a build's turns, by their module and file.
-export function buildAutomations(world: World, task: string): ReturnType<typeof automations> {
-  const kept = all<{ data: string }>(
+const keptIn = (world: World, task: string) =>
+  all<{ data: string }>(
     world.db,
     "SELECT data FROM journal WHERE kind = 'kept' AND turn_id LIKE ?",
     `task:${task}:%`,
   ).map((l) => JSON.parse(l.data) as { module?: string; path?: string })
+
+export function buildAutomations(world: World, task: string): ReturnType<typeof automations> {
+  const kept = keptIn(world, task)
   return automations(world).filter((a) =>
     kept.some((k) => k.module === a.module && k.path === a.file),
   )
+}
+
+// The modules a build kept anything in, by the turn it is asked in.
+export function buildModules(world: World, turn: string | null | undefined): string[] {
+  const task = buildOf(world, turn)
+  return task ? [...new Set(keptIn(world, task).flatMap((k) => (k.module ? [k.module] : [])))] : []
 }
 
 // A wall: an automation kept in a build waits paused until the person turns the build on. The
@@ -465,6 +474,7 @@ export function openReady(
   r: Ready,
   by: { actor: Actor; user: string },
   tried: (id: string) => boolean,
+  behind: string[] = [], // steps whose words are older than their scripts (rules W9, does.ts)
 ): string {
   const task = buildOf(world, turn)
   if (!task) throw new Refused('Ready is for a build on New module, in its own thread.')
@@ -486,6 +496,8 @@ export function openReady(
     throw new Refused(
       `Try ${untried.map((a) => a.name).join(' and ')} first (the run tool, on made-up rows), and fix what fails: Ready comes once a try of what it runs, as its code is now, has passed.`,
     )
+  // what a step does is said as its code is now (rules W9)
+  if (behind.length) throw new Refused(behind.join(' '))
   // a module that works is what Ready hands over (Kenil, 2 Dec): a check that failed is fixed first,
   // and stays failed only with what could not be fixed, and why, said
   const failed = r.checks.filter((c) => c.result === 'failed')

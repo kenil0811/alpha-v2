@@ -405,7 +405,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The headings of it the step decides by."
+                "description": "The headings of it the step decides by, each one of the step's outcomes (or its only_for)."
               }
             },
             "required": [
@@ -445,7 +445,7 @@
                 "does"
               ],
               "title": "An outcome",
-              "description": "What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. An outcome named as one of the step's headings has that heading's lines under it."
+              "description": "What can happen to a row at a step: its name, a sentence on what it does, and the values it leaves on the row. Each heading the step decides by is one of its outcomes, with that heading's lines under it."
             }
           },
           "only_for": {

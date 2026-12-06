@@ -43,7 +43,7 @@ function fileText(name: string, when: Trigger | Trigger[], what: string, script:
   return `---\n${stringify(front)}---\n${what}\n`
 }
 
-function refuseWhen(world: World, when: Trigger): void {
+export function refuseWhen(world: World, when: Trigger): void {
   const read = Trigger.safeParse(when)
   if (!read.success) throw new Refused('That is not a time Alpha reads.')
   if ('cron' in when)

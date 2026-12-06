@@ -474,6 +474,7 @@ export function guide(): string {
     'A workflow run by a row’s button (trigger: { row: <table>, button: <its words> }) gets alpha.input.row: the row it was pressed on, as { id, table }.',
     'A step that reads a list (reads: <a setup table>, or, for a workflow that starts when rows become a state, its first step on those rows) has its script called once for each row, in one run, handed alpha.input.row with its id, table, name and values; it answers that row with { words }, and a row it throws on is kept with why while the rest go on.',
     'A later step gets alpha.input.handed: the rows the steps before it added and changed in this run, { added, changed }.',
+    'A step that decides by lines says which rows each line caught: { words, caught: { <the line’s row id>: [<row id>, …] } } (a list step, in each row’s answer). Only rows the step was handed, worked through or wrote are kept; the step shows each line’s count, which opens those rows.',
   ]
   return lines.join('\n')
 }
@@ -499,6 +500,10 @@ export function reference(): string {
     '| | What it is |',
     '| --- | --- |',
     ...INPUTS.map((i) => `| \`${i.name}\` | ${i.words} |`),
+    '',
+    '## What a step answers',
+    '',
+    '`{ words }`: what it did, in a sentence the step shows. A step that decides by lines adds `caught`: `{ <the line\u2019s row id>: [<row id>, \u2026] }`, the rows each line caught; a list step answers each row so. Only rows the step was handed, worked through or wrote are kept.',
     '',
     '## How a tab\u2019s maker answers',
     '',

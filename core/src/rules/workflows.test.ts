@@ -1,13 +1,16 @@
 // A module's workflows (docs/rules.md, W1-W7), on a made-up kit, Job watch: Find jobs reads its
 // sources one by one, ranks the jobs they added and shortlists the best; Prepare an application
 // starts when a job becomes Shortlisted, whoever shortlisted it.
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
 import { checkKit } from '@alpha/kit-sdk'
+import type { RunRowsView, WorkflowView } from '../api/workflow-types.ts'
 import { automations, setAutomationState } from '../modules/automations.ts'
+import { doesBehind } from '../modules/does.ts'
 import { keep } from '../modules/keep.ts'
+import { caughtIn } from '../modules/runs/caught.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
 import { all, one } from '../world/db.ts'
 import type { Module } from '../world/shape/index.ts'
@@ -163,7 +166,7 @@ rule('W2', 'what a step and a start name is there', {
         ],
         [
           front(
-            'steps:\n  - name: Rank\n    does: Ranks.\n    on: Jobs\n    runs: { script: scripts/rank.js }\n    lines: { table: Search rules, headings: [Nice to have] }\n',
+            'steps:\n  - name: Rank\n    does: Ranks.\n    on: Jobs\n    runs: { script: scripts/rank.js }\n    lines: { table: Search rules, headings: [Nice to have] }\n    outcomes:\n      - { name: Nice to have, does: Adds one. }\n',
           ),
           /heading Nice to have, which it does not have/,
         ],
@@ -193,6 +196,172 @@ rule('W2', 'what a step and a start name is there', {
     },
   },
 })
+
+rule('W8', 'each heading a step decides by is one of its outcomes', {
+  world: [['jobs']],
+  cases: {
+    'a heading no outcome names is refused at keep and by the kit check': async (w) => {
+      const step = (outcomes: string) =>
+        front(
+          `steps:\n  - name: Rank\n    does: Ranks.\n    on: Jobs\n    runs: { script: scripts/rank.js }\n    lines: { table: Search rules, headings: [Must have, Counts a lot] }\n${outcomes}`,
+        )
+      const words = /Each heading a step decides by is one of its outcomes/
+      for (const text of [
+        step(''),
+        step('    outcomes:\n      - { name: Must have, does: Scores nothing. }\n'),
+      ]) {
+        if (!words.test(await keepRefused(w, 'odd.md', text))) return false
+        if (!words.test(kitChecked('odd.md', text))) return false
+      }
+      const both = step(
+        '    outcomes:\n      - { name: Must have, does: Scores nothing. }\n      - { name: counts a lot, does: Adds three. }\n',
+      )
+      return (await keepRefused(w, 'odd.md', both)) === '' && kitChecked('odd.md', both) === ''
+    },
+  },
+})
+
+rule('W9', 'a step’s does changes whenever its script does', {
+  world: [['jobs']],
+  cases: {
+    'kept again with the same words after its script changed, a workflow is refused; Ready waits on it':
+      async (w) => {
+        const m = jobsOf(w)
+        const by = { actor: { kind: 'alpha' as const }, user: w.user.id }
+        const file = 'workflows/find-jobs.md'
+        const text = readFileSync(join(m.dir, file), 'utf8')
+        const was = 'Scores each new job by the lines under Must have and Counts a lot.'
+        if ((await doesBehind(w.world, [m.id])).length) return false
+        const script = readFileSync(join(m.dir, 'scripts/rank.js'), 'utf8')
+        await keep(w.world, m, 'scripts/rank.js', `${script}\n// a data role scores more\n`, by)
+        const behind = (await doesBehind(w.world, [m.id])).join(' ')
+        const same = await keepRefused(w, 'find-jobs.md', text)
+        // another step's words changing does not stand for Rank jobs' own
+        const other = await keepRefused(
+          w,
+          'find-jobs.md',
+          text.replace('Marks the new jobs that scored', 'Marks each new job that scored'),
+        )
+        const said = await keepRefused(
+          w,
+          'find-jobs.md',
+          text.replace(was, `${was} A data role scores more.`),
+        )
+        return (
+          /Rank jobs's script changed after workflows\/find-jobs.md was kept/.test(behind) &&
+          /Rank jobs's script changed since Find jobs was kept: say what Rank jobs does now/.test(
+            same,
+          ) &&
+          /Rank jobs/.test(other) &&
+          said === '' &&
+          (await doesBehind(w.world, [m.id])).length === 0
+        )
+      },
+  },
+})
+
+// A Rank that says which jobs its lines caught: every data job in Jobs, this run's or not, and a
+// line that is not one.
+const CLAIMS = `export default async (alpha) => {
+  const lines = await alpha.rows.list('Search rules')
+  const jobs = (alpha.input.handed?.added ?? []).filter((r) => r.table === 'Jobs')
+  const data = (await alpha.rows.list('Jobs')).filter((j) => /data/i.test(String(j.values.Title)))
+  const caught = { 'not-a-line': jobs.map((j) => j.id) }
+  for (const l of lines) caught[l.id] = data.map((j) => j.id)
+  await alpha.rows.land('Jobs', jobs.map((j) => ({ key: String(j.values.Title).toLowerCase(), row: j.id, values: { Score: 3 } })))
+  return { words: jobs.length + ' ranked.', caught }
+}
+`
+
+rule(
+  'W10',
+  "a line's catch is only rows its step touched, and a view's counts are its runs' records",
+  {
+    world: [['jobs']],
+    timeout: 30_000,
+    cases: {
+      'a line keeps the jobs this run handed Rank, never one already there, and no line that is not one':
+        async (w) => {
+          const line = await personAdds(w, 'Search rules', {
+            Line: 'Title mentions data',
+            Need: 'Counts a lot',
+            Measures: 'Title',
+            Test: 'Mentions',
+            Value: 'data',
+          })
+          const before = await personAdds(w, 'Jobs', { Title: 'Data scientist' })
+          await source(w, 'Made-up board', 'Data analyst, Office manager')
+          writeFileSync(join(jobsOf(w).dir, 'scripts', 'rank.js'), CLAIMS)
+          const out = await run(w, 'Find jobs')
+          const rank = one<{ id: string }>(
+            w.world.db,
+            "SELECT id FROM runs WHERE parent = ? AND step = 'Rank jobs'",
+            out.id,
+          )
+          const caught = rank ? caughtIn(w.world, rank.id) : {}
+          return (
+            out.state === 'ok' &&
+            Object.keys(caught).join() === line &&
+            caught[line]?.join() === jobNamed(w, 'Data analyst') &&
+            !caught[line]?.includes(before)
+          )
+        },
+      "the workflow's view counts what each step's run did, as its records say, and its counts open those rows":
+        async (w) => {
+          // a line written as the person writes it on Setup, read as a check
+          const { key } = w.world.text.save(
+            w.world,
+            w.table('Search rules'),
+            { under: 'Counts a lot', words: 'Title mentions data' },
+            { reading: { field: 'Title', test: 'Mentions', value: 'data' } },
+            { actor: { kind: 'person', id: w.user.id }, user: w.user.id },
+          )
+          await source(w, 'Made-up board', 'Data analyst, Office manager')
+          await source(w, 'Quarry Jobs', 'down')
+          writeFileSync(join(jobsOf(w).dir, 'scripts', 'rank.js'), CLAIMS)
+          const out = await run(w, 'Find jobs')
+          const view = (await w.get(`/api/workflows/${workflow(w, 'Find jobs').id}`))
+            .body as unknown as WorkflowView
+          const [src, rank, short] = view.steps
+          const jobs = w.world.records.list(w.table('Jobs').id)
+          const shortlisted = jobs.filter((j) => w.value('Jobs', j.id, 'Status') === 'Shortlisted')
+          const rows = async (run: string | undefined, q: string) =>
+            ((await w.get(`/api/runs/${run}/rows?${q}`)).body as unknown as RunRowsView).ids
+          const failed = (await w.get(`/api/runs/${src?.last?.run}/rows?of=failed`))
+            .body as unknown as RunRowsView
+          return (
+            out.state === 'ok' &&
+            view.shown?.id === out.id &&
+            src?.reads?.on === 2 &&
+            JSON.stringify(src.last?.list) ===
+              JSON.stringify({ of: 2, done: 1, failed: 1, left: 0 }) &&
+            src.last?.wrote.map((t) => `${t.name} ${t.added} ${t.changed}`).join() ===
+              `Jobs ${jobs.length} 0` &&
+            (await rows(src.last?.run, 'of=added')).length === jobs.length &&
+            Object.values(failed.why).join() === 'Quarry Jobs did not answer' &&
+            failed.table?.name === 'Sources' &&
+            rank?.lines?.count === 1 &&
+            rank.last?.caught[key] === 1 &&
+            (await rows(rank.last?.run, `of=caught&name=${key}`)).join() ===
+              jobNamed(w, 'Data analyst') &&
+            rank.last?.wrote[0]?.fields.map((f) => `${f.name} ${f.rows}`).join() === 'Score 2' &&
+            short?.last?.outcomes.Shortlist === shortlisted.length &&
+            shortlisted.length === 2 &&
+            (await rows(short.last?.run, 'of=outcome&name=Shortlist')).sort().join() ===
+              shortlisted
+                .map((j) => j.id)
+                .sort()
+                .join() &&
+            view.leadsTo.map((l) => `${l.step} ${l.outcome} ${l.workflow.name}`).join() ===
+              'Shortlist Shortlist Prepare an application' &&
+            // its earlier runs' line says the same, from the same records
+            JSON.stringify(view.earlier[0]?.did) ===
+              JSON.stringify({ added: jobs.length, failed: 1, marked: { Shortlisted: 2 } })
+          )
+        },
+    },
+  },
+)
 
 rule('W3', 'steps run in order, and a step that fails stops its run', {
   world: [['jobs']],

@@ -1,6 +1,6 @@
 // The showing line under a list's tabs, for rows a page or a row sent the person to: how many
 // show, and Show all for the rest.
-import { showingWords } from './hiding.ts'
+import { type Came, showingWords } from './hiding.ts'
 
 export function Showing({
   shown,
@@ -10,7 +10,7 @@ export function Showing({
 }: {
   shown: number
   total: number
-  came: 'page' | 'row' | null
+  came: Came
   allHref: string
 }) {
   const words = showingWords({ shown, total, came })

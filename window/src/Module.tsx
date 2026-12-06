@@ -1,11 +1,10 @@
 // A module's screen: its name in the bar, then one row of tabs: People and Organizations when
 // people live in it (module.yaml's people: true), an Overview of the modules inside it when it
 // holds any (a plain list: each one's name, where it comes from and what goes on in it right
-// now), its pages with the front one first, its tables with their counts, and Setup, always
-// last: its automations and every table, with the rest about the module on a details page under
-// it (ModuleSetup.tsx). Nothing sits under a table or a page. A
-// module holding others opens on its Overview, else on its front page, else its first table,
-// else its Setup.
+// now), its pages with the front one first, its tables with their counts, and Setup, always last:
+// its workflows first, then its rules and every table, with the rest about the module on a
+// details page under it (ModuleSetup.tsx). Nothing sits under a table or a page. A module holding
+// others opens on its Overview, else on its front page, else its first table, else its Setup.
 import type {
   ModuleSummary,
   ModuleView,
@@ -155,7 +154,7 @@ export function ModuleScreen({
             <Waiting className="p-7" />
           )
         ) : current.kind === 'setup' ? (
-          m && <ModuleSetup m={m} onChange={load} />
+          m && <ModuleSetup m={m} />
         ) : current.kind === 'details' ? (
           m && <ModuleDetails m={m} onChange={load} />
         ) : table && table.id === current.id ? (
@@ -203,7 +202,7 @@ export const moduleTabs = (
     key: 'setup',
     href: `#/module/${m.id}/setup`,
     label: 'Setup',
-    sel: current?.kind === 'setup' || current?.kind === 'details',
+    sel: current?.kind === 'setup', // its details are a page under it: the bar picks nothing there
   },
 ]
 

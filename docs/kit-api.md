@@ -42,6 +42,10 @@ A script is plain JavaScript run in a sandbox with no network, handed one object
 | `alpha.input.choice` | a tab's maker: each chooser's pick by its key |
 | `alpha.input.decided` | after drafts: what became of each, sent or not and why |
 
+## What a step answers
+
+`{ words }`: what it did, in a sentence the step shows. A step that decides by lines adds `caught`: `{ <the line’s row id>: [<row id>, …] }`, the rows each line caught; a list step answers each row so. Only rows the step was handed, worked through or wrote are kept.
+
 ## How a tab’s maker answers
 
 On the same `alpha`, never sent to the core:

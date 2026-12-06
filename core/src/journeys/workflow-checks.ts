@@ -2,10 +2,12 @@
 // the model's prose: the workflows of the firm's own modules, each with its start and its steps in
 // order; their sources kept as rows; no two steps that are copies of one another; what a
 // workflow's newest run did; the rows standing in a state, and whether another table picked each
-// of them up; and the rows of a table that carry a name.
+// of them up; the rows of a table that carry a name; and the counts its view gives, against what
+// each step's run did by its records (rules W10).
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { workflowView } from '../api/workflow-view.ts'
 import { automations, whenWords } from '../modules/automations.ts'
 import { installedKits } from '../modules/kits/index.ts'
 import { didIn } from '../modules/runs/workflow.ts'
@@ -58,6 +60,10 @@ export const WorkflowChecks = [
       changed: z.number().optional(),
     }),
   }),
+  // the counts the workflow's view gives for its newest run (its tiles' counts) equal what each
+  // step's run did by its records: the rows its lines added and changed, its list's rows read and
+  // failed, the rows holding each outcome's choices now, the rows each line caught
+  z.object({ workflow_view: z.object({ workflow: z.string() }) }),
 ] as const
 
 type Saw = { check: string; ok: boolean; saw: string }
@@ -269,6 +275,8 @@ export function workflowCheck(check: object, world: World): Saw | null {
       saw: !w ? 'no such workflow' : run ? `added ${added}, changed ${changed}` : 'it never ran',
     }
   }
+  if ('workflow_view' in check)
+    return viewCheck(world, (check.workflow_view as { workflow: string }).workflow)
   if ('named_rows' in check) {
     const c = check.named_rows as { table: string; name: string; count: number }
     const rows = firm(world)
@@ -287,4 +295,85 @@ export function workflowCheck(check: object, world: World): Saw | null {
     }
   }
   return null
+}
+
+// A workflow's view against its steps' runs' records, counted here another way: the journal's
+// lines for what was added and changed, each row's result for the list, the values the rows hold
+// now for an outcome, the rows kept as caught for a line.
+function viewCheck(world: World, name: string): Saw {
+  const check = `the counts of /${name}/'s view equal what each step's run did by its records`
+  const a = firm(world)
+    .flatMap((m) => automations(world, m))
+    .find((x) => fits(name, x.name))
+  if (!a) return { check, ok: false, saw: 'no such workflow' }
+  const view = workflowView(world, a)
+  const wrong: string[] = []
+  const said: string[] = []
+  // its earlier runs' line says what the shown run's own steps did, by the same records
+  const own = { added: 0, failed: 0 }
+  for (const s of view.steps) {
+    const last = s.last
+    if (!last) continue
+    const parent = all<{ parent: string | null }>(
+      world.db,
+      'SELECT parent FROM runs WHERE id = ?',
+      last.run,
+    )[0]?.parent
+    if (last.run === view.shown?.id || parent === view.shown?.id) {
+      own.added += last.wrote.reduce((n, t) => n + t.added, 0)
+      own.failed += last.list?.failed ?? 0
+    }
+    const did = didIn(world, [last.run], undefined, last.task?.id)
+    const sum = (k: 'added' | 'changed') => last.wrote.reduce((n, t) => n + t[k], 0)
+    if (sum('added') !== did.added.size || sum('changed') !== did.changed.size)
+      wrong.push(
+        `${s.name} says ${sum('added')} added and ${sum('changed')} changed, its lines ${did.added.size} and ${did.changed.size}`,
+      )
+    const data = JSON.parse(
+      all<{ data: string }>(world.db, 'SELECT data FROM runs WHERE id = ?', last.run)[0]?.data ??
+        '{}',
+    ) as { rows?: { ok: boolean | null }[]; caught?: Record<string, string[]> }
+    const rows = data.rows ?? []
+    if (
+      last.list &&
+      (last.list.of !== rows.length ||
+        last.list.failed !== rows.filter((r) => r.ok === false).length)
+    )
+      wrong.push(`${s.name} says ${last.list.failed} of ${last.list.of} failed`)
+    for (const o of s.outcomes) {
+      if (!o.sets) continue
+      const holding = [...did.added.keys(), ...did.changed.keys()].filter((id) => {
+        const got = world.records.get(id)
+        return Object.entries(o.sets ?? {}).every(([field, choice]) => {
+          const f = got?.table.fields.find((x) => x.name.toLowerCase() === field.toLowerCase())
+          return !!f && String(got?.record.values[f.slug] ?? '') === choice
+        })
+      }).length
+      if ((last.outcomes[o.name] ?? 0) !== holding)
+        wrong.push(`${s.name} says ${last.outcomes[o.name] ?? 0} ${o.name}, its rows ${holding}`)
+    }
+    const caught = Object.values(data.caught ?? {}).reduce((n, ids) => n + ids.length, 0)
+    const shown = Object.values(last.caught).reduce((n, x) => n + x, 0)
+    if (caught !== shown) wrong.push(`${s.name} says ${shown} caught, its run kept ${caught}`)
+    said.push(
+      `${s.name}: ${[
+        last.list && `${last.list.done} of ${last.list.of} done`,
+        ...last.wrote.map((t) => `${t.name} ${t.added} added ${t.changed} changed`),
+        ...Object.entries(last.outcomes).map(([o, n]) => `${n} ${o}`),
+        shown && `${shown} caught`,
+      ]
+        .filter(Boolean)
+        .join(', ')}`,
+    )
+  }
+  const line = view.earlier.find((r) => r.id === view.shown?.id)
+  if (line && (line.did.added !== own.added || line.did.failed !== own.failed))
+    wrong.push(
+      `its run's line says ${line.did.added} added and ${line.did.failed} failed, its steps ${own.added} and ${own.failed}`,
+    )
+  return {
+    check,
+    ok: !!view.shown && said.length > 0 && !wrong.length,
+    saw: wrong.join('; ') || said.join('; ') || 'it never ran',
+  }
 }

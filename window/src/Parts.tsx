@@ -8,13 +8,16 @@ import { RUN_STATE } from './runState.ts'
 import { MOD } from './time.ts'
 import { Button, IconButton } from './ui/button.tsx'
 import { Actions, Card } from './ui/card.tsx'
+import { Chip } from './ui/chip.tsx'
 import { Choices } from './ui/choices.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Cut, Cuts } from './ui/cut.tsx'
 import { Dot, SIGNAL_WORDS } from './ui/dot.tsx'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Field, Select } from './ui/field.tsx'
+import { Group, Item } from './ui/group.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
+import { Part } from './ui/part.tsx'
 import { Choice, Kbd, Label, Pill, Topic } from './ui/pill.tsx'
 import { Question } from './ui/question.tsx'
 import { Section } from './ui/section.tsx'
@@ -120,6 +123,9 @@ export function Parts() {
               <Topic>Deals</Topic>
               <Label>Goes outside Alpha</Label>
               <Kbd>{MOD}K</Kbd>
+              <Chip>1 Source jobs</Chip>
+              <Chip>2 Rank jobs</Chip>
+              <Chip failed>3 Shortlist</Chip>
             </div>
           </Section>
           <Section
@@ -172,6 +178,34 @@ export function Parts() {
                 actions={<Switch checked={on} onChange={setOn} label="An automation" />}
               />
             </List>
+          </Section>
+          <Section
+            title="Groups in a card"
+            about="Each group says what it does once; its lines are their words."
+          >
+            <Part title="Rules">
+              <Group
+                title="Must have"
+                says="A job that misses one is marked Not a fit."
+                action={
+                  <Button size="sm" variant="ghost">
+                    Add
+                  </Button>
+                }
+              >
+                <Item title="Pay is at least 70000" />
+                <Item
+                  title={
+                    <>
+                      A team I would enjoy <Pill>Alpha judges</Pill>
+                    </>
+                  }
+                />
+              </Group>
+              <Group title="Counts a lot" says="Adds three to the job’s score.">
+                <Item title="Works from home" />
+              </Group>
+            </Part>
           </Section>
           <Section title="A card">
             <Card
