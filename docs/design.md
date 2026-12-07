@@ -251,7 +251,10 @@ what it does, the rows it reads with their switches, its rules (each outcome a g
 does and the lines under it), and Run again from this step where a run stopped there. A heading of lines
 a step decides by lives in that step's panel alone, never also on Setup's Rules. Change this
 workflow opens Change this module with the workflow as its tag (a step's panel with the step),
-and its runs show alone in Logs.
+and its runs show alone in Logs. Settings › Workflows lists every workflow a line each, under its
+module (an agent's routine under its agent), and a workflow's own page is its summary with its
+steps. Paused stops a workflow's own start, on the clock or on a state, never a
+person's press: Run now, its row buttons and a page's button run it once and leave it paused (W11).
 
 ## Cards, rules and walls
 

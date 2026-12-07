@@ -84,12 +84,11 @@ export const DOORS: Door[] = [
     can: [],
   },
   {
-    name: 'window: a kept list (people, automations, tasks)',
+    name: 'window: a kept list (people, tasks)',
     by: 'person',
     changes: 'rows',
     where: [
       'POST /api/kept/*/rows/:id',
-      'POST /api/kept/automations/rows/:id',
       'POST /api/kept/tasks/rows/:id',
       'POST /api/tasks',
       'POST /api/tasks/:id',

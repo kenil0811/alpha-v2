@@ -648,27 +648,25 @@ describe('the api over a world', () => {
     await a.close()
   })
 
-  it('pauses an automation from its cell, and finds where People lives by module.yaml', async () => {
+  it('lists every workflow, turns one on, and finds where People lives by module.yaml', async () => {
     const m = await install(world, join(import.meta.dirname, '..', 'modules', 'test-kit'), {
       actor: { kind: 'alpha' },
     })
     const a = app()
     const get = async (path: string) => (await a.inject({ url: path, headers: ok })).json()
-    const automations = await get('/api/kept/automations')
-    const counter = automations.rows.find(
-      (r: { values: { automation: string } }) => r.values.automation === 'Counter',
+    const counter = (await get('/api/workflows')).find(
+      (w: { name: string }) => w.name === 'Counter',
     )
-    expect(counter.values.state).toBe('Paused')
+    expect(counter).toMatchObject({ state: 'paused', module: { id: m.id } })
     await a.inject({
       method: 'POST',
-      url: `/api/kept/automations/rows/${counter.id}`,
+      url: `/api/automations/${counter.id}`,
       headers: ok,
-      payload: { field: 'State', value: 'On' },
+      payload: { state: 'on' },
     })
     expect(
-      (await get('/api/kept/automations')).rows.find((r: { id: string }) => r.id === counter.id)
-        .values.state,
-    ).toBe('On')
+      (await get('/api/workflows')).find((w: { id: string }) => w.id === counter.id).state,
+    ).toBe('on')
     // no module says it holds People until its module.yaml does
     expect((await get('/api/modules')).find((x: { id: string }) => x.id === m.id).people).toBe(
       false,

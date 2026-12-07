@@ -36,7 +36,7 @@ function parentOf(h: Here): Crumb | null {
       return place.tab === 'details' ? { label: 'Setup', href: `#/module/${place.id}/setup` } : HOME
     case 'item':
       return place.kind === 'automation'
-        ? { label: 'Automations', href: '#/settings/automations' }
+        ? { label: 'Workflows', href: '#/settings/workflows' }
         : place.kind === 'run'
           ? { label: 'Logs', href: '#/settings/logs' }
           : { label: 'Boundaries', href: '#/settings/boundaries' }

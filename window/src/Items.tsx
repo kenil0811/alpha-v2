@@ -1,33 +1,56 @@
-// A page for each automation, run and rule, so each can be linked to, reviewed and shared:
+// A page for each workflow, run and rule, so each can be linked to, reviewed and shared:
 // #/automation/<id>, #/run/<id>, #/rule/<id>. Each is built from what the core already serves
-// (/api/working, /api/activity, /api/rules) and comes again when the world changes, so a running
-// run's steps arrive as they happen.
-import type { AutomationView, RuleView, RunView, WorkingModuleView } from '@alpha/core/api'
-import { type ReactNode, useEffect, useState } from 'react'
+// (/api/workflows/:id, /api/working, /api/activity, /api/rules) and comes again when the world
+// changes, so a running run's steps arrive as they happen.
+import type {
+  AutomationView,
+  RuleView,
+  RunView,
+  WorkflowView,
+  WorkingModuleView,
+} from '@alpha/core/api'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { AgentAutomationPage } from './AgentAutomations.tsx'
-import { api } from './api.ts'
+import { api, isGone } from './api.ts'
 import { RunRow } from './Logs.tsx'
-import { openLink } from './opened.ts'
 import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
-import { Failed, Gone, useLoad } from './ui/failed.tsx'
+import { Failed, Gone, useFailed, useLoad } from './ui/failed.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
-import { Pill } from './ui/pill.tsx'
+import { Part } from './ui/part.tsx'
 import { SIDE_WORDS } from './ui/sides.ts'
-import { Switch } from './ui/switch.tsx'
-import { UpdateNow } from './ui/update-now.tsx'
 import { Waiting } from './ui/waiting.tsx'
+import { Controls, RunLine, States, StepRows } from './Workflows.tsx'
 
 export type ItemKind = 'automation' | 'run' | 'rule'
 
 // The bar holds the way back (the crumb); the page names what the item is, then its title.
-function Page({ kind, title, children }: { kind: string; title: string; children: ReactNode }) {
+// What acts on the item sits on its title's line, at the right.
+function Page({
+  kind,
+  title,
+  acts,
+  children,
+}: {
+  kind: ReactNode
+  title: string
+  acts?: ReactNode
+  children: ReactNode
+}) {
+  const h1 = <h1 className="font-serif text-2xl text-ink">{title}</h1>
   return (
     <Record kind={kind}>
-      <h1 className="font-serif text-2xl text-ink">{title}</h1>
+      {acts ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {h1}
+          {acts}
+        </div>
+      ) : (
+        h1
+      )}
       {children}
     </Record>
   )
@@ -68,45 +91,43 @@ export function ItemPage({
   version: number
   onName: (name: string) => void
 }) {
-  const at = (url: string) => (version >= 0 ? url : null)
+  if (kind === 'automation') return <WorkflowPage id={id} version={version} onName={onName} />
+  return <RunOrRule kind={kind} id={id} version={version} onName={onName} />
+}
+
+function RunOrRule({
+  kind,
+  id,
+  version,
+  onName,
+}: {
+  kind: Exclude<ItemKind, 'automation'>
+  id: string
+  version: number
+  onName: (name: string) => void
+}) {
+  const at = (url: string, of: ItemKind) => (version >= 0 && kind === of ? url : null)
+  // a run names the workflow it is one of, found among what does work on its own
+  const working = useLoad<WorkingModuleView[]>(at('/api/working', 'run'), version).data
   const loads = {
-    automation: useLoad<WorkingModuleView[]>(at('/api/working'), version),
-    run: useLoad<RunView[]>(at('/api/activity'), version),
-    rule: useLoad<RuleView[]>(at('/api/rules'), version),
+    run: useLoad<RunView[]>(at('/api/activity', 'run'), version),
+    rule: useLoad<RuleView[]>(at('/api/rules', 'rule'), version),
   }
-  const working = loads.automation.data
   const runs = loads.run.data
   const rules = loads.rule.data
   // what the page is about, found before anything is drawn, so its name reaches the bar
-  const automation =
-    kind === 'automation' && working ? findAutomation(working, (_, a) => a.id === id) : null
   const run = kind === 'run' ? runs?.find((r) => r.id === id) : undefined
   const rule = kind === 'rule' ? rules?.find((r) => r.id === id) : undefined
-  const name = automation?.automation.name ?? run?.name ?? (rule ? 'A rule' : undefined)
-  // an automation not found among the modules is an agent's, and its own page names it
-  const agents = kind === 'automation' && !!working && !automation
+  const name = run?.name ?? (rule ? 'A rule' : undefined)
   useEffect(() => {
-    if (!agents) onName(name ?? '')
-  }, [name, onName, agents])
+    onName(name ?? '')
+  }, [name, onName])
   const load = loads[kind]
   if (load.data === undefined)
     return load.failed ? (
       <Failed className="p-6" words={load.failed} onRetry={load.retry} />
     ) : (
       <Loading />
-    )
-  if (agents) {
-    return <AgentAutomationPage id={id} version={version} onName={onName} />
-  }
-  if (automation)
-    return (
-      <AutomationPage
-        module={automation.module}
-        automation={automation.automation}
-        runs={(runs ?? []).filter(
-          (r) => r.moduleId === automation.module.id && r.name === automation.automation.name,
-        )}
-      />
     )
   if (run) {
     const by = working
@@ -117,10 +138,9 @@ export function ItemPage({
   if (rule) return <RulePage rule={rule} />
   return (
     <Gone
-      what={{ automation: 'This automation', run: 'This run', rule: 'This rule' }[kind]}
+      what={{ run: 'This run', rule: 'This rule' }[kind]}
       back={
         {
-          automation: { label: 'Automations', href: '#/settings/automations' },
           run: { label: 'Logs', href: '#/settings/logs' },
           rule: { label: 'Boundaries', href: '#/settings/boundaries' },
         }[kind]
@@ -131,68 +151,64 @@ export function ItemPage({
 
 const Loading = () => <Waiting />
 
-function AutomationPage({
-  module: m,
-  automation: a,
-  runs,
+// A workflow's own page (#/automation/<id>, a step panel's Open page): its summary under its name,
+// the module it is in opening that module's Setup, then its steps in order, each with what it did
+// last run and › opening its panel. An agent's routine has its agent's routine page.
+function WorkflowPage({
+  id,
+  version,
+  onName,
 }: {
-  module: WorkingModuleView
-  automation: AutomationView
-  runs: RunView[]
+  id: string
+  version: number
+  onName: (name: string) => void
 }) {
-  // what changes comes back through the world's next change, which loads the page again
-  const { busy, problem, act } = useAct()
+  const [w, setW] = useState<WorkflowView | null>() // null: gone
+  const { failed, ok, fail } = useFailed()
+  const load = useCallback(() => {
+    api
+      .get<WorkflowView>(`/api/workflows/${id}`)
+      .then(ok(setW), (e) => (isGone(e) ? setW(null) : fail(e)))
+  }, [id, ok, fail])
+  useEffect(() => {
+    if (version >= 0) load()
+  }, [load, version])
+  const m = w?.module
+  useEffect(() => {
+    if (w !== undefined && (w === null || w.module)) onName(w?.name ?? '')
+  }, [w, onName])
+  if (w === undefined)
+    return failed ? <Failed className="p-6" words={failed} onRetry={load} /> : <Loading />
+  if (w === null)
+    return <Gone what="This workflow" back={{ label: 'Workflows', href: '#/settings/workflows' }} />
+  if (!m) return <AgentAutomationPage id={id} version={version} onName={onName} />
   return (
-    <Page kind={`Automation in ${m.name}`} title={a.name}>
-      {a.description && <p className="text-ink-2 text-md">{a.description}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <Switch
-          checked={a.state === 'on'}
-          label={a.name}
-          disabled={busy}
-          onChange={(on) =>
-            act(() => api.post(`/api/automations/${a.id}`, { state: on ? 'on' : 'paused' }))
-          }
-        />
-        <span className="text-ink-2 text-md">{a.state === 'on' ? 'On' : 'Paused'}</span>
-        <UpdateNow
-          label="Run now"
-          at={a.lastRunAt}
-          busy={busy || a.running}
-          onClick={() => act(() => api.post(`/api/automations/${a.id}/run`))}
-        />
-        {a.running && <Pill tone="accent">Running</Pill>}
-        {a.needs && <Pill tone="warn">{a.needs}</Pill>}
-        <Refusal words={problem} />
+    <Page
+      kind={
+        <>
+          Workflow in{' '}
+          <a href={`#/module/${m.id}/setup`} className="hover:underline">
+            {m.name}
+          </a>
+        </>
+      }
+      title={w.name}
+      acts={
+        <>
+          <States w={w} />
+          <Controls w={w} onChange={load} />
+        </>
+      }
+    >
+      <div className="-mt-3 flex flex-col gap-1">
+        {w.description && <p className="text-ink-2 text-md">{w.description}</p>}
+        <RunLine w={w} onChange={load} />
       </div>
-      <Facts
-        lines={[
-          [
-            'Module',
-            <a key="m" href={`#/module/${m.id}/setup`} className="hover:underline">
-              {m.name}
-            </a>,
-          ],
-          [a.state === 'on' ? 'Runs' : 'Would run', a.when],
-          ['Last ran', a.lastRunAt ? dayWords(a.lastRunAt) : 'not yet'],
-        ]}
-      />
-      <h2 className="font-medium font-serif text-ink text-xl">Recent runs</h2>
-      {runs.length > 0 && (
+      <Part title="Steps" about="They run in order, each on what the steps before it did.">
         <List>
-          {runs.map((r) => (
-            <RunRow
-              key={r.id}
-              run={r}
-              open={false}
-              onOpen={() => {
-                openLink(`#/run/${r.id}`)
-              }}
-              onStop={() => act(() => api.post(`/api/runs/${r.id}/stop`))}
-            />
-          ))}
+          <StepRows w={w} indent={false} />
         </List>
-      )}
+      </Part>
     </Page>
   )
 }
@@ -205,7 +221,7 @@ function RunPage({ run, automation }: { run: RunView; automation: AutomationView
           ...(automation
             ? ([
                 [
-                  'Automation',
+                  'Workflow',
                   <a key="a" href={`#/automation/${automation.id}`} className="hover:underline">
                     {automation.name}
                   </a>,

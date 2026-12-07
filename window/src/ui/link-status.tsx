@@ -7,6 +7,9 @@ import { createPortal } from 'react-dom'
 import { floatRoot } from './popover.tsx'
 
 const word = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('-', ' ')
+// an address whose first word is the code's name, not the one the person reads (#/automation/…)
+const SAID: Record<string, string> = { automation: 'Workflow' }
+const kindWord = (s: string) => SAID[s] ?? word(s)
 
 // A place's name from its address (#/settings/usage: Settings › Usage); one thing's (#/row/r1) from
 // the link's own words, since an id names nothing.
@@ -15,8 +18,8 @@ export function placeName(href: string, said?: string | null): string {
   if (!kind) return 'Home'
   const own = said?.replace(/\s+/g, ' ').trim()
   if (rest && (/\d/.test(rest) || rest.length > 20 || more.length))
-    return own && own.length <= 60 ? `${word(kind)}: ${own}` : word(kind)
-  return rest ? `${word(kind)} › ${word(rest)}` : word(kind)
+    return own && own.length <= 60 ? `${kindWord(kind)}: ${own}` : kindWord(kind)
+  return rest ? `${kindWord(kind)} › ${word(rest)}` : kindWord(kind)
 }
 
 export function whereTo(el: Element): { outside: boolean; text: string } | null {

@@ -23,8 +23,7 @@ import { installPack } from '../../modules/packs.ts'
 import { FOLDERS } from '../../signing.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
-import { keptEdit, keptField, keptTable } from '../kept.ts'
-import type { KeptTable, WorkingModuleView, YoursView } from '../types.ts'
+import type { WorkingModuleView, YoursView } from '../types.ts'
 
 export function registerKits(ctx: Ctx): void {
   const { app, world, engine, user, person, live, options } = ctx
@@ -37,66 +36,6 @@ export function registerKits(ctx: Ctx): void {
 
   // Kits and automations: what each module does on its own.
   app.get('/api/working', async (): Promise<WorkingModuleView[]> => working())
-  // Every module's automations as one table, Settings › Automations: each turned On or Paused in a
-  // cell. Its words are the window's, so it says automation (ui-rules W2).
-  const WHY = 'An automation is turned on or paused here; the rest is in its file.'
-  app.get(
-    '/api/kept/automations',
-    async (): Promise<KeptTable> =>
-      keptTable(
-        'automations',
-        'Automations',
-        [
-          keptField('Automation', 'text'),
-          keptField('Module', 'text'),
-          keptField('Wakes', 'text'),
-          keptField('State', 'choice', { On: 'good', Paused: 'warn' }),
-          keptField('Runs', 'text'),
-          keptField('Last ran', 'date'),
-          keptField('Needs', 'text'),
-        ],
-        [
-          ...working().flatMap((m) =>
-            m.automations.map((a) => ({
-              id: a.id,
-              values: {
-                automation: a.name,
-                module: m.name,
-                wakes: a.wakes?.name ?? null,
-                state: a.state === 'on' ? 'On' : 'Paused',
-                runs: a.running ? `${a.when}, running now` : a.when,
-                'last ran': a.lastRunAt,
-                needs: a.needs,
-              },
-            })),
-          ),
-          // an agent's own have no module
-          ...automations(world)
-            .filter((a) => a.module === null)
-            .map((a) => ({
-              id: a.id,
-              values: {
-                automation: a.name,
-                module: null,
-                wakes: agentName(world, a.agent as string),
-                state: a.state === 'on' ? 'On' : 'Paused',
-                runs: whenWords(a.trigger),
-                'last ran': engine.hands?.runner.runsOf(a.id, 1)[0]?.startedAt ?? null,
-                needs: null,
-              },
-            })),
-        ],
-        { editable: ['State'], why: WHY },
-      ),
-  )
-  app.post('/api/kept/automations/rows/:id', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params)
-    const { value } = keptEdit(req.body, ['State'], WHY)
-    if (value !== 'On' && value !== 'Paused') throw new Refused('An automation is On or Paused.')
-    setAutomationState(world, id, value === 'On' ? 'on' : 'paused', user.id)
-    live()
-    return { ok: true }
-  })
   function working(): WorkingModuleView[] {
     const kits = new Map(installedKits(world).map((k) => [k.module, k]))
     const running = new Set(

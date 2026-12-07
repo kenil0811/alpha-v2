@@ -250,10 +250,7 @@ export function AgentAutomationPage({
     return failed ? <Failed className="p-6" words={failed} onRetry={load} /> : <Waiting />
   if (s === null)
     return (
-      <Gone
-        what="This automation"
-        back={{ label: 'Automations', href: '#/settings/automations' }}
-      />
+      <Gone what="This automation" back={{ label: 'Workflows', href: '#/settings/workflows' }} />
     )
   return (
     <Record kind={`Automation of ${s.agent.name}`}>

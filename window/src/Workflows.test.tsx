@@ -1,12 +1,14 @@
-// ui-rules M6 and M7: a workflow on its module's Workflows card, and a step's panel, each drawn
-// from the workflow's view (and the step's lines) alone.
+// ui-rules M6 and M7: a workflow on its module's Workflows card, every workflow on Settings ›
+// Workflows, and a step's panel, each drawn from the workflow's view (and the step's lines) alone.
 import type { StepView, TextTableView, WorkflowView } from '@alpha/core/api'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { Grouped } from './AllWorkflows.tsx'
 import { keptWords } from './RulesText.tsx'
 import { StepPage } from './StepPanel.tsx'
-import { Steps, Workflow } from './Workflows.tsx'
+import { placeName } from './ui/link-status.tsx'
+import { StepRows, Workflow } from './Workflows.tsx'
 
 const step = (name: string, more: Partial<StepView>): StepView => ({
   name,
@@ -39,13 +41,17 @@ const ran = (run: string, more: Partial<NonNullable<StepView['last']>>) => ({
 })
 
 const JOBS = { id: 't_jobs', name: 'Jobs' }
-const view = (steps: StepView[], state: 'ok' | 'running' | 'stopped' = 'ok'): WorkflowView => ({
+const view = (
+  steps: StepView[],
+  state: 'ok' | 'running' | 'stopped' | 'failed' = 'ok',
+): WorkflowView => ({
   id: 'sch_1',
   name: 'Find jobs',
   description: 'Every morning, new jobs ranked and shortlisted.',
   module: { id: 'm_1', name: 'Job watch' },
   agent: null,
   state: 'on',
+  needs: null,
   when: 'every day at 07:00',
   every: { every: 'day', at: '07:00' },
   next: '2026-12-07T07:00:00.000Z',
@@ -93,7 +99,9 @@ const SHORTLIST = step('Shortlist', {
 const html = (el: Parameters<typeof renderToString>[0]) =>
   renderToString(el).replaceAll('<!-- -->', '')
 const card = (w: WorkflowView) => html(createElement(Workflow, { w, onChange: () => undefined }))
-const steps = (w: WorkflowView) => html(createElement(Steps, { w }))
+const steps = (w: WorkflowView) => html(createElement(StepRows, { w }))
+const grouped = (flows: WorkflowView[]) =>
+  html(createElement(Grouped, { flows, onChange: () => undefined }))
 
 const RANK = step('Rank jobs', {
   works: JOBS,
@@ -109,11 +117,10 @@ const RANK = step('Rank jobs', {
 })
 
 describe('a workflow on its module’s Workflows card (ui-rules M6)', () => {
-  it('is summary first: its name, its sentence, one line of when, and its steps as chips', () => {
+  it('is summary first: its name, its sentence, one line of its runs, and its steps as chips', () => {
     const at = card(view([SOURCE, RANK, SHORTLIST]))
     expect(at).toContain('>Find jobs<')
     expect(at).toContain('Every morning, new jobs ranked and shortlisted.')
-    expect(at).toContain('Starts every day at 07:00')
     expect(at).toMatch(/Last run [^<]+</)
     expect(at).toContain('Next run ')
     // Paused only while it is
@@ -134,6 +141,20 @@ describe('a workflow on its module’s Workflows card (ui-rules M6)', () => {
     // its steps wait for a click; its earlier runs live in Logs
     expect(at).not.toContain('5 of 6 read')
     expect(at).not.toContain('Earlier runs')
+  })
+
+  it('has no chip for a lone step bearing its own name; Run now and ⋮ wait for the pointer', () => {
+    const lone = card({ ...view([step('Find jobs', {})]) })
+    expect(lone).not.toContain('?step=')
+    expect(card(view([step('Source jobs', {})]))).toContain('?step=1')
+    expect(lone).toMatch(/group-hover\/row:opacity-100[^"]*"><button[^>]*>.*?Run now/)
+  })
+
+  it('says what it needs that is not there', () => {
+    expect(card(view([SOURCE]))).not.toContain('Needs')
+    expect(card({ ...view([SOURCE]), needs: 'Gmail connected' })).toContain(
+      '>Needs Gmail connected<',
+    )
   })
 
   it('says how far a run at work has got, on its one line', () => {
@@ -241,6 +262,57 @@ const RULES: TextTableView = {
 const panel = (w: WorkflowView, index: number, lines?: TextTableView) =>
   html(createElement(StepPage, { w, index, lines, version: 0, onChange: () => undefined }))
 
+describe('Settings › Workflows (ui-rules M6, I1)', () => {
+  const routine: WorkflowView = {
+    ...view([step('A short interview', { kind: 'wakes' })]),
+    id: 'sch_9',
+    name: 'A short interview',
+    module: null,
+    agent: { id: 'a_1', name: 'Interviewer' },
+    shown: null,
+  }
+  const flows = [
+    view([SOURCE, RANK, SHORTLIST]),
+    { ...view([step('Prepare', {})]), id: 'sch_2', name: 'Prepare', state: 'paused' as const },
+    routine,
+  ]
+
+  it('groups them by module, then by agent, each group named once with Setup ›', () => {
+    const at = grouped(flows)
+    expect([...at.matchAll(/<h3[^>]*>([^<]+)<\/h3>/g)].map((m) => m[1])).toEqual([
+      'Job watch',
+      'Interviewer',
+    ])
+    expect(at).toMatch(/href="#\/module\/m_1\/setup"[^>]*>Setup ›</)
+    expect(at).toMatch(/href="#\/agent\/a_1"[^>]*>Setup ›</)
+  })
+
+  it('is a line each: its name opening its page, how it starts and its last run', () => {
+    const at = grouped(flows)
+    expect(at).toMatch(/href="#\/automation\/sch_1"[^>]*>Find jobs</)
+    expect(at).toMatch(/3 steps<\/span>.*Every day at 07:00<\/span>.*Last run /)
+    expect(at).toMatch(/href="#\/automation\/sch_9"[^>]*>A short interview</)
+    expect(at).toContain('Not run yet')
+    // one step: no count; its sentence and its steps are on its page
+    expect(at).not.toContain('1 steps')
+    expect(at).not.toContain('Every morning, new jobs ranked and shortlisted.')
+    expect(at).not.toContain('?step=')
+    // the switch says paused; Run now and ⋮ wait for the pointer
+    expect(at).not.toContain('>Paused<')
+    expect(at).toMatch(/group-hover\/row:opacity-100[^"]*"><button[^>]*>.*?Run now/)
+  })
+
+  it('says a stopped run in amber, a failed one in red, and what it needs', () => {
+    const stopped = grouped([view([SOURCE], 'stopped')])
+    expect(stopped).toMatch(/text-warn">, stopped</)
+    const failed = grouped([view([SOURCE], 'failed')])
+    expect(failed).toMatch(/text-bad">, failed</)
+    expect(grouped([{ ...view([SOURCE]), needs: 'Gmail connected' }])).toMatch(
+      /text-warn">Needs Gmail connected</,
+    )
+  })
+})
+
 describe('a step’s panel (ui-rules M7)', () => {
   it('shows its groups in order, only those with something in them', () => {
     const at = panel(view([SOURCE, RANK, SHORTLIST]), 1, RULES)
@@ -299,5 +371,50 @@ describe('a line kept', () => {
         why: 'No field holds it.',
       }),
     ).toBe('Kept; Alpha could not read it into a check: No field holds it.')
+  })
+})
+
+describe('where a workflow’s link goes (ui-rules M6)', () => {
+  it('says Workflow at the window’s foot, never the address’s automation', () => {
+    expect(placeName('#/automation/a_1?step=2', '2 Write the cover note')).toBe(
+      'Workflow: 2 Write the cover note',
+    )
+    expect(placeName('#/automation/a_1', 'Find jobs')).toBe('Workflow: Find jobs')
+    expect(placeName('#/settings/workflows')).toBe('Settings › Workflows')
+  })
+})
+
+describe('when a workflow starts, said once (ui-rules M6; Kenil, 6 Dec)', () => {
+  it('under its sentence, says its last run and its next, never its start again', () => {
+    const at = card(view([SOURCE, RANK, SHORTLIST]))
+    expect(at).not.toContain('Starts ')
+    // its next run is where a start on the clock changes
+    expect(at).toMatch(/data-tip="Double-click to change when it starts"[^>]*>Next run /)
+  })
+  it('with no sentence, says its start, which changes where it shows', () => {
+    const at = card({ ...view([SOURCE, RANK, SHORTLIST]), description: '' })
+    expect(at).toMatch(
+      /data-tip="Double-click to change when it starts"[^>]*>Starts every day at 07:00</,
+    )
+    expect(at).toContain('Next run ')
+  })
+  it('names the workflow it comes after, under a sentence or after its start', () => {
+    const from = {
+      ...view([SHORTLIST]),
+      comesFrom: [
+        { step: 'Shortlist', outcome: 'Shortlist', workflow: { id: 'sch_0', name: 'Find jobs' } },
+      ],
+    }
+    expect(card(from)).toMatch(
+      /After <span><a href="#\/automation\/sch_0"[^>]*>Find jobs<\/a><\/span>, or by you/,
+    )
+    expect(card({ ...from, description: '' })).toMatch(
+      /Starts every day at 07:00<\/button>, from <span><a href="#\/automation\/sch_0"/,
+    )
+  })
+  it('leaves no dot where a piece says nothing', () => {
+    const at = card({ ...view([SOURCE]), state: 'paused' })
+    expect(at).not.toContain('Next run')
+    expect(at.match(/ · /g)?.length ?? 0).toBe(0)
   })
 })

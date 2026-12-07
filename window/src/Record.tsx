@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react'
 import { InBar } from './Shell.tsx'
 
-export function Record({ kind, children }: { kind: string; children: ReactNode }) {
+export function Record({ kind, children }: { kind: ReactNode; children: ReactNode }) {
   return (
     <div className="h-full overflow-y-auto">
       {/* the title is on the page, so the bar does not repeat it */}

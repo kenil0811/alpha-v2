@@ -100,6 +100,7 @@ step 2, 6 Dec).
 | W8 | Each heading a step decides by is one of its outcomes (or the heading its only_for names), so every line the person writes sits under an outcome with its sentence on what it does. Refused at keep and by `pnpm kit check` | 6 Dec | test |
 | W9 | A step's does are said again whenever its script changes: a workflow kept with a step's does unchanged, though its script was kept after it, is refused, and a build's Ready waits while any step's does are older than its script | 6 Dec | test |
 | W10 | The rows a step says each of its lines caught are kept only for the lines of the table it decides by, and only rows its run was handed, worked through or wrote: a line's count never names a row the step did not touch. Every count a workflow's view gives (rows read, failed and not reached, rows added and changed, fields written, an outcome's rows, a line's catch) comes from its step's run's records, and opens those same rows | 6 Dec | test |
+| W11 | Paused stops a workflow running by itself, never a person's own press: a paused workflow's row buttons stay on its table's rows, and Run now, a row's button and a page's button run it once and leave it paused; only its start, on the clock or on a state, waits until it is on | 6 Dec | test |
 
 ## Boundaries the firm keeps
 

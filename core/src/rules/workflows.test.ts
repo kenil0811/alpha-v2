@@ -1,4 +1,4 @@
-// A module's workflows (docs/rules.md, W1-W7), on a made-up kit, Job watch: Find jobs reads its
+// A module's workflows (docs/rules.md, W1-W11), on a made-up kit, Job watch: Find jobs reads its
 // sources one by one, ranks the jobs they added and shortlists the best; Prepare an application
 // starts when a job becomes Shortlisted, whoever shortlisted it.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -565,6 +565,68 @@ rule('W7', 'a start on a state takes every row that became it, whoever set it, e
       await runner.runDue()
       await runner.runDue()
       return paused === 0 && applications(w, 'Data analyst') === 1
+    },
+  },
+})
+
+// A row's button on Jobs, kept as the person keeps a workflow: it opens an application for the row
+// it was pressed on.
+const ASK = `export default async (alpha) => {
+  const { row } = alpha.input
+  await alpha.rows.land('Applications', [{ key: row.id + ':asked', values: { Job: row.id } }])
+  return { words: 'Opened one.' }
+}
+`
+const BUTTON = `---
+name: Apply now
+trigger: { row: Jobs, button: Apply now }
+steps:
+  - name: Open one
+    does: Opens an application for the job it was pressed on.
+    runs: { script: scripts/ask.js }
+---
+Opens an application for one job, when the person asks on its row.
+`
+
+rule('W11', 'paused stops a workflow running by itself, never a person’s own press', {
+  world: [['jobs']],
+  timeout: 30_000,
+  cases: {
+    'a paused workflow’s row button stays, and runs on its row, leaving it paused': async (w) => {
+      const ctx = { actor: { kind: 'person' as const, id: w.user.id }, user: w.user.id }
+      await keep(w.world, jobsOf(w), 'scripts/ask.js', ASK, ctx)
+      await keep(w.world, jobsOf(w), 'workflows/apply-now.md', BUTTON, ctx)
+      const a = workflow(w, 'Apply now')
+      setAutomationState(w.world, a.id, 'paused', w.user.id)
+      const job = await personAdds(w, 'Jobs', { Title: 'Data analyst' })
+      const table = await w.get(`/api/tables/${w.table('Jobs').id}`)
+      const buttons = table.body.buttons as { automation: string; label: string }[]
+      const out = await runnerIn(w).runAutomation(
+        workflow(w, 'Apply now'),
+        { user: w.user.id, turn: null },
+        { row: { id: job, table: 'Jobs' } },
+        { asked: true },
+      )
+      return (
+        buttons.some((b) => b.automation === a.id && b.label === 'Apply now') &&
+        out.state === 'ok' &&
+        w.rows('Applications') === 1 &&
+        workflow(w, 'Apply now').state === 'paused'
+      )
+    },
+    'paused, its start waits; Run now runs it once and it stays paused': async (w) => {
+      const a = workflow(w, 'Prepare an application')
+      setAutomationState(w.world, a.id, 'paused', w.user.id)
+      await personAdds(w, 'Jobs', { Title: 'Data analyst', Status: 'Shortlisted' })
+      await runnerIn(w).runDue()
+      const waited = applications(w, 'Data analyst')
+      const out = await run(w, 'Prepare an application')
+      return (
+        waited === 0 &&
+        out.state === 'ok' &&
+        applications(w, 'Data analyst') === 1 &&
+        workflow(w, 'Prepare an application').state === 'paused'
+      )
     },
   },
 })

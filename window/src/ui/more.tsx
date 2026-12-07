@@ -6,6 +6,10 @@ import { type ReactNode, useRef, useState } from 'react'
 import { cn } from './cn.ts'
 import { Popover } from './popover.tsx'
 
+// What shows only on its row's hover or the keyboard's focus inside it, as ⋮ does (a row's Run now).
+export const ON_HOVER =
+  'opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'
+
 export function More({
   label,
   shown,

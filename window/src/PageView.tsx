@@ -347,10 +347,7 @@ export function PageView({
         try {
           const table = await api.get<TableData>(`/api/tables/${rowTable}`)
           const b = table.buttons?.find((x) => x.label.toLowerCase() === msg.button?.toLowerCase())
-          if (!b)
-            throw new Problem(
-              `There is no ${msg.button} on this row: its automation is off, or gone.`,
-            )
+          if (!b) throw new Problem(`There is no ${msg.button} on this row: its workflow is gone.`)
           await api.post(`/api/automations/${b.automation}/run`, { row: record })
           setProblem(`Started ${b.label}; Logs says how it went.`)
           onRan?.()

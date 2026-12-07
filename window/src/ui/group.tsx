@@ -8,11 +8,13 @@ import { cn } from './cn.ts'
 
 export function Group({
   title,
+  after,
   says,
   action,
   children,
 }: {
   title: string
+  after?: ReactNode | undefined // just after its name, in light words: where it opens (Setup ›)
   says?: ReactNode | undefined // what its items do, once, in light words
   action?: ReactNode | undefined // on its name's line: + Add
   children?: ReactNode | undefined // its items, when it has some
@@ -24,6 +26,7 @@ export function Group({
     >
       <div className="flex min-h-8 items-center gap-2">
         <h3 className="font-medium text-ink text-md">{title}</h3>
+        {after && <span className="text-ink-3 text-sm">{after}</span>}
         {action && <div className="ml-auto flex shrink-0 items-center gap-2">{action}</div>}
       </div>
       {says && <p className="text-ink-3 text-sm">{says}</p>}

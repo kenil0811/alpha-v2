@@ -133,16 +133,18 @@ export function leadsOn(w: WorkflowView, s: StepView, outcome?: string): ReactNo
     })
 }
 
-// pieces on one line, a dot between
+// pieces on one line, a dot between; a piece that is nothing (null, false, '') is left out
 export function OneLine({ parts, className }: { parts: ReactNode[]; className?: string }) {
   return (
     <span className={className}>
-      {parts.map((p, i) => (
-        <span key={i}>
-          {i > 0 && <span className="text-ink-3"> · </span>}
-          {p}
-        </span>
-      ))}
+      {parts
+        .filter((p) => p !== null && p !== undefined && p !== false && p !== '')
+        .map((p, i) => (
+          <span key={i}>
+            {i > 0 && <span className="text-ink-3"> · </span>}
+            {p}
+          </span>
+        ))}
     </span>
   )
 }

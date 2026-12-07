@@ -14,6 +14,7 @@ export interface WorkflowView {
   module: { id: string; name: string } | null // none: an agent's own routine
   agent: { id: string; name: string } | null // the agent its waking step wakes
   state: 'on' | 'paused'
+  needs: string | null // what it needs that is not there: "Gmail connected"
   when: string // its start in words
   every: { every: string; at: string | null } | null // a start on the clock: changed in place
   next: string | null // when it next runs, on the clock and on

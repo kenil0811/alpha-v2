@@ -1,6 +1,6 @@
-// A module's workflows, and one workflow with the run asked for, as the window shows them (the
-// workflows design, step 4); and the rows a count of a step's run opens, read from that run's own
-// records, never its words (rules W10).
+// Every workflow, a module's workflows, and one workflow with the run asked for, as the window shows
+// them (the workflows design, step 4); and the rows a count of a step's run opens, read from that
+// run's own records, never its words (rules W10).
 import { z } from 'zod'
 import { automations, shownAutomations } from '../../modules/automations.ts'
 import { caughtIn } from '../../modules/runs/caught.ts'
@@ -22,6 +22,16 @@ const Of = z.object({
 
 export function registerWorkflows(ctx: Ctx): void {
   const { app, world } = ctx
+
+  // Every workflow, Settings › Workflows: each module's in the rail's order, then the agents' own
+  // routines.
+  app.get('/api/workflows', async (): Promise<WorkflowView[]> => {
+    const order = new Map(world.shape.modules().map((m, i) => [m.id, i]))
+    const at = (module: string | null) => (module ? (order.get(module) ?? 0) : order.size)
+    return shownAutomations(world)
+      .sort((a, b) => at(a.module) - at(b.module))
+      .map((a) => workflowView(world, a))
+  })
 
   app.get('/api/modules/:id/workflows', async (req): Promise<WorkflowView[]> => {
     const { id } = z.object({ id: z.string() }).parse(req.params)

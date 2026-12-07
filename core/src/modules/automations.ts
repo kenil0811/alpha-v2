@@ -511,19 +511,18 @@ export function setAutomationState(
   })
 }
 
-// The buttons its module's automations, switched on, put on each of a table's rows (a row
-// trigger naming the table, by its name or its slug).
+// The buttons its module's workflows put on each of a table's rows (a row trigger naming the
+// table, by its name or its slug); a paused one's too, since paused never stops a person's own
+// press (rules W11).
 export function rowButtons(
   world: World,
   t: { id: string; name: string; slug: string; module: { id: string } },
 ): { automation: string; label: string }[] {
-  return automations(world, t.module.id)
-    .filter((a) => a.state === 'on')
-    .flatMap((a) =>
-      triggersOf(a.trigger).flatMap((x) =>
-        'row' in x && [t.name, t.slug].some((n) => n.toLowerCase() === x.row.toLowerCase())
-          ? [{ automation: a.id, label: x.button }]
-          : [],
-      ),
-    )
+  return automations(world, t.module.id).flatMap((a) =>
+    triggersOf(a.trigger).flatMap((x) =>
+      'row' in x && [t.name, t.slug].some((n) => n.toLowerCase() === x.row.toLowerCase())
+        ? [{ automation: a.id, label: x.button }]
+        : [],
+    ),
+  )
 }

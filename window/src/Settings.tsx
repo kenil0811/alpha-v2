@@ -1,10 +1,10 @@
 // Settings: four groups of parts in a side list on the left, one part at a time on the right.
-// Connections, Automations, Logs, Files and the rest are in their own files.
+// Connections, Workflows, Logs, Files and the rest are in their own files.
 import type { ConnectorsView, DataPageView, Health, Me, ModelView } from '@alpha/core/api'
-import { Plus, SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { AccountsSection } from './Accounts.tsx'
-import { Automations } from './Automations.tsx'
+import { AllWorkflows } from './AllWorkflows.tsx'
 import { api, Problem, wordsOf } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
 import { ClaudeCode, useSignIn } from './ClaudeSignIn.tsx'
@@ -61,7 +61,7 @@ const GROUPS: { name: string; parts: [string, string][] }[] = [
       ['usage', 'Usage'],
       ['memory', 'Memory'],
       ['model', 'Models'],
-      ['automations', 'Automations'],
+      ['workflows', 'Workflows'],
       ['connections', 'Connections'],
     ],
   },
@@ -85,6 +85,7 @@ const MOVED: Record<string, string> = {
   rules: 'boundaries',
   data: 'backup',
   activity: 'logs',
+  automations: 'workflows',
 }
 
 export function Settings({
@@ -130,7 +131,7 @@ export function Settings({
     usage: <UsageSection />,
     memory: <MemoryPage version={version} />,
     model: <ModelSection />,
-    automations: <Automations version={version} />,
+    workflows: <AllWorkflows version={version} />,
     connections: (
       <Connections view={view} open={open} version={version} owner={!member} onChange={load} />
     ),

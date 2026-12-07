@@ -20,6 +20,7 @@ import { caughtIn } from '../modules/runs/caught.ts'
 import { countOf } from '../modules/runs/progress.ts'
 import { tableNamed } from '../modules/runs/rows.ts'
 import type { RunRowDb } from '../modules/runs/types.ts'
+import { unmetNeeds } from '../modules/runs/walls.ts'
 import { keptOf } from '../modules/runs/workflow.ts'
 import { wroteOf } from '../modules/runs/wrote.ts'
 import { all, one, parse } from '../world/db.ts'
@@ -330,6 +331,7 @@ export function workflowView(
       : null,
     agent: a.agent ? { id: a.agent, name: agentName(world, a.agent) } : null,
     state: a.state,
+    needs: file ? unmetNeeds(world, file).join(' and ') || null : null,
     when: whenWords(a.trigger),
     every:
       list.length === 1 && first && 'every' in first
