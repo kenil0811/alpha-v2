@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { exportsDir } from '../../data.ts'
 import {
   agentName,
   automations,
@@ -10,6 +9,8 @@ import {
   shownAutomations,
   whenWords,
 } from '../../modules/automations.ts'
+import { checkWords, runChecks } from '../../modules/checks.ts'
+import { exportLook, exportModule } from '../../modules/export.ts'
 import {
   install,
   installedKits,
@@ -18,13 +19,13 @@ import {
   update,
   yours,
 } from '../../modules/kits/index.ts'
-import { makeKit } from '../../modules/makekit.ts'
+import { packLook } from '../../modules/pack-look.ts'
 import { installPack } from '../../modules/packs.ts'
 import { waitsOf } from '../../modules/runs/waits.ts'
 import { FOLDERS } from '../../signing.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
-import type { WorkingModuleView, YoursView } from '../types.ts'
+import type { ExportView, PackLookView, WorkingModuleView, YoursView } from '../types.ts'
 
 export function registerKits(ctx: Ctx): void {
   const { app, world, engine, user, person, live, options } = ctx
@@ -88,16 +89,41 @@ export function registerKits(ctx: Ctx): void {
     return { module: m.id }
   })
 
-  // A kit pack sent as a file: kept unpacked in Alpha's folder, then installed, or its kit updated.
-  app.post('/api/kits/pack', async (req) => {
-    owner()
+  // A pack sent as a file, held only while it is read
+  const withPack = async <T>(
+    req: { headers: Record<string, unknown>; body: unknown },
+    then: (file: string) => Promise<T>,
+  ) => {
     const name = decodeURIComponent(String(req.headers['x-file-name'] ?? 'kit.alphakit'))
     const dir = mkdtempSync(join(tmpdir(), 'alpha-kit-'))
     try {
       const file = join(dir, name.replace(/[^\w.-]/g, '_'))
       writeFileSync(file, req.body as Buffer)
+      return await then(file)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  // What a pack is, for the pop-up before Import; nothing of it is kept.
+  app.post(
+    '/api/kits/pack/look',
+    async (req): Promise<PackLookView> =>
+      withPack(req, async (file) => {
+        const look = packLook(world, file)
+        if (user.role !== 'owner' && !look.refused)
+          return { ...look, refused: 'Only the owner can install a module.' }
+        return look
+      }),
+  )
+
+  // A kit pack sent as a file: kept unpacked in Alpha's folder, then installed, or its kit updated;
+  // its checks run there once it is in, and what they found said with it.
+  app.post('/api/kits/pack', async (req) => {
+    owner()
+    return withPack(req, async (file) => {
       const handed: string[] = []
-      const words = await installPack(
+      const done = await installPack(
         world,
         file,
         join(world.paths.dir, '..', '..', 'kits'),
@@ -106,11 +132,19 @@ export function registerKits(ctx: Ctx): void {
         handed,
       )
       for (const t of handed) engine.tasks.give(user, t)
+      const m = world.shape.module(done.module)
+      const ran =
+        m && done.changed ? await runChecks(world, m, { user: user.id, after: 'it came in' }) : null
       live()
-      return { words }
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+      const n = ran ? ran.passed.length + ran.failed.length : 0
+      const checks =
+        !ran || !n
+          ? ''
+          : ran.failed.length
+            ? ` ${ran.failed.length} of its ${n} checks fail${ran.failed.length === 1 ? 's' : ''}: ${ran.failed.map((f) => checkWords(f.name)).join(', ')}.`
+            : ` Its ${n === 1 ? 'check passes' : `${n} checks pass`}.`
+      return { words: `${done.words}${checks}`, module: done.module }
+    })
   })
 
   app.post('/api/kits/:module/update', async (req) => {
@@ -132,15 +166,22 @@ export function registerKits(ctx: Ctx): void {
     return report
   })
 
-  // A module made in a conversation leaves as a kit: packed onto the Desktop, its
-  // rows never; a module from a kit is packed as it is now.
-  app.post('/api/kits/:module/make', async (req) => {
-    const { module } = z.object({ module: z.string() }).parse(req.params)
-    const made = makeKit(world, module, exportsDir(), {
-      actor: { kind: 'person', id: user.id },
-      user: user.id,
-    })
-    return { file: made.file, words: made.words }
+  // A module leaves as a file the browser saves (the 8 Dec plan, step 1): what it would send, for
+  // its pop-up, then each file, made here and sent, nothing left behind. Anyone signed in may
+  // export (call 10); each export is a line in Logs.
+  app.get('/api/modules/:id/export', async (req): Promise<ExportView> => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    return exportLook(world, id)
+  })
+  app.post('/api/modules/:id/export', async (req, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const { setup } = z.object({ setup: z.boolean().default(false) }).parse(req.body ?? {})
+    const out = exportModule(world, id, setup, { actor: person, user: user.id })
+    live()
+    return reply
+      .type('application/octet-stream')
+      .header('content-disposition', `attachment; filename="${out.file}"`)
+      .send(out.bytes)
   })
 
   // What of a kit is the person's now, and the kit's version of one thing back.

@@ -28,7 +28,7 @@ import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type Call, type Connector, checkConnector } from '@alpha/connector-sdk'
 import { bridges } from '../bridge/hub.ts'
-import { mustBeSigned, PLAIN_TAR, SIGNATURE, type Trust, UNSIGNED } from '../signing.ts'
+import { PLAIN_TAR, SIGNATURE, type Trust } from '../signing.ts'
 import { Refused } from '../world/kinds.ts'
 import { ConnectorProcess, type Described, isRemote, remoteConnectors } from './process.ts'
 
@@ -103,6 +103,8 @@ function named(s: Started, taken: string[]): Connector[] {
 
 // Where an installed connector keeps the PACK.json and SIGNATURE it came with.
 const KEPT = '.pack'
+const NOT_ADDED =
+  'It was not added from a pack, so it loads only with developer: true in alpha.yaml.'
 
 // What of an installed connector is not as it was packed, in words; none when every file is.
 function changedSince(folder: string): string | null {
@@ -118,18 +120,17 @@ function changedSince(folder: string): string | null {
   return null
 }
 
-// An added connector loads as Kenil signed it, unchanged, or while the developer switch is on.
+// An added connector loads as its pack brought it, unchanged since, or while the developer switch
+// is on. Signing is not enforced (Kenil, 8 Dec): a pack signed or not is added the same way.
 function vouched(folder: string, trust: Trust | undefined): void {
   if (!trust || trust.developer) return
-  const kept = join(folder, KEPT)
-  if (!existsSync(join(kept, 'PACK.json'))) throw new Refused(UNSIGNED)
+  if (!existsSync(join(folder, KEPT, 'PACK.json'))) throw new Refused(NOT_ADDED)
   const changed = changedSince(folder)
-  if (changed) throw new Refused(`${changed}: it loads only as it was signed. ${UNSIGNED}`)
-  mustBeSigned(kept, trust)
+  if (changed) throw new Refused(`${changed}: it loads only as its pack brought it.`)
 }
 
 // Every folder directly under dir that is a connector, in name order. The added set is given its
-// trust: a folder loads as Kenil signed it, or while the developer switch is on; the standard set
+// trust: a folder loads as its pack brought it, or while the developer switch is on; the standard set
 // ships with the app and is given none.
 export async function loadSet(dir: string, taken: string[] = [], trust?: Trust): Promise<Loaded> {
   const out: Loaded = { connectors: [], failed: [] }
@@ -294,11 +295,7 @@ export function peek(file: string): { name: string; title: string; version: stri
 
 // A pack opened and checked into Alpha's connectors/<name>: every file there with the hash it
 // was packed with, nothing more; then the shared packages linked to the core's own copies.
-export function unpack(
-  file: string,
-  connectorsDir: string,
-  trust: Trust,
-): { name: string; dir: string } {
+export function unpack(file: string, connectorsDir: string): { name: string; dir: string } {
   // unpacked beside where it goes: a server's temporary folder is a disk of its own
   mkdirSync(connectorsDir, { recursive: true })
   const stage = mkdtempSync(join(connectorsDir, '.unpack-'))
@@ -321,12 +318,11 @@ export function unpack(
       if (sha(readFileSync(join(folder, f))) !== m.files[f])
         throw new Refused(`That pack's ${f} is not as it was packed.`)
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(m.name)) throw new Refused('That pack names no connector.')
-    // signed by Kenil, or the developer switch is on
-    mustBeSigned(stage, trust)
+    // signed or not, it goes in (Kenil, 8 Dec); it loads from then on only as it came
     const dir = join(connectorsDir, m.name)
     rmSync(dir, { recursive: true, force: true })
     renameSync(folder, dir)
-    // what it came with, kept beside it: each start checks it is still as it was signed
+    // what it came with, kept beside it: each start checks it is still as it came
     mkdirSync(join(dir, KEPT))
     for (const f of ['PACK.json', SIGNATURE])
       if (existsSync(join(stage, f))) copyFileSync(join(stage, f), join(dir, KEPT, f))
@@ -346,7 +342,7 @@ export async function addFolder(
   const stage = mkdtempSync(join(tmpdir(), 'alpha-cadd-'))
   try {
     // a folder is the developer's own: the switch is asked for before this
-    return unpack(await pack(dir, stage), connectorsDir, { developer: true })
+    return unpack(await pack(dir, stage), connectorsDir)
   } finally {
     rmSync(stage, { recursive: true, force: true })
   }

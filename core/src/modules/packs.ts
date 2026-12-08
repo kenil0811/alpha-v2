@@ -3,9 +3,10 @@
 // kept unpacked in Alpha's folder (kits/<name>/<version>), so later updates have the kit's own
 // files to compare with, and installed or updated as installing from a folder does: within its
 // module's parent, automations paused, the ownership rule on update. Packs dropped in kits/inbox are
-// installed when the core starts; Settings takes one from a file. A pack goes in only signed by
-// Kenil, or while the developer switch is on; once in, its module is the person's to change, by
-// the ownership rule, so it is not checked again.
+// installed when the core starts; New module takes one from a file, after a pop-up that says what it
+// brings (pack-look.ts). Signing is not enforced (Kenil, 8 Dec): a signature is checked when a pack
+// carries one, and only a signed pack can make its module managed (rules M1); once in, an open
+// module is the person's to change, by the ownership rule, so it is not checked again.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -20,7 +21,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
-import { mustBeSigned, PLAIN_TAR, signedIn, type Trust, trustedKey } from '../signing.ts'
+import { PLAIN_TAR, signedIn, type Trust, trustedKey } from '../signing.ts'
 import { one } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
 import type { WriteCtx } from '../world/shape/index.ts'
@@ -106,9 +107,8 @@ export function unpack(
       throw new Refused('That kit pack’s version is not a version like 1.2.3.')
     if (typeof m.name !== 'string' || !/[a-z0-9]/i.test(m.name))
       throw new Refused('That kit pack has no name.')
-    // signed by Kenil, or the developer switch is on; only the first lets a kit's `managed: true`
-    // count (rules M1)
-    mustBeSigned(stage, trust)
+    // signed by Kenil or not, each goes in; only a signed one lets a kit's `managed: true` count
+    // (rules M1)
     const signed = signedIn(stage, trust.key === undefined ? trustedKey() : trust.key)
     const kit = join(stage, 'kit')
     if (existsSync(kit)) refuseLinks(kit)
@@ -132,7 +132,27 @@ export function unpack(
   }
 }
 
-// A pack installed, or its module updated when it came from that kit before.
+// What a pack would be here: the kit there now of its name, and whether this one is already there
+// or older, in words that refuse.
+export function packThere(
+  world: World,
+  name: string,
+  version: string,
+): { module: string; version: string; same: boolean } | null {
+  const m = world.shape.ownModule(name) ?? world.shape.module(name)
+  const fromKit =
+    m && one<{ version: string }>(world.db, 'SELECT version FROM kits WHERE module_id = ?', m.id)
+  if (!m || !fromKit) return null
+  // an older pack never takes a kit back
+  if (newer(fromKit.version, version))
+    throw new Refused(
+      `${name} ${fromKit.version} is already there, newer than ${version}; nothing changed.`,
+    )
+  return { module: m.id, version: fromKit.version, same: fromKit.version === version }
+}
+
+// A pack installed, or its module updated when it came from that kit before: what happened, and
+// the module.
 export async function installPack(
   world: World,
   file: string,
@@ -140,25 +160,27 @@ export async function installPack(
   ctx: WriteCtx,
   trust: Trust,
   handed: string[] = [], // the tasks an update gave the Chief of staff, for the caller to start
-): Promise<string> {
+): Promise<{ words: string; module: string; changed: boolean }> {
   const { name, version, dir, signed } = unpack(file, kitsDir, trust)
-  const m = world.shape.ownModule(name) ?? world.shape.module(name)
-  const fromKit =
-    m && one<{ version: string }>(world.db, 'SELECT version FROM kits WHERE module_id = ?', m.id)
+  const there = packThere(world, name, version)
   // the same kit again (every install refills the inbox): nothing to do
-  if (m && fromKit && fromKit.version === version) return `${name} ${version} is already there.`
-  // an older pack never takes a kit back
-  if (m && fromKit && newer(fromKit.version, version))
-    throw new Refused(
-      `${name} ${fromKit.version} is already there, newer than ${version}; nothing changed.`,
-    )
-  if (m && fromKit) {
+  if (there?.same)
+    return { words: `${name} ${version} is already there.`, module: there.module, changed: false }
+  if (there) {
     const r = await update(world, name, dir, ctx, { signed })
     handed.push(...r.tasks)
-    return `Updated ${name} to ${version}: ${r.replaced.length + r.added.length} files new or replaced, ${r.kept.length} of your changes kept.`
+    return {
+      words: `Updated ${name} to ${version}: ${r.replaced.length + r.added.length} files new or replaced, ${r.kept.length} of your changes kept.`,
+      module: there.module,
+      changed: true,
+    }
   }
-  await install(world, dir, ctx, { signed })
-  return `Installed ${name} ${version}, its automations paused.`
+  const m = await install(world, dir, ctx, { signed })
+  return {
+    words: `Installed ${name} ${version}, its workflows paused.`,
+    module: m.id,
+    changed: true,
+  }
 }
 
 // The packs in kits/inbox, installed at start; each one moved to kits/inbox/done once in, or to
@@ -177,7 +199,7 @@ export async function installInbox(
     .sort()) {
     const file = join(inbox, n)
     try {
-      said.push(await installPack(world, file, kitsDir, ctx, trust))
+      said.push((await installPack(world, file, kitsDir, ctx, trust)).words)
       mkdirSync(join(inbox, 'done'), { recursive: true })
       renameSync(file, join(inbox, 'done', n))
     } catch (err) {

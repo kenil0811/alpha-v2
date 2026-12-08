@@ -71,6 +71,8 @@ export interface KitInfo {
   api: number
   maintainer: { name: string; address: string } | null
   core: boolean // Alpha's own: installed and kept by the core, never uninstalled
+  updatedAt: string // when its last version came in
+  signed: boolean | null // its last pack signed by Kenil's key; none: from a folder, or before 8 Dec
 }
 
 // Whether a kit is Alpha's own, from its folder's manifest (the folder the core ships).
@@ -90,9 +92,11 @@ export function installedKits(world: World): KitInfo[] {
     source: string
     api: number
     maintainer: string | null
+    updated_at: string
+    signed: number | null
   }>(
     world.db,
-    'SELECT module_id, kit, version, source, api, maintainer FROM kits ORDER BY installed_at',
+    'SELECT module_id, kit, version, source, api, maintainer, updated_at, signed FROM kits ORDER BY installed_at',
   ).map((k) => ({
     module: k.module_id,
     kit: k.kit,
@@ -103,5 +107,7 @@ export function installedKits(world: World): KitInfo[] {
       ? (JSON.parse(k.maintainer) as { name: string; address: string })
       : null,
     core: isCore(k.source),
+    updatedAt: k.updated_at,
+    signed: k.signed === null ? null : k.signed === 1,
   }))
 }

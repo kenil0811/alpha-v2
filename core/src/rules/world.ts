@@ -194,7 +194,7 @@ export class RuleWorld {
   async installSigned(folder: string): Promise<string> {
     const pem = this.key.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
     const file = signPack(pack(folder, join(this.home, 'packs')), pem)
-    return installPack(
+    const done = await installPack(
       this.world,
       file,
       join(this.home, 'kits'),
@@ -204,6 +204,7 @@ export class RuleWorld {
         key: this.key.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
       },
     )
+    return done.words
   }
 
   // What the window reads, as the person.

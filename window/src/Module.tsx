@@ -222,7 +222,7 @@ function Overview({ m }: { m: ModuleView }) {
           {m.modules.map((c) => {
             const quiet = !c.automations && !c.running && !c.needs && !c.tasks
             const sub = [
-              c.kit ? `From ${c.kit}` : 'Made in a conversation',
+              c.kit ? 'Imported' : 'Made here',
               c.automations
                 ? `${c.automations} automation${c.automations === 1 ? '' : 's'} on${c.running ? `, ${c.running} running` : ''}`
                 : c.running

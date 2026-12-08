@@ -1,0 +1,68 @@
+name: a-module-travels
+title: A module made here goes to another Alpha as a file, with its agent and its checks, and its next version updates it there
+why: >
+  The 8 Dec plan, step 1 (Export a module). A made-up Rentals module, made here, with a workflow
+  that wakes an agent of its own, a check, a file its script reads, a setup row and a How to work
+  line, is exported from Module details, whose pop-up says what it is, and brought in on a second,
+  fresh Alpha through New module, whose pop-up says the same, as the file carries it. Its tables,
+  workflow (paused), script, check, file and agent go; its rows, and its setup until ticked, stay.
+  Changed here and exported again with its setup, it takes the next version and updates the other
+  Alpha, keeping the row typed there, and its pop-up says what it is now.
+steps:
+  - travel: { made: journeys/fixtures/kits/rentals }
+    checks:
+      - module_from: { module: Rentals, made_here: true }
+  - travel: { export: { module: Rentals } }
+    checks:
+      - exported:
+          file: rentals-0.1.0.alphakit
+          shows: '^Export Rentals: Homes for rent, gathered from listings pages, and the ones under each page.s ceiling looked over\.; Include my setup: 1 setup rows, 1 rules$'
+          has:
+            - module.yaml
+            - NOTES.md
+            - workflows/look-over.md
+            - scripts/cheap/run.js
+            - tests/cheap.yaml
+            - files/streets.txt
+            - agents/scout/AGENT.md
+          not: [setup.yaml, rules.yaml]
+  - travel: { import: rentals-0.1.0.alphakit }
+    checks:
+      - brought:
+          pop_up: true
+          shows: '^Import Rentals to Alpha: Homes for rent, gathered from listings pages, and the ones under each page.s ceiling looked over\.$'
+          said: '^Installed Rentals 0\.1\.0, its workflows paused\. Its check passes\.$'
+      - there: { module_from: { module: Rentals, version: 0.1.0, signed: false } }
+      - there: { automations_on: 0 }
+      - there: { agents: 1 }
+      - there: { instructions: { agent: Scout, matches: 'rent first' } }
+      - there: { module_tests: { module: Rentals, count: 1, failing: 0 } }
+      - there: { rows_in: { table: Rental sources, count: 0 } }
+  - travel: { there_row: { table: Rental listings, values: { Address: 9 Elm Street, Rent per month: { amount: 1300, currency: GBP } } } }
+  - travel:
+      change:
+        module: Rentals
+        file: NOTES.md
+        text: |
+          # Rentals
+
+          Homes for rent, gathered from listings pages, the cheap ones looked over before a visit.
+
+          - **Rental sources:** the pages, each with the most a month a listing may cost.
+          - **Rental listings:** a home each.
+  - travel: { export: { module: Rentals, setup: true } }
+    checks:
+      - exported: { file: rentals-0.1.1.alphakit, has: [setup.yaml, rules.yaml] }
+  - travel: { import: rentals-0.1.1.alphakit }
+    checks:
+      - brought:
+          pop_up: true
+          shows: '^Update Rentals to 0\.1\.1: Homes for rent, gathered from listings pages, the cheap ones looked over before a visit\.$'
+          said: '^Updated Rentals to 0\.1\.1'
+      - there: { module_from: { module: Rentals, version: 0.1.1, signed: false } }
+      - there: { rows_in: { table: Rental listings, count: 1 } }
+      - there: { rows_in: { table: Rental sources, count: 1 } }
+      - there: { module_tests: { module: Rentals, count: 1, failing: 0 } }
+  - travel: { import: rentals-0.1.1.alphakit }
+    checks:
+      - brought: { pop_up: false, said: 'already there' }

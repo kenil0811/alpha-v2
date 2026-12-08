@@ -233,7 +233,6 @@ export const DOORS: Door[] = [
     changes: 'module',
     where: [
       'POST /api/kits/:module/update',
-      'POST /api/kits/:module/make',
       'POST /api/kits/:module/yours/back',
       'POST /api/kits/:module/fields/remove',
     ],
@@ -390,6 +389,9 @@ export const NOT_DOORS: Record<string, string> = {
     "puts a build's brief or its Ready on a card for the person; what the build makes goes through these doors",
   'tool stop_agent': 'calls off an ask',
   'POST /api/undo/preview': 'says what a revert would do, and does nothing',
+  'POST /api/modules/:id/export':
+    'a module sent out as a file the browser saves; nothing here changes but its line in Logs (M10)',
+  'POST /api/kits/pack/look': 'says what a pack would bring, and installs nothing',
   'POST /api/session': 'a person signing in',
   'POST /api/session/out': 'a person signing out',
   'POST /api/session/link': 'a person setting their password from a link',

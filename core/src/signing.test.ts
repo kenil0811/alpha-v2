@@ -1,8 +1,8 @@
-// Signed packs, on a throwaway key: a pack loads when it is signed by the key Alpha trusts, or
-// while the developer switch is on; one byte changed anywhere is caught; an installed connector
-// changed afterwards stops loading.
+// Signed packs, on a throwaway key. Signing is not enforced (Kenil, 8 Dec): a pack goes in signed
+// or not, and says which; one byte changed in a file is caught, and a list rewritten to agree with
+// it leaves the pack unsigned; an installed connector changed afterwards stops loading.
 import { execFileSync } from 'node:child_process'
-import { generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import {
   appendFileSync,
   mkdirSync,
@@ -21,7 +21,7 @@ import {
   unpack as unpackConnector,
 } from './connectors/discover.ts'
 import { installPack, pack, unpack } from './modules/packs.ts'
-import { signPack, UNSIGNED } from './signing.ts'
+import { signPack } from './signing.ts'
 import { World } from './world/world.ts'
 
 const KIT = join(import.meta.dirname, 'modules', 'test-kit')
@@ -50,20 +50,20 @@ afterEach(() => {
 })
 
 describe('kit packs', () => {
-  it('load signed, are refused unsigned or signed by another key unless the switch is on', async () => {
+  it('go in signed or not, and say which: another key’s signature is no signature', async () => {
     const kits = join(home, 'kits')
     const unsigned = pack(KIT, join(home, 'out'))
-    expect(() => unpack(unsigned, kits, off)).toThrow(UNSIGNED)
-    expect(unpack(unsigned, kits, { developer: true, key: mine.publicPem }).name).toBe('Bakery')
+    expect(unpack(unsigned, kits, off).signed).toBe(false)
     const other = signPack(pack(KIT, join(home, 'other')), someoneElse.privatePem)
-    expect(() => unpack(other, kits, off)).toThrow(UNSIGNED)
+    expect(unpack(other, kits, off).signed).toBe(false)
     const signed = signPack(pack(KIT, join(home, 'signed')), mine.privatePem)
-    expect(await installPack(world, signed, kits, ctx, off)).toBe(
-      'Installed Bakery 0.1.0, its automations paused.',
+    expect(unpack(signed, kits, off).signed).toBe(true)
+    expect((await installPack(world, unsigned, kits, ctx, off)).words).toBe(
+      'Installed Bakery 0.1.0, its workflows paused.',
     )
   })
 
-  it('refuse a signed pack with one byte changed, in a file or in its list', () => {
+  it('refuse one byte changed in a file; a list rewritten to agree leaves it unsigned', () => {
     const signed = signPack(pack(KIT, join(home, 'out')), mine.privatePem)
     const open = join(home, 'open')
     mkdirSync(open)
@@ -74,23 +74,20 @@ describe('kit packs', () => {
     expect(() => unpack(changed, join(home, 'kits'), off)).toThrow(/not as it was packed/)
     // its list made to agree with the changed file: the signature no longer does
     const list = JSON.parse(readFileSync(join(open, 'PACK.json'), 'utf8'))
-    list.files['NOTES.md'] = '0'.repeat(64)
+    list.files['NOTES.md'] = createHash('sha256')
+      .update(readFileSync(join(open, 'kit', 'NOTES.md')))
+      .digest('hex')
     writeFileSync(join(open, 'PACK.json'), JSON.stringify(list))
     execFileSync('tar', ['-czf', changed, '-C', open, 'PACK.json', 'SIGNATURE', 'kit'])
-    expect(() => unpack(changed, join(home, 'kits'), off)).toThrow(UNSIGNED)
+    expect(unpack(changed, join(home, 'kits'), off).signed).toBe(false)
   })
 })
 
 describe('connector packs', () => {
-  it('load signed, refused unsigned; one changed after it was installed stops loading', async () => {
+  it('go in signed or not; one changed after it was added stops loading', async () => {
     const dir = join(home, 'connectors')
     const unsigned = await packConnector(join(EXTRA, 'linkedin'), join(home, 'out'))
-    expect(() => unpackConnector(unsigned, dir, off)).toThrow(UNSIGNED)
-    const signed = signPack(
-      await packConnector(join(EXTRA, 'linkedin'), join(home, 'signed')),
-      mine.privatePem,
-    )
-    const { dir: installed } = unpackConnector(signed, dir, off)
+    const { dir: installed } = unpackConnector(unsigned, dir)
     const first = await loadSet(dir, [], off)
     expect([first.connectors.map((c) => c.manifest.name), first.failed]).toEqual([['linkedin'], []])
     for (const c of first.connectors)

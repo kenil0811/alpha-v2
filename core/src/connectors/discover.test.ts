@@ -19,7 +19,6 @@ import { ConnectorService } from './service.ts'
 
 const EXTRA = join(STANDARD_DIR, '..', 'connectors-extra')
 // these packs are unsigned: the developer switch is on (signing is tested in signing.test.ts)
-const DEV = { developer: true }
 let dir: string
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'alpha-discover-'))
@@ -89,7 +88,7 @@ describe('connectors found in their folders', () => {
     const file = await pack(join(EXTRA, 'linkedin'), dir)
     expect(file.endsWith('/linkedin-1.2.0.alphaconnector')).toBe(true)
     const home = join(dir, 'connectors')
-    const { name, dir: unpacked } = unpack(file, home, DEV)
+    const { name, dir: unpacked } = unpack(file, home)
     expect(name).toBe('linkedin')
     expect(unpacked).toBe(join(home, 'linkedin'))
     // one SDK and one zod: linked to the core's own copies, never a second copy inside
@@ -114,8 +113,6 @@ describe('connectors found in their folders', () => {
     mkdirSync(join(dir, 'notes'))
     writeFileSync(join(dir, 'notes', 'package.json'), '{"name":"notes"}')
     await expect(addFolder(join(dir, 'notes'), home)).rejects.toThrow(/not a connector/)
-    expect(() => unpack(join(dir, 'notes', 'package.json'), home, DEV)).toThrow(
-      /not a connector pack/,
-    )
+    expect(() => unpack(join(dir, 'notes', 'package.json'), home)).toThrow(/not a connector pack/)
   })
 })

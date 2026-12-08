@@ -16,8 +16,8 @@ export function when(at: string | null): string {
   return dateWords(at, 'day-clock')
 }
 
-// Where a module came from: Alpha's own, installed (with its version and maintainer), or made in a
-// conversation.
+// Where a module came from: made here, Alpha's own, or imported (when, whether its pack was signed,
+// its version and maintainer).
 export function originWords(
   from: {
     name: string
@@ -25,15 +25,20 @@ export function originWords(
     maintainer?: { name: string } | null
     core?: boolean
     changes?: number
+    imported?: string
+    signed?: boolean | null
   } | null,
 ): string {
-  if (!from) return 'Made in a conversation'
+  if (!from) return 'Made here'
   if (from.core) return `Alpha’s own, version ${from.version}`
+  const came = from.imported
+    ? `Imported ${dateWords(from.imported, 'day-year')}${from.signed === true ? ', signed' : from.signed === false ? ', not signed' : ''} · `
+    : ''
   const by = from.maintainer ? `, maintained by ${from.maintainer.name}` : ''
   const unseen = from.changes
     ? ` · ${from.changes} ${from.changes === 1 ? 'change of yours' : 'of your changes'} its maker hasn’t seen`
     : ''
-  return `From ${from.name}, version ${from.version}${by}${unseen}`
+  return `${came}version ${from.version}${by}${unseen}`
 }
 
 const automationWords = (m: WorkingModuleView): string => {

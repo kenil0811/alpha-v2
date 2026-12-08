@@ -118,9 +118,7 @@ export function registerConnectors(ctx: Ctx): void {
     try {
       const file = join(dir, name.replace(/[^\w.-]/g, '_'))
       writeFileSync(file, req.body as Buffer)
-      return await addConnector(() =>
-        unpack(file, options.connectorsDir ?? '', { developer: developer() }),
-      )
+      return await addConnector(() => unpack(file, options.connectorsDir ?? ''))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

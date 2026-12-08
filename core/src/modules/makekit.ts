@@ -1,10 +1,10 @@
-// Make this a kit: a module made in a conversation leaves as a kit in one action. Its module.yaml already mirrors its shape (shape.writeManifest: tables,
-// fields, choices, relations, keys, views, documents, people, where it sits, its network); the kit
-// adds a version, the kit API it was written for, a description from its notes and what it uses
-// of other kits and connectors. Its notes, automations, skills and pages go with it, with the
-// Alpha's components its pages use; its rows never.
-// The folder is checked as `pnpm kit check` does and packed as `pnpm kit pack` does. On a module
-// that came from a kit the same action packs the kit as it is now, its version kept.
+// A module's folder staged as a kit: its module.yaml completed (shape.writeManifest mirrors its
+// tables, fields, choices, relations, keys, views, documents, people, where it sits, its network; the
+// kit adds a version, the kit API it was written for, a description (what its business case says it
+// keeps, else its notes' first paragraph) and what it uses of other kits and connectors), its notes,
+// workflows, scripts, skills and pages beside it, with the Alpha's components its pages use; its rows
+// never. An export (export.ts) and a builder's try (trial.ts) stage a module so; a module that came
+// from a kit is staged as it is now.
 import {
   cpSync,
   existsSync,
@@ -12,33 +12,27 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { API_VERSIONS_SERVED, checkKit, triggersOf } from '@alpha/kit-sdk'
+import { API_VERSIONS_SERVED, triggersOf } from '@alpha/kit-sdk'
 import { parse, stringify } from 'yaml'
 import { componentsUsedBy } from '../pages/components.ts'
 import { one } from '../world/db.ts'
-import { append } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
-import type { Module, WriteCtx } from '../world/shape/index.ts'
+import type { Module } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { parseAutomation } from './automations.ts'
 import { installedKits } from './kits/index.ts'
-import { pack } from './packs.ts'
 
 // What of a module's folder goes with the kit: never its git history or a tool's own folder.
-const TAKEN = ['NOTES.md', 'workflows', 'scripts', 'skills', 'pages']
-const FIRST_VERSION = '0.1.0'
+export const TAKEN = ['NOTES.md', 'workflows', 'scripts', 'skills', 'pages']
+export const FIRST_VERSION = '0.1.0'
 
-export interface MadeKit {
-  name: string
-  version: string
-  file: string
-  words: string
-}
+// A module made here that another reads, named as the kit it leaves as (an export: its name and the
+// version it goes out at).
+export type Reach = (m: Module) => { kit: string; min: string }
 
 // The first paragraph of the module's notes after its title, as the kit's description.
 function describedIn(notes: string): string | undefined {
@@ -51,18 +45,20 @@ function describedIn(notes: string): string | undefined {
 }
 
 // A `uses` entry per module whose tables the kit reaches: a kit by name with the version there,
-// a connector by name. A module that is neither cannot be used by a kit, and the action says so.
-// For a try (trial.ts), every module reached is staged beside it as a kit of its own instead: it is
-// named by the name its folder gives, and handed to `beside` to stage.
+// a connector by name. A module that is neither cannot be used by a kit, and the action says so,
+// unless an export takes it along (reach). For a try (trial.ts), every module reached is staged
+// beside it as a kit of its own instead: it is named by the name its folder gives, and handed to
+// `beside` to stage.
 function usesOf(
   world: World,
   module: Module,
   dir: string,
   beside?: (m: Module) => string,
+  reach?: Reach,
 ): Record<string, unknown>[] {
   const own = new Set(world.shape.tables(module.id).map((t) => t.name))
   const reached = new Map<string, Set<string>>() // other module id: its tables reached
-  const reach = (tableName: string, by: string) => {
+  const add = (tableName: string, by: string) => {
     if (own.has(tableName)) return
     const t = world.shape.table(tableName)
     if (!t) throw new Refused(`${by} names ${tableName}, which is no table here.`)
@@ -74,7 +70,7 @@ function usesOf(
     for (const f of t.fields) {
       if (f.kind !== 'relation' || !f.relatesTo) continue
       const target = world.shape.table(f.relatesTo)
-      if (target) reach(target.name, `${t.name}'s ${f.name}`)
+      if (target) add(target.name, `${t.name}'s ${f.name}`)
     }
   // the tables its workflows write, need, start on and work on
   const workflowsDir = join(dir, 'workflows')
@@ -83,41 +79,74 @@ function usesOf(
       const a = parseAutomation(readFileSync(join(workflowsDir, f), 'utf8'), `workflows/${f}`)
       const starts = triggersOf(a.trigger).flatMap((t) => ('becomes' in t ? [t.in] : []))
       const steps = a.steps.flatMap((s) => (s.on ? [s.on] : []))
-      for (const t of [...(a.touches ?? []), ...a.needs.tables, ...starts, ...steps])
-        reach(t, a.name)
+      for (const t of [...(a.touches ?? []), ...a.needs.tables, ...starts, ...steps]) add(t, a.name)
     }
-  const kits = installedKits(world)
   return [...reached].map(([id, tables]) => {
     const other = world.shape.module(id)
     if (beside && other) return { kit: beside(other), tables: [...tables] }
-    const madeBy = one<{ made_by: string }>(
-      world.db,
-      'SELECT made_by FROM modules WHERE id = ?',
-      id,
-    )
-    const kit = kits.find((k) => k.module === id)
-    if (kit) return { kit: kit.kit, min: kit.version, tables: [...tables] }
-    const connector = /^connector:(.+)$/.exec(madeBy?.made_by ?? '')?.[1]
-    if (connector) return { connector, tables: [...tables] }
-    throw new Refused(
-      `It reaches ${[...tables].join(', ')} in ${other?.name ?? 'another module'}, which was not installed from a pack or a connector: a pack can only use those. Pack ${other?.name ?? 'that module'} first.`,
-    )
+    return { ...sourceOf(world, id, [...tables], reach), tables: [...tables] }
   })
+}
+
+// Another module as a kit names what it reads of it: the kit it came from with the version there,
+// its connector, or (an export) the module made here that goes along.
+function sourceOf(
+  world: World,
+  id: string,
+  tables: string[],
+  reach?: Reach,
+): { kit: string; min: string } | { connector: string } {
+  const other = world.shape.module(id)
+  const kit = installedKits(world).find((k) => k.module === id)
+  if (kit) return { kit: kit.kit, min: kit.version }
+  const madeBy = one<{ made_by: string }>(world.db, 'SELECT made_by FROM modules WHERE id = ?', id)
+  const connector = /^connector:(.+)$/.exec(madeBy?.made_by ?? '')?.[1]
+  if (connector) return { connector }
+  if (reach && other) return reach(other)
+  throw new Refused(
+    `It reaches ${tables.join(', ')} in ${other?.name ?? 'another module'}, which was not installed from a pack or a connector: a pack can only use those. Pack ${other?.name ?? 'that module'} first.`,
+  )
+}
+
+// The modules made here that a module reads, by its fields, its workflows and its module.yaml: the
+// ones no kit can name, so an export takes them along (call 8).
+export function madeHereReached(world: World, module: Module): Module[] {
+  const found = new Map<string, Module>()
+  const note: Reach = (m) => {
+    found.set(m.id, m)
+    return { kit: m.name, min: FIRST_VERSION }
+  }
+  usesOf(world, module, module.dir, undefined, note)
+  for (const u of declaredUses(module)) {
+    const other = typeof u.module === 'string' ? world.shape.module(u.module) : undefined
+    if (other && other.id !== module.id) sourceOf(world, other.id, [], note)
+  }
+  return [...found.values()]
+}
+
+// What its module.yaml names it uses, as written.
+function declaredUses(module: Module): Record<string, unknown>[] {
+  const file = join(module.dir, 'module.yaml')
+  if (!existsSync(file)) return []
+  const uses = (parse(readFileSync(file, 'utf8')) as { uses?: unknown } | null)?.uses
+  return Array.isArray(uses) ? (uses as Record<string, unknown>[]) : []
 }
 
 // The module's folder as a kit: module.yaml completed, the taken files beside it, nothing else.
 // For a try: into a folder given, with the files its scripts read, every module it reaches named
-// as a kit staged beside it (forTry.beside).
+// as a kit staged beside it (forTry.beside). For an export: with its checks and the files its
+// scripts read too, a module made here that it reads named as the kit it leaves as (reach).
 export function stage(
   world: World,
   module: Module,
   fromKit: boolean,
   forTry?: { into: string; beside: (m: Module) => string },
+  reach?: Reach,
 ): string {
   world.shape.writeManifest(module)
-  const dir = forTry?.into ?? mkdtempSync(join(tmpdir(), 'alpha-makekit-'))
+  const dir = forTry?.into ?? mkdtempSync(join(tmpdir(), 'alpha-stage-'))
   mkdirSync(dir, { recursive: true })
-  for (const name of forTry ? [...TAKEN, 'files', 'tests'] : TAKEN) {
+  for (const name of forTry || reach ? [...TAKEN, 'files', 'tests'] : TAKEN) {
     const from = join(module.dir, name)
     if (!existsSync(from)) continue
     cpSync(from, join(dir, name), {
@@ -161,17 +190,37 @@ export function stage(
           ),
         }
       : {}),
+    // an export's tab on another module's table names that module's kit
+    ...(reach && Array.isArray(tabs)
+      ? {
+          tabs: tabs.map((t: { on?: { module?: string; kit?: string; table: string } }) => {
+            const other = t.on?.module ? world.shape.module(t.on.module) : undefined
+            const as = other && sourceOf(world, other.id, [t.on?.table ?? ''], reach)
+            return t.on && as && 'kit' in as ? { ...t, on: { kit: as.kit, table: t.on.table } } : t
+          }),
+        }
+      : {}),
     tables: tables ?? [],
     network: network ?? [],
   }
+  // what it is, for the export and import pop-ups: its own words, else what its business case
+  // says it keeps, else its notes' first paragraph
+  const keeps = (rest.business_case as { keeps?: unknown } | undefined)?.keeps
   const said =
-    description ?? (existsSync(notes) ? describedIn(readFileSync(notes, 'utf8')) : undefined)
+    description ??
+    (typeof keeps === 'string' && keeps.trim()
+      ? keeps.trim().replace(/\s+/g, ' ')
+      : existsSync(notes)
+        ? describedIn(readFileSync(notes, 'utf8'))
+        : undefined)
   if (said) manifest.description = said
   const used = forTry
     ? triedUses(world, uses, usesOf(world, module, dir, forTry.beside), forTry.beside)
-    : Array.isArray(uses) && uses.length
-      ? uses
-      : usesOf(world, module, dir)
+    : reach
+      ? exportedUses(world, uses, usesOf(world, module, dir, undefined, reach), reach)
+      : Array.isArray(uses) && uses.length
+        ? uses
+        : usesOf(world, module, dir)
   const out = { ...manifest, ...(used.length ? { uses: used } : {}) }
   writeFileSync(join(dir, 'module.yaml'), stringify(out))
   return dir
@@ -211,57 +260,29 @@ function triedUses(
   return [...out.values()]
 }
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-// The module packed as a kit into outDir: <name>-<version>.alphakit, checked first.
-export function makeKit(world: World, moduleId: string, outDir: string, ctx: WriteCtx): MadeKit {
-  const module = world.shape.module(moduleId)
-  if (!module) throw new Refused('That module is not there.')
-  const fromKit = installedKits(world).some((k) => k.module === module.id)
-  const dir = stage(world, module, fromKit)
-  try {
-    const problems = checkKit(dir, {
-      kits: installedKits(world).map((k) => ({ name: k.kit, version: k.version })),
-    })
-    if (problems.length)
-      throw new Refused(`This module is not ready to pack: ${problems.join(' ')}`)
-    const manifest = parse(readFileSync(join(dir, 'module.yaml'), 'utf8')) as {
-      name: string
-      version: string
-      tables: unknown[]
-    }
-    const file = pack(dir, outDir)
-    const workflows = existsSync(join(dir, 'workflows'))
-      ? readdirSync(join(dir, 'workflows')).filter((f) => f.endsWith('.md')).length
-      : 0
-    const scripts = existsSync(join(dir, 'scripts'))
-      ? readdirSync(join(dir, 'scripts'), { withFileTypes: true }).filter((e) => e.isDirectory())
-          .length
-      : 0
-    const skills = existsSync(join(dir, 'skills'))
-      ? readdirSync(join(dir, 'skills'), { withFileTypes: true }).filter((e) => e.isDirectory())
-          .length
-      : 0
-    const pages = existsSync(join(dir, 'pages')) ? readdirSync(join(dir, 'pages')).length : 0
-    const parts = [
-      count(manifest.tables?.length ?? 0, 'table'),
-      workflows ? count(workflows, 'workflow') : '',
-      scripts ? count(scripts, 'script') : '',
-      skills ? count(skills, 'skill') : '',
-      pages ? count(pages, 'page') : '',
-    ].filter(Boolean)
-    const words = `${fromKit ? 'Packed' : 'Made'} ${manifest.name} ${manifest.version}: ${parts.join(', ')}, no rows. It is at ${file}.`
-    append(world.db, {
-      actor: ctx.actor,
-      kind: 'packed',
-      words,
-      data: { module: module.id, file, version: manifest.version },
-      user: ctx.user ?? null,
-      turn: ctx.turn ?? null,
-      module: module.id,
-    })
-    return { name: manifest.name, version: manifest.version, file, words }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+// What an exported module uses: what its module.yaml names (a kit as it is; a module here as its
+// kit, its connector or the module made here that goes along) and what it reaches, each source once
+// with every table either gives.
+function exportedUses(
+  world: World,
+  declared: unknown,
+  reached: Record<string, unknown>[],
+  reach: Reach,
+): Record<string, unknown>[] {
+  const out = new Map<string, Record<string, unknown> & { tables: string[] }>()
+  const add = (u: Record<string, unknown>) => {
+    const id = u.kit ? `kit:${u.kit}` : `connector:${u.connector}`
+    const was = out.get(id)
+    const tables = Array.isArray(u.tables) ? u.tables.map(String) : []
+    out.set(id, { ...was, ...u, tables: [...new Set([...(was?.tables ?? []), ...tables])] })
   }
+  for (const u of Array.isArray(declared) ? (declared as Record<string, unknown>[]) : []) {
+    const other = typeof u.module === 'string' ? world.shape.module(u.module) : undefined
+    if (other) {
+      const tables = Array.isArray(u.tables) ? u.tables.map(String) : []
+      add({ ...sourceOf(world, other.id, tables, reach), tables })
+    } else if (typeof u.kit === 'string' || typeof u.connector === 'string') add(u)
+  }
+  for (const u of reached) add(u)
+  return [...out.values()]
 }

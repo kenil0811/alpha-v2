@@ -517,7 +517,8 @@ CREATE TABLE kits (
   api INTEGER NOT NULL DEFAULT 1,
   maintainer TEXT,
   managed TEXT,
-  plugin TEXT -- the plugin whose kit it is (rules P1): its agents and automations hide while it is off
+  plugin TEXT, -- the plugin whose kit it is (rules P1): its agents and automations hide while it is off
+  signed INTEGER -- its last pack signed by Kenil's key (1) or not (0); none: from a folder, or before 8 Dec 2026
 );
 
 -- A kit's file as it was installed, by hash.

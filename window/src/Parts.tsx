@@ -27,6 +27,7 @@ import { SmallCell, SmallRow, SmallTable } from './ui/small-table.tsx'
 import { Stages } from './ui/stages.tsx'
 import { StepChip, StepChips } from './ui/step-chips.tsx'
 import { Switch } from './ui/switch.tsx'
+import { TickBox } from './ui/tick-box.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { type Answer, Chat, YesNo } from './ui/yes-no.tsx'
 
@@ -201,6 +202,14 @@ export function Parts() {
                 <option>Waiting</option>
                 <option>Passed</option>
               </Select>
+            </div>
+            <div className="mt-3 max-w-md">
+              <TickBox
+                checked={on}
+                onChange={setOn}
+                label="Include my setup"
+                sub="3 setup rows and 1 line"
+              />
             </div>
           </Section>
           <Section title="A list">

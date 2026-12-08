@@ -1,13 +1,16 @@
-// Who may change a module (docs/rules.md, M1 to M5), each rule tried through every door that can
-// break it. M6 to M8 are written with Dell's contract.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+// Who may change a module (docs/rules.md, M1 to M5, M9), each rule tried through every door that
+// can break it, and who may export one (M10). M6 to M8 are written with Dell's contract.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { buildServer } from '../api/server.ts'
 import { keepDefaults } from '../modules/defaults.ts'
 import { checkSigned, install } from '../modules/kits/index.ts'
+import { installPack, pack, unpack } from '../modules/packs.ts'
 import { api } from '../modules/runs/api.ts'
 import type { AutomationRunner } from '../modules/runs/runner.ts'
 import { all } from '../world/db.ts'
 import { setReads } from '../world/reads.ts'
+import type { User } from '../world/world.ts'
 import type { Act } from './doors.ts'
 import { type Acts, alpha } from './drive.ts'
 import { CONTRACT, drive, refusal, refusedWith, rule } from './rule.ts'
@@ -78,6 +81,19 @@ rule('M1', 'every module is open or managed; Alpha’s own, a plugin’s and a c
         actor: { kind: 'person', id: w.user.id },
         user: w.user.id,
       })
+      await drive(w, 'alpha: shape').addField('Cases', NEW_FIELD)
+      return w.table('Cases').fields.some((f) => f.name === NEW_FIELD)
+    },
+    // signing is not enforced (8 Dec): an unsigned pack goes in, and only open
+    'a pack marked managed and not signed goes in open': async (w) => {
+      const file = pack(KITS.managed, join(w.home, 'packs'))
+      await installPack(
+        w.world,
+        file,
+        join(w.home, 'kits'),
+        { actor: { kind: 'person', id: w.user.id }, user: w.user.id },
+        { developer: false },
+      )
       await drive(w, 'alpha: shape').addField('Cases', NEW_FIELD)
       return w.table('Cases').fields.some((f) => f.name === NEW_FIELD)
     },
@@ -335,3 +351,59 @@ rule(
       w.world.cards.waiting().some((c) => /^Pipeline reads Suppliers/.test(c.words)),
   },
 )
+
+// Export module (the 8 Dec plan, step 1): through the window's route, as a member presses it.
+const exported = async (w: RuleWorld, module: string) => {
+  const member = w.world.user(
+    w.world.accounts.add('Priya', 'priya@example.com', {
+      actor: { kind: 'person', id: w.user.id },
+    }).id,
+  ) as User
+  const app = buildServer({ engine: w.engine, user: member, token: 'rule-token', ports: [4700] })
+  try {
+    const m = w.world.shape.module(module)
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/modules/${m?.id}/export`,
+      headers: { host: '127.0.0.1:4700', 'x-alpha-token': 'rule-token' },
+      payload: { setup: false },
+    })
+    return { member, res }
+  } finally {
+    await app.close()
+  }
+}
+
+rule('M10', 'anyone signed in exports a module: rows never go, a key never leaves, each in Logs', {
+  cases: {
+    'a member exports Bakery: none of its rows go, and the export is theirs in Logs': async (w) => {
+      const { member, res } = await exported(w, 'Bakery')
+      if (res.statusCode !== 200) return false
+      const file = join(w.home, 'out', 'bakery.alphakit')
+      mkdirSync(join(w.home, 'out'), { recursive: true })
+      writeFileSync(file, res.rawPayload)
+      const { dir } = unpack(file, join(w.home, 'opened'), { developer: false })
+      const text = readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => readFileSync(join(e.parentPath, e.name), 'utf8'))
+      const line = w.world.lines({ kinds: ['exported'] }).at(-1)
+      return (
+        !text.some((t) => /Harbor Mills|harbor\.example|Mill & Co/.test(t)) &&
+        line?.user === member.id &&
+        /no rows/.test(line.words)
+      )
+    },
+    'a file that looks like it holds a key does not leave, and says which': async (w) => {
+      const m = w.world.shape.module('Bakery')
+      if (!m) return false
+      mkdirSync(join(m.dir, 'files'), { recursive: true })
+      writeFileSync(join(m.dir, 'files', 'notes.txt'), `${['hf', 'x'.repeat(34)].join('_')}\n`)
+      const { res } = await exported(w, 'Bakery')
+      return (
+        res.statusCode >= 400 &&
+        /files\/notes\.txt holds what looks like a key/.test(res.json().problem) &&
+        !w.world.lines({ kinds: ['exported'] }).length
+      )
+    },
+  },
+})

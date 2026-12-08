@@ -69,6 +69,8 @@ describe('installing a kit', () => {
         api: 7,
         maintainer: null,
         core: false,
+        updatedAt: expect.any(String),
+        signed: null, // from a folder: no pack to be signed
       },
     ])
     expect(readFileSync(join(m.dir, 'module.yaml'), 'utf8')).toContain('example.com')

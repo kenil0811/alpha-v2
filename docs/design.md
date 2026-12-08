@@ -375,8 +375,9 @@ that lands nothing (QuickBooks, read by a module's own scripts) is outside it.
 
 A connection is connected, needs sign-in, not working, paused, or waiting for the customer. Signing
 in is as the person, so Alpha reaches only what they can. Each action says whether it can be
-taken back, so Revert can cover what left Alpha. Packs from outside are signed with Kenil's key and
-checked at every start.
+taken back, so Revert can cover what left Alpha. A module travels as a pack (Export
+module, M10 of the rules); a pack need not be signed to go in, and only one signed with Kenil's
+key can make a module managed, whose files are checked at every start.
 
 Gmail, Outlook (mail, calendar and contacts), Google (Calendar and Contacts, through the firm's own Google app), QuickBooks (reads only, through the firm's own Intuit app, kept by the module that reads through it), files and the Mac's own apps ship; LinkedIn is added by hand. Every calendar and address book lands in the one Events and the one Contacts table (`connector-sdk/src/shared-tables.ts`, a table naming its module), as Gmail and Outlook share Mail. Those are Alpha's own **Calendar** and **People** (`core/kits/`, installed at every start, first in the rail under Tasks, Kenil 16 Nov): Calendar opens on a calendar of Events by month, week or day; People's module is named Network; its tabs are People and Organizations; Contacts is People's own source and never a tab (Kenil, 22 Nov). A module of their name that only a connector made is adopted, its rows kept; one the person made is left alone. On a hosted Alpha,
 connectors run on the server unless they physically cannot, and those run on the person's own

@@ -1,0 +1,19 @@
+# A made-up module for the journey a module travels (the 8 Dec plan, step 1), laid down as made here,
+# never installed as a kit: rentals read from listings pages, the cheap ones looked over by an agent
+# of its own. Never a client's.
+name: Rentals
+version: 0.1.0
+api: 7
+tables:
+  - name: Rental sources
+    setup: true
+    about: A listings page to read, one row each.
+    fields:
+      - { name: Name, kind: text }
+      - { name: Ceiling, kind: money, about: The most a month a listing from it may cost. }
+  - name: Rental listings
+    about: One home for rent, from a source.
+    fields:
+      - { name: Address, kind: text }
+      - { name: Rent per month, kind: money }
+      - { name: Source, kind: relation, relates_to: Rental sources }

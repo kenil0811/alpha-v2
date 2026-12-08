@@ -13,6 +13,7 @@ import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
 import { cardsOf, cardText, newestBuild } from './build-steps.ts'
 import { ModuleState, moduleState } from './module-checks.ts'
+import { TravelChecks } from './travel.ts'
 import { WorkflowChecks, workflowCheck } from './workflow-checks.ts'
 
 export const BuildChecks = [
@@ -65,6 +66,7 @@ export const BuildChecks = [
     }),
   }),
   ...WorkflowChecks, // workflows, their sources and runs (workflow-checks.ts)
+  ...TravelChecks, // a module that travels to another Alpha (travel-steps.ts)
 ] as const
 
 type Saw = { check: string; ok: boolean; saw: string }

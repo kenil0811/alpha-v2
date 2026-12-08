@@ -496,6 +496,8 @@ export interface ModuleView {
     maintainer: { name: string; address: string } | null
     core: boolean
     changes: number
+    imported: string // when its last version came in
+    signed: boolean | null // its last pack signed by Kenil's key; none: from a folder, or before 8 Dec
   } | null
   automations: AutomationView[]
   sites: number // how many sites its readers may read
@@ -629,6 +631,7 @@ export interface TaskView extends TaskLineView {
 
 export type * from './agent-types.ts'
 export type * from './build-types.ts'
+export type * from './export-types.ts'
 export * from './line-types.ts'
 export type * from './live-types.ts'
 export type * from './module-types.ts'

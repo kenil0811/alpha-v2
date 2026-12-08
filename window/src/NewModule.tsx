@@ -3,13 +3,14 @@
 // to the Module builder as a task, whose work then runs right here in the page's central column,
 // the task in the address (#/new/<task>) so leaving and coming back finds the build. Import beside
 // Send brings a file in (kept the way any file is), named to the builder by its id; a module sent
-// as a file (.alphakit) installs, or updates, instead.
+// as a file (.alphakit) installs, or updates, instead, after one pop-up when it is not signed.
 import type { TaskLineView, TasksView } from '@alpha/core/api'
 import { Send, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AgentPage, CHIEF } from './Agents.tsx'
 import { api, Problem } from './api.ts'
 import { BuildFlow } from './BuildFlow.tsx'
+import { useImportPack } from './ImportPack.tsx'
 import { stateWord } from './TaskLine.tsx'
 import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
@@ -137,15 +138,14 @@ export function NewModule({
         () => undefined,
       )
   }, [version])
+  const pack = useImportPack((out) =>
+    'words' in out ? setSaid(out.words) : setProblem(out.problem),
+  )
   const bring = async (picked: File[]) => {
     setBusy(true)
     setProblem(null)
     for (const f of picked)
-      if (f.name.endsWith('.alphakit'))
-        await api.uploadTo<{ words: string }>('/api/kits/pack', f).then(
-          (out) => setSaid(out.words),
-          (e) => setProblem(e instanceof Problem ? e.message : `${f.name} was not installed.`),
-        )
+      if (f.name.endsWith('.alphakit')) await pack.bring(f)
       else
         await api.upload(f).then(
           (kept) => setFiles((x) => [...x, { name: kept.name, hash: kept.hash }]),
@@ -272,6 +272,7 @@ export function NewModule({
               </List>
             </div>
           )}
+          {pack.dialog}
         </div>
       )}
     </div>

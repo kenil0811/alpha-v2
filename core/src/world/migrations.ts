@@ -357,4 +357,12 @@ CREATE TABLE IF NOT EXISTS row_switches (
   off_by TEXT
 );`)
   },
+  // 21, 8 Dec 2026: whether a kit's last pack was signed, for Module details (export, call 14); a
+  // world made from schema.sql has it already
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('kits')").all() as { name: string }[]
+    ).map((c) => c.name)
+    if (!cols.includes('signed')) db.exec('ALTER TABLE kits ADD COLUMN signed INTEGER')
+  },
 ]

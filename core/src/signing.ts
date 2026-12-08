@@ -1,8 +1,9 @@
-// Packs signed by Kenil: a kit's or a connector's pack carries SIGNATURE beside its PACK.json, an
+// Packs signed by Kenil: a kit's or a connector's pack may carry SIGNATURE beside its PACK.json, an
 // Ed25519 signature over PACK.json's bytes, which list every file and its hash, so one byte changed
 // anywhere is caught. The public half of his key ships in every release (config/signing-key.pub);
-// the private half stays in his Keychain. A pack that is not signed by it loads only with the
-// developer switch on (developer: true in alpha.yaml), off on a fresh install.
+// the private half stays in his Keychain. Signing is not enforced (Kenil, 8 Dec): a pack goes in
+// signed or not, a kit's after a pop-up that says what it brings, and only a signed one can make its
+// module managed (rules M1).
 import { execFileSync } from 'node:child_process'
 import { createPrivateKey, createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -33,7 +34,6 @@ export function verifyManifest(manifest: Buffer, signature: string, publicPem: s
   }
 }
 
-export const UNSIGNED = 'Not signed by Kenil, so it does not load here.'
 export const FOLDERS = 'A folder loads only with developer: true in alpha.yaml.'
 
 // Whether an opened pack's PACK.json is signed by the key Alpha trusts (or the one given, in a
@@ -49,13 +49,6 @@ export function signedIn(dir: string, key: string | null = trustedKey()): boolea
 export interface Trust {
   developer: boolean
   key?: string | null
-}
-
-// An opened pack signed by the trusted key, else refused, unless the developer switch is on.
-export function mustBeSigned(dir: string, trust: Trust): void {
-  if (trust.developer) return
-  if (!signedIn(dir, trust.key === undefined ? trustedKey() : trust.key))
-    throw new Refused(UNSIGNED)
 }
 
 // A pack file signed with a private key (PEM): SIGNATURE written beside its PACK.json, the rest

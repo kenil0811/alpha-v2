@@ -1,0 +1,3 @@
+Rental sources:
+  - key: avenue
+    values: { Name: Avenue Lettings, Ceiling: { amount: 1500, currency: GBP } }

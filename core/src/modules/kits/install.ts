@@ -17,6 +17,9 @@ import { takeKitLines } from './lines.ts'
 import { checked, readKit, sha } from './read.ts'
 import { currentRowHash, landSetup, placeModule, shapeTables, shapeViews } from './shape.ts'
 
+// A pack's signature as the kits table keeps it: none from a folder.
+const signedMark = (signed: boolean | undefined) => (signed === undefined ? null : signed ? 1 : 0)
+
 // signed: from a pack signed by Kenil's key, so its `managed: true` counts (rules M1); a folder's or
 // an unsigned pack's mark counts for nothing. adopt: Alpha's own kit takes a module of its name that
 // is no kit's (one a connector made for its rows: Calendar), its tables and rows kept.
@@ -77,7 +80,7 @@ export async function install(
         const rows = landSetup(world, m.id, setup, kitName, kitCtx, () => true, textsOf(manifest))
         run(
           world.db,
-          'INSERT INTO kits (module_id, kit, version, source, installed_at, updated_at, api, maintainer, managed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO kits (module_id, kit, version, source, installed_at, updated_at, api, maintainer, managed, signed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           m.id,
           manifest.name,
           manifest.version,
@@ -87,6 +90,7 @@ export async function install(
           manifest.api as number,
           manifest.maintainer ? JSON.stringify(manifest.maintainer) : null,
           manifest.core ? 'Alpha' : manifest.managed && options.signed ? 'Kenil' : null,
+          signedMark(options.signed),
         )
         const automations = syncAutomations(world, m, 'paused')
         world.line({
@@ -265,12 +269,13 @@ export async function update(
     out.rowsKept = rows.kept
     run(
       world.db,
-      'UPDATE kits SET version = ?, source = ?, updated_at = ?, api = ?, maintainer = ? WHERE module_id = ?',
+      'UPDATE kits SET version = ?, source = ?, updated_at = ?, api = ?, maintainer = ?, signed = ? WHERE module_id = ?',
       manifest.version,
       kitDir,
       now(),
       manifest.api as number,
       manifest.maintainer ? JSON.stringify(manifest.maintainer) : null,
+      signedMark(options.signed),
       module.id,
     )
     if (options.signed)

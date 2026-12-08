@@ -51,6 +51,7 @@ import { interview, press, turnEnds } from './plugin-steps.ts'
 import { filledCopy, type Site, serve } from './site.ts'
 import { spentIn } from './spent.ts'
 import { personNamed, storyCheck, storyStep } from './story-steps.ts'
+import { closeTravel, travelCheck, travelStep } from './travel-steps.ts'
 import { webCheck } from './web-checks.ts'
 import { inWindow, isWindowStep, TAKEN_BACK, takenBack } from './window.ts'
 
@@ -424,12 +425,14 @@ export async function runOne(
         user: user.id,
       })
       what = `The owner added ${step.member.name} (${step.member.email})`
-    } else if (step.interview || step.build) {
-      // an agent's cards answered as they come: an interview's, or a build's on New module
+    } else if (step.interview || step.build || step.travel) {
+      // an agent's cards answered as they come (an interview's, a build's), or a module travelling
       const here = { world, user, engine, app: () => page(), limit, site: site?.url ?? null, base }
-      const out = step.build
-        ? await build(step.build, here)
-        : await interview(step.interview as NonNullable<typeof step.interview>, here)
+      const out = step.travel
+        ? await travelStep(step.travel, { ...here, owner: user, home })
+        : step.build
+          ? await build(step.build, here)
+          : await interview(step.interview as NonNullable<typeof step.interview>, here)
       passed &&= out.ok
       what = out.what
     } else if (step.days_pass) {
@@ -521,6 +524,7 @@ export async function runOne(
     } else report.push(`Took ${((Date.now() - t0) / 1000).toFixed(1)} s.`, '')
     for (const check of step.checks) {
       const o =
+        (await travelCheck(check, { world, owner: user, app: () => page() })) ??
         webCheck(check, site, world) ??
         (await buildCheck(check, world)) ??
         (await storyCheck(check, storyHere)) ??
@@ -575,6 +579,7 @@ export async function runOne(
   mkdirSync(join(base, 'docs', 'journeys'), { recursive: true })
   writeFileSync(out, `${report.join('\n').trim()}\n`)
   await closePages()
+  await closeTravel(world)
   await computer.standIn?.close()
   engine.close()
   await browser.close()

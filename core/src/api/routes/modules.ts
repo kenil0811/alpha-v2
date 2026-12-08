@@ -132,6 +132,8 @@ export function registerModules(ctx: Ctx): void {
             maintainer: k.maintainer,
             core: k.core,
             changes: k.maintainer ? unseenChanges(world, m.id) : 0,
+            imported: k.updatedAt,
+            signed: k.signed,
           }
         : null,
       automations: shownAutomations(world, m.id).map((a) => ({

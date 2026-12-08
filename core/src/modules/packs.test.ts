@@ -107,7 +107,7 @@ describe('kit packs', () => {
     writeFileSync(join(kits, 'inbox', 'broken.alphakit'), 'not a pack')
     const said = await installInbox(world, kits, ctx, DEV)
     expect(said).toEqual([
-      'Installed Bakery 0.1.0, its automations paused.',
+      'Installed Bakery 0.1.0, its workflows paused.',
       'broken.alphakit did not go in: That file is not a kit pack.',
     ])
     expect(existsSync(join(kits, 'inbox', 'done', 'bakery-0.1.0.alphakit'))).toBe(true)
@@ -121,11 +121,11 @@ describe('kit packs', () => {
       readFileSync(join(KIT, 'module.yaml'), 'utf8').replace('version: 0.1.0', 'version: 0.2.0'),
     )
     writeFileSync(join(next, 'NOTES.md'), '# Bakery\nNewer.\n')
-    const words = await installPack(world, pack(next, join(home, 'out')), kits, ctx, DEV)
+    const { words } = await installPack(world, pack(next, join(home, 'out')), kits, ctx, DEV)
     expect(words).toBe('Updated Bakery to 0.2.0: 1 files new or replaced, 0 of your changes kept.')
     expect(existsSync(join(kits, 'bakery', '0.2.0', 'NOTES.md'))).toBe(true)
     // the same kit again (every install refills the inbox) is nothing to do
-    expect(await installPack(world, pack(next, join(home, 'again')), kits, ctx, DEV)).toBe(
+    expect((await installPack(world, pack(next, join(home, 'again')), kits, ctx, DEV)).words).toBe(
       'Bakery 0.2.0 is already there.',
     )
     // an older one never takes it back: refused with words, set aside with the reason

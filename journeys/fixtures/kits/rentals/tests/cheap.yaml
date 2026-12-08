@@ -1,0 +1,10 @@
+# The count on two listings, one under the ceiling.
+script: scripts/cheap/run.js
+rows:
+  Rental sources:
+    - { Name: Avenue, Ceiling: { amount: 1500, currency: GBP } }
+  Rental listings:
+    - { Address: 1 Main Street, Rent per month: { amount: 1200, currency: GBP } }
+    - { Address: 2 Oak Avenue, Rent per month: { amount: 2100, currency: GBP } }
+expect:
+  result: { cheap: 1 }

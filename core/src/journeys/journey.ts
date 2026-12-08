@@ -6,6 +6,7 @@ import { Build } from './build-steps.ts'
 import { Check } from './checks.ts'
 import { Interview, PluginPress } from './plugin-steps.ts'
 import { MemberAdd, StoryPress } from './story-steps.ts'
+import { Travel } from './travel.ts'
 import { Edit, MemoryPage, Press, Remove, Reset, RowTab } from './window.ts'
 import { CardAnswer, RunWorkflow, SwitchRow } from './workflow-steps.ts'
 
@@ -124,6 +125,8 @@ export const Journey = z.object({
       interview: Interview.optional(),
       // a build on New module: the words sent to the Module builder, its cards answered (build-steps.ts)
       build: Build.optional(),
+      // a module laid down here, exported, brought in on a second Alpha, changed (travel.ts)
+      travel: Travel.optional(),
       // Set up Alpha pressed through its own routes, as the person goes through it (story-steps.ts)
       story: StoryPress.optional(),
       // Disconnect or Delete on an account line, through the window's routes

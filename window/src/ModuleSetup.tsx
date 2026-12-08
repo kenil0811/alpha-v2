@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { useAgents } from './Agents.tsx'
 import { api, Problem } from './api.ts'
 import { Boundaries } from './Boundaries.tsx'
+import { ExportModule } from './ExportModule.tsx'
 import { HowToWork } from './HowToWork.tsx'
 import { useLayout } from './layout.ts'
 import { ModuleCase } from './ModuleCase.tsx'
@@ -101,7 +102,12 @@ export function ModuleDetails({ m, onChange }: { m: ModuleView; onChange: () => 
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-5 px-7 py-6">
         <div className="flex flex-col gap-1">
-          <h1 className="font-medium font-serif text-2xl text-ink">Module details</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="min-w-0 flex-1 font-medium font-serif text-2xl text-ink">
+              Module details
+            </h1>
+            <ExportModule m={m} />
+          </div>
           {about && <p className="text-ink-3 text-sm">{about}</p>}
         </div>
         <ModuleCase m={m} onChange={onChange} />
