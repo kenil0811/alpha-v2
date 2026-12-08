@@ -1,10 +1,11 @@
-// A module's Workflows card, first on its Setup (the workflows design; Kenil, 8 Dec: back to the
-// design; ui-rules M6): each workflow a head line, its name opening its own page, how it starts in
-// light words (changed in place), Paused or what it needs only while true, Run now, its switch and
-// ⋮; one line of its last run and its next, or what it waits on; then its steps as tiles in order,
-// each saying what it uses and what it did last run, a click opening its panel beside the page
-// (StepPanel.tsx). Its sentence is on its own page (Items.tsx), its earlier runs in Logs.
-// Settings › Workflows lists every one (AllWorkflows.tsx).
+// A module's Workflows card, first on its Setup (the workflows design; Kenil, 8 Dec: shorter cards,
+// what a workflow does and its steps, no runs by default; ui-rules M6): each workflow three short
+// lines. A head line: its name opening its own page, how it starts in light words (changed in
+// place), Paused or what it needs only while true, Run now, its switch and ⋮. Its sentence. Its
+// steps as chips in order, each saying what it changes, a click opening its panel beside the page
+// (StepPanel.tsx). A line of its runs only while one needs the person, or is at work. Its last and
+// next run are on its own page (Items.tsx), its earlier runs in Logs; Settings › Workflows lists
+// every one (AllWorkflows.tsx).
 import type { ModuleView, WorkflowView } from '@alpha/core/api'
 import { Play, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -25,10 +26,10 @@ import { Pill } from './ui/pill.tsx'
 import { MenuItem } from './ui/popover.tsx'
 import { Empty } from './ui/section.tsx'
 import { type Start, StartField, startOf } from './ui/start-field.tsx'
+import { StepChip, StepChips } from './ui/step-chips.tsx'
 import { Switch } from './ui/switch.tsx'
-import { StepTile, Tiles } from './ui/tiles.tsx'
 import { SaveCancel } from './ui/yes-no.tsx'
-import { atWords, DidLines, didOf, OneLine, stepHref, usesOf } from './WorkflowDid.tsx'
+import { atWords, changeWords, OneLine, stepHref } from './WorkflowDid.tsx'
 
 export function WorkflowsCard({ m, version }: { m: ModuleView; version: number }) {
   const [flows, setFlows] = useState<WorkflowView[] | null>(null)
@@ -79,13 +80,14 @@ export function WorkflowsCard({ m, version }: { m: ModuleView; version: number }
   )
 }
 
-// One workflow on the card: its head line, its run line and its steps as tiles. Run now and ⋮ show
-// under the pointer or the keyboard's focus, the switch always.
+// One workflow on the card: its head line, its sentence, what needs the person (only while
+// something does) and its steps as chips. Run now and ⋮ show under the pointer or the keyboard's
+// focus, the switch always.
 export function Workflow({ w, onChange }: { w: WorkflowView; onChange: () => void }) {
   return (
     <section
       aria-label={w.name}
-      className="group/row flex flex-col gap-1.5 border-hair border-t px-4 py-3 first:border-t-0"
+      className="group/row flex flex-col gap-1 border-hair border-t px-4 py-3 first:border-t-0"
     >
       <div className="flex min-w-0 items-center gap-2">
         <a
@@ -100,36 +102,77 @@ export function Workflow({ w, onChange }: { w: WorkflowView; onChange: () => voi
         <States w={w} />
         <Controls w={w} onChange={onChange} reveal />
       </div>
-      <RunLine w={w} onChange={onChange} />
-      <StepTiles w={w} />
+      {w.description && <p className="text-ink-2 text-md">{w.description}</p>}
+      <Trouble w={w} />
+      <Steps w={w} className="mt-1.5" />
     </section>
   )
 }
 
-// Its steps as tiles in order (the design's tiles): each its number and name, what it uses, and
-// what it did in the run shown; one the run never came to is quiet. A lone step bearing the
-// workflow's name has no name of its own, and no tile while it has nothing to say.
-export function StepTiles({ w }: { w: WorkflowView }) {
+// Its steps as chips in order: each its name and what it changes, a click opening its panel. A
+// lone step bearing the workflow's name has no name of its own, and no chip while it has nothing
+// to say.
+export function Steps({ w, className }: { w: WorkflowView; className?: string }) {
   const lone = w.steps.length === 1
-  const tiles = w.steps.map((s, i) => {
-    const did = didOf(w, s)
-    const uses = usesOf(w, s)
+  const chips = w.steps.flatMap((s, i) => {
+    const words = changeWords(w, s)
     const named = !lone || s.name !== w.name
-    if (!named && !did && !uses) return null
-    return (
-      <StepTile
+    if (!named && !words) return []
+    return [
+      <StepChip
         key={s.name}
-        name={!named ? undefined : lone ? s.name : `${i + 1} ${s.name}`}
-        uses={uses}
+        name={named ? s.name : undefined}
+        words={words}
         href={stepHref(w.id, i)}
-        quiet={!did}
-      >
-        {did && <DidLines did={did} />}
-      </StepTile>
-    )
+      />,
+    ]
   })
-  if (!tiles.some(Boolean)) return null
-  return <Tiles>{tiles}</Tiles>
+  if (!chips.length) return null
+  return (
+    <div className={className}>
+      <StepChips>{chips}</StepChips>
+    </div>
+  )
+}
+
+// What needs the person, one line on the card and nothing while nothing does (Kenil, 8 Dec):
+// where its last run stopped (amber) or failed (red), opening that step's panel, where it runs
+// again; what it waits on, opening that card (rules W6); that it waits for its module to be
+// rebuilt (rules W13). A run at work says since when, in light words, so a press of Run now is
+// seen to take.
+export function Trouble({ w }: { w: WorkflowView }) {
+  const r = w.shown
+  if (w.before) return <span className="text-sm text-warn">{rebuilt(w)}</span>
+  if (w.waits) return <Waits w={w} className="self-start text-sm" />
+  if (r?.state === 'running')
+    return <Busy className="text-ink-3 text-sm">{`Running since ${dateWords(r.at, 'clock')}`}</Busy>
+  if (r?.state !== 'failed' && r?.state !== 'stopped') return null
+  const i = w.steps.findIndex((s) => s.last?.state === r.state)
+  const where = w.steps.length > 1 && i >= 0 ? ` at ${w.steps[i]?.name}` : ''
+  return (
+    <a
+      href={stepHref(w.id, Math.max(i, 0))}
+      className={cn(
+        'self-start text-sm hover:underline',
+        r.state === 'failed' ? 'text-bad' : 'text-warn',
+      )}
+    >
+      {`Last run ${r.state}${where}, ${atWords(r.at)}`}
+    </a>
+  )
+}
+
+// a workflow kept in the shape modules had before workflows (rules W13)
+const rebuilt = (w: WorkflowView) => `Runs again once ${w.module?.name ?? 'its module'} is rebuilt`
+
+// what it waits on in amber, opening that card (rules W6)
+function Waits({ w, className }: { w: WorkflowView; className?: string }) {
+  if (!w.waits) return null
+  return (
+    <a href={`#/card/${w.waits.card}`} className={cn('text-warn hover:underline', className)}>
+      {w.waits.on === 'answer' ? 'Waits for your answer' : 'Waits for your yes'}
+    </a>
+  )
 }
 
 // Paused only while it is, and what it needs that is not there.
@@ -143,7 +186,7 @@ export function States({ w }: { w: WorkflowView }) {
 }
 
 // Run now, its switch, and ⋮ with Change this workflow and its runs in Logs (on its own page a link
-// under its tiles opens them); in a row (`reveal`), Run now and ⋮ show under the pointer or the
+// under its steps opens them); in a row (`reveal`), Run now and ⋮ show under the pointer or the
 // keyboard's focus, the switch always.
 export function Controls({
   w,
@@ -209,11 +252,11 @@ export function Controls({
   )
 }
 
-// Its last run and its next, in one line (Kenil, 8 Dec: what the design said, said once): when
-// it last ran and how long it took, where it stopped or failed, or since when a run is at work (how
-// far it has got is on its step's tile); then its next run, or what it waits on in its place (rules
-// W6), opening that card. On its own page the line starts with how it starts (`start`), changed
-// there.
+// Its last run and its next, in one light line on its own page (Kenil, 8 Dec): how it starts,
+// changed there (`start`); when it last ran and how long it took, where it stopped or failed, or
+// since when a run is at work (how far it has got is on its step's panel); then its next run, or in
+// its place what it waits on, opening that card (rules W6), or that it waits for its module to be
+// rebuilt (rules W13).
 export function RunLine({
   w,
   onChange,
@@ -227,7 +270,7 @@ export function RunLine({
   const ran = !r ? (
     'Not run yet'
   ) : r.state === 'running' ? (
-    // how far it has got is on the step at work's tile, said there once
+    // how far it has got is on the step at work's panel, said there once
     <Busy>{`Running since ${dateWords(r.at, 'clock')}`}</Busy>
   ) : (
     <>
@@ -249,10 +292,12 @@ export function RunLine({
           <ChangeStart key="start" w={w} onChange={onChange}>{`Starts ${w.when}`}</ChangeStart>
         ),
         <span key="ran">{ran}</span>,
-        w.waits ? (
-          <a key="waits" href={`#/card/${w.waits.card}`} className="text-warn hover:underline">
-            {w.waits.on === 'answer' ? 'Waits for your answer' : 'Waits for your yes'}
-          </a>
+        w.before ? (
+          <span key="before" className="text-warn">
+            {rebuilt(w)}
+          </span>
+        ) : w.waits ? (
+          <Waits key="waits" w={w} />
         ) : (
           next
         ),

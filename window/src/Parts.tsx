@@ -23,9 +23,10 @@ import { Section } from './ui/section.tsx'
 import { Segmented } from './ui/segmented.tsx'
 import { SideItem, SideList } from './ui/side-list.tsx'
 import { SidePanel } from './ui/side-panel.tsx'
+import { SmallCell, SmallRow, SmallTable } from './ui/small-table.tsx'
 import { Stages } from './ui/stages.tsx'
+import { StepChip, StepChips } from './ui/step-chips.tsx'
 import { Switch } from './ui/switch.tsx'
-import { StepTile, Tiles } from './ui/tiles.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { type Answer, Chat, YesNo } from './ui/yes-no.tsx'
 
@@ -113,32 +114,56 @@ export function Parts() {
             <Stages stages={['Understand', 'Brief', 'Build', 'Ready']} at={1} />
           </Section>
           <Section
-            title="Tiles"
-            about="Things done in order, a tile each with an arrow between: its name, what it uses, and under a hairline what it did; one that did nothing this time is quiet (a workflow’s steps)."
+            title="Step chips"
+            about="Things done in order, a short chip each with an arrow between, wrapping where the row is full: its name and, in light words, what it changes (a workflow’s steps)."
           >
-            <Tiles>
+            <StepChips>
               {[
-                <StepTile
-                  key="1"
-                  name="1 Source jobs"
-                  uses="6 sources · 1 switched off"
+                <StepChip key="1" name="Source jobs" words="Adds to Jobs" href="#/parts" />,
+                <StepChip
+                  key="2"
+                  name="Rank jobs"
+                  words="Sets Fit, Score and About"
                   href="#/parts"
-                >
-                  <span>5 of 6 read · 16 new jobs</span>
-                  <span className="text-warn">1 could not be read</span>
-                </StepTile>,
-                <StepTile key="2" name="2 Rank jobs" uses="5 lines" href="#/parts">
-                  <span>Score set on 16 jobs</span>
-                </StepTile>,
-                <StepTile
-                  key="3"
-                  name="3 Shortlist"
-                  uses="Marks Shortlisted"
-                  href="#/parts"
-                  quiet
                 />,
+                <StepChip key="3" name="Shortlist" words="Marks Shortlisted" href="#/parts" />,
               ]}
-            </Tiles>
+            </StepChips>
+          </Section>
+          <Section
+            title="Small table"
+            about="A few rows inside a card: light column names, a hairline over each row, no frame or foot (Setup’s Tables, Settings › Workflows)."
+          >
+            <SmallTable
+              head={[
+                { name: 'Workflow' },
+                { name: 'Starts', className: 'w-56' },
+                { name: 'Rows', className: 'w-16', end: true },
+              ]}
+            >
+              <SmallRow>
+                <SmallCell>
+                  <a href="#/parts" className="truncate text-ink hover:underline">
+                    Find jobs
+                  </a>
+                </SmallCell>
+                <SmallCell className="text-ink-2">Every day at 07:00</SmallCell>
+                <SmallCell end className="text-ink-3 tabular-nums">
+                  16
+                </SmallCell>
+              </SmallRow>
+              <SmallRow>
+                <SmallCell>
+                  <a href="#/parts" className="truncate text-ink hover:underline">
+                    Prepare an application
+                  </a>
+                </SmallCell>
+                <SmallCell className="text-ink-2">When a job becomes Shortlisted</SmallCell>
+                <SmallCell end className="text-ink-3 tabular-nums">
+                  3
+                </SmallCell>
+              </SmallRow>
+            </SmallTable>
           </Section>
           <Section title="Pills and labels" about="States only in green, amber and red.">
             <div className="flex flex-wrap items-center gap-2">

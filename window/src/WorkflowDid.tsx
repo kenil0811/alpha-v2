@@ -1,6 +1,6 @@
-// What a workflow's step uses and what it did, in words, shared by its tiles (on Setup and its own
-// page) and its panel (ui-rules M6, M7). Every count is the step's own run's record (rules W10)
-// and opens the rows it counts beside the page.
+// What a workflow's step changes and what it did, in words: what it changes on its chip (on Setup
+// and its own page), what it did on its panel (ui-rules M6, M7). Every count is the step's own
+// run's record (rules W10) and opens the rows it counts beside the page.
 import type { StepView, WorkflowView } from '@alpha/core/api'
 import type { ReactNode } from 'react'
 import { ranHref } from './opened.ts'
@@ -35,34 +35,52 @@ export function Count({ href, tone, children }: { href: string; tone?: 'warn'; c
   )
 }
 
-// What a step uses, in light words on the top of its tile: the list it reads, the lines it decides
-// by, the agent it hands its work to; failing those, what it marks, or the rows it takes.
-export function usesOf(w: WorkflowView, s: StepView): string | undefined {
-  const parts: string[] = []
-  if (s.reads) {
-    parts.push(rowsOf(s.reads.on + s.reads.off, s.reads.name))
-    if (s.reads.off) parts.push(`${s.reads.off} switched off`)
-  }
-  if (s.lines) parts.push(`${s.lines.count} ${s.lines.count === 1 ? 'line' : 'lines'}`)
-  if (s.kind === 'wakes' && w.agent) parts.push(`Done by ${w.agent.name}`)
-  if (parts.length) return parts.join(' · ')
-  const marks = s.outcomes.flatMap((o) => Object.values(o.sets ?? {}))
-  if (marks.length) return `Marks ${marks.join(', ')}`
-  return s.works ? `Each ${oneRow(s.works.name)}` : undefined
+// names in words: "Fit", "Fit and Score", "Fit, Score and About", "Fit, Score and 2 more"
+export function listWords(names: string[], or = false): string {
+  const and = or ? 'or' : 'and'
+  if (names.length <= 1) return names[0] ?? ''
+  if (names.length > 3) return `${names.slice(0, 2).join(', ')} ${and} ${names.length - 2} more`
+  return `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}`
+}
+
+// What a step changes, in a few light words on its chip (Kenil, 8 Dec: each step's chip says what
+// it changes): from what its newest run that wrote anything wrote (rules W10), "Adds to Jobs",
+// "Sets Fit, Score and About", or "Marks Shortlisted" where every field it wrote is one its
+// outcomes set; until it has written anything, what it is made to do (what its outcomes mark, the
+// list it reads, the agent it hands its work to). None where there is nothing to say.
+export function changeWords(w: WorkflowView, s: StepView): string | undefined {
+  const marks = [...new Set(s.outcomes.flatMap((o) => Object.values(o.sets ?? {})))]
+  const marked = new Set(s.outcomes.flatMap((o) => Object.keys(o.sets ?? {})))
+  const said = s.changes.flatMap((c) => {
+    const parts: string[] = []
+    if (c.adds) parts.push(`adds to ${c.table.name}`)
+    else if (c.fields.length && c.fields.every((f) => marked.has(f)))
+      parts.push(`marks ${listWords(marks, true)}`)
+    else if (c.fields.length) parts.push(`sets ${listWords(c.fields)}`)
+    return parts
+  })
+  const words = said.length
+    ? said.join(', ')
+    : marks.length
+      ? `marks ${listWords(marks, true)}`
+      : s.reads
+        ? `reads ${rowsOf(s.reads.on + s.reads.off, s.reads.name)}`
+        : s.kind === 'wakes' && w.agent
+          ? `done by ${w.agent.name}`
+          : ''
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}` : undefined
 }
 
 // What a step did in the run shown, from its own run's records (rules W10), in three kinds: what
 // it did, trouble (amber where a row failed or the run stopped there, red where it failed) and
-// where its rows went next. None where the run never came to it: its tile is quiet. On a tile the
-// run's line beside it has said where the run stopped, so the tile does not say Stopped again; the
-// step's panel, with no such line, does (`alone`).
+// where its rows went next, said under Last run on its panel. None where the run never came to it.
 export interface Did {
   said: ReactNode[]
   trouble: ReactNode[]
   next: ReactNode[]
 }
 
-export function didOf(w: WorkflowView, s: StepView, alone = false): Did | null {
+export function didOf(w: WorkflowView, s: StepView): Did | null {
   const last = s.last
   if (!w.shown || !last) return null
   const reads = !!s.reads
@@ -96,7 +114,7 @@ export function didOf(w: WorkflowView, s: StepView, alone = false): Did | null {
     if (l.left)
       trouble.push(
         <Count key="left" href={ranHref(last.run, 'left')} tone="warn">
-          {`${alone && last.state === 'stopped' ? 'Stopped, ' : ''}${l.left} left for the next run`}
+          {`${last.state === 'stopped' ? 'Stopped, ' : ''}${l.left} left for the next run`}
         </Count>,
       )
   }
@@ -140,7 +158,7 @@ export function didOf(w: WorkflowView, s: StepView, alone = false): Did | null {
         Failed{last.words ? `: ${last.words}` : ''}
       </span>,
     )
-  else if (alone && last.state === 'stopped' && !last.list?.left)
+  else if (last.state === 'stopped' && !last.list?.left)
     trouble.push(
       <span key="stopped" className="text-warn">
         Stopped

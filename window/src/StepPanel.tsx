@@ -1,5 +1,5 @@
 // A workflow's step beside the page (the workflows design's step panel; Kenil, 8 Dec: back to the
-// design; ui-rules M7), opened from its tile: everything the step goes by, in the person's words,
+// design; ui-rules M7), opened from its chip: everything the step goes by, in the person's words,
 // as one column with a hairline between its parts and no card inside (the panel is the card), each
 // part only where the step has something in it, always in this order. Which step of which
 // workflow, opening the workflow; what it does (its own sentences); the rows it reads, each with
@@ -344,7 +344,7 @@ function Writes({ s }: { s: StepView }) {
 // stopped here (rules W6).
 function LastRun({ w, s, onChange }: { w: WorkflowView; s: StepView; onChange: () => void }) {
   const last = s.last
-  const did = didOf(w, s, true)
+  const did = didOf(w, s)
   const { busy, problem, act } = useAct(onChange)
   const stopped = w.steps.find((x) => x.last?.state === 'stopped' || x.last?.state === 'failed')
   const when = last

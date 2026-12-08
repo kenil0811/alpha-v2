@@ -12,7 +12,7 @@ import { doesBehind } from '../modules/does.ts'
 import { keep } from '../modules/keep.ts'
 import { caughtIn } from '../modules/runs/caught.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
-import { all, one } from '../world/db.ts'
+import { all, run as exec, one } from '../world/db.ts'
 import type { Module } from '../world/shape/index.ts'
 import { rule } from './rule.ts'
 import { KITS, type RuleWorld } from './world.ts'
@@ -280,6 +280,26 @@ rule(
     world: [['jobs']],
     timeout: 30_000,
     cases: {
+      'what a step changes is what its newest run that wrote anything wrote': async (w) => {
+        await source(w, 'Made-up board', 'Data analyst, Office manager')
+        await run(w, 'Find jobs')
+        // nothing new the next time: the steps still say what they change
+        await run(w, 'Find jobs')
+        const view = (await w.get(`/api/workflows/${workflow(w, 'Find jobs').id}`))
+          .body as unknown as WorkflowView
+        const of = (step: string) => view.steps.find((s) => s.name === step)?.changes ?? []
+        const [sourced] = of('Source jobs')
+        const [ranked] = of('Rank jobs')
+        const [shortlisted] = of('Shortlist')
+        return (
+          sourced?.table.name === 'Jobs' &&
+          sourced.adds &&
+          ranked?.table.name === 'Jobs' &&
+          !ranked.adds &&
+          ranked.fields.includes('Score') &&
+          shortlisted?.fields.join() === 'Status'
+        )
+      },
       'a line keeps the jobs this run handed Rank, never one already there, and no line that is not one':
         async (w) => {
           const line = await personAdds(w, 'Search rules', {
@@ -701,6 +721,28 @@ rule('W12', 'a workflow’s description says what it does, never when', {
       }
       const fine = await keepRefused(w, 'odd.md', said('Ranks each new job, best first.'))
       return fine === '' && checkKit(KITS.jobs).length === 0
+    },
+  },
+})
+
+rule('W13', 'a module’s workflow kept before workflows runs only once its module is rebuilt', {
+  world: [['jobs']],
+  cases: {
+    'the runner passes it by, and its view has no next run but says why': async (w) => {
+      exec(
+        w.world.db,
+        `INSERT INTO automations (id, module_id, made_by, name, file, state, trigger, last_run_at)
+         VALUES ('sch_old', ?, 'kit', 'Old digest', 'automations/old-digest.md', 'on', ?, ?)`,
+        jobsOf(w).id,
+        JSON.stringify({ every: 'day', at: '08:00' }),
+        new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      )
+      await runnerIn(w).runDue()
+      const ran = one(w.world.db, "SELECT 1 FROM runs WHERE automation_id = 'sch_old'")
+      const view = (await w.get('/api/workflows/sch_old')).body as unknown as WorkflowView
+      const find = (await w.get(`/api/workflows/${workflow(w, 'Find jobs').id}`))
+        .body as unknown as WorkflowView
+      return !ran && view.before && view.next === null && !find.before
     },
   },
 })

@@ -5,11 +5,12 @@ import type { StepView, TextTableView, WorkflowView } from '@alpha/core/api'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { Grouped } from './AllWorkflows.tsx'
+import { WorkflowTable } from './AllWorkflows.tsx'
 import { keptWords } from './RulesText.tsx'
 import { StepPage } from './StepPanel.tsx'
 import { placeName } from './ui/link-status.tsx'
-import { RunLine, StepTiles, Workflow } from './Workflows.tsx'
+import { atWords } from './WorkflowDid.tsx'
+import { RunLine, Workflow } from './Workflows.tsx'
 
 const step = (name: string, more: Partial<StepView>): StepView => ({
   name,
@@ -21,6 +22,7 @@ const step = (name: string, more: Partial<StepView>): StepView => ({
   lines: null,
   outcomes: [],
   onlyFor: null,
+  changes: [],
   last: null,
   ...more,
 })
@@ -58,6 +60,7 @@ const view = (
   next: '2026-12-07T07:00:00.000Z',
   waits: null,
   running: state === 'running',
+  before: false,
   steps,
   shown: {
     id: 'r_1',
@@ -101,11 +104,10 @@ const SHORTLIST = step('Shortlist', {
 const html = (el: Parameters<typeof renderToString>[0]) =>
   renderToString(el).replaceAll('<!-- -->', '')
 const card = (w: WorkflowView) => html(createElement(Workflow, { w, onChange: () => undefined }))
-const tiles = (w: WorkflowView) => html(createElement(StepTiles, { w }))
 const runLine = (w: WorkflowView, start = false) =>
   html(createElement(RunLine, { w, onChange: () => undefined, start }))
-const grouped = (flows: WorkflowView[]) =>
-  html(createElement(Grouped, { flows, onChange: () => undefined }))
+const table = (flows: WorkflowView[]) =>
+  html(createElement(WorkflowTable, { flows, onChange: () => undefined }))
 
 const RANK = step('Rank jobs', {
   works: JOBS,
@@ -129,125 +131,131 @@ const STOPPED = view(
   'stopped',
 )
 
+const chips = (at: string) =>
+  [...at.matchAll(/href="#\/automation\/sch_1\?step=(\d)"[^>]*>(.*?)<\/a>/g)].map((c) => [
+    c[1],
+    (c[2] ?? '')
+      .replace(/<[^>]+>/g, ' ')
+      .trim()
+      .replace(/\s+/g, ' '),
+  ])
+const WROTE = [
+  { ...SOURCE, changes: [{ table: JOBS, adds: true, fields: [] }] },
+  { ...RANK, changes: [{ table: JOBS, adds: false, fields: ['Fit', 'Score', 'About'] }] },
+  { ...SHORTLIST, changes: [{ table: JOBS, adds: false, fields: ['Status'] }] },
+]
+
 describe('a workflow on its module’s Workflows card (ui-rules M6)', () => {
-  it('is its head line, one line of its runs, then its steps as tiles; its sentence is on its page', () => {
-    const at = card(view([SOURCE, RANK, SHORTLIST]))
+  it('is three short lines: its head, its sentence, its steps as chips; no runs while all is well', () => {
+    const at = card(view(WROTE))
     expect(at).toMatch(/href="#\/automation\/sch_1"[^>]*>Find jobs</)
     expect(at).toMatch(
       /data-tip="Double-click to change when it starts"[^>]*>starts every day at 07:00</,
     )
-    expect(at).toMatch(/Last run [^<]+</)
-    expect(at).toContain('Next run ')
-    expect(at).not.toContain('New jobs ranked and shortlisted.')
+    expect(at).toContain('>New jobs ranked and shortlisted.<')
+    // each chip opens its step's panel, named by its name alone
+    expect(chips(at).map((c) => c[0])).toEqual(['1', '2', '3'])
+    // its runs are on its own page and in Logs
+    for (const words of ['Last run', 'Next run', 'Running', 'Not run yet', 'Earlier runs'])
+      expect(at).not.toContain(words)
+    // what acts in a step is not said, nor what it did
+    expect(at).not.toContain('Script')
+    expect(at).not.toContain('16 new jobs')
     // Paused only while it is
     expect(at).not.toContain('>Paused<')
     expect(card({ ...view([SOURCE]), state: 'paused' })).toContain('>Paused<')
-    // each tile opens its step's panel, named by its number and its name
-    const names = [...at.matchAll(/href="#\/automation\/sch_1\?step=(\d)"[^>]*>([^<]+)</g)]
-    expect(names.map((c) => [c[1], c[2]])).toEqual([
-      ['1', '1 Source jobs'],
-      ['2', '2 Rank jobs'],
-      ['3', '3 Shortlist'],
+  })
+
+  it('says on each chip what the step changes, from what its newest run wrote (rules W10)', () => {
+    expect(chips(card(view(WROTE)))).toEqual([
+      ['1', 'Source jobs Adds to Jobs'],
+      ['2', 'Rank jobs Sets Fit, Score and About'],
+      ['3', 'Shortlist Marks Shortlisted'],
     ])
-    // what acts in a step is not said; its earlier runs live in Logs
-    expect(at).not.toContain('Script')
-    expect(at).not.toContain('Earlier runs')
+    // until it has written anything, what it is made to do
+    expect(chips(card(view([SOURCE, RANK, SHORTLIST])))).toEqual([
+      ['1', 'Source jobs Reads 6 sources'],
+      ['2', 'Rank jobs Marks Not a fit'],
+      ['3', 'Shortlist Marks Shortlisted'],
+    ])
+    const APPS = { id: 't_apps', name: 'Applications' }
+    const many = step('Prepare', {
+      changes: [
+        { table: APPS, adds: true, fields: [] },
+        { table: JOBS, adds: false, fields: ['Fit', 'Score', 'About', 'Pay'] },
+      ],
+    })
+    expect(chips(card(view([many, SOURCE])))[0]).toEqual([
+      '1',
+      'Prepare Adds to Applications, sets Fit, Score and 2 more',
+    ])
   })
 
-  it('says on each tile what the step uses and what it did, every count opening its rows', () => {
-    const at = tiles(view([SOURCE, RANK, SHORTLIST]))
-    for (const uses of ['6 sources · 1 switched off', '2 lines', 'Marks Shortlisted'])
-      expect(at).toContain(`>${uses}<`)
-    const counts: [string, string][] = [
-      ['#/run/r_src?rows=done', '5 of 6 read'],
-      ['#/run/r_src?rows=failed', '1 could not be read'],
-      ['#/run/r_src?rows=added:t_jobs', '16 new jobs'],
-      ['#/run/r_rank?rows=outcome:Must%20have', '4 marked Not a fit'],
-      ['#/run/r_short?rows=outcome:Shortlist', '3 marked Shortlisted'],
-    ]
-    for (const [href, words] of counts)
-      expect(at).toMatch(new RegExp(`href="${href.replace(/[?]/g, '\\?')}"[^>]*>${words}<`))
-    // where its rows went next, opening that workflow
-    expect(at).toMatch(/href="#\/automation\/sch_2"[^>]*>passed on to Prepare</)
-    expect(tiles(view([SOURCE, { ...SHORTLIST, last: ran('r_short', { outcomes: {} }) }]))).toMatch(
-      /href="#\/automation\/sch_2"[^>]*>goes on to Prepare</,
+  it('says a line of its runs only while one needs the person, or is at work', () => {
+    const stopped = card(STOPPED)
+    const when = atWords('2026-12-06T07:00:00.000Z')
+    expect(stopped).toMatch(
+      new RegExp(
+        `href="#/automation/sch_1\\?step=2" class="[^"]*text-warn[^"]*">Last run stopped at Rank jobs, ${when}<`,
+      ),
     )
-  })
-
-  it('says a row’s trouble in amber, red only for a step that failed', () => {
-    const ok = tiles(view([SOURCE, SHORTLIST]))
-    expect(ok).toMatch(/text-warn">1 could not be read</)
-    expect(ok).not.toMatch(/text-bad/)
     const failed = view(
       [SOURCE, step('Rank jobs', { last: ran('r_rank', { state: 'failed', words: 'It broke.' }) })],
       'failed',
     )
-    expect(tiles(failed)).toMatch(/text-bad">Failed: It broke\.</)
-    expect(card(failed)).toMatch(/text-bad">, failed at Rank jobs</)
-  })
-
-  it('leaves a step the run never came to quiet, its run line saying once where it stopped', () => {
-    const at = card(STOPPED)
-    expect(at).toMatch(/text-warn">, stopped at Rank jobs</)
-    expect(at).toMatch(/step=3" class="[^"]*text-ink-3[^"]*">3 Shortlist</)
-    expect(at).toContain('>Marks Shortlisted<')
-    expect(at).not.toContain('3 marked Shortlisted')
-    expect(at).not.toContain('Not reached')
-    expect(at).not.toContain('Waiting')
-    // its tile does not say Stopped again; the step's panel, with no run line, does
-    expect(at).not.toContain('>Stopped<')
-    expect(panel(STOPPED, 1, RULES)).toContain('>Stopped<')
-    const left = view(
-      [
-        {
-          ...SOURCE,
-          last: ran('r_src', { state: 'stopped', list: { of: 5, done: 0, failed: 0, left: 5 } }),
-        },
-        RANK,
-      ],
-      'stopped',
+    expect(card(failed)).toMatch(
+      /step=2" class="[^"]*text-bad[^"]*">Last run failed at Rank jobs, /,
     )
-    expect(tiles(left)).toMatch(/text-warn">5 left for the next run</)
-    expect(tiles(left)).not.toContain('0 of 5 read')
-    expect(panel(left, 0)).toContain('>Stopped, 5 left for the next run<')
-  })
-
-  it('says since when a run is at work, and how far it has got on the step at work', () => {
-    const at = card(
+    expect(card(view([SOURCE], 'failed'))).toMatch(
+      /step=1" class="[^"]*text-bad[^"]*">Last run failed, /,
+    )
+    // a run at work says since when, and how far it has got only on its step's panel
+    const running = card(
       view(
-        [
-          step('Source jobs', {
-            reads: { id: 't_src', name: 'Sources', on: 6, off: 0 },
-            last: ran('r_src', { state: 'running', ended: null, live: { done: 3, of: 6 } }),
-          }),
-          { ...SHORTLIST, last: null },
-        ],
+        [{ ...SOURCE, last: ran('r_src', { state: 'running', live: { done: 3, of: 6 } }) }],
         'running',
       ),
     )
-    // how far it has got is said once, on the step at work
-    expect(at).toMatch(/Running since \d\d:\d\d</)
-    expect(at.match(/3 of 6 sources/g)?.length).toBe(1)
-    expect(at).toContain('Reading 3 of 6 sources')
-    expect(at).not.toContain('Waiting')
+    expect(running).toMatch(/role="status"[^>]*>Running since \d\d:\d\d</)
+    expect(running).not.toContain('3 of 6')
+    // a row that could not be read is said on its step's panel, not here
+    expect(card(view([SOURCE, SHORTLIST]))).not.toMatch(/text-warn|text-bad/)
   })
 
-  it('has no name on a lone step bearing its own, and no tile while it has nothing to say', () => {
+  it('says what it waits on, opening that card (rules W6)', () => {
+    const answer = card({ ...view([SOURCE]), next: null, waits: { on: 'answer', card: 'c_1' } })
+    expect(answer).toMatch(/href="#\/card\/c_1" class="[^"]*text-warn[^"]*">Waits for your answer</)
+    expect(card({ ...view([SOURCE]), next: null, waits: { on: 'yes', card: 'c_2' } })).toMatch(
+      /href="#\/card\/c_2"[^>]*>Waits for your yes</,
+    )
+  })
+
+  it('says a workflow kept from before workflows runs again once its module is rebuilt (rules W13)', () => {
+    const before = {
+      ...view([step('Give car reminders', {})]),
+      name: 'Give car reminders',
+      before: true,
+      next: null,
+      shown: null,
+    }
+    expect(card(before)).toMatch(/text-warn">Runs again once Job watch is rebuilt</)
+    const line = runLine(before)
+    expect(line).toMatch(/text-warn">Runs again once Job watch is rebuilt</)
+    expect(line).not.toContain('Next run')
+  })
+
+  it('has no name on a lone step bearing its own, and no chip while it has nothing to say', () => {
     const quiet = card(view([step('Find jobs', {})]))
     expect(quiet).not.toContain('?step=')
     const did = card(
       view([
-        step('Find jobs', {
-          works: JOBS,
-          last: ran('r_x', { wrote: [{ ...JOBS, added: 2, changed: 0, fields: [] }] }),
-        }),
+        step('Find jobs', { works: JOBS, changes: [{ table: JOBS, adds: true, fields: [] }] }),
       ]),
     )
-    expect(did).toMatch(/href="#\/automation\/sch_1\?step=1"[^>]*>Each job</)
-    expect(did).toContain('>2 new jobs<')
+    expect(chips(did)).toEqual([['1', 'Adds to Jobs']])
     expect(did.match(/>Find jobs</g)?.length).toBe(1)
     // a lone step with a name of its own keeps it
-    expect(card(view([step('Source jobs', {})]))).toMatch(/\?step=1"[^>]*>Source jobs</)
+    expect(chips(card(view([step('Source jobs', {})])))).toEqual([['1', 'Source jobs']])
     // Run now and ⋮ wait for the pointer
     expect(quiet).toMatch(/group-hover\/row:opacity-100[^"]*"><button[^>]*>.*?Run now/)
   })
@@ -258,14 +266,17 @@ describe('a workflow on its module’s Workflows card (ui-rules M6)', () => {
       '>Needs Gmail connected<',
     )
   })
+})
 
-  it('says what it waits on in place of its next run, opening that card (rules W6)', () => {
-    const answer = card({ ...view([SOURCE]), next: null, waits: { on: 'answer', card: 'c_1' } })
-    expect(answer).toMatch(/href="#\/card\/c_1" class="text-warn[^"]*">Waits for your answer</)
+describe('a workflow’s own page (ui-rules M6)', () => {
+  it('has one light line of its runs: its last run and its next, or what it waits on in its place', () => {
+    const at = runLine(view([SOURCE]))
+    expect(at).toMatch(/Last run [^<]+</)
+    expect(at).toContain('Next run ')
+    expect(runLine(STOPPED)).toMatch(/text-warn">, stopped at Rank jobs</)
+    const answer = runLine({ ...view([SOURCE]), next: null, waits: { on: 'answer', card: 'c_1' } })
+    expect(answer).toMatch(/href="#\/card\/c_1" class="[^"]*text-warn[^"]*">Waits for your answer</)
     expect(answer).not.toContain('Next run')
-    expect(card({ ...view([SOURCE]), next: null, waits: { on: 'yes', card: 'c_2' } })).toMatch(
-      /href="#\/card\/c_2"[^>]*>Waits for your yes</,
-    )
   })
 })
 
@@ -322,39 +333,42 @@ describe('Settings › Workflows (ui-rules M6, I1)', () => {
     routine,
   ]
 
-  it('groups them by module, then by agent, each group named once with Setup ›', () => {
-    const at = grouped(flows)
-    expect([...at.matchAll(/<h3[^>]*>([^<]+)<\/h3>/g)].map((m) => m[1])).toEqual([
-      'Job watch',
-      'Interviewer',
+  it('is one small table: Workflow, Module, Starts, Last run and the switch, in the order given', () => {
+    const at = table(flows)
+    expect(
+      [...at.matchAll(/<th[^>]*>(?:<span class="sr-only">)?([^<]+)</g)].map((m) => m[1]),
+    ).toEqual(['Workflow', 'Module', 'Starts', 'Last run', 'On'])
+    expect([...at.matchAll(/href="#\/automation\/([^"]+)"/g)].map((m) => m[1])).toEqual([
+      'sch_1',
+      'sch_2',
+      'sch_9',
     ])
-    expect(at).toMatch(/href="#\/module\/m_1\/setup"[^>]*>Setup ›</)
-    expect(at).toMatch(/href="#\/agent\/a_1"[^>]*>Setup ›</)
+    // the module opens its Setup; an agent's own routine names the agent, opening it
+    expect(at).toMatch(/href="#\/module\/m_1\/setup"[^>]*>Job watch</)
+    expect(at).toMatch(/href="#\/agent\/a_1"[^>]*>Interviewer</)
+    expect(at).toContain('>Every day at 07:00<')
+    const ran = atWords('2026-12-06T07:00:00.000Z')
+    expect(at).toContain(`>${ran.charAt(0).toUpperCase()}${ran.slice(1)}<`)
   })
 
-  it('is a line each: its name opening its page, how it starts and its last run', () => {
-    const at = grouped(flows)
-    expect(at).toMatch(/href="#\/automation\/sch_1"[^>]*>Find jobs</)
-    expect(at).toMatch(/3 steps<\/span>.*Every day at 07:00<\/span>.*Last run /)
-    expect(at).toMatch(/href="#\/automation\/sch_9"[^>]*>A short interview</)
-    expect(at).toContain('Not run yet')
-    // one step: no count; its sentence and its steps are on its page
-    expect(at).not.toContain('1 steps')
+  it('has nothing else on a row: its sentence, steps and Run now are on its page', () => {
+    const at = table(flows)
     expect(at).not.toContain('New jobs ranked and shortlisted.')
-    expect(at).not.toContain('?step=')
-    // the switch says paused; Run now and ⋮ wait for the pointer
+    expect(at).not.toContain('steps')
+    expect(at).not.toContain('Run now')
+    expect(at).not.toContain('Setup ›')
     expect(at).not.toContain('>Paused<')
-    expect(at).toMatch(/group-hover\/row:opacity-100[^"]*"><button[^>]*>.*?Run now/)
+    expect(at).not.toContain('Not run yet')
+    // the switch says on or paused
+    expect([...at.matchAll(/role="switch" aria-checked="(true|false)"/g)].map((m) => m[1])).toEqual(
+      ['true', 'false', 'true'],
+    )
   })
 
-  it('says a stopped run in amber, a failed one in red, and what it needs', () => {
-    const stopped = grouped([view([SOURCE], 'stopped')])
-    expect(stopped).toMatch(/text-warn">, stopped</)
-    const failed = grouped([view([SOURCE], 'failed')])
-    expect(failed).toMatch(/text-bad">, failed</)
-    expect(grouped([{ ...view([SOURCE]), needs: 'Gmail connected' }])).toMatch(
-      /text-warn">Needs Gmail connected</,
-    )
+  it('says a stopped run in amber, a failed one in red, and one at work since when', () => {
+    expect(table([view([SOURCE], 'stopped')])).toMatch(/text-warn">, stopped</)
+    expect(table([view([SOURCE], 'failed')])).toMatch(/text-bad">, failed</)
+    expect(table([view([SOURCE], 'running')])).toMatch(/role="status"[^>]*>Running since /)
   })
 })
 
@@ -399,6 +413,48 @@ describe('a step’s panel (ui-rules M7)', () => {
     expect(at.match(/4 marked Not a fit/g)?.length).toBe(1)
     expect(at).toMatch(/href="#\/run\/r_rank\?rows=outcome:Must%20have"[^>]*>4 marked Not a fit</)
     expect(at).not.toContain('marked last run')
+  })
+
+  it('opens the rows every count of its last run counts, and says where its rows went next', () => {
+    const w = view([SOURCE, RANK, SHORTLIST])
+    const at = [0, 1, 2].map((i) => panel(w, i, RULES)).join('')
+    const counts: [string, string][] = [
+      ['#/run/r_src?rows=done', '5 of 6 read'],
+      ['#/run/r_src?rows=failed', '1 could not be read'],
+      ['#/run/r_src?rows=added:t_jobs', '16 new jobs'],
+      ['#/run/r_rank?rows=outcome:Must%20have', '4 marked Not a fit'],
+      ['#/run/r_short?rows=outcome:Shortlist', '3 marked Shortlisted'],
+    ]
+    for (const [href, words] of counts)
+      expect(at).toMatch(new RegExp(`href="${href.replace(/[?]/g, '\\?')}"[^>]*>${words}<`))
+    expect(panel(w, 2)).toMatch(/href="#\/automation\/sch_2"[^>]*>passed on to Prepare</)
+    const none = view([SOURCE, { ...SHORTLIST, last: ran('r_short', { outcomes: {} }) }])
+    expect(panel(none, 1)).toMatch(/href="#\/automation\/sch_2"[^>]*>goes on to Prepare</)
+  })
+
+  it('says a row’s trouble in amber, red only for a step that failed', () => {
+    const w = view([SOURCE, SHORTLIST])
+    expect(panel(w, 0)).toMatch(/text-warn">1 could not be read</)
+    expect(panel(w, 1)).not.toMatch(/text-bad/)
+    const failed = view(
+      [SOURCE, step('Rank jobs', { last: ran('r_rank', { state: 'failed', words: 'It broke.' }) })],
+      'failed',
+    )
+    expect(panel(failed, 1)).toMatch(/text-bad">Failed: It broke\.</)
+  })
+
+  it('says how far a step at work has got', () => {
+    const at = view(
+      [
+        step('Source jobs', {
+          reads: { id: 't_src', name: 'Sources', on: 6, off: 0 },
+          last: ran('r_src', { state: 'running', ended: null, live: { done: 3, of: 6 } }),
+        }),
+        { ...SHORTLIST, last: null },
+      ],
+      'running',
+    )
+    expect(panel(at, 0)).toContain('Reading 3 of 6 sources')
   })
 
   it('says the tables it adds to and the fields it changes, a line each', () => {

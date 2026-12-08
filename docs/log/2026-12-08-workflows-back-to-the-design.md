@@ -24,3 +24,34 @@ table is part 2.
   change this step. No Open page (M7, R1).
 - The workflow's own page is its sentence, its start and runs, its tiles and a link to its
   earlier runs in Logs.
+
+## Part 2: Settings › Workflows as the design's table
+
+Part 1 went to main on Kenil's look (8 Dec). Settings › Workflows is now the design's table, in one
+card: Workflow (opening its page), Module (opening its Setup; an agent's own routine names the
+agent), Starts, Last run (stopped in amber, failed in red, or since when one is at work) and the
+switch, in the rail's order and then each agent's routines. Nothing else is on a row: the groups,
+Setup ›, the steps' count, Run now and ⋮ left it (ui-rules I1, M6, R5). `SmallTable`, a new part on
+#/parts, draws it, and Setup's Tables card now draws with it too.
+
+A workflow's name opened its page squeezed into the side panel (Kenil's look: "what is this!!"),
+since a link to a workflow still opened beside the page as an automation's did (ui-rules L14). A
+workflow now always goes to its own page, and its steps open beside it (`opened.ts`, L14).
+
+## Part 2, calmer cards
+
+Kenil's look at the card: too crowded, and runs he did not ask for ("Next run within a minute" on
+a module that never runs). He said yes to shorter cards (19:41). Each workflow on Setup is now
+three short lines: its head, its sentence, and its steps as chips (`StepChips`, which replace the
+tiles on #/parts), each its name and what it changes, from what its newest run that wrote anything
+wrote ("Adds to Jobs", "Sets Fit, Score and About", "Marks Shortlisted"), until then what it is
+made to do (rules W10). Its runs show on the card only while one needs him (stopped, failed,
+waiting on a card, waiting for its module to be rebuilt) or is at work; what a step did is on its
+panel, every count there. Its own page is the card plus one light line of its start, its last run
+and its next; Settings › Workflows keeps its Last run column (ui-rules M6, M7).
+
+Car care, HN Watch and Reading were built before workflows: the runner refuses their automations,
+yet their view promised a next run. Their view now gives none and says, in amber, that each runs
+again once its module is rebuilt (rules W13, with its test).
+
+Part 2 and the calmer cards went to main on Kenil's look (8 Dec).

@@ -22,7 +22,7 @@ import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
 import { SIDE_WORDS } from './ui/sides.ts'
 import { Waiting } from './ui/waiting.tsx'
-import { Controls, RunLine, States, StepTiles } from './Workflows.tsx'
+import { Controls, RunLine, States, Steps } from './Workflows.tsx'
 
 export type ItemKind = 'automation' | 'run' | 'rule'
 
@@ -151,10 +151,10 @@ function RunOrRule({
 const Loading = () => <Waiting />
 
 // A workflow's own page (#/automation/<id>): Workflow in its module, opening that module's Setup;
-// its name with Run now, its switch and ⋮; its sentence (said here alone, never on Setup); one line
-// of how it starts, its last run and its next; its steps as the same tiles as on Setup, each
-// opening its panel beside; and its earlier runs, in Logs (Kenil, 8 Dec: back to the design). An
-// agent's routine has its agent's routine page.
+// its name with Run now, its switch and ⋮; its sentence, as on Setup; one light line of how it
+// starts, its last run and its next; its steps as the same chips as on Setup, each opening its
+// panel beside; and its earlier runs, in Logs (Kenil, 8 Dec: the card, plus its runs). An agent's
+// routine has its agent's routine page.
 function WorkflowPage({
   id,
   version,
@@ -205,7 +205,7 @@ function WorkflowPage({
         {w.description && <p className="text-base text-ink">{w.description}</p>}
         <RunLine w={w} onChange={load} start />
       </div>
-      <StepTiles w={w} />
+      <Steps w={w} />
       <a
         href={`#/settings/logs?workflow=${w.id}`}
         className="self-start text-accent text-md hover:underline"

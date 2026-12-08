@@ -1,16 +1,16 @@
-// What is open beside the page: a task, a run, a person, a row, a file, an automation, a rule, the rows a
+// What is open beside the page: a task, a run, a person, a row, a file, a rule, the rows a
 // figure counted, the rows a count of a workflow's step opens (`ran`), a workflow's step (its
 // panel, StepPanel.tsx), the day (Home's Next), a
 // module's Setup (an app card's, on Home) or a card (Needs you's), opened from a link to it, kept in the address as beside=<kind>/<id> after the page's own,
 // so a reload keeps it. A link inside the panel replaces what it shows. Its own page is one click
 // away (Open page). A task opens beside on Tasks too (Kenil, 30 Nov); a person on People opens there.
+// A workflow never opens beside: its page is its own, and its steps open beside it (Kenil, 8 Dec).
 
 export type OpenedKind =
   | 'task'
   | 'run'
   | 'person'
   | 'row'
-  | 'automation'
   | 'rule'
   | 'file'
   | 'rows'
@@ -29,14 +29,13 @@ const PAGE: Record<Exclude<OpenedKind, 'rows' | 'ran' | 'step' | 'day'>, string>
   run: '#/run/',
   person: '#/people/',
   row: '#/row/',
-  automation: '#/automation/',
   rule: '#/rule/',
   file: '#/file/',
   setup: '#/module-setup/',
   card: '#/card/',
 }
 // a link to each kind's page, and the screen where that kind opens itself
-const LINK = /^#\/(tasks|run|people|row|automation|rule|file|module-setup|card)\/([\w-]+)$/
+const LINK = /^#\/(tasks|run|people|row|rule|file|module-setup|card)\/([\w-]+)$/
 const ROWS = /^#\/table\/([\w-]+)\?only=([\w,-]+)$/
 // the rows a count of a step's run opens, read from that run (GET /api/runs/:id/rows)
 const RAN = /^#\/run\/([\w-]+)\?rows=([\w%.-]+(?::[\w%.-]+)?)$/
@@ -47,15 +46,13 @@ const KIND: Record<string, OpenedKind> = {
   run: 'run',
   people: 'person',
   row: 'row',
-  automation: 'automation',
   rule: 'rule',
   file: 'file',
   'module-setup': 'setup',
   card: 'card',
 }
 const OWN: Partial<Record<OpenedKind, RegExp>> = { person: /^#\/people\b/ }
-const ONE =
-  /^(task|run|person|row|automation|rule|file|rows|ran|step|day|setup|card)\/([\w,:%.-]+)$/
+const ONE = /^(task|run|person|row|rule|file|rows|ran|step|day|setup|card)\/([\w,:%.-]+)$/
 
 // the day's own page is the Calendar, which the panel learns from the day itself
 export const pageOf = (o: Opened): string | undefined => {

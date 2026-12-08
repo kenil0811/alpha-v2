@@ -20,6 +20,9 @@ export interface WorkflowView {
   when: string
   every: { every: string; at: string | null } | null // a start on the clock: changed in place
   next: string | null // when it next runs, on the clock and on; none while it waits or runs
+  // a module's, kept in the shape modules had before workflows: it runs again only once its module
+  // is rebuilt, and has no next run till then (rules W13)
+  before: boolean
   // what it waits on before it runs by itself again: the person's answer on its Run again card,
   // or their yes on a card a run of it opened, opening that card
   waits: { on: 'answer' | 'yes'; card: string } | null
@@ -44,6 +47,9 @@ export interface StepView {
   lines: (TableRef & { headings: string[]; count: number }) | null
   outcomes: { name: string; does: string; sets: Record<string, string> | null }[]
   onlyFor: string | null
+  // what it changes, as its newest run that wrote anything wrote it (rules W10): each table it adds
+  // rows to or writes on, and the fields it wrote on rows already there
+  changes: { table: TableRef; adds: boolean; fields: string[] }[]
   last: StepRunView | null // none: the shown run never reached it
 }
 

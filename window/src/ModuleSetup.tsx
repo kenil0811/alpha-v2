@@ -23,12 +23,12 @@ import { KINDS } from './table/KindPicker.tsx'
 import { openOn } from './table/working.ts'
 import { Refusal } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'
-import { cn } from './ui/cn.ts'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row } from './ui/list.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
+import { SmallCell, SmallRow, SmallTable } from './ui/small-table.tsx'
 import { updatedWords } from './ui/update-now.tsx'
 import { Words } from './ui/words.tsx'
 import { WorkflowsCard } from './Workflows.tsx'
@@ -213,53 +213,50 @@ function Tables({ m }: { m: ModuleView }) {
   const at = (t: { number: string | null }) => Number(t.number?.split('.').pop() ?? 0)
   const all = [...m.tables].sort((a, b) => at(a) - at(b))
   if (!all.length) return null
-  const head = 'pb-1.5 text-left font-normal text-ink-3 text-sm'
   return (
     <Part title="Tables">
-      <table className="w-full border-collapse text-md">
-        <thead>
-          <tr>
-            <th className={cn(head, 'w-20')}>No.</th>
-            <th className={head}>Table</th>
-            <th className={cn(head, 'w-40')}>Opens on</th>
-            <th className={cn(head, 'w-16 text-right')}>Rows</th>
-          </tr>
-        </thead>
-        <tbody>
-          {all.map((t) => {
-            // as the table itself opens for this person: their first list, drawn their way
-            const view = KINDS.find((k) => k.kind === (layout.viewOf[t.id]?.kind ?? t.view))
-            const list = openOn(t.lists, layout.listOrder[t.id] ?? [])
-            return (
-              <tr key={t.id} className="border-hair border-t">
-                <td className="py-1.5 text-ink-3 tabular-nums">{t.number}</td>
-                <td className="max-w-0 py-1.5">
-                  <TableTab table={t} module={m.id}>
-                    {(on) => (
-                      <div {...on} className="flex min-w-0">
-                        <a href={`#/table/${t.id}`} className="truncate text-ink hover:underline">
-                          {t.name}
-                        </a>
-                      </div>
-                    )}
-                  </TableTab>
-                </td>
-                <td className="max-w-0 py-1.5 text-ink-2">
-                  <span className="flex items-center gap-1.5" data-tip={view?.words}>
-                    {view?.icon}
-                    <span className="truncate">
-                      {t.lists.find((v) => v.id === list)?.name ?? 'All'}
-                    </span>
+      <SmallTable
+        head={[
+          // shares of the card, so a narrow window cuts every column a little, never one away
+          { name: 'No.', className: 'w-[14%]' },
+          { name: 'Table' },
+          { name: 'Opens on', className: 'w-[32%]' },
+          { name: 'Rows', className: 'w-[14%]', end: true },
+        ]}
+      >
+        {all.map((t) => {
+          // as the table itself opens for this person: their first list, drawn their way
+          const view = KINDS.find((k) => k.kind === (layout.viewOf[t.id]?.kind ?? t.view))
+          const list = openOn(t.lists, layout.listOrder[t.id] ?? [])
+          return (
+            <SmallRow key={t.id}>
+              <SmallCell className="text-ink-3 tabular-nums">{t.number}</SmallCell>
+              <SmallCell>
+                <TableTab table={t} module={m.id}>
+                  {(on) => (
+                    <div {...on} className="flex min-w-0">
+                      <a href={`#/table/${t.id}`} className="truncate text-ink hover:underline">
+                        {t.name}
+                      </a>
+                    </div>
+                  )}
+                </TableTab>
+              </SmallCell>
+              <SmallCell className="text-ink-2">
+                <span className="flex min-w-0 items-center gap-1.5" data-tip={view?.words}>
+                  {view?.icon}
+                  <span className="truncate">
+                    {t.lists.find((v) => v.id === list)?.name ?? 'All'}
                   </span>
-                </td>
-                <td className="py-1.5 text-right text-ink-3 tabular-nums">
-                  {t.rows.toLocaleString()}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                </span>
+              </SmallCell>
+              <SmallCell end className="text-ink-3 tabular-nums">
+                {t.rows.toLocaleString()}
+              </SmallCell>
+            </SmallRow>
+          )
+        })}
+      </SmallTable>
     </Part>
   )
 }

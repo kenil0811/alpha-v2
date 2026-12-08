@@ -10,6 +10,7 @@ import {
   type AutomationFile,
   agentName,
   automations,
+  isWorkflowFile,
   nextRun,
   readAutomation,
   type StepFile,
@@ -23,7 +24,7 @@ import type { RunRowDb } from '../modules/runs/types.ts'
 import { waitsOf } from '../modules/runs/waits.ts'
 import { unmetNeeds } from '../modules/runs/walls.ts'
 import { keptOf } from '../modules/runs/workflow.ts'
-import { wroteOf } from '../modules/runs/wrote.ts'
+import { type Wrote, wroteOf } from '../modules/runs/wrote.ts'
 import { all, one, parse } from '../world/db.ts'
 import { quote } from '../world/ddl.ts'
 import { Refused } from '../world/kinds.ts'
@@ -52,6 +53,7 @@ interface RunData {
   rows?: RowResult[]
   task?: string
   from?: { run: string; step: number }
+  wrote?: Wrote // kept as a step's run ends
 }
 
 const ref = (t: Table): TableRef => ({ id: t.id, name: t.name })
@@ -192,7 +194,50 @@ function stepRunView(
   }
 }
 
-function stepView(world: World, a: Automation, step: StepFile): Omit<StepView, 'last'> {
+// What a step changes, as its newest run that wrote anything wrote it (rules W10), among its last
+// twenty: the tables it added rows to or wrote on, and the fields it wrote. A lone step's runs are
+// the workflow's own.
+const CHANGES_FROM = 20
+function changesOf(
+  world: World,
+  a: Automation,
+  step: StepFile,
+  lone: boolean,
+): StepView['changes'] {
+  const runs = all<RunRowDb>(
+    world.db,
+    `SELECT * FROM runs WHERE automation_id = ? AND state != 'running'
+       AND (step = ? OR (? AND step IS NULL AND parent IS NULL))
+     ORDER BY started_at DESC, rowid DESC LIMIT ?`,
+    a.id,
+    step.name,
+    lone ? 1 : 0,
+    CHANGES_FROM,
+  )
+  const wrote = (r: RunRowDb) => {
+    const t = Object.entries(dataOf(r).wrote?.tables ?? {})
+    return t.some(([, x]) => x.added || x.changed) ? t : null
+  }
+  // kept as each run ended; one run before that was kept is read once
+  const newest = runs[0]
+  const tables =
+    runs.map(wrote).find(Boolean) ??
+    (newest
+      ? Object.entries(wroteOf(world, newest.id, dataOf(newest).task ?? null, step).tables)
+      : [])
+  return tables.flatMap(([id, x]) => {
+    const t = world.shape.table(id)
+    if (!t || !(x.added || x.changed)) return []
+    return [{ table: ref(t), adds: x.added > 0, fields: x.changed ? Object.keys(x.fields) : [] }]
+  })
+}
+
+function stepView(
+  world: World,
+  a: Automation,
+  step: StepFile,
+  lone: boolean,
+): Omit<StepView, 'last'> {
   const reads = step.reads ? tableNamed(world, a, step.reads) : undefined
   const works = step.on ? tableNamed(world, a, step.on) : undefined
   const lines = step.lines ? tableNamed(world, a, step.lines.table) : undefined
@@ -214,6 +259,7 @@ function stepView(world: World, a: Automation, step: StepFile): Omit<StepView, '
         : null,
     outcomes: step.outcomes,
     onlyFor: step.onlyFor,
+    changes: changesOf(world, a, step, lone),
   }
 }
 
@@ -326,6 +372,7 @@ export function workflowView(
   const bySelf = list.filter((t) => !('row' in t))
   const waits = waitsOf(world, a.id)
   const running = runs.some((r) => r.state === 'running') || !!world.tasks.openOfAutomation(a.id)
+  const before = !!a.module && !isWorkflowFile(a.file)
   const links = a.module ? linksOf(world, a.module) : []
   return {
     id: a.id,
@@ -342,17 +389,19 @@ export function workflowView(
       list.length === 1 && first && 'every' in first
         ? { every: first.every, at: first.at ?? null }
         : null,
-    // none while it waits, nor while a run is at work: the clock's next is judged once it ends
+    // none while it waits, nor while a run is at work: the clock's next is judged once it ends;
+    // none for one kept before workflows, which the runner passes by (rules W13)
     next:
-      a.state === 'on' && !waits && !running
+      a.state === 'on' && !waits && !running && !before
         ? (nextRun(a.trigger, a.lastRunAt, Date.now())?.toISOString() ?? null)
         : null,
+    before,
     waits,
     running,
     steps: steps.map((s, i) => {
       const r = byStep.get(s.name)
       return {
-        ...stepView(world, a, s),
+        ...stepView(world, a, s, steps.length === 1),
         last: r ? stepRunView(world, a, s, r, stoppedAt === i) : null,
       }
     }),
