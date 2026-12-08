@@ -159,7 +159,9 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       },
       async (a) =>
         guard(() => {
-          const f = world.files.findFile(a.file)
+          // a file made for someone else is not there for this work, nor for a module's
+          // automation, which works for the firm (rules F1)
+          const f = world.files.findFile(a.file, here.firmOnly ? '' : here.current.user.id)
           if (!f) throw new Refused(`There is no file called ${a.file}.`)
           if (a.action === 'read') return ok(readDocument(world, f.hash, a.offset ?? 0))
           if (a.action === 'place' || a.action === 'off') {

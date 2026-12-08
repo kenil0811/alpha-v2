@@ -21,6 +21,7 @@ export type DeskEvent =
   | { type: 'live'; turn: string; text: string; doing: string | null; parts: TurnPart[] }
   | { type: 'busy'; turn: string }
   | { type: 'idle'; outcome?: 'ok' | 'stopped' | 'failed' }
+  | { type: 'made'; id: string } // a file made from a conversation moved on: its line fetched again
 
 export interface DeskOptions {
   // the model behind the desk, or how to pick it when a session opens (the route can change);
@@ -59,6 +60,7 @@ export interface Turn {
   root?: string | null // the person's request a chain of asks serves
   low?: boolean // a teammate's; a person's own message goes ahead of it
   named?: string[] // the teammates the person picked with @
+  answered?: { card: string; words: string } | null // their answer on a card of this conversation
 }
 
 // A kept session is resumed only with the same tools (v1 crashed resuming one made on others),

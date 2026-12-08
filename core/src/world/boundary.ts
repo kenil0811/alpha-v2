@@ -2,7 +2,7 @@
 // the rules doc, 27 Nov; step 1's plan, 28 Nov).
 import type { Effect } from '@alpha/connector-sdk'
 
-export const DOES = ['read', 'change', 'remove', 'send', 'reach', 'sign_in'] as const
+export const DOES = ['read', 'change', 'remove', 'send', 'reach', 'sign_in', 'export'] as const
 export type Does = (typeof DOES)[number]
 
 // The three sides, most careful first.
@@ -115,8 +115,10 @@ export function keyOf(c: Covered): string {
   return JSON.stringify([c.action, c.automation, c.module, place])
 }
 
-// What a call does, in the boundaries' words.
-export function doesOf(f: Pick<CallFacts, 'effect' | 'site'>): Does {
+// What a call does, in the boundaries' words. A file made from a conversation is an export,
+// whatever it reads (its tool is export, or <connector>.export for the connection it reads).
+export function doesOf(f: Pick<CallFacts, 'effect' | 'site' | 'tool'>): Does {
+  if (f.tool === 'export' || f.tool.endsWith('.export')) return 'export'
   switch (f.effect) {
     case 'read':
       return 'read'
@@ -179,6 +181,7 @@ export const VERB: Record<Does, { base: string; s: string; ing: string }> = {
   send: { base: 'send', s: 'sends', ing: 'sending' },
   reach: { base: 'open', s: 'opens', ing: 'opening' },
   sign_in: { base: 'sign in', s: 'signs in', ing: 'signing in' },
+  export: { base: 'export', s: 'exports', ing: 'exporting' },
 }
 export const FORM: Record<Side, 's' | 'ing' | 'base'> = { never: 's', ask: 'ing', may: 'base' }
 

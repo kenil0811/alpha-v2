@@ -371,6 +371,11 @@ export class World {
     return tx(this.db, () => {
       const file = this.files.file(hash)
       if (!file) throw new Refused('That file is not there.')
+      // a file made for one person stays theirs: on a row, everyone would open it (rules F1)
+      if (this.files.madeFor(hash))
+        throw new Refused(
+          `${file.name} was made for one person and stays theirs: it is never put on a row.`,
+        )
       const rec = this.records.get(recordId)
       if (!rec) throw new Refused('That row is not there.')
       const { table, record } = rec

@@ -109,7 +109,8 @@ step 2, 6 Dec).
 
 A boundary is a line the person saves on its card: Never (refused before it runs), Ask first (a
 card first) or May (no card where a gate would ask), for everyone or only where it names a place: a
-module, an agent, one person's asks, one automation. It covers what Alpha does, through what, to whom,
+module, an agent, one person's asks, one automation. It covers what Alpha does (reads, changes,
+removes, sends, reaches a site, signs in, exports a file), through what, to whom,
 which sites, tables and fields, and whether on its own; it never names a row's values. Switched off,
 it is kept, and switched on again it holds. The doors are Alpha's: its tools, a connector's call, a
 web address or a browse step, an automation's script and an automation's draft; the person's own edits in
@@ -143,6 +144,12 @@ the window are theirs.
 | # | Rule | Date | Held by |
 |---|---|---|---|
 | N1 | The never-use list applies as things are read: a row or a file holding one of its words, or a key or token by its form, never lands, from any connection to a person's own things (mail, calendar, contacts, files, a computer), and a live read handed to a module's script leaves it out too. A business system the firm keeps its records in (its connector says `business`, as QuickBooks does) is read whole, since its accounts and clients carry those words as everyday work. The list is the one Alpha ships (`core/config/never.yaml`), the same for every connection, changed there alone and never shown in Alpha. A connection on a person's computer leaves a match out in its own process there, before it leaves the computer, and the core leaves it out again as it lands. Each connection says how many its last read left out, never which | 18 Nov, 19 Nov, 22 Nov, 30 Nov | test |
+
+## Files made from a conversation
+
+| # | Rule | Date | Held by |
+|---|---|---|---|
+| F1 | A file made from a conversation (Export) opens only for the person who asked, in their window and through their own agents: nobody else opens it, lists it, imports it or finds it by its name, the owner included, and it is never put on a row. Only that person deletes it. Its Logs line says who exported what and how many rows, never what is in the file | 8 Dec | test |
 
 ## Interviews
 

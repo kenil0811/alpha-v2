@@ -165,6 +165,10 @@ export function stepWords(tool: string, input: Input): string {
       return `Ran ${s(input.automation) || basename(s(input.script))} to try it`
     case 'connect':
       return `Connect ${s(input.connector)}`
+    case 'export': {
+      const files = Array.isArray(input.files) ? (input.files as { name?: unknown }[]) : []
+      return `Made the file ${short(s(input.zip) || files.map((f) => s(f.name)).join(', '), 60)}`
+    }
     default:
       return 'Worked on it'
   }

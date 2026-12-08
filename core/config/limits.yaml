@@ -55,6 +55,9 @@ connector_busy_wait_seconds: 300
 run_wait_seconds:
   automation: 5
   script: 90
+  # a file made from a conversation (Export): its counts come back within this, else it goes on
+  # beside the conversation and its line turns into the file
+  export: 90
 
 # A sync that holds less than this share of last time's rows is suspect: said, not hidden.
 health_fewer_rows_ratio: 0.5

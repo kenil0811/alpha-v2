@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createRef } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { macCall } from '../macApp.ts'
 import { Speak, spokenInto } from './speak.tsx'
 
 const SRC = join(import.meta.dirname, '..')
@@ -21,6 +22,20 @@ describe('the mic in a message box (ui-rules A3)', () => {
       <Speak area={createRef()} words="" setWords={() => {}} onProblem={() => {}} />,
     )
     expect(html).toBe('')
+  })
+
+  it('takes nothing down outside the Mac app: a call there is refused, never thrown', async () => {
+    let thrown = false
+    const call = (() => {
+      try {
+        return macCall('listen_cancel')
+      } catch {
+        thrown = true
+        return Promise.resolve()
+      }
+    })()
+    await expect(call).rejects.toThrow('Only Alpha’s Mac app does this.')
+    expect(thrown).toBe(false)
   })
 
   it('never sends: it only sets the box’s words', () => {

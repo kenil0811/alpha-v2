@@ -1,21 +1,23 @@
 // Settings › Files: every file Alpha has kept, from a folder, mail or a drop, the newest
 // first: what brought it, when, and whether it was read. A file opens as it does from a value's
-// source.
+// source. A file made for this person from their conversation (Export) is listed for them alone,
+// and theirs to delete, in its ⋮ and on a right-click.
 import type { KeptFileView } from '@alpha/core/api'
 import { File as FileIcon, FileSpreadsheet, FileText } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { type MouseEvent, useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
-import { Refusal } from './ui/act.tsx'
+import { Refusal, useAct } from './ui/act.tsx'
+import { Confirm } from './ui/dialog.tsx'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Field } from './ui/field.tsx'
+import { sizeWords as size } from './ui/file-line.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
+import { More } from './ui/more.tsx'
 import { Pill, type Tone } from './ui/pill.tsx'
+import { DeleteItem, Popover } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
 import { Segmented } from './ui/segmented.tsx'
 import { updatedWords } from './ui/update-now.tsx'
-
-const size = (n: number) =>
-  n < 1e3 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1e3)} KB` : `${(n / 1e6).toFixed(1)} MB`
 
 const iconOf = (f: KeptFileView) =>
   /sheet|excel|csv/.test(f.mime) ? (
@@ -58,6 +60,14 @@ export function KeptFiles({ version, module }: { version: number; module: string
     if (version >= 0) load()
   }, [load, version])
   const [busy, setBusy] = useState(false)
+  // a made file's Delete, from its ⋮ or a right-click, asked first
+  const [at, setAt] = useState<{ point: { x: number; y: number }; file: KeptFileView } | null>(null)
+  const [deleting, setDeleting] = useState<KeptFileView | null>(null)
+  const removing = useAct(load)
+  const menuAt = (e: MouseEvent, file: KeptFileView) => {
+    e.preventDefault()
+    setAt({ point: { x: e.clientX, y: e.clientY }, file })
+  }
   const bring = async (picked: File[]) => {
     setBusy(true)
     for (const f of picked) await api.upload(f).catch(() => setProblem(`${f.name} did not go in.`))
@@ -104,10 +114,11 @@ export function KeptFiles({ version, module }: { version: number; module: string
       {shown.length > 0 ? (
         <List>
           {shown.map((f) => {
-            const [label, tone] = READ[f.read]
+            const [label, tone] = f.made ? (['Made for you', 'neutral'] as const) : READ[f.read]
             return (
               <Row
                 key={f.hash}
+                onContextMenu={f.made ? (e) => menuAt(e, f) : undefined}
                 lead={<Tile>{iconOf(f)}</Tile>}
                 title={
                   <a className="hover:underline hover:underline-offset-3" href={`#/file/${f.hash}`}>
@@ -120,9 +131,23 @@ export function KeptFiles({ version, module }: { version: number; module: string
                   f.read === 'failed' && f.words ? ` · ${f.words}` : ''
                 }`}
                 actions={
-                  <Pill tone={tone}>
-                    {f.read === 'read' && f.words ? `${label}: ${f.words}` : label}
-                  </Pill>
+                  <>
+                    <Pill tone={tone}>
+                      {f.read === 'read' && f.words ? `${label}: ${f.words}` : label}
+                    </Pill>
+                    {f.made && (
+                      <More label={`More for ${f.name}`}>
+                        {(close) => (
+                          <DeleteItem
+                            onClick={() => {
+                              close()
+                              setDeleting(f)
+                            }}
+                          />
+                        )}
+                      </More>
+                    )}
+                  </>
                 }
               />
             )
@@ -137,6 +162,27 @@ export function KeptFiles({ version, module }: { version: number; module: string
         <DropZone busy={busy} onFiles={(f) => void bring(f)} />
       )}
       <Refusal words={problem} />
+      <Popover point={at?.point ?? null} open={!!at} onClose={() => setAt(null)}>
+        <DeleteItem
+          onClick={() => {
+            setDeleting(at?.file ?? null)
+            setAt(null)
+          }}
+        />
+      </Popover>
+      <Confirm
+        open={!!deleting}
+        title={`Delete ${deleting?.name ?? 'this file'}?`}
+        yes="Delete"
+        busy={removing.busy}
+        onClose={() => setDeleting(null)}
+        done={{ words: `Deleted ${deleting?.name ?? 'the file'}.` }}
+        onYes={() => removing.act(() => api.delete(`/api/files/${deleting?.hash}`))}
+      >
+        It was made for you alone, from your conversation. It can’t be brought back: ask for it
+        again to make it anew.
+        <Refusal words={removing.problem} />
+      </Confirm>
     </Section>
   )
 }

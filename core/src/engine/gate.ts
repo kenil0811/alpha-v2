@@ -329,29 +329,39 @@ export class Gatekeeper {
             ? this.world.tasks.personsOwn(removingTasks)
             : false
     const where = this.standing(table)
-    const verdict = decide(this.world, {
-      // a yes covers the same change, however the model says where its values came from
-      call: { tool: name, input: sameCall(name, input) },
-      effect: effectOf ? effectOf(input) : undefined,
-      preview: `${(table && changeWords(table, input)) || words}?`,
-      restsOn: !call.subagent && cur.message ? [`your message: “${cur.message}”`] : [],
-      cannotUndo:
-        remove.length || removingTable
-          ? 'Removed rows are gone from the table; Logs keep that they were there.'
-          : removingTasks.length
-            ? 'Removed tasks are gone with the tasks beneath them; Logs keep that they were there.'
-            : null,
-      ownEntries,
-      askedIn: typeof input.asked_in === 'string' ? input.asked_in : null,
-      message: call.subagent ? null : cur.message,
-      actor: this.actor(),
-      user: this.user.id,
-      turn: cur.turn,
-      ...where,
-      module: where.modules[0] ?? null,
-      table: table?.id ?? null,
-      fields: table ? fieldsOf(table, input) : [],
-    })
+    const judged = (through?: string) =>
+      decide(this.world, {
+        ...(through ? { named: through } : {}),
+        // a yes covers the same change, however the model says where its values came from
+        call: { tool: name, input: sameCall(name, input) },
+        effect: effectOf ? effectOf(input) : undefined,
+        preview: `${(table && changeWords(table, input)) || words}?`,
+        restsOn: !call.subagent && cur.message ? [`your message: “${cur.message}”`] : [],
+        cannotUndo:
+          remove.length || removingTable
+            ? 'Removed rows are gone from the table; Logs keep that they were there.'
+            : removingTasks.length
+              ? 'Removed tasks are gone with the tasks beneath them; Logs keep that they were there.'
+              : null,
+        ownEntries,
+        askedIn: typeof input.asked_in === 'string' ? input.asked_in : null,
+        message: call.subagent ? null : cur.message,
+        actor: this.actor(),
+        user: this.user.id,
+        turn: cur.turn,
+        ...where,
+        module: where.modules[0] ?? null,
+        table: table?.id ?? null,
+        fields: table ? fieldsOf(table, input) : [],
+      })
+    // an export is named by each connector it reads (quickbooks.export), so a boundary through a
+    // connection holds on a file made from it; one reading only Alpha's tables is export
+    let verdict = judged(name === 'export' ? exportedThrough(input)[0] : undefined)
+    if (name === 'export')
+      for (const through of exportedThrough(input).slice(1)) {
+        if (!verdict.pass) break
+        verdict = judged(through)
+      }
     // went on the person's yes: if the tool then refuses it, nothing was done and the yes stands
     if (verdict.pass && verdict.card) this.worldYes.set(call.callId, verdict.card.id)
     return this.decision(verdict)
@@ -551,4 +561,22 @@ function keptOut(
       }
     }),
   }
+}
+
+// The connectors an export reads, each as its boundaries name it (quickbooks.export); export
+// alone when it reads only Alpha's tables or what an agent wrote.
+export function exportedThrough(input: Record<string, unknown>): string[] {
+  const files = Array.isArray(input.files) ? (input.files as { sheets?: unknown }[]) : []
+  const names = new Set<string>()
+  for (const f of files)
+    for (const s of Array.isArray(f.sheets) ? (f.sheets as { connector?: unknown }[]) : [])
+      if (typeof s.connector === 'string' && s.connector.trim())
+        // by its name, or as the tools list it (mcp__<connector>__<read>), as the tool takes it
+        names.add(
+          `${s.connector
+            .trim()
+            .toLowerCase()
+            .replace(/^mcp__|__.*$/g, '')}.export`,
+        )
+  return names.size ? [...names] : ['export']
 }

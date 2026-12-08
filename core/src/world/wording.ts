@@ -64,6 +64,7 @@ export class Wording {
         return [plain(`${verb} `), ...orBold(fields), ...inTables]
       if ((d === 'read' || d === 'change' || d === 'remove') && tables.length)
         return [plain(`${verb} rows`), ...inTables]
+      if (d === 'export') return [plain(`${verb} files`)]
       if (d === 'reach')
         return c.sites?.length ? [plain(`${verb} `), ...orBold(c.sites)] : [plain(`${verb} sites`)]
       if (d === 'send') {

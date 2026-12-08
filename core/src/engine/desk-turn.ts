@@ -6,6 +6,7 @@ import type { User, World } from '../world/world.ts'
 import { ACT, HAND, PRESS } from './acting.ts'
 import type { DeskEvent, DeskOptions, Turn, TurnPart } from './desk-types.ts'
 import { ASK_MORE } from './tools/agents.ts'
+import type { TurnContext } from './tools/common.ts'
 
 export type Running = Turn & { reply: string; doing: string | null; parts: TurnPart[] }
 
@@ -121,6 +122,34 @@ export function settleAsk(
 // The request the turn after a card's answer serves: the one that asked for more asks, the
 // teammate's ask the card was raised under, or, for a yes to act in the browser, the piece of work
 // it was for, so that work's tab and its yes are found again.
+// Where the desk is for a turn it starts: whose, on which of their words, serving whom.
+export function currentOf(t: Turn, user: User, agent: string | null): TurnContext {
+  return {
+    user,
+    turn: t.turn,
+    said: t.said,
+    message: t.message,
+    from: t.from ?? null,
+    agent,
+    ask: t.ask ?? null,
+    root: t.root ?? t.turn,
+    named: t.named ?? [],
+    answered: t.answered ?? null,
+  }
+}
+
+// The person's answer on a question card of their own conversation, which the turn it starts
+// carries as their word (a file they ask for, Export): never a teammate's turn or a run's card.
+export function answeredOf(
+  card: Card,
+  serving: string | null,
+  user: string,
+): { answered?: { card: string; words: string } } {
+  const own =
+    card.kind === 'question' && !serving && !card.run && card.decidedBy === `person:${user}`
+  return own && card.answer ? { answered: { card: card.id, words: card.answer } } : {}
+}
+
 export function servesOf(
   card: Card,
   ask: AgentAsk | undefined,

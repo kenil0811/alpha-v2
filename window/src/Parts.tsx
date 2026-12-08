@@ -14,6 +14,7 @@ import { Cut, Cuts } from './ui/cut.tsx'
 import { Dot, SIGNAL_WORDS } from './ui/dot.tsx'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Field, Select } from './ui/field.tsx'
+import { FileLine } from './ui/file-line.tsx'
 import { Group, Item } from './ui/group.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
 import { Part } from './ui/part.tsx'
@@ -229,6 +230,52 @@ export function Parts() {
               <Speak area={said} words={saying} setWords={setSaying} onProblem={setUnheard} />
             </div>
             {unheard && <div className="mt-2 text-bad text-sm">{unheard}</div>}
+          </Section>
+          <Section title="A file made from a conversation">
+            <div className="flex flex-col gap-2">
+              <FileLine
+                name="Ledger export"
+                state="making"
+                now="Invoices"
+                done={1}
+                of={2}
+                rows={12000}
+              />
+              <FileLine
+                name="Ledger export.xlsx"
+                state="made"
+                rows={22500}
+                sheets={3}
+                size={1_240_000}
+                onSave={() => undefined}
+              />
+              <FileLine
+                name="Week summary.docx"
+                state="made"
+                rows={0}
+                sheets={1}
+                size={10_400}
+                onSave={() => undefined}
+                saving
+              />
+              <FileLine
+                name="Ledger export.xlsx"
+                state="made"
+                rows={12000}
+                sheets={1}
+                size={610_000}
+                onSave={() => undefined}
+                missing={[{ name: 'Invoices', why: 'Ledger did not answer.' }]}
+                onRetry={() => undefined}
+              />
+              <FileLine
+                name="Ledger export"
+                state="failed"
+                rows={0}
+                problem="Ledger is not connected."
+                onRetry={() => undefined}
+              />
+            </div>
           </Section>
           <Section title="A list">
             <List>

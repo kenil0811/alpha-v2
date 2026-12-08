@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 import { config } from '../config.ts'
 import { takeIn } from '../files/documents.ts'
 import { FILING, type Filing } from '../files/intake.ts'
+import { Maker } from '../made/maker.ts'
 import { afterBuildAnswer } from '../modules/builds.ts'
 import { automationTried } from '../modules/tried.ts'
 import { isTurnOn, runOnceOn } from '../modules/turn-on.ts'
@@ -31,6 +32,8 @@ export class Engine {
   private options: Omit<DeskOptions, 'emit'>
 
   readonly tasks: TaskRuns
+  // files made from a conversation (Export), made beside it in code
+  readonly maker: Maker
 
   constructor(world: World, options: Omit<DeskOptions, 'emit'> = {}) {
     this.world = world
@@ -40,6 +43,11 @@ export class Engine {
       (user, agent, task) => this.desk(user, agent, task),
       (user, agent, task) => this.closeLane(user, agent, task),
     )
+    this.maker = new Maker(world, options.connectors, options.hands?.browsers)
+    // a making moved on: its person's windows alone fetch its line again (rules F1)
+    this.maker.onChange = (id, user) =>
+      this.events.emit('event', { type: 'made', id, user } satisfies EngineEvent)
+    if (options.hands) options.hands.maker = this.maker
     // a read under way counted something: every window's What Alpha read line, fetched again
     if (options.connectors)
       options.connectors.onCount = () =>

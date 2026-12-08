@@ -23,7 +23,7 @@ import { Find } from './Find.tsx'
 import { Home, HomeHead } from './Home.tsx'
 import { ItemPage } from './Items.tsx'
 import { LayoutContext, NO_LAYOUT } from './layout.ts'
-import { applyLive, clearLive } from './live.ts'
+import { applyLive, clearLive, madeMoved } from './live.ts'
 import { ModuleScreen } from './Module.tsx'
 import { useMood } from './mood.ts'
 import { NewModule } from './NewModule.tsx'
@@ -281,8 +281,10 @@ export function App() {
         if (e.type === 'lines') {
           void refresh()
           setVersion((v) => v + 1)
+          madeMoved(null)
         }
         if (e.type === 'read') return // What Alpha read's own line listens for it
+        if (e.type === 'made') return madeMoved(e.id) // its line under the reply asks again
         // what is under way shows only in that agent's own conversation
         const here = e.type === 'lines' || ((e.agent ?? CHIEF) === chosenRef.current && !e.task)
         if (e.type === 'busy' && here) setBusyTurn(e.turn)

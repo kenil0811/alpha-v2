@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { renderPage } from '@alpha/connector-files'
 import { z } from 'zod'
 import { stillBeingRead } from '../../files/documents.ts'
+import { madeOfFile } from '../../made/store.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
 import type { FileView, KeptFileView, ModuleFileView, RowFileView } from '../types.ts'
@@ -37,7 +38,7 @@ export function registerFiles(ctx: Ctx): void {
       const m = world.shape.module(id)
       return m ? [{ id: m.id, name: m.name }] : []
     }
-    return world.files.list().map((f) => {
+    return world.files.list(user.id).map((f) => {
       const [kind, id] = f.addedBy.split(/:(.*)/s)
       const from =
         kind === 'connector'
@@ -65,6 +66,7 @@ export function registerFiles(ctx: Ctx): void {
             ? (failed.get(f.hash) ?? null)
             : null,
         modules: (modules.get(f.hash) ?? []).flatMap(named),
+        made: f.madeFor !== null,
       }
     })
   })
@@ -157,9 +159,26 @@ export function registerFiles(ctx: Ctx): void {
   app.get('/api/files/:hash/view', async (req, reply): Promise<FileView | undefined> => {
     const { hash } = z.object({ hash: z.string() }).parse(req.params)
     const f = world.files.file(hash)
-    if (!f) return reply.code(404).send({ problem: 'That file is not there.' })
+    if (!f || !world.files.mayOpen(hash, user.id))
+      return reply.code(404).send({ problem: 'That file is not there.' })
     const doc = world.files.document(hash)
-    const base = { hash, name: f.name, mime: f.mime }
+    // a file made for this person: what its About sheet says, beside it (Export)
+    const m = world.files.madeFor(hash) ? madeOfFile(world.db, hash) : undefined
+    const base = {
+      hash,
+      name: f.name,
+      mime: f.mime,
+      ...(m
+        ? {
+            made: {
+              sheets: m.sheets
+                .filter((x) => !x.problem)
+                .map((x) => ({ name: x.name, rows: x.rows, from: x.from })),
+              missing: m.sheets.filter((x) => x.problem).map((x) => x.name),
+            },
+          }
+        : {}),
+    }
     if (!doc) return { ...base, kind: stillBeingRead(hash) ? 'reading' : 'kept' }
     const chunks = world.files.chunks(doc.id)
     if (doc.kind === 'sheet') {
@@ -198,7 +217,9 @@ export function registerFiles(ctx: Ctx): void {
       .object({ hash: z.string(), n: z.coerce.number().int().min(1) })
       .parse(req.params)
     const f = world.files.file(hash)
-    if (!f || !(f.mime === 'application/pdf' || /\.pdf$/i.test(f.name)))
+    if (!f || !world.files.mayOpen(hash, user.id))
+      return reply.code(404).send({ problem: 'That file is not there.' })
+    if (!(f.mime === 'application/pdf' || /\.pdf$/i.test(f.name)))
       return reply.code(404).send({ problem: 'That is not a PDF.' })
     const dir = join(world.paths.dir, 'cache', 'pages')
     const png = join(dir, `${hash}-${n}.png`)
@@ -220,7 +241,9 @@ export function registerFiles(ctx: Ctx): void {
   app.get('/api/pictures/:hash', async (req, reply) => {
     const { hash } = z.object({ hash: z.string().regex(/^[0-9a-f]{64}$/) }).parse(req.params)
     const p = world.files.path(hash)
-    if (!existsSync(p)) return reply.code(404).send({ problem: 'That picture is not there.' })
+    // a file made for someone else is no picture to anyone (rules F1)
+    if (!existsSync(p) || !world.files.mayOpen(hash, user.id))
+      return reply.code(404).send({ problem: 'That picture is not there.' })
     return reply
       .type('image/jpeg')
       .header('cache-control', 'private, max-age=86400')
@@ -230,7 +253,9 @@ export function registerFiles(ctx: Ctx): void {
   app.get('/api/files/:hash', async (req, reply) => {
     const { hash } = z.object({ hash: z.string() }).parse(req.params)
     const f = world.files.file(hash)
-    if (!f) return reply.code(404).send({ problem: 'That file is not there.' })
+    // a file made for one person opens for them alone, the owner included (rules F1)
+    if (!f || !world.files.mayOpen(hash, user.id))
+      return reply.code(404).send({ problem: 'That file is not there.' })
     const mime = (f.mime.split(';')[0] ?? '').trim().toLowerCase() || 'application/octet-stream'
     const name = encodeURIComponent(f.name)
     reply.header('x-content-type-options', 'nosniff')

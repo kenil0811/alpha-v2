@@ -10,6 +10,8 @@ export interface FileView {
   sheets?: { name: string; cells: { cell: string; row: number; col: number; words: string }[] }[]
   pages?: number
   lines?: { line: number; words: string }[]
+  // a file made for this person (Export): its sheets and rows, as its About sheet says them
+  made?: { sheets: { name: string; rows: number; from: string }[]; missing: string[] }
 }
 
 // Settings › Files: every file Alpha has kept, the newest first.
@@ -23,6 +25,7 @@ export interface KeptFileView {
   read: 'read' | 'reading' | 'failed' | 'kept' // read with its places, being read, not, or kept as it is
   words: string | null // how much was read (419 lines), or why it could not be
   modules: { id: string; name: string }[] // through the rows it sits on; none for a file on no row
+  made: boolean // made for this person from their conversation (Export): theirs alone, to delete
 }
 
 // A file on a module's rows, as its Setup lists it: the row it sits on and when it came there.

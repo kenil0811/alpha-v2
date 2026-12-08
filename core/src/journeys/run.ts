@@ -41,6 +41,7 @@ import { bridgeStep } from './bridge-step.ts'
 import { buildCheck } from './build-checks.ts'
 import { build } from './build-steps.ts'
 import { judge } from './checks.ts'
+import { exportCheck } from './export-checks.ts'
 import { fillSite, fixturesFor } from './fixtures.ts'
 import { AS_WINDOW, pagesFor } from './headers.ts'
 import { idleOf, rewrite, rulesText, runNow, switchLine } from './idle.ts'
@@ -529,6 +530,7 @@ export async function runOne(
         (await buildCheck(check, world)) ??
         (await storyCheck(check, storyHere)) ??
         (await accountCheck(check, storyHere)) ??
+        (await exportCheck(check, storyHere)) ??
         (await interviewCheck(check, { world, user, app: () => page(), plugins: on.plugins })) ??
         (await judge(world, speaker, check))
       passed &&= check.waits ? !o.ok : o.ok

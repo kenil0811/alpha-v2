@@ -61,29 +61,36 @@ export class Files {
     return hash
   }
 
-  // A file kept by its hash: the same bytes twice are one file.
+  // A file kept by its hash: the same bytes twice are one file. One made for a person (Export)
+  // is theirs alone (rules F1); the same bytes kept before stay as they were, and the same bytes
+  // brought in for everyone (a drop, a folder) are everyone's from then on: no one's secret, as
+  // whoever brought them holds them.
   take(
     bytes: Uint8Array,
     name: string,
     mime: string,
     ctx: WriteCtx,
+    madeFor: string | null = null,
   ): { file: FileOut; isNew: boolean } {
     const hash = createHash('sha256').update(bytes).digest('hex')
     return tx(this.db, () => {
       const known = this.file(hash)
+      if (known && madeFor === null && this.madeFor(hash) !== null)
+        run(this.db, 'UPDATE files SET made_for = NULL WHERE hash = ?', hash)
       if (known) return { file: known, isNew: false }
       const p = this.path(hash)
       mkdirSync(join(this.dir, hash.slice(0, 2)), { recursive: true })
       if (!existsSync(p)) writeFileSync(p, bytes)
       run(
         this.db,
-        'INSERT INTO files (hash, name, size, mime, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO files (hash, name, size, mime, added_by, added_at, made_for) VALUES (?, ?, ?, ?, ?, ?, ?)',
         hash,
         name,
         bytes.byteLength,
         mime,
         actorName(ctx.actor),
         now(),
+        madeFor,
       )
       append(this.db, {
         actor: ctx.actor,
@@ -127,21 +134,60 @@ export class Files {
     return one<FileOut>(this.db, 'SELECT hash, name, size, mime FROM files WHERE hash = ?', hash)
   }
 
-  findFile(nameOrHash: string): FileOut | undefined {
+  // A file by its hash or its name (the newest of that name). Given who asks, a file made for
+  // someone else is not there for them (rules F1).
+  findFile(nameOrHash: string, user?: string): FileOut | undefined {
     return one<FileOut>(
       this.db,
-      'SELECT hash, name, size, mime FROM files WHERE hash = ? OR name = ? ORDER BY added_at DESC, rowid DESC',
+      `SELECT hash, name, size, mime FROM files WHERE (hash = ? OR name = ?)${user === undefined ? '' : ' AND (made_for IS NULL OR made_for = ?)'} ORDER BY added_at DESC, rowid DESC`,
       nameOrHash,
       nameOrHash,
+      ...(user === undefined ? [] : [user]),
     )
   }
 
-  // Every file kept, the newest first, with who or what brought it and when.
-  list(): (FileOut & { addedBy: string; addedAt: string })[] {
-    return all<FileOut & { addedBy: string; addedAt: string }>(
-      this.db,
-      'SELECT hash, name, size, mime, added_by AS addedBy, added_at AS addedAt FROM files ORDER BY added_at DESC, rowid DESC',
+  // Who a file was made for (Export): none for every other file, which anyone here may open.
+  madeFor(hash: string): string | null {
+    return (
+      one<{ m: string | null }>(this.db, 'SELECT made_for AS m FROM files WHERE hash = ?', hash)
+        ?.m ?? null
     )
+  }
+
+  // Whether this person may open the file: any file but one made for someone else (rules F1).
+  mayOpen(hash: string, user: string): boolean {
+    const m = this.madeFor(hash)
+    return m === null || m === user
+  }
+
+  // Every file this person may open, the newest first, with who or what brought it, when, and
+  // whether it was made for them; with nobody named, only the files everyone here may open.
+  list(user?: string): (FileOut & { addedBy: string; addedAt: string; madeFor: string | null })[] {
+    return all<FileOut & { addedBy: string; addedAt: string; madeFor: string | null }>(
+      this.db,
+      `SELECT hash, name, size, mime, added_by AS addedBy, added_at AS addedAt, made_for AS madeFor FROM files WHERE made_for IS NULL${user === undefined ? '' : ' OR made_for = ?'} ORDER BY added_at DESC, rowid DESC`,
+      ...(user === undefined ? [] : [user]),
+    )
+  }
+
+  // A file made for this person, deleted on their word (Settings › Files, Delete): gone with its
+  // bytes. The journal keeps that it was made and that it was deleted, never what was in it.
+  removeMade(hash: string, user: string, ctx: WriteCtx): void {
+    tx(this.db, () => {
+      const f = this.file(hash)
+      if (!f || this.madeFor(hash) !== user) throw new Refused('That file is not there.')
+      run(this.db, 'DELETE FROM files WHERE hash = ?', hash)
+      rmSync(this.path(hash), { force: true })
+      append(this.db, {
+        actor: ctx.actor,
+        kind: 'removed',
+        words: `Deleted ${f.name}, a file made for them.`,
+        data: { file: hash, name: f.name },
+        user: ctx.user ?? null,
+        turn: ctx.turn ?? null,
+        run: ctx.run ?? null,
+      })
+    })
   }
 
   // The modules each file belongs to, through the rows it sits on: a file on rows of two modules

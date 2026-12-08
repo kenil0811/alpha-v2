@@ -12,6 +12,7 @@ import { CardBox, Cards } from './CardBox.tsx'
 import { Composer } from './Composer.tsx'
 import { useFollow } from './follow.ts'
 import { type LiveParts, useLiveTurn } from './live.ts'
+import { MadeLine } from './MadeLine.tsx'
 import { useChatSeen } from './seen.ts'
 import {
   type AgentChange,
@@ -330,7 +331,8 @@ const Entry = memo(function Entry({
     !item.cards.length &&
     !item.asks.length &&
     !item.notes.length &&
-    !item.changes.length
+    !item.changes.length &&
+    !item.made.length
   )
     return null
   return (
@@ -365,6 +367,8 @@ const Entry = memo(function Entry({
           )}
         </div>
       )}
+      {/* a file made shows under the words about it: once its turn's message is in */}
+      {!working && item.made.map((id) => <MadeLine key={id} id={id} />)}
       {item.notes.map((w) => (
         <div key={w} className="flex items-center gap-1.5 text-ink-3 text-sm">
           <Check className="size-3.5 shrink-0" />

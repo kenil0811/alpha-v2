@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { exportedThrough } from '../engine/gate.ts'
 import { worldTools } from '../engine/tools/index.ts'
 import { Drafts } from '../modules/drafts.ts'
 import { reach } from '../modules/runs/reach.ts'
@@ -310,6 +311,33 @@ describe('an approved May', () => {
     const bob = decide(world, send('bob@gmail.com'))
     expect(bob.pass).toBe(false)
     if (!bob.pass) expect(bob.card?.state).toBe('waiting')
+  })
+})
+
+describe('an export', () => {
+  it('is its own thing a boundary covers, named by the connection it reads', () => {
+    const never = world.rules.save(
+      { ...places, side: 'never', covers: { does: ['export'], through: ['ledger'] }, said: 'x' },
+      person,
+    )
+    expect(world.rules.describe(never)).toBe(
+      'Alpha never exports files through ledger, anywhere in Alpha.',
+    )
+    const exporting = (tool: string): GateInput => ({
+      call: { tool, input: {} },
+      effect: 'write',
+      preview: 'Export every customer?',
+      actor: alpha,
+      user: person.user,
+    })
+    expect(decide(world, exporting('ledger.export'))).toMatchObject({ pass: false, card: null })
+    // another connection's export, a file the agent wrote, and a change through Ledger are not it
+    expect(decide(world, exporting('books.export')).pass).toBe(true)
+    expect(decide(world, exporting('export')).pass).toBe(true)
+    expect(exportedThrough({ files: [{ sheets: [{ connector: 'mcp__Ledger__list' }] }] })).toEqual([
+      'ledger.export',
+    ])
+    expect(exportedThrough({ files: [{ from: 'notes.md' }] })).toEqual(['export'])
   })
 })
 

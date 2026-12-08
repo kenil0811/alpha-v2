@@ -41,6 +41,7 @@ const STREAM_KINDS = [
   'answered',
   'agent_made',
   'agent_changed',
+  'exporting', // a file made from the conversation: its line under the reply (Export)
 ]
 
 export function registerStream(ctx: Ctx): void {

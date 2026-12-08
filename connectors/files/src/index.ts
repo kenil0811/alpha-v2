@@ -3,4 +3,16 @@
 export { connector, folder, mimeOf } from './folder.ts'
 export { doclingEnv, peekPdf, readPdf, renderPage } from './pdf.ts'
 export { type Piece, type Position, type Readable, readBytes } from './read.ts'
-export { type Cell, sheetBytes } from './write.ts'
+export {
+  bookBytes,
+  type Cell,
+  csvBytes,
+  EXCEL_CELL,
+  EXCEL_ROWS,
+  readBack,
+  type SheetOut,
+  sheetBytes,
+  sheetNames,
+  zipBytes,
+  zipText,
+} from './write.ts'

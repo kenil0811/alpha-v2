@@ -3,6 +3,7 @@ import { Summary, TONES } from '@alpha/kit-sdk'
 import { z } from 'zod'
 import type { ConnectorService } from '../../connectors/service.ts'
 import type { Intake } from '../../files/intake.ts'
+import type { Maker } from '../../made/maker.ts'
 import type { Drafts } from '../../modules/drafts.ts'
 import type { AutomationRunner } from '../../modules/runs/index.ts'
 import type { AgentAsk } from '../../world/agents/asks.ts'
@@ -23,6 +24,9 @@ export interface TurnContext {
   ask?: string | null // the ask this turn answers, when another agent asked
   root?: string | null // the person's request this chain of asks serves; this turn's when none
   named?: string[] // the teammates the person picked with @ on this message
+  // the person's answer on a question card in their own conversation that this turn carries on
+  // from: their word as much as a message is, for a file they ask for (Export)
+  answered?: { card: string; words: string } | null
 }
 
 export interface Here {
@@ -59,6 +63,7 @@ export interface Hands {
   drafts?: Drafts // automations' drafts, sent from the person's mail on their yes
   // the tools a plugin gives an agent its kit carries, in that agent's desks alone (rules P2)
   plugins?: (agent: string, here: Here) => ToolEntry[]
+  maker?: Maker // files made from a conversation (Export), set by the engine
 }
 
 export const SERVER = 'alpha'
@@ -180,6 +185,8 @@ export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect>
   build: () => 'write',
   guide: () => 'read',
   rule: () => 'write',
+  // kept in Alpha for its person alone; the boundaries name it export (boundary.ts doesOf)
+  export: () => 'write',
 }
 
 // A stated value that cites a card rests on the person's answer to it: a wall, so a card that is

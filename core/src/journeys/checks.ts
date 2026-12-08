@@ -15,6 +15,8 @@ import { AutomationChecks, automationCheck } from './automation-checks.ts'
 import { BuildChecks } from './build-checks.ts'
 import { chatReply } from './build-steps.ts'
 import { CellChecks, cellCheck } from './cell-checks.ts'
+import { ConnectionChecks, connectionCheck } from './connection-checks.ts'
+import { ExportChecks } from './export-checks.ts'
 import { InterviewChecks } from './interview-checks.ts'
 import { LineChecks, lineCheck } from './line-checks.ts'
 import { StoryChecks } from './story-steps.ts'
@@ -44,6 +46,7 @@ export const Check = z.union([
   ...AgentChecks, // the firm's agents (agent-checks.ts)
   ...LineChecks, // the firm's boundaries and How to work lines (line-checks.ts)
   ...InterviewChecks, // an interview, and plugins switched on or not (interview-checks.ts)
+  ...ExportChecks, // files made from a conversation (export-checks.ts)
   ...AccountChecks, // the account lines (account-steps.ts)
   ...StoryChecks, // where a person's Set up Alpha stands, and what its screens say (story-steps.ts)
   // What Alpha read's counts for one table, summed over its sources (api/read-report.ts)
@@ -112,29 +115,7 @@ export const Check = z.union([
     }),
   }),
 
-  z.object({
-    connector_calls: z.object({
-      words: z.string(),
-      count: z.number().optional(), // exactly: what must never happen twice, or at all
-      at_least: z.number().optional(), // a read the model may repeat as it looks around
-    }),
-  }),
-  // a connection's state, what it says, or who set it up
-  z.object({
-    connection: z.object({
-      connector: z.string(),
-      state: z.string().optional(),
-      health: z.string().optional(),
-      owner: z.string().optional(),
-      left_out: z.number().optional(), // what its last read left out on the never-use list (N1)
-    }),
-  }),
-  // what the newest revert said, in part (a take-back outside Alpha)
-  z.object({ reverted: z.string() }),
-  // a connector's attempts the sandbox refused, listed under it
-  z.object({
-    refused: z.object({ connector: z.string(), host: z.string(), count: z.number() }),
-  }),
+  ...ConnectionChecks, // a connection's calls, state, reverts and refusals (connection-checks.ts)
   z.object({ automations_on: z.number() }),
   ...AutomationChecks,
   ...CellChecks, // one row's value and what is kept beside it (cell-checks.ts)
@@ -467,62 +448,8 @@ export async function judge(world: World, user: User, check: Check): Promise<Out
       saw: cards.map((c) => `${c.words} | ${(c.detail ?? '').slice(0, 80)}`).join('; ') || 'none',
     }
   }
-  if ('connector_calls' in check) {
-    const n = world
-      .lines({ kinds: ['connector_call'] })
-      .filter((l) => l.words === check.connector_calls.words).length
-    const { words, count, at_least } = check.connector_calls
-    return {
-      check: `“${words}” ${at_least !== undefined ? `at least ${at_least}` : count} time(s)`,
-      ok: at_least !== undefined ? n >= at_least : n === count,
-      saw: String(n),
-    }
-  }
-  if ('connection' in check) {
-    const c = check.connection
-    const k = world.connections.list().find((x) => x.connector === c.connector)
-    const saw = k
-      ? `${k.state} | ${k.health ?? ''} | ${k.madeBy} | left out ${k.leftOut ?? 0}`
-      : 'no connection'
-    const ok =
-      !!k &&
-      (c.state === undefined || k.state === c.state) &&
-      (c.health === undefined || new RegExp(c.health, 'i').test(k.health ?? '')) &&
-      (c.owner === undefined || k.madeBy.startsWith(c.owner)) &&
-      (c.left_out === undefined || (k.leftOut ?? 0) === c.left_out)
-    const said = [
-      c.state && `is ${c.state}`,
-      c.health && `says /${c.health}/`,
-      c.owner && `was set up by ${c.owner}`,
-      c.left_out !== undefined && `left out ${c.left_out} on the never-use list`,
-    ]
-    return {
-      check: `the ${c.connector} connection ${said.filter(Boolean).join(', ')}`,
-      ok,
-      saw,
-    }
-  }
-  if ('reverted' in check) {
-    const last = world.lines({ kinds: ['reverted', 'took_back'] }).at(-1)
-    return {
-      check: `the newest revert says /${check.reverted}/`,
-      ok: !!last && new RegExp(check.reverted, 'i').test(last.words),
-      saw: last?.words ?? 'no revert',
-    }
-  }
-  if ('refused' in check) {
-    const r = check.refused
-    const n = world
-      .lines({ kinds: ['reach_refused'] })
-      .filter(
-        (l) => l.data.connector === r.connector && String(l.data.host).startsWith(r.host),
-      ).length
-    return {
-      check: `${r.connector} refused reaching ${r.host} ${r.count} time(s)`,
-      ok: n === r.count,
-      saw: String(n),
-    }
-  }
+  const connection = connectionCheck(check, world)
+  if (connection) return connection
   if ('automations_on' in check) {
     const n = automations(world).filter((a) => a.state === 'on').length
     return {

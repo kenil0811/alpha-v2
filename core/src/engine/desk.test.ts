@@ -11,7 +11,7 @@ import { ConnectorService } from '../connectors/service.ts'
 import type { User } from '../world/world.ts'
 import { World } from '../world/world.ts'
 import { Desk, type DeskEvent, fileWall, type QueryFn } from './desk.ts'
-import type { Hands } from './tools/common.ts'
+import type { Hands, Here } from './tools/common.ts'
 
 let home: string
 let world: World
@@ -362,4 +362,31 @@ describe('the desk', () => {
     desk.close()
     connectors.close()
   }, 20_000)
+
+  it('carries the person’s answer on a question card of their own conversation into the turn it starts', async () => {
+    const answered: unknown[] = []
+    let here: Here | null = null
+    const { desk, idle } = deskWith(async (text) => {
+      answered.push(here?.current.answered ?? null)
+      return [result(text)]
+    })
+    here = (desk as unknown as { here: Here }).here
+    let done = idle()
+    desk.say('summarise the week for me')
+    await done
+    const turn = world.lines({ kinds: ['said'] })[0]?.turn ?? null
+    const card = world.cards.open({
+      kind: 'question',
+      words: 'As what?',
+      options: ['A PDF', 'A Word file'],
+      user: user.id,
+      turn,
+      actor: { kind: 'alpha' },
+    })
+    done = idle()
+    desk.cardAnswered(world.cards.answer(card.id, 'A PDF', { kind: 'person', id: user.id }))
+    await done
+    expect(answered).toEqual([null, { card: card.id, words: 'A PDF' }])
+    desk.close()
+  })
 })

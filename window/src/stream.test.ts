@@ -129,6 +129,7 @@ describe('the stream', () => {
       asks: [],
       notes: [],
       changes: [],
+      made: [],
       at,
       module: null,
     })
@@ -204,5 +205,19 @@ describe('the stream', () => {
       }),
     ])
     expect(items).toEqual([{ kind: 'card', id: 'c_9', at, module: deals, answered: null }])
+  })
+
+  it('puts a file made from the turn under its reply, once, a Retry following on its line', () => {
+    n = 0
+    const said = line('said', 'export the books', { actor: 'person' })
+    const turn = String(said.id)
+    const items = group([
+      said,
+      line('exporting', 'Making Books for Kenil.', { turn, data: { made: 'm1', again_of: null } }),
+      line('replied', 'It is on its way.', { turn }),
+      line('exporting', 'Making Books for Kenil.', { turn, data: { made: 'm2', again_of: 'm1' } }),
+    ])
+    expect(items[1]).toMatchObject({ made: ['m1'], reply: 'It is on its way.' })
+    expect(items[1]?.kind === 'alpha' && items[1].steps).toEqual([])
   })
 })

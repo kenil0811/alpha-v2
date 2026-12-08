@@ -14,3 +14,4 @@ export type LiveEvent =
     }
   | { type: 'busy'; turn: string; agent?: string; task?: string }
   | { type: 'idle'; agent?: string; task?: string }
+  | { type: 'made'; id: string } // a file made from a conversation moved on (its person's only)

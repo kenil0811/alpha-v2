@@ -36,3 +36,19 @@ const watch = (w: () => void) => {
 
 export const useLiveTurn = (turn: string | null): LiveTurn | undefined =>
   useSyncExternalStore(watch, () => (turn ? turns[turn] : undefined))
+
+// Files made from a conversation (Export): each making's moves, counted, so its line under the reply
+// asks the core again as it reads and turns into the file; the world changing counts for all of
+// them, so a line that missed a move while the core was away catches up.
+let made: Record<string, number> = {}
+let moved = 0
+
+export function madeMoved(id: string | null): void {
+  if (id) made = { ...made, [id]: (made[id] ?? 0) + 1 }
+  else moved++
+  tell()
+}
+
+// its own moves, and the world's while it is made (0 once it is not)
+export const useMadeMoves = (id: string, making: boolean): string =>
+  useSyncExternalStore(watch, () => `${made[id] ?? 0}:${making ? moved : 0}`)

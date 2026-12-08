@@ -562,5 +562,7 @@ export function shown(kind: string, data: Record<string, unknown>): Record<strin
     }
   if (kind === 'agent_changed')
     return { changed: data.changed, commit: data.commit, path: data.path }
+  // a file made from the conversation: its making, which its line follows (Retry's too)
+  if (kind === 'exporting') return { made: data.made, again_of: data.again_of ?? null }
   return {}
 }

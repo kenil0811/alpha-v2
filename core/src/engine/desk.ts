@@ -33,6 +33,8 @@ import {
   addBreak,
   addStep,
   addText,
+  answeredOf,
+  currentOf,
   failedOf,
   limitLine,
   liveOf,
@@ -268,6 +270,7 @@ export class Desk {
       said: null,
       message: null,
       ...servesOf(card, ask),
+      ...answeredOf(card, serving, this.user.id),
     })
     this.emit({ type: 'lines' })
     this.pump()
@@ -377,17 +380,7 @@ export class Desk {
     if (this.session && (this.named || moved) && this.openedWith !== this.fingerprint) this.close()
     if (!this.session) this.open()
     this.running = startTurn(next)
-    this.here.current = {
-      user: this.user,
-      turn: next.turn,
-      said: next.said,
-      message: next.message,
-      from: next.from ?? null,
-      agent: this.named,
-      ask: next.ask ?? null,
-      root: next.root ?? next.turn,
-      named: next.named ?? [],
-    }
+    this.here.current = currentOf(next, this.user, this.named)
     this.here.afterTurn = []
     if (next.ask) this.world.asks.start(next.ask)
     this.emit({ type: 'busy', turn: next.turn })

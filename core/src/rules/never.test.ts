@@ -174,7 +174,7 @@ rule('N1', 'the never-use list applies as things are read', {
     },
     'a file named on the list is never kept': async (w) => {
       await read(w, 'person')
-      const names = w.world.files.list().map((f) => f.name)
+      const names = w.world.files.list(w.user.id).map((f) => f.name)
       return names.includes('Quote 14 Elm St.txt') && !names.some((n) => /payslip/i.test(n))
     },
     'it holds the same on a connection of the firm’s': async (w) => {

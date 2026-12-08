@@ -65,7 +65,12 @@ export function Speak({
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   })
-  useEffect(() => () => void macCall('listen_cancel').catch(() => undefined), [])
+  useEffect(
+    () => () => {
+      if (inMacApp()) void macCall('listen_cancel').catch(() => undefined)
+    },
+    [],
+  )
   if (!inMacApp()) return null
   const press = async () => {
     if (state === 'idle') {

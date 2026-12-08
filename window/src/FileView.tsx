@@ -1,8 +1,8 @@
 // A document at the place a value was read from: a sheet with that cell marked, a
-// PDF's page with that piece's box marked, or a text with that line marked. The file itself is a
-// download away.
+// PDF's page with that piece's box marked, or a text with that line marked. A file made from a
+// conversation (Export) says its sheets, their rows and where each was read. Export saves the file.
 import type { FileView as FileData } from '@alpha/core/api'
-import { Download } from 'lucide-react'
+import { FileDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { Button } from './ui/button.tsx'
@@ -10,6 +10,7 @@ import { cn } from './ui/cn.ts'
 import { CoreImage, saveCoreFile } from './ui/core-file.tsx'
 import { cutTip } from './ui/cut-tip.ts'
 import { Pages } from './ui/pages.tsx'
+import { SmallCell, SmallRow, SmallTable } from './ui/small-table.tsx'
 
 export interface FilePlace {
   hash: string
@@ -70,8 +71,8 @@ export function FileView({ place, onName }: { place: FilePlace; onName: (n: stri
           </span>
         )}
         <Button size="sm" onClick={() => void saveCoreFile(`/api/files/${data.hash}`, data.name)}>
-          <Download className="size-3.25" />
-          The file
+          <FileDown className="size-3.25" />
+          Export
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -79,11 +80,14 @@ export function FileView({ place, onName }: { place: FilePlace; onName: (n: stri
         {data.kind === 'pdf' && <PdfPages data={data} place={place} />}
         {data.kind === 'text' && <Lines data={data} line={place.line} />}
         {data.kind === 'reading' && <p className="p-6 text-ink-3">Reading this file…</p>}
-        {data.kind === 'kept' && (
-          <p data-step className="p-6 text-ink-3">
-            Not shown here: open the file to see it.
-          </p>
-        )}
+        {data.kind === 'kept' &&
+          (data.made ? (
+            <MadeSheets made={data.made} />
+          ) : (
+            <p data-step className="p-6 text-ink-3">
+              Not shown here: open the file to see it.
+            </p>
+          ))}
       </div>
     </div>
   )
@@ -233,6 +237,35 @@ function Lines({ data, line }: { data: FileData; line: number | null }) {
           <span className="whitespace-pre-wrap text-ink">{l.words}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+// What a made file holds, as its About sheet says it: each sheet, its rows and where it was read,
+// and what could not be read first. Its cells are seen once Export saved it.
+function MadeSheets({ made }: { made: NonNullable<FileData['made']> }) {
+  return (
+    <div className="mx-auto flex max-w-page flex-col gap-3 px-6 py-4">
+      {made.missing.length > 0 && (
+        <p className="text-md text-warn">Not read: {made.missing.join(', ')}</p>
+      )}
+      {made.sheets.length > 0 && (
+        <SmallTable head={[{ name: 'Sheet' }, { name: 'Rows', end: true }, { name: 'Read from' }]}>
+          {made.sheets.map((s) => (
+            <SmallRow key={s.name}>
+              <SmallCell tip={s.name}>
+                <span className="truncate">{s.name}</span>
+              </SmallCell>
+              <SmallCell end className="tabular-nums">
+                {s.rows.toLocaleString('en-GB')}
+              </SmallCell>
+              <SmallCell tip={s.from}>
+                <span className="truncate">{s.from}</span>
+              </SmallCell>
+            </SmallRow>
+          ))}
+        </SmallTable>
+      )}
     </div>
   )
 }

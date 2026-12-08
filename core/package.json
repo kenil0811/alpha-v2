@@ -26,9 +26,11 @@
     "@fontsource-variable/geist": "catalog:",
     "@fontsource-variable/source-serif-4": "catalog:",
     "croner": "catalog:",
+    "docx": "catalog:",
     "fastify": "catalog:",
     "isomorphic-git": "catalog:",
     "libphonenumber-js": "catalog:",
+    "marked": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

@@ -365,4 +365,29 @@ CREATE TABLE IF NOT EXISTS row_switches (
     ).map((c) => c.name)
     if (!cols.includes('signed')) db.exec('ALTER TABLE kits ADD COLUMN signed INTEGER')
   },
+  // 22, 8 Dec 2026: files made from a conversation (Export, files step 3): who a file was made
+  // for, and each one's making; a world made from schema.sql has them
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('files')").all() as { name: string }[]
+    ).map((c) => c.name)
+    if (!cols.includes('made_for')) db.exec('ALTER TABLE files ADD COLUMN made_for TEXT')
+    db.exec(`CREATE TABLE IF NOT EXISTS made_files (
+  id TEXT PRIMARY KEY,
+  made_for TEXT NOT NULL,
+  agent TEXT,
+  turn TEXT,
+  name TEXT NOT NULL,
+  spec TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('making', 'made', 'failed')),
+  progress TEXT NOT NULL,
+  sheets TEXT NOT NULL,
+  file_hash TEXT,
+  problem TEXT,
+  again_of TEXT,
+  started_at TEXT NOT NULL,
+  ended_at TEXT
+);
+CREATE INDEX IF NOT EXISTS made_files_for ON made_files (made_for, started_at);`)
+  },
 ]

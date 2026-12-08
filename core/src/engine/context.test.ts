@@ -170,6 +170,7 @@ describe('a table on its first touch', () => {
       'automation',
       'build',
       'connect',
+      'export',
       'keep',
       'list_agents',
       'look',

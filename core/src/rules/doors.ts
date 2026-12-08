@@ -392,6 +392,11 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/modules/:id/export':
     'a module sent out as a file the browser saves; nothing here changes but its line in Logs (M10)',
   'POST /api/kits/pack/look': 'says what a pack would bring, and installs nothing',
+  'tool export':
+    'a file made for the person from their conversation, theirs alone (F1); it writes no row or module',
+  'POST /api/made/:id/retry': 'a file made for the person again, from what it read (F1)',
+  'DELETE /api/files/:hash':
+    'a file made for the person deleted by them, which is no row or module',
   'POST /api/session': 'a person signing in',
   'POST /api/session/out': 'a person signing out',
   'POST /api/session/link': 'a person setting their password from a link',

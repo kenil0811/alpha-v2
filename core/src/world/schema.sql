@@ -251,15 +251,37 @@ CREATE INDEX row_files_file ON row_files (file_hash);
 
 -- ---- Files and documents ----
 
--- A file by its hash.
+-- A file by its hash. One made for a person from their conversation (Export) is theirs alone:
+-- nobody else opens it, the owner included (rules F1).
 CREATE TABLE files (
   hash TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   size INTEGER NOT NULL,
   mime TEXT NOT NULL,
   added_by TEXT NOT NULL,
-  added_at TEXT NOT NULL
+  added_at TEXT NOT NULL,
+  made_for TEXT
 );
+
+-- A file an agent made from a conversation on its person's words (Export): what it read, how
+-- far it got, and the file once made. Retry makes it again as a new one (again_of).
+CREATE TABLE made_files (
+  id TEXT PRIMARY KEY,
+  made_for TEXT NOT NULL,
+  agent TEXT,
+  turn TEXT,
+  name TEXT NOT NULL,
+  spec TEXT NOT NULL, -- what to read and how to write it, so Retry makes it again in code
+  state TEXT NOT NULL CHECK (state IN ('making', 'made', 'failed')),
+  progress TEXT NOT NULL, -- the lists read so far, of how many, and the rows read so far
+  sheets TEXT NOT NULL, -- each sheet: its name, its file, where it came from, its rows, what failed
+  file_hash TEXT,
+  problem TEXT,
+  again_of TEXT,
+  started_at TEXT NOT NULL,
+  ended_at TEXT
+);
+CREATE INDEX made_files_for ON made_files (made_for, started_at);
 
 -- A file read into text.
 CREATE TABLE documents (

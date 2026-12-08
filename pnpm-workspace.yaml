@@ -30,6 +30,7 @@ catalog:
   "@vitejs/plugin-react": 6.1.2
   class-variance-authority: 0.7.1
   croner: 10.0.1
+  docx: 9.15.4
   clsx: 2.1.1
   fastify: 5.12.7
   imapflow: 2.5.5
@@ -38,6 +39,7 @@ catalog:
   limiter: 4.1.0
   tldts: 7.4.19
   lucide-react: 1.59.0
+  marked: 18.2.1
   rolldown: 1.2.14
   mailparser: 3.9.46
   maplibre-gl: 6.16.0

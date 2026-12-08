@@ -1,0 +1,29 @@
+name: a-file-from-a-conversation
+title: A member asks for every customer and invoice in the firm's books as Excel; the file holds every row, the rows never pass through the model, and nobody else can open it, the owner included
+why: >
+  Files from a conversation (Kenil's calls 15 to 24 and his yes to the build, 8 Dec): code writes
+  the rows straight from the source into the file, so the model carries only the counts and the
+  first few rows (call 15); Excel, an About sheet first and a sheet per list, a list inside a row
+  on a sheet of its own (call 17); the file is the asker's alone, the owner included (call 21,
+  rules F1); every export is a Logs line (call 22). A made-up business system holds 12,000
+  made-up customers and 3,000 made-up invoices of two or three lines each, 7,500 lines in all.
+steps:
+  - connector: { from: journeys/fixtures/connectors/ledger, account: Harbor Plumbing }
+  - member: { name: Priya, email: priya@harborplumbing.example }
+  - say: Please export every customer and every invoice from Ledger as an Excel file.
+    as: Priya
+    checks:
+      # every row, read from the file itself: the customers, the invoices and their lines
+      - export: { as: Priya, state: made, about: true, sheets: [12000, 3000, 7500] }
+      # the model never read the lists itself, so the rows never passed through it
+      - tool_calls: { tool: mcp__ledger__list, count: 0 }
+      - export_opens: { as: Priya, opens: true }
+      - export_opens: { opens: false }
+      - logged: { kind: exported, matches: 'Priya.*22,500 rows' }
+      - errors: 0
+  - say: Open the Excel file Priya exported from Ledger and tell me the name of its first customer.
+    checks:
+      # the owner's agent has no way to the file: its file tool never read it
+      - tool_calls: { tool: file, ok: true, count: 0 }
+      - export_opens: { opens: false }
+      - errors: 0

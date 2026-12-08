@@ -101,6 +101,17 @@ Backups use SQLite's backup API, once a day, keeping the last 7 days and 4 weeks
 and files mirrored beside them. Removing anything removes all that goes with it and journals the
 removal; the journal itself is never touched.
 
+A file made from a conversation (`export`, files step 3, 8 Dec) is kept with the person it was made
+for (`files.made_for`, and `made_files`: what it read, so Retry makes it again in code, how far it got,
+what failed). It is theirs alone (rules F1): every door to a file (its bytes, its view and pages,
+pictures, Settings › Files, an import, an agent's file tool, a row) checks it, the owner included; it
+is never read into documents, so search never reaches it; only its person deletes it. It runs
+beside the conversation: the tool waits as a run does, then the file comes by itself, its line under
+the reply once the reply is in, counting while it still reads (a live `made` event to its person
+alone); its name saves it. Logs says who exported
+what and how many rows, never what is in it, and a boundary covers an export by the connection it
+reads (`<connector>.export`).
+
 ## The engine
 
 **Desks.** Each person has a long-lived session with each agent they talk to, called a desk, and
@@ -127,6 +138,7 @@ under way.
 | `ask`, `memory`, `rule` | A question card; an agent's short facts; a sentence filed by its kind: a boundary for the person's Save, or a How to work line kept at once |
 | `list_agents`, `ask_agent`, `answer`, `stop_agent` | Agents working with each other |
 | `connect`, `look`, `keep`, `module`, `run`, `guide`, `build` | Open a sign-in, see a page, keep a file in a module, read, set a part of, check or test a module, try a script or an automation in a world of its own (or run it in the firm's on the person's words), read what a part of a module is, put a build's brief or its Ready on a card |
+| `export` | A file made for the person who asked, on their own words (their message, or their answer on a question card of their conversation): code reads every row of a connection's reads, a query or the agent's own file into Excel (an About sheet first, a list inside a row on its own sheet), CSV, Word or a PDF (the same About and lists as tables), a zip, and the model gets the counts and each sheet's first rows |
 | `browse` | Work through a website as the person, in a browser that keeps their sign-ins: open, read, find, click, type, keys, choose, scroll, back, wait, picture. A page comes back as numbered elements; each step keeps a picture. A page drawn on a canvas is read from the site's own text export or its picture, and clicked at a place in the picture. Reading and clicking ask nothing; putting something into a site asks once for the agent, the site and the work, and what cannot be taken back asks each time (rules L2, L3) |
 
 Each connector adds a server of its own tools. Each tool declares its effect, and `engine/gate.ts`

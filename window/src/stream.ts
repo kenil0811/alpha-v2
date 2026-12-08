@@ -58,6 +58,7 @@ export type Item =
       asks: Asked[] // who it asked, each with its answer
       notes: string[] // what it noted to remember
       changes: AgentChange[] // changes to an agent, each one that can be undone
+      made: string[] // files made from it (Export), each its line under the reply
     }
   // a failure said in the chat: a limit reached, an error or a refusal outside a turn
   | { kind: 'note'; id: number; words: string; at: string }
@@ -112,6 +113,7 @@ export function group(lines: StreamLine[]): Item[] {
         asks: [],
         notes: [],
         changes: [],
+        made: [],
       }
       turns.set(turn, a)
       items.push(a)
@@ -210,6 +212,9 @@ export function group(lines: StreamLine[]): Item[] {
         commit: (l.data.commit as string | undefined) ?? null,
         path: (l.data.path as string | undefined) ?? null,
       })
+    } else if (l.kind === 'exporting') {
+      // a Retry's making is followed by the line of the one it made again
+      if (typeof l.data.made === 'string' && !l.data.again_of) a.made.push(l.data.made)
     } else if (l.kind === 'card_opened' && l.card) {
       a.cards.push(l.card)
     } else if (l.kind === 'along') {
