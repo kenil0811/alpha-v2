@@ -1,36 +1,34 @@
-// A module's Workflows card, first on its Setup (the 5 Dec proposal's calls 3 and 4; ui-rules M6):
-// each workflow summary first, a row each: its name, Paused only while it is, Run now, its switch
-// and ⋮; its sentence; its start, its last run and its next in one line, with how far a run at
-// work has got; its steps as chips, each saying what acts in it and opening its panel beside the
-// page (StepPanel.tsx). A click on a workflow opens its steps in order, numbered, each with one
-// line of what it did last run, every count opening its rows. Its earlier runs live in Logs.
-// Settings › Workflows lists every one a line each (AllWorkflows.tsx); a workflow's own page
-// (Items.tsx) shows its summary and its steps.
+// A module's Workflows card, first on its Setup (the workflows design; Kenil, 8 Dec: back to the
+// design; ui-rules M6): each workflow a head line, its name opening its own page, how it starts in
+// light words (changed in place), Paused or what it needs only while true, Run now, its switch and
+// ⋮; one line of its last run and its next, or what it waits on; then its steps as tiles in order,
+// each saying what it uses and what it did last run, a click opening its panel beside the page
+// (StepPanel.tsx). Its sentence is on its own page (Items.tsx), its earlier runs in Logs.
+// Settings › Workflows lists every one (AllWorkflows.tsx).
 import type { ModuleView, WorkflowView } from '@alpha/core/api'
-import { ChevronRight, Play, Plus } from 'lucide-react'
-import { type MouseEvent, useCallback, useEffect, useState } from 'react'
+import { Play, Plus } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { openLink } from './opened.ts'
 import { dateWords, dayWords, tookWords } from './time.ts'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Busy } from './ui/busy.tsx'
-import { Button, IconButton } from './ui/button.tsx'
-import { Chip } from './ui/chip.tsx'
+import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Failed, useFailed } from './ui/failed.tsx'
-import { FoldMark } from './ui/fold.tsx'
-import { List, Row } from './ui/list.tsx'
+import { List } from './ui/list.tsx'
 import { More, ON_HOVER } from './ui/more.tsx'
 import { NewLine } from './ui/new-line.tsx'
 import { notify } from './ui/notice.tsx'
-import { Part, useShowWhole } from './ui/part.tsx'
+import { Part } from './ui/part.tsx'
 import { Pill } from './ui/pill.tsx'
 import { MenuItem } from './ui/popover.tsx'
 import { Empty } from './ui/section.tsx'
 import { type Start, StartField, startOf } from './ui/start-field.tsx'
 import { Switch } from './ui/switch.tsx'
+import { StepTile, Tiles } from './ui/tiles.tsx'
 import { SaveCancel } from './ui/yes-no.tsx'
-import { atWords, didOf, leadsOn, OneLine, rowsOf, stepHref } from './WorkflowDid.tsx'
+import { atWords, DidLines, didOf, OneLine, stepHref, usesOf } from './WorkflowDid.tsx'
 
 export function WorkflowsCard({ m, version }: { m: ModuleView; version: number }) {
   const [flows, setFlows] = useState<WorkflowView[] | null>(null)
@@ -81,64 +79,57 @@ export function WorkflowsCard({ m, version }: { m: ModuleView; version: number }
   )
 }
 
-// One workflow: its summary, and its steps under it once opened. A click anywhere on the summary
-// but its controls opens or closes them; its name is the button that does it from the keys. Run
-// now and ⋮ show under the pointer or the keyboard's focus; a workflow of one step bearing its own
-// name has no chip, its name already saying it.
+// One workflow on the card: its head line, its run line and its steps as tiles. Run now and ⋮ show
+// under the pointer or the keyboard's focus, the switch always.
 export function Workflow({ w, onChange }: { w: WorkflowView; onChange: () => void }) {
-  const [open, setOpen] = useState(false)
-  // opened, its card shows whole, so its steps are never cut
-  const showWhole = useShowWhole()
-  const flip = () => {
-    if (!open) showWhole()
-    setOpen(!open)
-  }
-  const toggle = (e: MouseEvent) => {
-    if ((e.target as Element).closest('a, button, input, select, [role="switch"]')) return
-    flip()
-  }
-  const lone = w.steps.length === 1 && w.steps[0]?.name === w.name
   return (
-    <section aria-label={w.name} className="border-hair border-t first:border-t-0">
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: its name is the button that opens it from the keys */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: as above */}
-      <div onClick={toggle} className="group/row flex cursor-default flex-col gap-1.5 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={flip}
-            className="flex min-w-0 items-center gap-1.5 text-left"
-          >
-            <FoldMark open={open} className="text-ink-3" />
-            <span className="truncate font-medium text-base text-ink">{w.name}</span>
-          </button>
-          <States w={w} />
-          <Controls w={w} onChange={onChange} reveal />
-        </div>
-        <div className="flex flex-col gap-1 pl-5">
-          {w.description && <p className="text-ink-2 text-md">{w.description}</p>}
-          <RunLine w={w} onChange={onChange} />
-          {!lone && (
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {w.steps.map((s, i) => (
-                <a key={s.name} href={stepHref(w.id, i)} className="min-w-0 rounded-md">
-                  <Chip
-                    failed={s.last?.state === 'failed'}
-                    busy={s.last?.state === 'running'}
-                    className="hover:bg-hover"
-                  >
-                    <span className="text-ink-3 tabular-nums">{i + 1}</span> {s.name}
-                  </Chip>
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
+    <section
+      aria-label={w.name}
+      className="group/row flex flex-col gap-1.5 border-hair border-t px-4 py-3 first:border-t-0"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <a
+          href={`#/automation/${w.id}`}
+          className="shrink-0 font-medium text-base text-ink hover:underline"
+        >
+          {w.name}
+        </a>
+        <span className="min-w-0 text-ink-3 text-sm">
+          <ChangeStart w={w} onChange={onChange}>{`starts ${w.when}`}</ChangeStart>
+        </span>
+        <States w={w} />
+        <Controls w={w} onChange={onChange} reveal />
       </div>
-      {open && <Steps w={w} />}
+      <RunLine w={w} onChange={onChange} />
+      <StepTiles w={w} />
     </section>
   )
+}
+
+// Its steps as tiles in order (the design's tiles): each its number and name, what it uses, and
+// what it did in the run shown; one the run never came to is quiet. A lone step bearing the
+// workflow's name has no name of its own, and no tile while it has nothing to say.
+export function StepTiles({ w }: { w: WorkflowView }) {
+  const lone = w.steps.length === 1
+  const tiles = w.steps.map((s, i) => {
+    const did = didOf(w, s)
+    const uses = usesOf(w, s)
+    const named = !lone || s.name !== w.name
+    if (!named && !did && !uses) return null
+    return (
+      <StepTile
+        key={s.name}
+        name={!named ? undefined : lone ? s.name : `${i + 1} ${s.name}`}
+        uses={uses}
+        href={stepHref(w.id, i)}
+        quiet={!did}
+      >
+        {did && <DidLines did={did} />}
+      </StepTile>
+    )
+  })
+  if (!tiles.some(Boolean)) return null
+  return <Tiles>{tiles}</Tiles>
 }
 
 // Paused only while it is, and what it needs that is not there.
@@ -151,16 +142,19 @@ export function States({ w }: { w: WorkflowView }) {
   )
 }
 
-// Run now, its switch, and ⋮ with Change this workflow and its runs in Logs; in a row (`reveal`),
-// Run now and ⋮ show under the pointer or the keyboard's focus, the switch always.
+// Run now, its switch, and ⋮ with Change this workflow and its runs in Logs (on its own page a link
+// under its tiles opens them); in a row (`reveal`), Run now and ⋮ show under the pointer or the
+// keyboard's focus, the switch always.
 export function Controls({
   w,
   onChange,
   reveal = false,
+  logs = true,
 }: {
   w: WorkflowView
   onChange: () => void
   reveal?: boolean
+  logs?: boolean // its runs in Logs, in ⋮ where nothing else on the page opens them
 }) {
   const { busy, problem, act } = useAct(onChange)
   return (
@@ -198,14 +192,16 @@ export function Controls({
                 Change this workflow
               </MenuItem>
             )}
-            <MenuItem
-              onClick={() => {
-                close()
-                openLink(`#/settings/logs?workflow=${w.id}`)
-              }}
-            >
-              Its runs in Logs
-            </MenuItem>
+            {logs && (
+              <MenuItem
+                onClick={() => {
+                  close()
+                  openLink(`#/settings/logs?workflow=${w.id}`)
+                }}
+              >
+                Its runs in Logs
+              </MenuItem>
+            )}
           </>
         )}
       </More>
@@ -213,91 +209,66 @@ export function Controls({
   )
 }
 
-// Its start, its last run and its next, in one line. Under its sentence (Kenil, 6 Dec: "why are we
-// showing duplicate info") the sentence already says when, so the line says only what it cannot:
-// the workflow it comes after, its last run and its next; one with no sentence says its start. A
-// start on the clock changes where its words show (Starts …, or Next run … under a sentence) with
-// a double-click, ✓ and ✕, the workflow's file the firm's own after. A run at work says which step
-// it is on and how far it has got.
-export function RunLine({ w, onChange }: { w: WorkflowView; onChange: () => void }) {
+// Its last run and its next, in one line (Kenil, 8 Dec: what the design said, said once): when
+// it last ran and how long it took, where it stopped or failed, or since when a run is at work (how
+// far it has got is on its step's tile); then its next run, or what it waits on in its place (rules
+// W6), opening that card. On its own page the line starts with how it starts (`start`), changed
+// there.
+export function RunLine({
+  w,
+  onChange,
+  start = false,
+}: {
+  w: WorkflowView
+  onChange: () => void
+  start?: boolean
+}) {
   const r = w.shown
-  const said = Boolean(w.description)
-  const at = w.steps.find((s) => s.last?.state === 'running')
-  const live = at?.last?.live
-  const noun = (at?.reads ?? at?.works)?.name ?? 'rows'
   const ran = !r ? (
     'Not run yet'
   ) : r.state === 'running' ? (
-    <Busy>
-      {`Running since ${dateWords(r.at, 'clock')}${at ? `: ${at.name}` : ''}${
-        live ? `, ${live.done} of ${rowsOf(live.of, noun)}` : ''
-      }`}
-    </Busy>
+    // how far it has got is on the step at work's tile, said there once
+    <Busy>{`Running since ${dateWords(r.at, 'clock')}`}</Busy>
   ) : (
     <>
       {`Last run ${atWords(r.at)}${r.ended ? `, took ${tookWords(Date.parse(r.ended) - Date.parse(r.at))}` : ''}`}
       <Ended w={w} />
     </>
   )
-  const next = w.state === 'on' && w.next ? `Next run ${dayWords(w.next)}` : null
+  const next =
+    w.state === 'on' && w.next
+      ? Date.parse(w.next) > Date.now() + 60_000
+        ? `Next run ${dayWords(w.next)}`
+        : 'Next run within a minute'
+      : null
   return (
     <OneLine
       className="text-ink-3 text-sm"
       parts={[
-        said ? (
-          w.comesFrom.length > 0 && (
-            <span key="after">
-              After <From w={w} />
-            </span>
-          )
-        ) : (
-          <span key="start">
-            <ChangeStart w={w} onChange={onChange}>{`Starts ${w.when}`}</ChangeStart>
-            {w.comesFrom.length > 0 && (
-              <>
-                {', from '}
-                <From w={w} />
-              </>
-            )}
-          </span>
+        start && (
+          <ChangeStart key="start" w={w} onChange={onChange}>{`Starts ${w.when}`}</ChangeStart>
         ),
         <span key="ran">{ran}</span>,
-        next &&
-          (said ? (
-            <ChangeStart key="next" w={w} onChange={onChange}>
-              {next}
-            </ChangeStart>
-          ) : (
-            next
-          )),
+        w.waits ? (
+          <a key="waits" href={`#/card/${w.waits.card}`} className="text-warn hover:underline">
+            {w.waits.on === 'answer' ? 'Waits for your answer' : 'Waits for your yes'}
+          </a>
+        ) : (
+          next
+        ),
       ]}
     />
   )
 }
 
-// How its last run ended, where that needs saying: failed in red, stopped (waiting on the person's
-// Run again) in amber.
+// How its last run ended, where that needs saying: where it stopped in amber (waiting on the
+// person's Run again), where it failed in red.
 export function Ended({ w }: { w: WorkflowView }) {
-  if (w.shown?.state === 'failed') return <span className="text-bad">, failed</span>
-  if (w.shown?.state === 'stopped') return <span className="text-warn">, stopped</span>
-  return null
-}
-
-// The workflows its rows come from, each opening its page, then the person.
-function From({ w }: { w: WorkflowView }) {
-  return (
-    <>
-      {w.comesFrom.map((f, i) => (
-        <span key={`${f.workflow.id}/${f.step}/${f.outcome}`}>
-          {i > 0 && ' or '}
-          <a href={`#/automation/${f.workflow.id}`} className="text-accent hover:underline">
-            {f.workflow.name}
-          </a>
-        </span>
-      ))}
-      {', or by you'}
-    </>
-  )
+  const state = w.shown?.state
+  if (state !== 'failed' && state !== 'stopped') return null
+  const where = w.steps.length > 1 ? w.steps.find((s) => s.last?.state === state)?.name : undefined
+  const words = `, ${state}${where ? ` at ${where}` : ''}`
+  return <span className={state === 'failed' ? 'text-bad' : 'text-warn'}>{words}</span>
 }
 
 // Words about when it starts; on the clock, a double-click (or Enter, F2) changes the start where
@@ -354,42 +325,6 @@ function ChangeStart({
     >
       {children}
     </button>
-  )
-}
-
-// Its steps in order, numbered, each with what acts in it and one line of what it did in its last
-// run, and › opening its panel beside the page.
-function Steps({ w }: { w: WorkflowView }) {
-  return (
-    <div className="border-hair border-t bg-canvas">
-      <StepRows w={w} />
-    </div>
-  )
-}
-
-// Its steps' rows; on a workflow's own page, in its Steps card, with nothing above to line up with.
-export function StepRows({ w, indent = true }: { w: WorkflowView; indent?: boolean }) {
-  return (
-    <>
-      {w.steps.map((s, i) => (
-        <Row
-          key={s.name}
-          lead={<span className="w-4 shrink-0 text-right text-ink-3 tabular-nums">{i + 1}</span>}
-          className={indent ? 'pl-5' : undefined}
-          title={
-            <a href={stepHref(w.id, i)} className="hover:underline">
-              {s.name}
-            </a>
-          }
-          sub={<OneLine parts={[...didOf(w, s), ...leadsOn(w, s)]} className="text-md" />}
-          actions={
-            <IconButton label={`Open ${s.name}`} onClick={() => openLink(stepHref(w.id, i))}>
-              <ChevronRight className="size-4" />
-            </IconButton>
-          }
-        />
-      ))}
-    </>
   )
 }
 

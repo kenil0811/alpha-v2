@@ -20,6 +20,7 @@ import {
 } from '../../modules/kits/index.ts'
 import { makeKit } from '../../modules/makekit.ts'
 import { installPack } from '../../modules/packs.ts'
+import { waitsOf } from '../../modules/runs/waits.ts'
 import { FOLDERS } from '../../signing.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
@@ -225,8 +226,9 @@ export function registerKits(ctx: Ctx): void {
     const a = automations(world).find((x) => x.id === id)
     if (!runner || !a) throw new Refused('That workflow is not there.', 'gone')
     runner.refuseRun(a, { asked: true })
-    const held = runner.held.get(a.id)
-    const card = held ? world.cards.get(held) : undefined
+    // the card is read from the world, so it is answered after a restart too
+    const waits = waitsOf(world, a.id)
+    const card = waits?.on === 'answer' ? world.cards.get(waits.card) : undefined
     if (card?.state === 'waiting' && card.options[0])
       world.cards.answer(card.id, card.options[0], person)
     void runner.retry(a.id, { user: user.id, turn: null }).catch(() => undefined)

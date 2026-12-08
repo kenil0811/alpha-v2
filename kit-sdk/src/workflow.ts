@@ -122,7 +122,7 @@ export const WorkflowFront = part(
       name: key(z.string().optional(), "What the person calls it; left out, its file's name."),
       description: key(
         z.string().optional(),
-        'One line on what it does, for Setup and the kit directory.',
+        'One line on what it does, never when: its start says when, beside it on its page and in Settings. For its page and the kit directory.',
       ),
       trigger: key(
         z.union([Trigger, z.array(Trigger).min(1)]),
@@ -173,12 +173,17 @@ export function offering(t: ShapeTable, value: string, field?: string): ShapeTab
   )
 }
 
+// Words that say when something runs: a time of day, a day, a period, or a change it runs on.
+const SAYS_WHEN =
+  /\b(?:every|each)\s+(?:day|morning|afternoon|evening|night|week|weekday|weekend|month|year|hour|minute|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b|\b(?:daily|weekly|monthly|yearly|hourly|nightly|whenever)\b|\bat\s+\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)\b|\bat\s+\d{1,2}[:.]\d{2}\b|\bon\s+(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|weekdays)\b/i
+
 // What a workflow's start and steps name that is not there (rule W2), in plain sentences: a list
 // a step reads is a setup table of the module, its lines a table written as text with those
 // headings, the table it works on one the module has or names in uses, and each value an outcome
 // sets or a start becomes one of the choices of a choice field. A table of another module (used)
 // is taken as there; its fields are that module's to say.
 export interface WorkflowRefs {
+  description?: string | null | undefined
   trigger: z.infer<typeof Trigger> | z.infer<typeof Trigger>[] | null
   steps: {
     name: string
@@ -195,6 +200,12 @@ export function workflowProblems(
   used: Set<string>,
 ): string[] {
   const out: string[] = []
+  // its description says what it does, never when (rule W12): its start says that, beside it
+  const when = w.description ? SAYS_WHEN.exec(w.description) : null
+  if (when)
+    out.push(
+      `${name}'s description says when it runs ("${when[0]}"): say only what it does, since its start says when and shows beside it.`,
+    )
   const isUsed = (t: string) => [...used].some((u) => u.toLowerCase() === t.toLowerCase())
   const triggers = !w.trigger ? [] : Array.isArray(w.trigger) ? w.trigger : [w.trigger]
   for (const t of triggers) {

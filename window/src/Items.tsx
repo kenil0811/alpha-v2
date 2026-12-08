@@ -20,10 +20,9 @@ import { Button } from './ui/button.tsx'
 import { Failed, Gone, useFailed, useLoad } from './ui/failed.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
-import { Part } from './ui/part.tsx'
 import { SIDE_WORDS } from './ui/sides.ts'
 import { Waiting } from './ui/waiting.tsx'
-import { Controls, RunLine, States, StepRows } from './Workflows.tsx'
+import { Controls, RunLine, States, StepTiles } from './Workflows.tsx'
 
 export type ItemKind = 'automation' | 'run' | 'rule'
 
@@ -151,9 +150,11 @@ function RunOrRule({
 
 const Loading = () => <Waiting />
 
-// A workflow's own page (#/automation/<id>, a step panel's Open page): its summary under its name,
-// the module it is in opening that module's Setup, then its steps in order, each with what it did
-// last run and › opening its panel. An agent's routine has its agent's routine page.
+// A workflow's own page (#/automation/<id>): Workflow in its module, opening that module's Setup;
+// its name with Run now, its switch and ⋮; its sentence (said here alone, never on Setup); one line
+// of how it starts, its last run and its next; its steps as the same tiles as on Setup, each
+// opening its panel beside; and its earlier runs, in Logs (Kenil, 8 Dec: back to the design). An
+// agent's routine has its agent's routine page.
 function WorkflowPage({
   id,
   version,
@@ -196,19 +197,21 @@ function WorkflowPage({
       acts={
         <>
           <States w={w} />
-          <Controls w={w} onChange={load} />
+          <Controls w={w} onChange={load} logs={false} />
         </>
       }
     >
       <div className="-mt-3 flex flex-col gap-1">
-        {w.description && <p className="text-ink-2 text-md">{w.description}</p>}
-        <RunLine w={w} onChange={load} />
+        {w.description && <p className="text-base text-ink">{w.description}</p>}
+        <RunLine w={w} onChange={load} start />
       </div>
-      <Part title="Steps" about="They run in order, each on what the steps before it did.">
-        <List>
-          <StepRows w={w} indent={false} />
-        </List>
-      </Part>
+      <StepTiles w={w} />
+      <a
+        href={`#/settings/logs?workflow=${w.id}`}
+        className="self-start text-accent text-md hover:underline"
+      >
+        Earlier runs are in Logs ›
+      </a>
     </Page>
   )
 }

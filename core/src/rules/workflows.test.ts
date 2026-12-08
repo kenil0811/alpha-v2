@@ -526,6 +526,54 @@ rule('W6', 'Run again from a step runs that step and those after it', {
         w.value('Jobs', jobNamed(w, 'Data analyst'), 'Status') === 'Shortlisted'
       )
     },
+    'it waits on that card, after a restart too, and its view says so in place of a next run':
+      async (w) => {
+        await source(w, 'Made-up board', 'Data analyst')
+        breakRank(w)
+        const a = workflow(w, 'Find jobs')
+        setAutomationState(w.world, a.id, 'on', w.user.id)
+        const day = Date.parse('2026-12-07T09:00:00Z')
+        const before = runnerIn(w)
+        await before.runDue(day)
+        await before.runDue(day + 60_000)
+        const runs = () =>
+          all(w.world.db, 'SELECT id FROM runs WHERE automation_id = ? AND parent IS NULL', a.id)
+            .length
+        const opened = runs()
+        mendRank(w)
+        // a new runner, as after a restart: the day after, it would be due on the clock
+        await runnerIn(w).runDue(day + 86_400_000)
+        const view = (await w.get(`/api/workflows/${a.id}`)).body as unknown as WorkflowView
+        return (
+          opened === 2 &&
+          runs() === opened &&
+          view.waits?.on === 'answer' &&
+          !!view.waits.card &&
+          view.next === null
+        )
+      },
+    'a run of it that goes to the end, as the person’s Run now, ends the wait': async (w) => {
+      await source(w, 'Made-up board', 'Data analyst')
+      breakRank(w)
+      const a = workflow(w, 'Find jobs')
+      setAutomationState(w.world, a.id, 'on', w.user.id)
+      const day = Date.parse('2026-12-07T09:00:00Z')
+      const before = runnerIn(w)
+      await before.runDue(day)
+      await before.runDue(day + 60_000)
+      const waited = ((await w.get(`/api/workflows/${a.id}`)).body as unknown as WorkflowView).waits
+      mendRank(w)
+      const now = await run(w, 'Find jobs')
+      const card = waited ? w.world.cards.get(waited.card) : undefined
+      const view = (await w.get(`/api/workflows/${a.id}`)).body as unknown as WorkflowView
+      return (
+        waited?.on === 'answer' &&
+        now.state === 'ok' &&
+        card?.state === 'withdrawn' &&
+        view.waits === null &&
+        view.next !== null
+      )
+    },
   },
 })
 
@@ -627,6 +675,32 @@ rule('W11', 'paused stops a workflow running by itself, never a person’s own p
         applications(w, 'Data analyst') === 1 &&
         workflow(w, 'Prepare an application').state === 'paused'
       )
+    },
+  },
+})
+
+rule('W12', 'a workflow’s description says what it does, never when', {
+  world: [['jobs']],
+  cases: {
+    'refused at keep and by the kit check, naming the words': async (w) => {
+      const said = (description: string) =>
+        front(
+          `description: ${description}\nsteps:\n  - name: Rank\n    does: Ranks.\n    runs: { script: scripts/rank.js }\n`,
+        )
+      const bad = [
+        'Every morning, new jobs ranked.',
+        'Ranks the new jobs at 07:00.',
+        'Ranks the new jobs whenever Jobs change.',
+        'Ranks the new jobs on weekdays.',
+      ]
+      for (const d of bad) {
+        const kept = await keepRefused(w, 'odd.md', said(d))
+        const checked = kitChecked('odd.md', said(d))
+        if (!/description says when it runs/.test(kept) || !/description says when/.test(checked))
+          return false
+      }
+      const fine = await keepRefused(w, 'odd.md', said('Ranks each new job, best first.'))
+      return fine === '' && checkKit(KITS.jobs).length === 0
     },
   },
 })

@@ -82,7 +82,7 @@ describe('what is open beside the page', () => {
     expect(step).toEqual({ kind: 'step', id: 'sch_1:2' })
     const at = withBeside('#/module/m_1/setup', step)
     expect(splitBeside(at)).toEqual({ base: '#/module/m_1/setup', opened: step })
-    expect(pageOf({ kind: 'step', id: 'sch_1:2' })).toBe('#/automation/sch_1')
+    expect(pageOf({ kind: 'step', id: 'sch_1:2' })).toBeUndefined()
     expect(placeOf(href)).toEqual({ at: 'item', kind: 'automation', id: 'sch_1' })
   })
 })

@@ -1,10 +1,11 @@
 // Groups in a card (the 5 Dec proposal; Kenil, 6 Dec: a step's rules, Setup's Rules): each group
 // its name with its button on its line, what it does in light words once under it, and its items
-// indented on a rule beside them; a hairline runs edge to edge between groups, never between a
-// group's name and its items. An item is its words alone: its ⋮ shows on its hover or the keyboard's
-// focus, and under it only what needs saying.
+// indented on a rule beside them; a hairline runs edge to edge between groups (in a pane, to its
+// margins, as its own do), never between a group's name and its items. An item is its words alone:
+// its ⋮ shows on its hover or the keyboard's focus, and under it only what needs saying.
 import type { ReactNode } from 'react'
 import { cn } from './cn.ts'
+import { useInPane } from './part.tsx'
 
 export function Group({
   title,
@@ -19,10 +20,14 @@ export function Group({
   action?: ReactNode | undefined // on its name's line: + Add
   children?: ReactNode | undefined // its items, when it has some
 }) {
+  const pane = useInPane()
   return (
     <section
       aria-label={title}
-      className="-mx-4 flex flex-col border-hair border-t px-4 pt-3 first:border-t-0 first:pt-0"
+      className={cn(
+        'flex flex-col border-hair border-t pt-3 first:border-t-0 first:pt-0',
+        !pane && '-mx-4 px-4',
+      )}
     >
       <div className="flex min-h-8 items-center gap-2">
         <h3 className="font-medium text-ink text-md">{title}</h3>

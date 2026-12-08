@@ -1,6 +1,6 @@
 ---
 name: Prepare an application
-description: Opens an application for each job that becomes Shortlisted.
+description: Opens an application for the job and writes its cover note.
 trigger: { becomes: Shortlisted, in: Jobs }
 steps:
   - name: Open an application

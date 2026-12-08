@@ -1,6 +1,6 @@
 ---
 name: Look at new leads
-description: Wakes Scout each morning to look at the new leads.
+description: Wakes Scout to look at the new leads.
 trigger: { every: day, at: "08:00" }
 steps:
   - name: Look at new leads

@@ -17,6 +17,7 @@ import { makeTabs } from './makes.ts'
 import { type RowOut, rowOut, tableNamed } from './rows.ts'
 import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunOutcome, RunPlace } from './types.ts'
+import { ranThrough } from './waits.ts'
 import { wake } from './wake.ts'
 import { keepWrote, wroteIn } from './wrote.ts'
 
@@ -435,6 +436,7 @@ export async function goOn(
   }
   keep(world, at.id, left.length ? { left } : {})
   moveOn(world, a, at.mark)
+  ranThrough(runner, a)
   return end(runner, a, at.id, 'ok', said.join(' '))
 }
 

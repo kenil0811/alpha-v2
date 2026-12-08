@@ -51,12 +51,20 @@ describe('an automation’s next run', () => {
 describe('a row’s button (a row trigger)', () => {
   const t = { row: 'Deals', button: 'Send a reminder' }
   it('reads as a button on the table’s rows, in words', () => {
-    expect(whenWords(t)).toBe('when someone presses Send a reminder on a row of Deals')
+    expect(whenWords(t)).toBe('when someone presses Send a reminder on a deal')
     expect(AutomationFront.safeParse({ trigger: t, runs: { script: 'remind.js' } }).success).toBe(
       true,
     )
   })
   it('is never due by itself, and has no next run', () => {
     expect(nextRun(t, null, Date.now())).toBeNull()
+  })
+})
+
+describe('a row becoming a state, in words', () => {
+  it('names one row in its table’s own word', () => {
+    expect(whenWords({ in: 'Jobs', becomes: 'Shortlisted' })).toBe('when a job becomes Shortlisted')
+    expect(whenWords({ in: 'Entries', becomes: 'Approved' })).toBe('when an entry becomes Approved')
+    expect(whenWords({ in: 'Boxes', becomes: 'Sent' })).toBe('when a box becomes Sent')
   })
 })

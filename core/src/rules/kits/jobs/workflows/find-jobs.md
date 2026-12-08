@@ -1,6 +1,6 @@
 ---
 name: Find jobs
-description: Every morning, new jobs from the sources, ranked and shortlisted.
+description: New jobs from the sources, ranked, with the strongest shortlisted.
 trigger: { every: day, at: '07:00' }
 steps:
   - name: Source jobs

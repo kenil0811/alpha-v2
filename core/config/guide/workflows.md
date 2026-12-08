@@ -3,7 +3,7 @@ Workflows: when a workflow starts, its steps in order, what each does and decide
 
 A workflow: A module's standing work: workflows/<name>.md, its front matter saying when it starts, the steps it runs in order and what it may touch and send, and its body the brief, what it is for in plain words. The walls on what it may touch and send hold on every step, and its budget is the whole run's. Use it when the module should do something without being asked: read its sources each morning, rank what came in, pick up a row that reached a state, make a tab, put a button on each row. A one-off is a run, not a workflow.
 - name (words, optional): What the person calls it; left out, its file's name.
-- description (words, optional): One line on what it does, for Setup and the kit directory.
+- description (words, optional): One line on what it does, never when: its start says when, beside it on its page and in Settings. For its page and the kit directory.
 - trigger (On a clock, or On a pattern, or When a row changes, or When a row becomes a state, or When a document is filed, or a row's button, or a list of them): When it starts: one of the starts below, or a list of them.
 - steps (a list of steps): Its steps, in the order they run: at least one. A workflow of one step lists that one.
 - touches (a list of words, optional): The tables it may write, a wall; left out, its own module's tables. Use it when it writes a table of another module, or must be held to fewer than its own.

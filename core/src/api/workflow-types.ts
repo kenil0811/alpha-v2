@@ -15,9 +15,14 @@ export interface WorkflowView {
   agent: { id: string; name: string } | null // the agent its waking step wakes
   state: 'on' | 'paused'
   needs: string | null // what it needs that is not there: "Gmail connected"
-  when: string // its start in words
+  // how it starts by itself, in words; a row's button is a person's own press, said only where
+  // nothing else starts it
+  when: string
   every: { every: string; at: string | null } | null // a start on the clock: changed in place
-  next: string | null // when it next runs, on the clock and on
+  next: string | null // when it next runs, on the clock and on; none while it waits or runs
+  // what it waits on before it runs by itself again: the person's answer on its Run again card,
+  // or their yes on a card a run of it opened, opening that card
+  waits: { on: 'answer' | 'yes'; card: string } | null
   running: boolean
   steps: StepView[]
   shown: ShownRun | null // the run its steps' last runs are from: its newest, or the one asked for

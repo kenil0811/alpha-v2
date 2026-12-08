@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { WorkflowView } from '../api/workflow-types.ts'
 import { RuleWorld } from '../rules/world.ts'
-import { automations } from './automations.ts'
+import { run } from '../world/db.ts'
+import { automations, setAutomationState } from './automations.ts'
 import { yours } from './kits/yours.ts'
 
 describe("a workflow's start, changed where it shows", () => {
@@ -57,5 +58,21 @@ describe("a workflow's start, changed where it shows", () => {
     const odd = await w.post(`/api/automations/${a.id}/change`, { when: { cron: 'not a cron' } })
     expect(odd.status).not.toBe(200)
     expect(readFileSync(file, 'utf8')).toBe(was)
+  })
+
+  it('says no next run while a run of it is at work: the clock is judged once it ends', async () => {
+    const { a } = findJobs()
+    setAutomationState(w.world, a.id, 'on', w.user.id)
+    const next = async () =>
+      ((await w.get(`/api/workflows/${a.id}`)).body as unknown as WorkflowView).next
+    expect(await next()).not.toBeNull()
+    run(
+      w.world.db,
+      "INSERT INTO runs (id, automation_id, module_id, started_at, state) VALUES ('n_at_work', ?, ?, ?, 'running')",
+      a.id,
+      a.module,
+      new Date().toISOString(),
+    )
+    expect(await next()).toBeNull()
   })
 })

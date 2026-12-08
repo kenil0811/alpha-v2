@@ -7,7 +7,7 @@
       "type": "string"
     },
     "description": {
-      "description": "One line on what it does, for Setup and the kit directory.",
+      "description": "One line on what it does, never when: its start says when, beside it on its page and in Settings. For its page and the kit directory.",
       "type": "string"
     },
     "trigger": {

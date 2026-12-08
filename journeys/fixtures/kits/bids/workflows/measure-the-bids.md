@@ -1,6 +1,6 @@
 ---
 name: Measure the bids
-description: Measures every bid against the criteria again whenever Bid criteria or Bids change.
+description: Measures every bid against the criteria again.
 trigger: { changes: [Bid criteria, Bids] }
 steps:
   - name: Measure the bids

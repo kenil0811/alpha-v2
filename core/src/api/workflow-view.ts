@@ -20,6 +20,7 @@ import { caughtIn } from '../modules/runs/caught.ts'
 import { countOf } from '../modules/runs/progress.ts'
 import { tableNamed } from '../modules/runs/rows.ts'
 import type { RunRowDb } from '../modules/runs/types.ts'
+import { waitsOf } from '../modules/runs/waits.ts'
 import { unmetNeeds } from '../modules/runs/walls.ts'
 import { keptOf } from '../modules/runs/workflow.ts'
 import { wroteOf } from '../modules/runs/wrote.ts'
@@ -321,6 +322,10 @@ export function workflowView(
       : undefined
   const list = triggersOf(a.trigger)
   const first = list[0]
+  // a row's button is the person's own press, as Run now is
+  const bySelf = list.filter((t) => !('row' in t))
+  const waits = waitsOf(world, a.id)
+  const running = runs.some((r) => r.state === 'running') || !!world.tasks.openOfAutomation(a.id)
   const links = a.module ? linksOf(world, a.module) : []
   return {
     id: a.id,
@@ -332,16 +337,18 @@ export function workflowView(
     agent: a.agent ? { id: a.agent, name: agentName(world, a.agent) } : null,
     state: a.state,
     needs: file ? unmetNeeds(world, file).join(' and ') || null : null,
-    when: whenWords(a.trigger),
+    when: whenWords(bySelf.length ? bySelf : list),
     every:
       list.length === 1 && first && 'every' in first
         ? { every: first.every, at: first.at ?? null }
         : null,
+    // none while it waits, nor while a run is at work: the clock's next is judged once it ends
     next:
-      a.state === 'on'
+      a.state === 'on' && !waits && !running
         ? (nextRun(a.trigger, a.lastRunAt, Date.now())?.toISOString() ?? null)
         : null,
-    running: runs.some((r) => r.state === 'running') || !!world.tasks.openOfAutomation(a.id),
+    waits,
+    running,
     steps: steps.map((s, i) => {
       const r = byStep.get(s.name)
       return {

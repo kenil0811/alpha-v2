@@ -32,7 +32,7 @@ export function SidePanel({
   children: ReactNode
   width?: number | null // the person's width; none is the usual 320px
   onWidth?: (w: number | null) => void // the width they left it at
-  full?: string // where Open page goes: a large button across the panel's foot
+  full?: string | undefined // where Open page goes: a large button across the panel's foot
   head?: ReactNode // a header of its own, in place of the title and its buttons
   keep?: number // the room it always leaves the rest of the window (the rail and the screen)
   stays?: boolean // a click outside leaves it open: the assistant (A5)

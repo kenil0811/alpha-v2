@@ -1,6 +1,6 @@
 ---
 name: Flag big invoices
-description: Marks each invoice over 5,000 as needing the owner's approval, whenever Invoices change.
+description: Marks each invoice over 5,000 as needing the owner's approval.
 trigger: { changes: [Invoices] }
 steps:
   - name: Flag big invoices

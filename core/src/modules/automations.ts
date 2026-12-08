@@ -27,9 +27,22 @@ import type { World } from '../world/world.ts'
 // The trigger, the script and the front matter are the kit API's (kit-sdk).
 export type { Runs, Trigger }
 
-// A trigger as the person reads it.
+// A trigger as the person reads it, a table's rows in its own words ("a job", never "a row of
+// Jobs").
 export function whenWords(t: Trigger | Trigger[] | null): string {
   return triggersOf(t).map(oneWhen).join(', and ')
+}
+
+// One row of a table, in the table's own name: "Jobs" a job, "Companies" a company.
+export function oneRow(table: string): string {
+  const t = table.toLowerCase()
+  if (t.endsWith('ies')) return `${t.slice(0, -3)}y`
+  if (/(ss|x|ch|sh)es$/.test(t)) return t.slice(0, -2)
+  return t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t
+}
+const aRow = (table: string) => {
+  const one = oneRow(table)
+  return `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`
 }
 
 const dayName = (d: string) => d.charAt(0).toUpperCase() + d.slice(1)
@@ -41,8 +54,8 @@ function oneWhen(t: Trigger): string {
   }
   if ('cron' in t) return cronWords(t.cron)
   if ('filed' in t) return 'when a document is filed'
-  if ('row' in t) return `when someone presses ${t.button} on a row of ${t.row}`
-  if ('becomes' in t) return `when a row of ${t.in} becomes ${t.becomes}`
+  if ('row' in t) return `when someone presses ${t.button} on ${aRow(t.row)}`
+  if ('becomes' in t) return `when ${aRow(t.in)} becomes ${t.becomes}`
   const tables = Array.isArray(t.changes) ? t.changes : [t.changes]
   return `when ${tables.join(' or ')} change${tables.length === 1 ? 's' : ''}`
 }

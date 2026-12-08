@@ -244,16 +244,19 @@ step's run's records and each opening those rows (W10). A step that decides by l
 rows each line caught, and only rows its run touched are kept; a step's `does` are said again
 whenever its script changes (W9). A workflow's start on the clock is changed where it shows, and
 its file is then the firm's own. A module's workflows are the first card on its Setup (ui-rules
-M6, after the 5 Dec proposal: say each thing once, a summary first, the detail one click away):
-each workflow a summary, its steps as chips by number and name, and a click opening the steps with one line each of what it did, every count opening its rows beside the
-page; earlier runs live in Logs. A step opens beside the page as its panel (M7): what starts it,
-what it does, the rows it reads with their switches, its rules (each outcome a group with what it
-does and the lines under it), and Run again from this step where a run stopped there. A heading of lines
+M6; 8 Dec, back to the design's screens: say each thing once, where it belongs): each workflow a
+head line of its name and how it starts, one line of its last run and its next (or what it waits
+on, W6), and its steps as tiles in order, each saying what it uses and what it did, every count
+opening its rows beside the page; its sentence, which says what it does and never when (W12), is
+on its own page, and earlier runs live in Logs. A step opens beside the page as its panel (M7),
+one column with no card in it: which step of which workflow, what it does, the rows it reads with
+their switches, its rules (each outcome a group with what it does and the lines under it), what
+it writes, its last run said once, and Run again from this step where a run stopped there. A heading of lines
 a step decides by lives in that step's panel alone, never also on Setup's Rules. Change this
 workflow opens Change this module with the workflow as its tag (a step's panel with the step),
 and its runs show alone in Logs. Settings › Workflows lists every workflow a line each, under its
-module (an agent's routine under its agent), and a workflow's own page is its summary with its
-steps. Paused stops a workflow's own start, on the clock or on a state, never a
+module (an agent's routine under its agent), and a workflow's own page is its sentence, its
+start and runs, and its steps' tiles. Paused stops a workflow's own start, on the clock or on a state, never a
 person's press: Run now, its row buttons and a page's button run it once and leave it paused (W11).
 
 ## Cards, rules and walls

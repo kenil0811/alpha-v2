@@ -8,7 +8,6 @@ import { RUN_STATE } from './runState.ts'
 import { MOD } from './time.ts'
 import { Button, IconButton } from './ui/button.tsx'
 import { Actions, Card } from './ui/card.tsx'
-import { Chip } from './ui/chip.tsx'
 import { Choices } from './ui/choices.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Cut, Cuts } from './ui/cut.tsx'
@@ -26,6 +25,7 @@ import { SideItem, SideList } from './ui/side-list.tsx'
 import { SidePanel } from './ui/side-panel.tsx'
 import { Stages } from './ui/stages.tsx'
 import { Switch } from './ui/switch.tsx'
+import { StepTile, Tiles } from './ui/tiles.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { type Answer, Chat, YesNo } from './ui/yes-no.tsx'
 
@@ -112,7 +112,35 @@ export function Parts() {
           >
             <Stages stages={['Understand', 'Brief', 'Build', 'Ready']} at={1} />
           </Section>
-          <Section title="Pills, chips and labels" about="States only in green, amber and red.">
+          <Section
+            title="Tiles"
+            about="Things done in order, a tile each with an arrow between: its name, what it uses, and under a hairline what it did; one that did nothing this time is quiet (a workflow’s steps)."
+          >
+            <Tiles>
+              {[
+                <StepTile
+                  key="1"
+                  name="1 Source jobs"
+                  uses="6 sources · 1 switched off"
+                  href="#/parts"
+                >
+                  <span>5 of 6 read · 16 new jobs</span>
+                  <span className="text-warn">1 could not be read</span>
+                </StepTile>,
+                <StepTile key="2" name="2 Rank jobs" uses="5 lines" href="#/parts">
+                  <span>Score set on 16 jobs</span>
+                </StepTile>,
+                <StepTile
+                  key="3"
+                  name="3 Shortlist"
+                  uses="Marks Shortlisted"
+                  href="#/parts"
+                  quiet
+                />,
+              ]}
+            </Tiles>
+          </Section>
+          <Section title="Pills and labels" about="States only in green, amber and red.">
             <div className="flex flex-wrap items-center gap-2">
               <Pill>Paused</Pill>
               <Pill tone="good">Done</Pill>
@@ -123,9 +151,6 @@ export function Parts() {
               <Topic>Deals</Topic>
               <Label>Goes outside Alpha</Label>
               <Kbd>{MOD}K</Kbd>
-              <Chip>1 Source jobs</Chip>
-              <Chip>2 Rank jobs</Chip>
-              <Chip failed>3 Shortlist</Chip>
             </div>
           </Section>
           <Section

@@ -859,7 +859,7 @@ A module's standing work: workflows/<name>.md, its front matter saying when it s
 | Key | Holds | What it is |
 | --- | --- | --- |
 | `name` | words, optional | What the person calls it; left out, its file's name. |
-| `description` | words, optional | One line on what it does, for Setup and the kit directory. |
+| `description` | words, optional | One line on what it does, never when: its start says when, beside it on its page and in Settings. For its page and the kit directory. |
 | `trigger` | On a clock, or On a pattern, or When a row changes, or When a row becomes a state, or When a document is filed, or a row's button, or a list of them | When it starts: one of the starts below, or a list of them. |
 | `steps` | a list of steps | Its steps, in the order they run: at least one. A workflow of one step lists that one. |
 | `touches` | a list of words, optional | The tables it may write, a wall; left out, its own module's tables. *Use it when it writes a table of another module, or must be held to fewer than its own.* |

@@ -95,12 +95,13 @@ step 2, 6 Dec).
 | W3 | Steps run in order, and a step that fails stops its run: no later step of that run starts | 6 Dec | test |
 | W4 | A row of a step's list that fails does not stop the step; the step fails only when none was read, and each row's result is kept. A row switched off is passed by | 6 Dec | test |
 | W5 | What a step added and changed is read from the journal's lines of its own run, never from its words or its summary, and handed to the steps after it | 6 Dec | test |
-| W6 | Run again from a step runs that step and those after it, handed what the earlier steps did in the run that stopped; the card a stopped workflow opens names the step | 6 Dec | test |
+| W6 | Run again from a step runs that step and those after it, handed what the earlier steps did in the run that stopped; the card a stopped workflow opens names the step, and the workflow waits on it, after a restart too, its view saying so in place of a next run, until the card is answered (on the card or from the step's panel) or a run of it goes to the end, which withdraws the card | 6 Dec, 8 Dec | test |
 | W7 | A start on a state takes every row that became it, whoever set it, each row once (a row that leaves the state and comes back is taken again), and a row that became it while the workflow was paused is picked up when it is on | 6 Dec | test |
 | W8 | Each heading a step decides by is one of its outcomes (or the heading its only_for names), so every line the person writes sits under an outcome with its sentence on what it does. Refused at keep and by `pnpm kit check` | 6 Dec | test |
 | W9 | A step's does are said again whenever its script changes: a workflow kept with a step's does unchanged, though its script was kept after it, is refused, and a build's Ready waits while any step's does are older than its script | 6 Dec | test |
 | W10 | The rows a step says each of its lines caught are kept only for the lines of the table it decides by, and only rows its run was handed, worked through or wrote: a line's count never names a row the step did not touch. Every count a workflow's view gives (rows read, failed and not reached, rows added and changed, fields written, an outcome's rows, a line's catch) comes from its step's run's records, and opens those same rows | 6 Dec | test |
 | W11 | Paused stops a workflow running by itself, never a person's own press: a paused workflow's row buttons stay on its table's rows, and Run now, a row's button and a page's button run it once and leave it paused; only its start, on the clock or on a state, waits until it is on | 6 Dec | test |
+| W12 | A workflow's description says what it does, never when: words of a time, a day, a period or a change it runs on ("every morning", "at 07:00", "whenever Bids change") are refused at keep and by `pnpm kit check`, naming them, since its start says when beside it. A file kept before is still read | 8 Dec | test |
 
 ## Boundaries the firm keeps
 

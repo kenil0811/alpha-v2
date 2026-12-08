@@ -13,6 +13,7 @@ import {
 import { anyBecame } from './becomes.ts'
 import type { AutomationRunner } from './runner.ts'
 import { CHANGE_KINDS, type Filed, RUN_AGAIN, type RunOutcome, type RunRowDb } from './types.ts'
+import { waitsOf } from './waits.ts'
 import { keptOf, lastRunOf, resumeWaiting } from './workflow.ts'
 
 // What is due by each automation's trigger, and tasks whose cards are all decided. One run of a
@@ -87,18 +88,10 @@ function judge(runner: AutomationRunner, a: Automation, nowMs: number): Judged |
     one(runner.world.db, "SELECT 1 FROM runs WHERE automation_id = ? AND state = 'running'", a.id)
   )
     return null
-  // waiting on the person's Try again or Leave it
-  if (runner.held.has(a.id)) return null
-  // a run of it waits on the person's card (a sign-in, a site to allow): it goes again on their
-  // yes, not at every tick before it
-  if (
-    one(
-      runner.world.db,
-      "SELECT 1 FROM cards c JOIN runs r ON r.id = c.run_id WHERE r.automation_id = ? AND c.kind = 'permission' AND c.state = 'waiting'",
-      a.id,
-    )
-  )
-    return null
+  // waiting on the person's Try again or Leave it, or a run of it on their card (a sign-in, a
+  // site to allow): it goes again on their answer, not at every tick before it, and a restart
+  // does not forget the card (waits.ts, the same its view says)
+  if (runner.held.has(a.id) || waitsOf(runner.world, a.id)) return null
   // a run still open holds the next one, and they become one when it closes
   if (runner.world.tasks.openOfAutomation(a.id)) return null
   // where the journal stands as the automation is judged: its place moves here only after a run

@@ -58,11 +58,12 @@ const ONE =
   /^(task|run|person|row|automation|rule|file|rows|ran|step|day|setup|card)\/([\w,:%.-]+)$/
 
 // the day's own page is the Calendar, which the panel learns from the day itself
-export const pageOf = (o: Opened) => {
+export const pageOf = (o: Opened): string | undefined => {
   if (o.kind === 'day') return '#/'
   if (o.kind === 'setup') return `#/module/${o.id}/setup`
   if (o.kind === 'ran') return `#/run/${o.id.split(':')[0]}`
-  if (o.kind === 'step') return `#/automation/${o.id.split(':')[0]}`
+  // a step's panel names its workflow, which opens the workflow's page: no Open page as well
+  if (o.kind === 'step') return undefined
   if (o.kind !== 'rows') return `${PAGE[o.kind]}${o.id}`
   const [table, rows] = o.id.split(':')
   return `#/table/${table}?only=${rows}`
