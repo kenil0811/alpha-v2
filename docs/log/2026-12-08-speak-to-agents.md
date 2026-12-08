@@ -25,3 +25,7 @@ Alphas first, through the Mac's own speech recognition, with no second model pro
 
 Kenil's trial (21:23), in his Mac app rebuilt in place, the mic in a conversation's box: "ok
 worked".
+
+GitHub's check on 1e3d85e9 failed one Bridge test, "turns a removed computer away at once": on a
+slow machine the Bridge came online before its folder's connection landed, so the removal found
+nothing to pause. The test now waits for both (Kenil's yes, 21:28).

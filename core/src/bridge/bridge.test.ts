@@ -180,7 +180,10 @@ describe('the Bridge', { timeout: 30_000 }, () => {
 
   it('turns a removed computer away at once', async () => {
     const { config } = await lendFolder()
-    await until(() => bridges.online(config.computer))
+    // online, and its folder's connection landed: on a slow machine the first comes before the second
+    await until(
+      () => bridges.online(config.computer) && world.connections.on(config.computer).length === 1,
+    )
     const out = await app.inject({
       method: 'DELETE',
       url: `/api/computers/${config.computer}`,
