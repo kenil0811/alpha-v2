@@ -21,6 +21,7 @@ import { Failed } from './ui/failed.tsx'
 import { FOCUS_WITHIN } from './ui/field.tsx'
 import { Fold } from './ui/fold.tsx'
 import { Group } from './ui/groups.tsx'
+import { Speak } from './ui/speak.tsx'
 
 // what a card on Home shows before the rest folds inside it
 const FIRST = 5
@@ -228,6 +229,7 @@ function AskBox({
           aria-label="Ask Alpha"
           className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3"
         />
+        <Speak area={area} words={words} setWords={setWords} onProblem={setProblem} />
         <button
           type="submit"
           aria-label="Send"

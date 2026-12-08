@@ -1,10 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "core-window",
-  "description": "The core's own pages in Alpha's window: it moves by its bars.",
+  "description": "The core's own pages in Alpha's window: it moves by its bars, and a message box's mic listens through the Mac's microphone.",
   "windows": ["main"],
   "remote": {
     "urls": ["http://127.0.0.1:*"]
   },
-  "permissions": ["core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "allow-listen-start",
+    "allow-listen-stop",
+    "allow-listen-cancel"
+  ]
 }

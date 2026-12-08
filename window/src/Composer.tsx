@@ -1,7 +1,7 @@
 // The message box at the foot of a conversation (split from Conversation.tsx for its wall): files
-// and a folder on its +, @ to pick teammates, whose ids travel with the message, and the tag of
-// what it is about when another screen opened it on something (✕ drops it), which Alpha reads
-// behind the person's words.
+// and a folder on its +, @ to pick teammates, whose ids travel with the message, the mic in the
+// Mac app (ui/speak.tsx), and the tag of what it is about when another screen opened it on
+// something (✕ drops it), which Alpha reads behind the person's words.
 import type { AgentView } from '@alpha/core/api'
 import { ArrowUp, Bot, FolderUp, ImageUp, Plus, Square } from 'lucide-react'
 import { type KeyboardEvent, type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
@@ -15,6 +15,7 @@ import { IconButton } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { FOCUS_WITHIN } from './ui/field.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
+import { Speak } from './ui/speak.tsx'
 import { Tag } from './ui/tag.tsx'
 
 // The words before the caret that address a teammate: "@" at the start or after a space, then a name.
@@ -248,6 +249,13 @@ export function Composer({
           placeholder={`Message ${agent?.name ?? 'Chief of staff'}`}
           aria-label={`Message ${agent?.name ?? 'Chief of staff'}`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none self-center overflow-y-auto bg-transparent py-0.75 text-chat text-ink outline-none placeholder:text-ink-3"
+        />
+        <Speak
+          area={area}
+          words={words}
+          setWords={setWords}
+          onProblem={onProblem}
+          className="mb-0.5 self-end"
         />
         {running && !words.trim() ? (
           <button

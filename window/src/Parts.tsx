@@ -1,7 +1,7 @@
 // Every part of the window on one page (#/parts, not in the rail), so a change to a part is seen in
 // light and dark before a screen uses it: the shots take this page too.
 import { Bot, Mail } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ActList } from './acts.tsx'
 import { Preview } from './CardBox.tsx'
 import { RUN_STATE } from './runState.ts'
@@ -24,6 +24,7 @@ import { Segmented } from './ui/segmented.tsx'
 import { SideItem, SideList } from './ui/side-list.tsx'
 import { SidePanel } from './ui/side-panel.tsx'
 import { SmallCell, SmallRow, SmallTable } from './ui/small-table.tsx'
+import { Speak } from './ui/speak.tsx'
 import { Stages } from './ui/stages.tsx'
 import { StepChip, StepChips } from './ui/step-chips.tsx'
 import { Switch } from './ui/switch.tsx'
@@ -53,6 +54,9 @@ export function Parts() {
   const [on, setOn] = useState(true)
   const [cut, setCut] = useState<'all' | 'failed'>('all')
   const [answer, setAnswer] = useState<Answer>(null)
+  const said = useRef<HTMLInputElement>(null)
+  const [saying, setSaying] = useState('')
+  const [unheard, setUnheard] = useState<string | null>(null)
   return (
     <div className="flex h-full min-h-0">
       <div className="min-w-0 flex-1 overflow-y-auto">
@@ -211,6 +215,20 @@ export function Parts() {
                 sub="3 setup rows and 1 line"
               />
             </div>
+          </Section>
+          <Section title="The mic in a message box">
+            <div className="flex max-w-md items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pr-1.5 pl-3">
+              <input
+                ref={said}
+                value={saying}
+                onChange={(e) => setSaying(e.target.value)}
+                placeholder="In Alpha’s Mac app, press the mic and speak"
+                aria-label="A message box"
+                className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
+              />
+              <Speak area={said} words={saying} setWords={setSaying} onProblem={setUnheard} />
+            </div>
+            {unheard && <div className="mt-2 text-bad text-sm">{unheard}</div>}
           </Section>
           <Section title="A list">
             <List>

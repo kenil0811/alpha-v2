@@ -554,7 +554,11 @@ which learns the area in view and nothing of the rows. Tables are one
 grid with saved lists, shown as pills that say what each holds, and a row, task or automation opens
 beside the page. Screens explain themselves through ⓘ, never sentences, in plain words. Rules for
 all of it are in `docs/ui-rules.md`, held by `window/src/look.test.ts` where code can hold them. The
-Mac app is WebKit, so what is seen there is the proof, not a Chromium pane.
+Mac app is WebKit, so what is seen there is the proof, not a Chromium pane. In the Mac app a message
+box has a mic: Apple's own recognition turns speech into words on the Mac (`desktop/mac/listen.swift`,
+SpeechAnalyzer on macOS 26), no audio kept or sent and no second model provider; the words land in
+the box, never sent by speaking. A browser tab and a server Alpha have no mic yet: a speech service
+through the server is the route when they do.
 
 ## People and hosting
 

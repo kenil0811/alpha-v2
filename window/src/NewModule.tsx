@@ -16,6 +16,7 @@ import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { FOCUS } from './ui/field.tsx'
 import { List, Row } from './ui/list.tsx'
+import { Speak } from './ui/speak.tsx'
 import { Tabs } from './ui/tabs.tsx'
 import { Tag } from './ui/tag.tsx'
 
@@ -123,6 +124,7 @@ export function NewModule({
   const [problem, setProblem] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const pick = useRef<HTMLInputElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
   const [builder, setBuilder] = useState<string | null>(null)
   useEffect(() => {
     api.get<{ id: string | null }>('/api/agents/builder').then(
@@ -195,6 +197,7 @@ export function NewModule({
             </Tag>
           )}
           <textarea
+            ref={box}
             aria-label={
               changing
                 ? `What should change in ${changing.name}?`
@@ -234,6 +237,7 @@ export function NewModule({
             </span>
             {said && <span className="text-ink-2 text-md">{said}</span>}
             {problem && <span className="text-bad text-md">{problem}</span>}
+            <Speak area={box} words={words} setWords={setWords} onProblem={setProblem} />
             <Button disabled={busy} onClick={() => pick.current?.click()}>
               <Upload className="size-4" />
               {busy ? 'Adding…' : 'Import'}

@@ -10,6 +10,12 @@
   <string>Alpha reads your calendar so it knows your meetings and who was in them.</string>
   <key>NSContactsUsageDescription</key>
   <string>Alpha reads your contacts so it knows the people you deal with.</string>
+  <!-- the mic in a message box: Alpha's listener, inside this app, turns speech into words on
+       this Mac (mac/listen.swift); macOS 14 and 15 also ask for speech recognition -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Alpha listens while you press the mic in a message box, and turns what you say into words on this Mac.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Alpha turns what you say into words on this Mac; nothing you say leaves it.</string>
   <key>NSUserNotificationsUsageDescription</key>
   <string>Alpha tells you about reminders and what needs you.</string>
 </dict>

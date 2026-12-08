@@ -2,8 +2,9 @@
 //! Windows), over the core the login item runs on a Mac, or Alpha's Linux on a PC (pc/), or the
 //! one a developer runs on the same port. The shell never runs a core in its own process, so there
 //! is one Alpha. Closing the window leaves Alpha running; Quit closes the shell, and the core
-//! carries on with agents and reminders. The Mac's own parts are install.rs and notify.rs; the
-//! PC's are in pc/, with Alpha Bridge's part for the PC's own folders and browser.
+//! carries on with agents and reminders. The Mac's own parts are install.rs and notify.rs, and the
+//! listener behind a message box's mic (listen.rs, over mac/listen.swift); the PC's are in pc/,
+//! with Alpha Bridge's part for the PC's own folders and browser.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::path::PathBuf;
@@ -22,6 +23,7 @@ use tauri_plugin_opener::OpenerExt;
 
 #[cfg(target_os = "macos")]
 mod install;
+mod listen;
 #[cfg(target_os = "macos")]
 mod notify;
 #[cfg(windows)]
@@ -484,12 +486,16 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(core.clone())
+        .manage(listen::Listener::default())
         .invoke_handler(tauri::generate_handler![
             install_plan,
             install,
             install_quit,
             install_restart,
-            start_core
+            start_core,
+            listen::listen_start,
+            listen::listen_stop,
+            listen::listen_cancel
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -520,10 +526,12 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // closing the window hides it: Alpha keeps running in the menu bar, or by the clock
+            // closing the window hides it: Alpha keeps running in the menu bar, or by the clock;
+            // a mic left listening stops, and what it heard is dropped
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
+                    window.state::<listen::Listener>().cancel();
                     let _ = window.hide();
                 }
             }
