@@ -10,8 +10,10 @@ import type { RunRowsView, WorkflowView } from '../api/workflow-types.ts'
 import { automations, setAutomationState } from '../modules/automations.ts'
 import { doesBehind } from '../modules/does.ts'
 import { keep } from '../modules/keep.ts'
+import { install, update } from '../modules/kits/index.ts'
 import { caughtIn } from '../modules/runs/caught.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
+import { switchedOff } from '../modules/runs/switches.ts'
 import { all, run as exec, one } from '../world/db.ts'
 import type { Module } from '../world/shape/index.ts'
 import { rule } from './rule.ts'
@@ -746,3 +748,70 @@ rule('W13', 'a module’s workflow kept before workflows runs only once its modu
     },
   },
 })
+
+rule(
+  'W14',
+  'a kit’s setup row may start switched off, and an update never changes a row’s switch',
+  {
+    cases: {
+      'shipped off it starts off; the person’s switch stands through an update; a new one starts off':
+        async (w) => {
+          const dir = mkdtempSync(join(tmpdir(), 'alpha-w14-'))
+          try {
+            const kit = join(dir, 'jobs')
+            cpSync(KITS.jobs, kit, { recursive: true })
+            const rows = (more: string) =>
+              `Sources:\n  - { key: northgate, values: { Name: Northgate board, Kind: Board, Lists: Data analyst } }\n  - { key: quarry, values: { Name: Quarry board, Kind: Board, Lists: down }, off: true }\n${more}`
+            writeFileSync(join(kit, 'setup.yaml'), rows(''))
+            if (checkKit(kit).length) return false
+            const person = { actor: { kind: 'person' as const, id: w.user.id }, user: w.user.id }
+            await install(w.world, kit, person)
+            const sources = w.table('Sources')
+            const named = (name: string) =>
+              w.world.records
+                .list(sources.id)
+                .find((r) => w.value('Sources', r.id, 'Name') === name)?.id ?? ''
+            const startedOff = switchedOff(w.world, sources.id)
+            if (startedOff.length !== 1 || startedOff[0] !== named('Quarry board')) return false
+            // the person switches it on, then the kit's next version ships it off again and adds one
+            const on = await w.post(`/api/rows/${named('Quarry board')}/switch`, { on: true })
+            const manifest = join(kit, 'module.yaml')
+            writeFileSync(
+              manifest,
+              readFileSync(manifest, 'utf8').replace('version: 0.1.0', 'version: 0.1.1'),
+            )
+            writeFileSync(
+              join(kit, 'setup.yaml'),
+              rows(
+                '  - { key: kestrel, values: { Name: Kestrel board, Kind: Board, Lists: Data engineer }, off: true }\n',
+              ),
+            )
+            await update(w.world, 'Job watch', kit, person)
+            const after = switchedOff(w.world, sources.id)
+            return on.status === 200 && after.length === 1 && after[0] === named('Kestrel board')
+          } finally {
+            rmSync(dir, { recursive: true, force: true })
+          }
+        },
+      'refused by pnpm kit check where no workflow reads its table row by row': () => {
+        const dir = mkdtempSync(join(tmpdir(), 'alpha-w14-'))
+        try {
+          const kit = join(dir, 'jobs')
+          cpSync(KITS.jobs, kit, { recursive: true })
+          rmSync(join(kit, 'workflows', 'find-jobs.md'))
+          writeFileSync(
+            join(kit, 'setup.yaml'),
+            'Sources:\n  - { key: quarry, values: { Name: Quarry board, Kind: Board }, off: true }\n',
+          )
+          return Promise.resolve(
+            checkKit(kit).some((p) =>
+              /quarry in Sources starts off, but no workflow reads/.test(p),
+            ),
+          )
+        } finally {
+          rmSync(dir, { recursive: true, force: true })
+        }
+      },
+    },
+  },
+)

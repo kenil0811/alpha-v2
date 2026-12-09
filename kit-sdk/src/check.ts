@@ -193,11 +193,14 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
         problems.push(`The kit uses ${u.kit} ${u.min} or newer; ${k.version} is there.`)
     }
   const setupFile = join(dir, 'setup.yaml')
+  // the rows that start switched off, by table: each must be of a table a workflow reads row by row
+  const startsOff: { table: string; key: string }[] = []
   if (existsSync(setupFile)) {
     const s = Setup.safeParse(parse(readFileSync(setupFile, 'utf8')) ?? {})
     if (!s.success) problems.push(`setup.yaml is not right: ${z.prettifyError(s.error)}`)
     else
       for (const [table, rows] of Object.entries(s.data)) {
+        for (const r of rows) if (r.off) startsOff.push({ table, key: r.key })
         if (!own.has(table))
           problems.push(`setup.yaml has rows for ${table}, which the kit has no table called.`)
         const t = m.tables.find((x) => x.name === table)
@@ -253,6 +256,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
   const workflowFiles = existsSync(workflowsDir)
     ? readdirSync(workflowsDir).filter((f) => f.endsWith('.md'))
     : []
+  const readByRow = new Set<string>()
   for (const f of workflowFiles) {
     const text = readFileSync(join(workflowsDir, f), 'utf8')
     const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
@@ -269,6 +273,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     const name = w.name ?? f.replace(/\.md$/, '')
     for (const step of w.steps) {
       const at = `${name}'s step ${step.name}`
+      if (step.reads) readByRow.add(step.reads.toLowerCase())
       if (step.runs && !/^(\.\/)?scripts\/./.test(step.runs.script))
         problems.push(
           `${at} runs ${step.runs.script}; a module's code is kept under scripts/<name>/.`,
@@ -311,6 +316,12 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
             )
     if (!(fm[2] as string).trim()) problems.push(`${name} has no brief under its front matter.`)
   }
+  // a row starts switched off only where a workflow reads its table row by row (rule W14)
+  for (const r of startsOff)
+    if (!readByRow.has(r.table.toLowerCase()))
+      problems.push(
+        `setup.yaml's row ${r.key} in ${r.table} starts off, but no workflow reads ${r.table} row by row, so there is nothing to switch.`,
+      )
   return problems
 }
 

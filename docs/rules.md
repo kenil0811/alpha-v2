@@ -104,6 +104,7 @@ step 2, 6 Dec).
 | W11 | Paused stops a workflow running by itself, never a person's own press: a paused workflow's row buttons stay on its table's rows, and Run now, a row's button and a page's button run it once and leave it paused; only its start, on the clock or on a state, waits until it is on | 6 Dec | test |
 | W12 | A workflow's description says what it does, never when: words of a time, a day, a period or a change it runs on ("every morning", "at 07:00", "whenever Bids change") are refused at keep and by `pnpm kit check`, naming them, since its start says when beside it. A file kept before is still read | 8 Dec | test |
 | W13 | A module's workflow kept in the shape modules had before workflows does not run, by its start or a press, until its module is rebuilt; its view gives it no next run and says it waits for its module to be rebuilt, never a next run that will not come | 8 Dec | test |
+| W14 | A kit's setup row may start switched off on its row, so a workflow that reads its table row by row passes it by until the person switches it on; only a new row starts off, and an update never changes a row's switch. A row shipped off on a table no workflow reads row by row is refused by `pnpm kit check` | 9 Dec | test |
 
 ## Boundaries the firm keeps
 

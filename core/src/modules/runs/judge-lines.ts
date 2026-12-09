@@ -83,6 +83,17 @@ function ownValues(row: RecordOut, t: Table): [string, unknown][] {
     .map((f): [string, unknown] => [f.name, row.values[f.slug]])
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
 }
+// A value as the model reads it: a relation by the names of the rows it links to, never their ids.
+function shown(world: World, t: Table, name: string, v: unknown): string {
+  if (t.fields.find((f) => f.name === name)?.kind !== 'relation') return words(v)
+  return (Array.isArray(v) ? v : [v])
+    .map((id) => {
+      const r = world.records.get(String(id))
+      return r ? world.rowName(r.table, r.record.values) || 'a row' : null
+    })
+    .filter(Boolean)
+    .join(', ')
+}
 const words = (v: unknown) =>
   v && typeof v === 'object' && 'amount' in v
     ? `${(v as { amount: unknown }).amount} ${(v as { currency?: unknown }).currency ?? ''}`.trim()
@@ -141,7 +152,7 @@ export async function judgeLines(
           row,
           lines: todo,
           hash,
-          text: `- ${row.id}: ${own.map(([n, v]) => `${n}: ${words(v)}`).join('; ')}`,
+          text: own.map(([n, v]) => `${n}: ${shown(world, measured, n, v)}`).join('; '),
         })
     }
     // packed by size: as many rows as one call's budget takes, about four characters a token
@@ -181,12 +192,14 @@ export async function judgeLines(
 async function judgeBatch(world: World, measured: Table, batch: Pending[], ask: Ask) {
   const lines = [...new Map(batch.flatMap((p) => p.lines).map((l) => [l.key, l])).values()]
   const id = new Map(lines.map((l, i) => [`L${i + 1}`, l]))
+  // rows by their place in the call, never their ids, so the same rows ask the same question
+  const rowAt = new Map(batch.map((p, i) => [`R${i + 1}`, p]))
   const prompt = [
     `Lines (id: the person's words):\n${[...id].map(([k, l]) => `- ${k}: ${l.words}`).join('\n')}`,
     `Rows of ${measured.name} (id: fields), each with the lines it is to be judged against:\n${batch
       .map(
-        (p) =>
-          `${p.text}\n  judge against: ${[...id]
+        (p, i) =>
+          `- R${i + 1}: ${p.text}\n  judge against: ${[...id]
             .filter(([, l]) => p.lines.includes(l))
             .map(([k]) => k)
             .join(', ')}`,
@@ -198,7 +211,7 @@ async function judgeBatch(world: World, measured: Table, batch: Pending[], ask: 
   }
   const at = now()
   for (const v of a?.verdicts ?? []) {
-    const p = batch.find((x) => x.row.id === v.row)
+    const p = v.row ? rowAt.get(v.row) : undefined
     const l = v.line ? id.get(v.line) : undefined
     if (!p || !l || !p.lines.includes(l)) continue // never a pair it was not asked
     const verdict: Verdict = v.verdict === 'yes' || v.verdict === 'no' ? v.verdict : 'unknown'

@@ -222,6 +222,7 @@ A row the kit ships in one of its setup tables (setup.yaml, by table name): its 
 | `line` | words, optional | In a table written as text: the line's own words. |
 | `under` | words, optional | The heading the line sits under. |
 | `suggested` | true or false, optional | A line the kit only suggests, shown for the person to keep or drop. *Use it when the line suits many firms but should be the person's choice.* |
+| `off` | true or false, optional | Starts switched off on its row, so a workflow that reads its table row by row passes it by until the person switches it on. Only a new row starts off: an update never changes a row's switch. *Use it when the firm follows a source that should not be read yet: one that turns readers away, one waiting on its own search.* |
 
 ### Rows that are people
 
@@ -1120,6 +1121,7 @@ A row the kit ships in one of its setup tables (setup.yaml, by table name): its 
 | `line` | words, optional | In a table written as text: the line's own words. |
 | `under` | words, optional | The heading the line sits under. |
 | `suggested` | true or false, optional | A line the kit only suggests, shown for the person to keep or drop. *Use it when the line suits many firms but should be the person's choice.* |
+| `off` | true or false, optional | Starts switched off on its row, so a workflow that reads its table row by row passes it by until the person switches it on. Only a new row starts off: an update never changes a row's switch. *Use it when the firm follows a source that should not be read yet: one that turns readers away, one waiting on its own search.* |
 
 ### rules.yaml
 

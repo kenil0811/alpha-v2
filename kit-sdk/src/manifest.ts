@@ -621,6 +621,11 @@ export const SetupRow = part(
       'A line the kit only suggests, shown for the person to keep or drop.',
       "the line suits many firms but should be the person's choice.",
     ),
+    off: key(
+      z.boolean().optional(),
+      "Starts switched off on its row, so a workflow that reads its table row by row passes it by until the person switches it on. Only a new row starts off: an update never changes a row's switch.",
+      'the firm follows a source that should not be read yet: one that turns readers away, one waiting on its own search.',
+    ),
   }),
   {
     title: 'A setup row',

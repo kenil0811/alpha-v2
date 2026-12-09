@@ -51,7 +51,7 @@ function model() {
     prompts,
     ask: async (prompt: string) => {
       prompts.push(prompt)
-      const rows = [...prompt.matchAll(/^- (r_[\w]+): (.*)$/gm)]
+      const rows = [...prompt.matchAll(/^- (R\d+): (.*)$/gm)]
       return {
         answer: {
           verdicts: [
@@ -61,7 +61,7 @@ function model() {
               verdict: /family/i.test(text ?? '') ? 'yes' : 'no',
               why: /family/i.test(text ?? '') ? 'a family firm' : 'not a family firm',
             })),
-            { row: rowOf('Elm Court'), line: 'L1', verdict: 'yes', why: 'never asked' },
+            { row: `R${rows.length + 1}`, line: 'L1', verdict: 'yes', why: 'never asked' },
           ],
           tokens: 0,
         },

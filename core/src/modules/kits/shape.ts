@@ -1,6 +1,6 @@
 import type { KitManifest, Setup } from '@alpha/kit-sdk'
 import type { z } from 'zod'
-import { run } from '../../world/db.ts'
+import { now, run } from '../../world/db.ts'
 import { isPersonsOwn, Refused } from '../../world/kinds.ts'
 import { setPer } from '../../world/records/fold.ts'
 import type { FieldInput, Module, PeopleMap, Table, WriteCtx } from '../../world/shape/index.ts'
@@ -339,6 +339,14 @@ export function landSetup(
           ctx,
         )
       }
+      // a row the kit ships switched off starts so; an update never changes a row's switch (W14)
+      if (r && !existing && row.off)
+        run(
+          world.db,
+          'INSERT OR IGNORE INTO row_switches (record_id, off_at, off_by) VALUES (?, ?, NULL)',
+          r,
+          now(),
+        )
       if (r) {
         run(
           world.db,

@@ -239,7 +239,9 @@ from the journal's lines of their runs, never their words (W5). A step that read
 script once over every row that is on, in one process: a row that fails is kept with why while
 the rest go on, a row switched off on its row is passed by, and the step fails only when none was
 read (W4); at the workflow's minutes it stops, says how far it got, and the rows not reached go
-first next run. A start on a state takes every row that became it, whoever set it, each once (W7).
+first next run. A kit's setup row may start switched off, for a source the firm follows but should
+not read yet; only a new row starts off, and an update never changes a row's switch (W14). A start
+on a state takes every row that became it, whoever set it, each once (W7).
 A module's script runs in the sandbox under the walls of its file. A step that wakes an agent
 first runs its check, when it has one: a script that returns no wake, or wake with what it found.
 A check only looks, and costs nothing. A wake opens a task in a fresh thread, told what to do, what

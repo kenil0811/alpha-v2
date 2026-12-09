@@ -146,7 +146,13 @@ async function runCase(
       learned.push({ key, about: prompt.slice(0, 120).replace(/\s+/g, ' '), answer: out.answer })
       return out
     }
-    const runner = new AutomationRunner(world, () => engine, { owner: null, ask, judge: ask })
+    // every model call a case makes, its judged lines' too, is answered from what it recorded
+    const runner = new AutomationRunner(world, () => engine, {
+      owner: null,
+      ask,
+      judge: ask,
+      judgeLines: ask,
+    })
     // the case's connections, each read answered from what it recorded
     const reads = new Map<string, Reads>()
     for (const k of c.connections) {
