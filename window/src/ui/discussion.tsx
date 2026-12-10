@@ -215,8 +215,9 @@ export function SaidOn({
       <MessageSquare className="size-3.5 shrink-0" aria-hidden />
       <span className="shrink-0">
         {said.count === 1 ? '1 message' : `${said.count} messages`}, last from {said.last}
+        {last ? ':' : ''}
       </span>
-      {last && <span className="min-w-0 truncate text-ink-2">: {words}</span>}
+      {last && <span className="min-w-0 truncate text-ink-2">{words}</span>}
     </span>
   )
 }

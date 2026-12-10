@@ -1,5 +1,5 @@
-// The form: one row at a time, every field the person can type in, stepping through the view's
-// rows; or a new row. Saving makes each changed value the person's word.
+// The form: a new row to fill in, as it opens; or one row at a time, every field the person can
+// type in, stepping through the view's rows. Saving makes each changed value the person's word.
 import type { FieldView, RowView } from '@alpha/core/api'
 import { Plus } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -27,7 +27,7 @@ export function FormView({
   onSave: (row: RowView | null, values: Record<string, unknown>) => Promise<boolean>
 }) {
   const [at, setAt] = useState(0)
-  const [adding, setAdding] = useState(rows.length === 0)
+  const [adding, setAdding] = useState(true) // a form opens on a new row: it is for adding
   const row = adding ? null : (rows[Math.min(at, rows.length - 1)] ?? null)
   const start = (r: RowView | null) =>
     Object.fromEntries(fields.map((f) => [f.slug, r ? typedOf(f, r.values[f.slug]) : '']))

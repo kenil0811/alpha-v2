@@ -41,7 +41,8 @@ export function listWords(config: ViewConfig, fields: FieldView[]): string[] {
   })
   if (sorts.length) lines.push(`Sorted by ${sorts.join(', then ')}`)
   const group = field(config.group)
-  if (group && config.kind !== 'map') lines.push(`Grouped by ${group.name}`)
+  if (group && config.kind !== 'map' && config.kind !== 'board')
+    lines.push(`Grouped by ${group.name}`)
   const hidden = config.hidden.flatMap((id) => field(id)?.name ?? [])
   if (hidden.length) {
     const named = hidden.slice(0, NAMED).join(', ')

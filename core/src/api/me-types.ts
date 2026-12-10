@@ -4,6 +4,7 @@ import type { ViewKind } from './types.ts'
 
 export interface Me {
   user: { id: string; name: string; role: 'owner' | 'member' }
+  person: string | null // their entry in People, which a person field names them by (A8): Mine
   signIn: boolean // each person signs in here
   developer: boolean // alpha.yaml says so: modules and connectors come from folders too
   tenant: string

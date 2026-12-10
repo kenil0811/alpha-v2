@@ -28,6 +28,7 @@ export function fieldsOf(db: Db, tableId: string): Field[] {
       partOf?: boolean
       indexed?: boolean
       sensitive?: boolean
+      kept?: boolean
       summary?: SummarySpec
       per?: 'person' | 'company'
     }>(f.options, {})
@@ -47,6 +48,7 @@ export function fieldsOf(db: Db, tableId: string): Field[] {
       partOf: f.kind === 'relation' && !o.many && !!o.partOf,
       indexed: !!o.indexed,
       sensitive: !!o.sensitive,
+      kept: !!o.kept,
       key: f.key,
       about: f.about,
       aboutBy: f.about_by,

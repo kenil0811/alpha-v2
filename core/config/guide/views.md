@@ -8,7 +8,7 @@ A list: A saved way of looking at a table, shared by everyone: which rows (filte
 - filters.match (one of `all`, `any`): Whether a row meets every rule (all) or one (any).
 - filters.rules (a list of the keys below): Its rules.
 - filters.rules[].field (words): The field, by name.
-- filters.rules[].op (one of `is`, `is_not`, `contains`, `not_contains`, `starts`, `ends`, `eq`, `ne`, `gt`, `lt`, `between`, `before`, `after`, `today`, `this_week`, `next_days`, `in`, `all_of`, `none_of`, `empty`, `not_empty`): How it compares: one of the filters below.
+- filters.rules[].op (one of `is`, `is_not`, `contains`, `not_contains`, `starts`, `ends`, `eq`, `ne`, `gt`, `lt`, `between`, `before`, `after`, `today`, `this_week`, `next_days`, `in`, `all_of`, `none_of`, `empty`, `not_empty`, `me`): How it compares: one of the filters below.
 - filters.rules[].value (words, or a number, optional): What it compares with.
 - filters.rules[].value2 (words, or a number, optional): The other end of a between.
 - filters.rules[].values (a list of words, optional): The choices of an in, all_of or none_of.
@@ -68,3 +68,4 @@ The filters: Each rule of a list compares one field, by its kind.
 - none_of: a choice holding several (tags): has none of values.
 - empty: any field: is empty.
 - not_empty: any field: is filled.
+- me: a person: the one looking at the list, as a list of what is theirs (Mine)

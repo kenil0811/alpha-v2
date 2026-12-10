@@ -10,8 +10,10 @@ import {
   columns,
   family,
   groupRows,
+  lookingIs,
   matches,
   OPS,
+  opsOf,
   opWords,
   ruleWords,
   sortRows,
@@ -126,6 +128,21 @@ describe('a filter', () => {
       ['Fusion', ['c']],
       ['No sources', ['d']],
     ])
+  })
+
+  it('keeps a person field naming the one looking, for Mine, and offers it on a person field only', () => {
+    const owner = field('owner', 'person')
+    const issues = [row('a', { owner: 'p_me' }), row('b', { owner: 'p_other' }), row('c', {})]
+    const mine = () =>
+      ids(
+        applyFilters(issues, [owner], { match: 'all', rules: [{ field: 'owner', op: 'me' }] }, {}),
+      )
+    lookingIs('p_me')
+    expect(mine()).toEqual(['a'])
+    lookingIs(null)
+    expect(mine()).toEqual([])
+    expect(opsOf(owner)).toContain('me')
+    expect(opsOf(field('client', 'relation'))).not.toContain('me')
   })
 
   it('joins rules by all or any', () => {

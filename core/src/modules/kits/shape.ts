@@ -35,6 +35,7 @@ export function fieldsOf(
       ...(f.per ? { per: f.per } : {}),
       ...(f.indexed ? { indexed: true } : {}),
       ...(f.sensitive ? { sensitive: true } : {}),
+      ...(f.kept ? { kept: true } : {}),
       key: f.key ?? f.name,
       ...(f.about ? { about: f.about, aboutBy: 'kit' as const } : {}),
     }))

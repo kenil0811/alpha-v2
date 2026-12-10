@@ -47,7 +47,8 @@ export function Chips({
   const sorts = config.sorts
     .map((s) => ({ ...s, field: fields.find((f) => f.id === s.field) }))
     .filter((s): s is { field: FieldView; dir: 'asc' | 'desc' } => !!s.field)
-  const group = fields.find((f) => f.id === config.group)
+  // a board's columns are the view's, picked beside its icon: not a grouping of the list (T26)
+  const group = config.kind === 'board' ? undefined : fields.find((f) => f.id === config.group)
   return (
     <>
       {rules.map(({ rule, field }, i) => (

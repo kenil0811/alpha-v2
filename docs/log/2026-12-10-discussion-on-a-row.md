@@ -47,3 +47,24 @@ Kenil's note (08:50) and his yes to calls 12 to 17 (08:56):
 - **Mentioned in** also lists rows whose discussion tags this row.
 - `pnpm kit test` hands a row's button its row by name (`input.row: { table, name }`).
 - Rule A8 with its test; design.md; ui-rules O6 and R13.
+
+## Step 3: the workspace kit (in progress)
+
+- The kit itself is Kenil's own (alpha-kenil, beside alpha-v2): seven tables, Board/Table/Roadmap,
+  Open/Mine/Board/Closed and a Report form for issues, Not moving (a daily script, no model), Tasks
+  from meeting notes (the workspace's agent proposes them on a card), Make it a feature (a row's
+  button), its agent. Accounting was removed from Kenil's Mac Alpha on his word (an Alpha holds one
+  table per name, and both had Clients).
+- **Is me** (`me`), a list filter on a person field: the one looking, from `/api/me`'s person (A8's
+  member in People). Issues' Mine uses it.
+- **A kept field** (`kept: true`): a kit's scripts' own bookkeeping, never served to the window or
+  the model's reads, never typed into (`api/kept-fields.test.ts`).
+- **A board card** shows the list's first four columns that hold something, in its order, a choice
+  as its pill, a count of none left off.
+- **A list keeps its own layout** (T1, on Kenil's word, 10 Dec): Features' Board, Table and
+  Roadmap and Issues' Report an issue (a form) draw as they were saved; another view picked on a
+  saved list is a change Save keeps; All is drawn as the person last drew it (`drawing`). A form
+  opens on a new row, as it is for adding. Leaving a
+  board, its columns are not left behind as the list's grouping (`switched`). A date
+  with no time is all day on the calendar, not 00:00. A board's columns are no "Grouped by" chip
+  (T26: the chips hold the list's group), and a card leaves out a count of none.

@@ -45,6 +45,7 @@ import { TableView } from './TableView.tsx'
 import { Tasks } from './Tasks.tsx'
 import { TaskWork } from './TaskThread.tsx'
 import { NextChip } from './Today.tsx'
+import { lookingIs } from './table/engine.ts'
 import { frameOf } from './table/frame.ts'
 import { titleOf } from './table/values.ts'
 import { useTableLoad } from './table-load.ts'
@@ -251,6 +252,7 @@ export function App() {
     api.get<Me>('/api/me').then(
       (me) => {
         switchedOn(me.plugins) // a plugin's screens show only where the core says it is on
+        lookingIs(me.person) // a list's "is me" (Mine)
         setName(me.user.name)
         setMe(me)
         // the look Alpha keeps for this person wins over this browser's copy

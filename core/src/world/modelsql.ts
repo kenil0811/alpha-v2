@@ -246,13 +246,16 @@ export class ModelSql {
 }
 
 function columnsOf(t: Table): string[] {
-  return t.fields.flatMap((f) =>
-    f.kind === 'money'
-      ? [f.slug, `${f.slug}_currency`]
-      : (f.kind === 'relation' && f.many) || f.kind === 'notes' || f.kind === 'summary'
-        ? []
-        : [f.slug],
-  )
+  // a field its scripts keep for themselves is theirs, out of the model's reads too
+  return t.fields
+    .filter((f) => !f.kept)
+    .flatMap((f) =>
+      f.kind === 'money'
+        ? [f.slug, `${f.slug}_currency`]
+        : (f.kind === 'relation' && f.many) || f.kind === 'notes' || f.kind === 'summary'
+          ? []
+          : [f.slug],
+    )
 }
 
 // A summary's columns: a money summary has its currency beside it.

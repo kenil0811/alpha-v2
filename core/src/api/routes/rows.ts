@@ -106,7 +106,7 @@ export function registerRows(ctx: Ctx): void {
     return {
       table: { id: t.id, name: t.name, module: { id: t.module.id, name: t.module.name } },
       documents: t.documents,
-      fields: t.fields.map(fieldView),
+      fields: t.fields.filter((f) => !f.kept).map(fieldView),
       row: rowOut(t, r),
       names: { ...Object.fromEntries(related), ...world.people.names(people) },
       title: world.rowName(t, r.values) || 'A row',
@@ -290,7 +290,9 @@ export function registerRows(ctx: Ctx): void {
       return {
         table: { id: p.table.id, name: p.table.name },
         relation: rel?.name ?? '',
-        fields: p.table.fields.filter((f) => f.id !== p.field && f.kind !== 'notes').map(fieldView),
+        fields: p.table.fields
+          .filter((f) => f.id !== p.field && f.kind !== 'notes' && !f.kept)
+          .map(fieldView),
         rows,
         count: ids.length,
         names,

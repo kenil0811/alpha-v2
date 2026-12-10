@@ -208,6 +208,7 @@ export function registerTables(ctx: Ctx): void {
     const f = t?.fields.find((x) => x.name === field)
     if (!t || !f) throw new Refused('That field is not there.')
     if (f.kind === 'file') throw new Refused(`${f.name} is set by asking Alpha, not from here.`)
+    if (f.kept) throw new Refused(`${f.name} is kept by ${t.module.name}'s own scripts.`)
     const r = world.records.list(t.id).find((x) => x.id === row)
     if (!r) throw new Refused(`${t.name} has no such row.`)
     // ✓ or ✕ on a grey value: accept keeps it as the person's own, reject empties it and keeps
@@ -471,7 +472,7 @@ export function registerTables(ctx: Ctx): void {
         mirror: t.mirror,
         managed: managedBy(world, t.module.id),
         documents: t.documents,
-        fields: t.fields.map(fieldViews(world.shape)),
+        fields: t.fields.filter((f) => !f.kept).map(fieldViews(world.shape)),
         views: world.views.list(t.id).map(savedView),
         startView: t.startView as ViewOf | null,
         drawn: drawnTable(world.db, user.id, t.id) as ViewOf | null,
@@ -490,7 +491,7 @@ export function registerTables(ctx: Ctx): void {
       mirror: t.mirror,
       managed: managedBy(world, t.module.id),
       documents: t.documents,
-      fields: t.fields.map(fieldViews(world.shape)),
+      fields: t.fields.filter((f) => !f.kept).map(fieldViews(world.shape)),
       views: world.views.list(t.id).map(savedView),
       startView: t.startView as ViewOf | null,
       drawn: drawnTable(world.db, user.id, t.id) as ViewOf | null,

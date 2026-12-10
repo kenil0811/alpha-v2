@@ -54,7 +54,7 @@ export function CalendarView({
   const fields = data.fields
   const by = fields.find((f) => f.id === view.by && f.kind === 'date') ?? fields[0]
   const until = fields.find((f) => f.id === view.until && f.kind === 'date')
-  // a choice named All day says a row takes the whole day
+  // a choice named All day says a row takes the whole day, as does a date with no time
   const whole = fields.find((f) => f.kind === 'choice' && f.name.toLowerCase() === 'all day')
   const placed = useMemo(
     () =>
@@ -62,7 +62,9 @@ export function CalendarView({
         const t = by ? numberOf(by, r.values[by.slug]) : null
         if (t === null) return []
         const e = until ? numberOf(until, r.values[until.slug]) : null
-        const allDay = whole ? String(r.values[whole.slug] ?? '') === 'yes' : false
+        const allDay =
+          (whole ? String(r.values[whole.slug] ?? '') === 'yes' : false) ||
+          /^\d{4}-\d{2}-\d{2}$/.test(String(by?.slug ? r.values[by.slug] : ''))
         return [{ row: r, at: new Date(t), end: e === null ? null : new Date(e), allDay }]
       }),
     [rows, by, until, whole],

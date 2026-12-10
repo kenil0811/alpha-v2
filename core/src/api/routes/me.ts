@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Refused } from '../../world/kinds.ts'
+import { personOfMember } from '../../world/members.ts'
 import { atNumber } from '../../world/shape/numbers.ts'
 import {
   cardPlaces,
@@ -75,6 +76,7 @@ export function registerMe(ctx: Ctx): void {
     const size = world.preference(user.id, 'text_size')
     return {
       user: { id: user.id, name: user.name, role: user.role },
+      person: personOfMember(world, user.id),
       signIn: !!options.signIn,
       developer: options.data?.install().developer ?? false,
       tenant: world.tenant,

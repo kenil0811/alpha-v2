@@ -54,6 +54,7 @@ import {
   needs,
   OP_WORDS,
   OPS,
+  opsOf,
   opWords,
   TOTAL_WORDS,
   TOTALS,
@@ -347,7 +348,7 @@ export function RuleEditor({
   onRemove?: (() => void) | undefined
 }) {
   const fam = family(field.kind, field.many)
-  const ops = OPS[fam]
+  const ops = opsOf(field)
   const [op, setOp] = useState<FilterOp>(rule?.op ?? (ops[0] as FilterOp))
   const [value, setValue] = useState(String(rule?.value ?? ''))
   const [value2, setValue2] = useState(String(rule?.value2 ?? ''))

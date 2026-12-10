@@ -36,6 +36,7 @@ export interface Field {
   // people folds their rows into one
   per: 'person' | 'company' | null
   sensitive: boolean // its values never reach a journal line: "(kept out)" there
+  kept?: boolean // its module's scripts' own, never shown to a person (a kit's `kept`)
   // a relation whose rows are part of the row they point at: shown on it, removed and brought back
   // with it, never empty
   partOf: boolean
@@ -134,6 +135,7 @@ export interface FieldInput {
   per?: 'person' | 'company' // on a person field: one row per person in its table
   indexed?: boolean // an index on it, for a field filtered on often
   sensitive?: boolean // its values never reach a journal line
+  kept?: boolean // its module's scripts' own, never shown to a person
   key?: string // a kit field's stable name
   about?: string // one sentence on what it means
   aboutBy?: AboutBy // whose sentence; alpha when the desk wrote it (shown as assumed)

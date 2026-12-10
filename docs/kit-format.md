@@ -139,7 +139,7 @@ Rows of one kind of thing the module keeps, with their fields: a real table in t
 | `documents` | a list of words, optional | The kinds of document its rows take, filed on a row (a deal's teaser, CIM, NDA). *Use it when rows carry documents the person or a script files on them, and it matters which kind each is.* |
 | `text` | a table written as text, optional | A setup table written as text: see A table written as text. *Use it when the person should state its rows as lines in their own words.* |
 | `people` | Rows that are people, or Rows that are exchanges, optional | How its rows name people: see Rows that are people, and Rows that are exchanges. *Use it when its rows are people, or exchanges with people, that People should gather.* |
-| `view` | the keys below, optional | How the table first opens, until a person picks a layout of their own: a layout (kind) and the keys only it reads (by, until, group, measure; see A list). *Use it when its rows are best seen one way first: a board by stage, a calendar by date, a map.* |
+| `view` | the keys below, optional | How All first opens, until a person picks a layout of their own; a saved list opens in its own (its kind): a layout (kind) and the keys only it reads (by, until, group, measure; see A list). *Use it when its rows are best seen one way first: a board by stage, a calendar by date, a map.* |
 | `view.kind` | one of `table`, `board`, `list`, `gallery`, `calendar`, `chart`, `form`, `map` | Its layout: see The layouts, under A list. |
 | `views` | a list of the keys below | Saved lists by field name: each a name, whether the table opens on it, the question it answers, then the keys of A list. *Use it when people will ask the same question of the table again and again (Overdue, This week, Mine).* |
 | `views[].name` | words | What the list is called. |
@@ -167,6 +167,7 @@ One column of a table, of one kind, with one sentence on what it means.
 | `part_of` | true or false, optional | On a relation to one row: its rows are part of that row, shown there, removed and brought back with it, never empty, and no tab of their own. *Use it when its rows mean nothing without the row they belong to: an invoice's lines, a deal's documents.* |
 | `indexed` | true or false, optional | An index on it, so lists filtered on it stay quick. *Use it when a large table is filtered on it often.* |
 | `sensitive` | true or false, optional | Its values never reach a journal line: "(kept out)" there instead. *Use it when it holds what should not sit in a history: a bank account, a tax number, a health detail.* |
+| `kept` | true or false, optional | Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field. *Use it when a script must remember something about each row between runs that means nothing to a person (what a row held when it last looked).* |
 | `key` | words, optional | The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out. *Always, in a kit: scripts read fields by key, so a person's rename breaks nothing (rule M5).* |
 | `about` | words, optional | One sentence on what the field means: its unit, where it comes from, what empty means. Read by the model before it queries the table. |
 
@@ -282,7 +283,7 @@ A saved way of looking at a table, shared by everyone: which rows (filters, sear
 | `filters.match` | one of `all`, `any` | Whether a row meets every rule (all) or one (any). |
 | `filters.rules` | a list of the keys below | Its rules. |
 | `filters.rules[].field` | words | The field, by name. |
-| `filters.rules[].op` | one of `is`, `is_not`, `contains`, `not_contains`, `starts`, `ends`, `eq`, `ne`, `gt`, `lt`, `between`, `before`, `after`, `today`, `this_week`, `next_days`, `in`, `all_of`, `none_of`, `empty`, `not_empty` | How it compares: one of the filters below. |
+| `filters.rules[].op` | one of `is`, `is_not`, `contains`, `not_contains`, `starts`, `ends`, `eq`, `ne`, `gt`, `lt`, `between`, `before`, `after`, `today`, `this_week`, `next_days`, `in`, `all_of`, `none_of`, `empty`, `not_empty`, `me` | How it compares: one of the filters below. |
 | `filters.rules[].value` | words, or a number, optional | What it compares with. |
 | `filters.rules[].value2` | words, or a number, optional | The other end of a between. |
 | `filters.rules[].values` | a list of words, optional | The choices of an in, all_of or none_of. |
@@ -350,6 +351,7 @@ Each rule of a list compares one field, by its kind.
 | `none_of` | a choice holding several (tags): has none of values. |
 | `empty` | any field: is empty. |
 | `not_empty` | any field: is filled. |
+| `me` | a person: the one looking at the list, as a list of what is theirs (Mine) |
 
 ## Pages
 

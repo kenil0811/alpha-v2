@@ -104,6 +104,11 @@ export const Field = part(
       'Its values never reach a journal line: "(kept out)" there instead.',
       'it holds what should not sit in a history: a bank account, a tax number, a health detail.',
     ),
+    kept: key(
+      z.boolean().optional(),
+      "Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field.",
+      'a script must remember something about each row between runs that means nothing to a person (what a row held when it last looked).',
+    ),
     key: key(
       z.string().optional(),
       "The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out.",
@@ -428,7 +433,7 @@ export const Table = part(
           kind: key(z.enum(VIEW_KINDS), 'Its layout: see The layouts, under A list.'),
         })
         .optional(),
-      'How the table first opens, until a person picks a layout of their own: a layout (kind) and the keys only it reads (by, until, group, measure; see A list).',
+      'How All first opens, until a person picks a layout of their own; a saved list opens in its own (its kind): a layout (kind) and the keys only it reads (by, until, group, measure; see A list).',
       'its rows are best seen one way first: a board by stage, a calendar by date, a map.',
     ),
     views: key(

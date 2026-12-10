@@ -407,6 +407,10 @@
                   "description": "Its values never reach a journal line: \"(kept out)\" there instead.",
                   "type": "boolean"
                 },
+                "kept": {
+                  "description": "Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field.",
+                  "type": "boolean"
+                },
                 "key": {
                   "description": "The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out.",
                   "type": "string"
@@ -647,7 +651,7 @@
             ]
           },
           "view": {
-            "description": "How the table first opens, until a person picks a layout of their own: a layout (kind) and the keys only it reads (by, until, group, measure; see A list).",
+            "description": "How All first opens, until a person picks a layout of their own; a saved list opens in its own (its kind): a layout (kind) and the keys only it reads (by, until, group, measure; see A list).",
             "type": "object",
             "properties": {
               "kind": {

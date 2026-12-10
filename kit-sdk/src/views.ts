@@ -28,6 +28,7 @@ export const FILTER_OPS = [
   'none_of', // has none of these
   'empty',
   'not_empty',
+  'me', // a person: the one looking at the list (Mine)
 ] as const
 export type FilterOp = (typeof FILTER_OPS)[number]
 
@@ -54,6 +55,7 @@ export const FILTER_OP_WORDS: Record<FilterOp, string> = {
   none_of: 'a choice holding several (tags): has none of values',
   empty: 'any field: is empty',
   not_empty: 'any field: is filled',
+  me: 'a person: the one looking at the list, as a list of what is theirs (Mine)',
 }
 
 export const TOTAL_OPS = [

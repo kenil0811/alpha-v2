@@ -380,6 +380,7 @@ export type FilterOp =
   | 'none_of'
   | 'empty'
   | 'not_empty'
+  | 'me' // a person field naming the one looking (Mine)
 export type TotalOp =
   | 'sum'
   | 'avg'

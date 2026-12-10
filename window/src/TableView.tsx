@@ -1,5 +1,4 @@
-// A table: its saved views as tabs, a toolbar saying what the open view does (find, filters,
-// sorts, group, columns), and the rows as a table or a board.
+// A table: its saved lists as tabs, a toolbar saying what the open view does, and its rows drawn.
 // Every value opens to where it came from in the source panel on the right, which stays open
 // while the person clicks along a row. What the person changes and has not saved stays while they
 // open a row and come back, in this browser; a saved view is shared by everyone.
@@ -45,7 +44,7 @@ import { GalleryView, ListView } from './table/views/Cards.tsx'
 import { ChartView } from './table/views/ChartView.tsx'
 import { FormView } from './table/views/FormView.tsx'
 import { MapView } from './table/views/MapView.tsx'
-import { blankFor, drawnAs, useCoreView, useKept, useWorkingList, viewOf } from './table/working.ts'
+import { blankFor, drawing, useCoreView, useKept, useWorkingList, viewOf } from './table/working.ts'
 import { cn } from './ui/cn.ts'
 import { FOCUS_WITHIN, Select } from './ui/field.tsx'
 import { FRAME } from './ui/frame.tsx'
@@ -96,17 +95,13 @@ export function TableView({
   const mine = useKept(data.id, data.startView)
   const working = useWorkingList(key, data.views, views, loading, mine.order, mine.view, blank)
   const { viewId, setViewId, config, setConfig } = working
-  // the list as saved, drawn as the table is drawn now: how it is drawn is the person's, not the list's
-  const saved = complete(
-    drawnAs(views.find((v) => v.id === viewId)?.config ?? blank, viewOf(config)),
-  )
+  // the list as saved, in its own view; All as the person draws it now
+  const list = views.find((v) => v.id === viewId)?.config ?? blank
+  const saved = complete(drawing(viewId, list, viewOf(config)))
   const dirty = differs(config, saved)
-  // the view is picked here and kept per person; the lists only pick rows
+  // a saved list's view is the list's; All's is picked here and kept per person
   useCoreView(mine, data.drawn, setConfig)
-  const setView = (c: ViewConfig) => {
-    setConfig(c)
-    mine.keepView(c)
-  }
+  const setView = (c: ViewConfig) => setConfig(mine.pick(config, c, list, !viewId))
   const [problem, setProblem] = useState<string | null>(null)
   // a link that names a value opens where it came from; one that names a row opens the row
   const namedField = openField
@@ -186,7 +181,7 @@ export function TableView({
   }
   const pick = (id: string | null) => {
     setViewId(id)
-    setConfig(complete(drawnAs(views.find((v) => v.id === id)?.config ?? blank, viewOf(config))))
+    setConfig(complete(drawing(id, views.find((v) => v.id === id)?.config ?? blank, mine.view)))
     setProblem(null)
   }
   const replace = (v: SavedView) =>
@@ -233,7 +228,7 @@ export function TableView({
     !!config.search ||
     config.filters.rules.length > 0 ||
     config.sorts.length > 0 ||
-    !!config.group
+    (!!config.group && config.kind !== 'board') // a board's columns are its own, no chip
   const openRowPanel = (id: string) => {
     if (openedAsPage(id)) return
     if (kept) return kept.open(id)
@@ -252,7 +247,7 @@ export function TableView({
     onDuplicate: duplicate,
     onRemove: remove,
   })
-  const card = { onOpen: openRowPanel, onMenu, said: data.discussion }
+  const card = { onOpen: openRowPanel, onMenu, said: data.discussion, shown }
   // New adds a row, or says why one can't be added here
   const onNew = kept
     ? (kept.onNew ?? why)
@@ -396,7 +391,7 @@ export function TableView({
                   await api.delete(`/api/views/${viewId}`)
                   setViews((vs) => vs.filter((v) => v.id !== viewId))
                   setViewId(null)
-                  setConfig(drawnAs(blank, viewOf(config)))
+                  setConfig(drawing(null, blank, mine.view))
                 })
               }
             />

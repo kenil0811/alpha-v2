@@ -28,9 +28,11 @@ export function Board({
   rowsAt = `/api/tables/${data.id}/rows`,
   onOpen,
   onMenu,
+  shown,
 }: {
   data: TableData
   by: FieldView
+  shown?: FieldView[] | undefined // the list's columns, in its order: what a card shows
   rowsAt?: string // where a moved card's change goes: a kept list's rows when it is one
   onOpen: (row: string) => void
   onMenu?: OnMenu | undefined // a card's right-click: its row's menu
@@ -38,12 +40,19 @@ export function Board({
   const { busy, on, problem, act } = useAct()
   const [over, setOver] = useState<string | null>(null) // the column a card is dragged over
   const name = data.fields.find((f) => f.kind === 'text')
-  // on a card: up to two amounts, then up to two other choices, each only when it has a value
-  const others = data.fields.filter((f) => f !== name && f !== by)
-  const cardFields = (r: RowView) => [
-    ...others.filter((f) => f.kind === 'money' && r.values[f.slug] != null).slice(0, 2),
-    ...others.filter((f) => f.kind === 'choice' && r.values[f.slug] != null).slice(0, 2),
-  ]
+  // on a card: the list's first four columns that hold something for the row (a count of none, or
+  // words too long for a card, left out), in the list's order
+  const others = (shown ?? data.fields).filter(
+    (f) => f.id !== name?.id && f.id !== by.id && f.kind !== 'notes',
+  )
+  const holds = (f: FieldView, v: unknown) =>
+    v !== null &&
+    v !== undefined &&
+    v !== '' &&
+    !(Array.isArray(v) && !v.length) &&
+    !(f.summary && Number(v) === 0) &&
+    !(f.kind === 'text' && String(v).length > 40)
+  const cardFields = (r: RowView) => others.filter((f) => holds(f, r.values[f.slug])).slice(0, 4)
   const move = (row: string, value: string) =>
     act(() => api.post(`${rowsAt}/${row}`, { field: by.name, value }), row)
   const columns = [...by.choices, '']
@@ -154,14 +163,20 @@ export function Board({
                   >
                     {name ? show(name, r.values[name.slug]) || 'Untitled' : 'Untitled'}
                   </button>
-                  {cardFields(r).map((f) => {
-                    const v = show(f, r.values[f.slug], data.names)
-                    return v ? (
-                      <div key={f.id} className="text-sm text-ink-2">
-                        {f.name}: {v}
-                      </div>
-                    ) : null
-                  })}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {cardFields(r).map((f) => {
+                      const v = show(f, r.values[f.slug], data.names)
+                      if (!v) return null
+                      // a choice as its own pill; a date, a person or a number as it reads
+                      return f.kind === 'choice' && !f.many ? (
+                        <Choice key={f.id} of={f} value={String(r.values[f.slug])} />
+                      ) : (
+                        <span key={f.id} className="text-sm text-ink-2" data-tip={f.name}>
+                          {f.kind === 'summary' || f.kind === 'number' ? `${f.name}: ${v}` : v}
+                        </span>
+                      )
+                    })}
+                  </div>
                   <SaidOn said={data.discussion?.[r.id]} />
                   <ChoiceSelect
                     of={by}

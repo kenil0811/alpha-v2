@@ -8,15 +8,20 @@ import { BLANK, complete } from './engine.ts'
 
 const NONE: string[] = [] // no order of the person's own yet; one array, so effects stay still
 
-// The person's own order of a table's lists and view of it, kept by the core table by table
-// (ui-rules T1); a kit's start view until they pick one.
+// The person's own order of a table's lists, and how they draw All, kept by the core table by
+// table (ui-rules T1); a kit's start view until they pick one.
 export function useKept(table: string, startView: ViewOf | null) {
   const { layout, change } = useLayout()
   return {
     order: layout.listOrder[table] ?? NONE,
     view: layout.viewOf[table] ?? startView ?? undefined,
     keepOrder: (ids: string[]) => change({ listOrder: { [table]: ids } }),
-    keepView: (c: ViewConfig) => change({ viewOf: { [table]: viewOf(c) } }),
+    // the person picks another view (`next`) over the list `was`: a change to a saved list, which
+    // Save keeps; on All (`all`), kept as theirs
+    pick: (was: ViewConfig, next: ViewConfig, list: ViewConfig, all: boolean) => {
+      if (all) change({ viewOf: { [table]: viewOf(next) } })
+      return switched(was, next, list)
+    },
     // the core's word, when it differs from the window's: a list Alpha laid out for the person
     differs: (v: ViewOf) => JSON.stringify(v) !== JSON.stringify(layout.viewOf[table] ?? null),
     takeView: (v: ViewOf) => change({ viewOf: { [table]: v } }),
@@ -27,9 +32,9 @@ export function useKept(table: string, startView: ViewOf | null) {
 // rules as sentences).
 export const blankFor = (kind?: ViewKind): ViewConfig => (kind ? { ...BLANK, kind } : BLANK)
 
-// A list decides which rows show; the view, kept per person for the table, how they are drawn:
-// its kind and what only that kind reads. The group is a board's, map's or chart's own only; for
-// a table it is the list's grouping of rows.
+// A saved list keeps its own view: its kind and what only that kind reads; All is drawn as the
+// person last drew it. The group is a board's, map's or chart's own only; for a table it is the
+// list's grouping of rows.
 const GROUPS = ['board', 'map', 'chart']
 
 export const viewOf = (c: ViewConfig): ViewOf => ({
@@ -39,6 +44,19 @@ export const viewOf = (c: ViewConfig): ViewOf => ({
   group: c.group,
   measure: c.measure,
 })
+
+// The person picks another view: leaving a board, map or chart, the rows go back to the saved
+// list's own grouping (none when the list is itself a board), never the board's columns.
+export function switched(was: ViewConfig, next: ViewConfig, list: ViewConfig): ViewConfig {
+  return GROUPS.includes(was.kind) && !GROUPS.includes(next.kind)
+    ? { ...next, group: GROUPS.includes(list.kind) ? null : list.group }
+    : next
+}
+
+// A list as it opens: a saved list (`id`) as it was saved, in its own view; All drawn as the
+// person last drew it (`v`), or as its kit says.
+export const drawing = (id: string | null, c: ViewConfig, v: ViewOf | undefined): ViewConfig =>
+  id ? c : drawnAs(c, v)
 
 // `c` drawn the way `v` says; with no view kept, as `c` says (a list saved in another kind opens
 // the table in it until the person picks a view)
@@ -110,7 +128,8 @@ export function useWorkingList(
   const [config, setConfig] = useState<ViewConfig>(() => {
     const was = stored(key)
     return complete(
-      drawnAs(
+      drawing(
+        viewId,
         was && was.view === viewId
           ? was.config
           : (views.find((v) => v.id === viewId)?.config ?? blank),
@@ -125,7 +144,7 @@ export function useWorkingList(
     const front = given.find((v) => v.id === openOn(given, order))
     if (!front) return
     setViewId(front.id)
-    setConfig(complete(drawnAs(front.config, view)))
+    setConfig(complete(front.config))
   }, [loading, given, order, view])
   useEffect(() => {
     if (!settled.current) return

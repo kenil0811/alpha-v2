@@ -391,6 +391,7 @@ export class Shape {
       ...(f.partOf ? { partOf: true } : {}),
       ...(f.indexed && f.kind !== 'relation' && !summary ? { indexed: true } : {}),
       ...(f.sensitive ? { sensitive: true } : {}),
+      ...(f.kept ? { kept: true } : {}),
       ...(summary ? { summary } : {}),
       ...(f.per ? { per: f.per } : {}),
     }

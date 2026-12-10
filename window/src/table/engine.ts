@@ -59,6 +59,18 @@ export function family(kind: string, many = false): Family {
   return 'other'
 }
 
+// The one looking at the window, as People names them, for a list's "is me" (Mine); set from /api/me.
+const me: { person: string | null } = { person: null }
+export const lookingIs = (person: string | null) => {
+  me.person = person
+}
+
+// The ops a rule on a field offers: a person field also "is me".
+export const opsOf = (f: { kind: string; many?: boolean }): FilterOp[] => {
+  const ops = OPS[family(f.kind, f.many ?? false)]
+  return f.kind === 'person' ? [...ops, 'me'] : ops
+}
+
 export const OPS: Record<Family, FilterOp[]> = {
   text: ['contains', 'not_contains', 'is', 'is_not', 'starts', 'ends', 'empty', 'not_empty'],
   number: ['eq', 'ne', 'gt', 'lt', 'between', 'empty', 'not_empty'],
@@ -104,13 +116,14 @@ export const OP_WORDS: Record<FilterOp, string> = {
   none_of: 'has none of',
   empty: 'is empty',
   not_empty: 'is not empty',
+  me: 'is me',
 }
 
 // What a rule needs beside its op: nothing, a value, two, or a list of choices.
 export function needs(op: FilterOp): 0 | 1 | 2 | 'list' {
   if (op === 'between') return 2
   if (op === 'in' || op === 'all_of' || op === 'none_of') return 'list'
-  if (['today', 'this_week', 'empty', 'not_empty'].includes(op)) return 0
+  if (['today', 'this_week', 'empty', 'not_empty', 'me'].includes(op)) return 0
   return 1
 }
 
@@ -147,6 +160,8 @@ export function matches(
 ): boolean {
   if (rule.op === 'empty') return isEmpty(value)
   if (rule.op === 'not_empty') return !isEmpty(value)
+  // a person field naming the one looking (Mine): their entry in People, from /api/me
+  if (rule.op === 'me') return !!me.person && value === me.person
   const fam = family(field.kind, field.many)
   if (fam === 'choice' && rule.op === 'in')
     return !rule.values?.length || rule.values.includes(String(value ?? ''))
