@@ -68,3 +68,9 @@ Kenil's note (08:50) and his yes to calls 12 to 17 (08:56):
   board, its columns are not left behind as the list's grouping (`switched`). A date
   with no time is all day on the calendar, not 00:00. A board's columns are no "Grouped by" chip
   (T26: the chips hold the list's group), and a card leaves out a count of none.
+- The kit is Kenil's, in the private alpha-kenil beside alpha-v2. Its made-up copy is
+  `journeys/fixtures/kits/workspace`, with the prototype's sample product (a booking app for small
+  studios) in `journeys/fixtures/builds/workspace` for build 1 of the core plan's ten. Journey
+  `the-workspace-for-two`: the three workflows come in as written, and a meeting note's tasks wait
+  on one card, none made before the yes (passed, 10 Dec 14:36). Its scheduler step took about ten
+  minutes in each of three runs, though the card came sooner; why is not looked into yet.

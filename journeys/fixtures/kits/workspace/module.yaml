@@ -1,0 +1,272 @@
+name: Workspace
+version: 0.1.0
+api: 7
+description: >
+  The product two founders build together: what it does and will do, what is wrong with it, what
+  they wrote down, the clients they speak with, and the modules they mean to build, each with its
+  discussion.
+business_case:
+  for: Two founders building one product, side by side
+  keeps: Features by state, issues with their discussion, notes and decisions, clients and every conversation with them, and the new modules proposed
+  decides: What to build next, what to fix first, and what each client is waiting on
+tables:
+  - name: Features
+    about: "One thing the product does or will do: where it stands, who owns it, when it is due."
+    fields:
+      - { name: Name, kind: text, about: "The feature, as you call it." }
+      - name: State
+        kind: choice
+        choices: [Idea, Planned, Building, Shipped, Dropped]
+        tones: { Building: accent, Shipped: good, Dropped: bad }
+        default: Idea
+        about: "Where it stands. Drag a card on the board to move it."
+      - { name: Owner, kind: person, about: "Which of you owns it." }
+      - name: Priority
+        kind: choice
+        choices: [High, Medium, Low]
+        tones: { High: warn }
+        default: Medium
+        about: "How much it matters now."
+      - { name: Target date, kind: date, about: "When it should be done." }
+      - name: Open issues
+        kind: summary
+        summary: { of: Issues, op: count, where: { field: State, op: in, values: [Open, Being fixed] } }
+        about: "How many of its issues are not closed."
+      - name: Moving
+        kind: choice
+        choices: [Not moving]
+        tones: { Not moving: bad }
+        about: "Not moving when a feature in Building has not changed for seven days. Alpha's to set, each morning."
+      - { name: Last moved, kind: date, about: "The last day it changed. Alpha's to set." }
+      - { name: Seen as, kind: text, kept: true, about: "What it held when Not moving last looked, so a change can be told." }
+      - { name: Summary, kind: notes, about: "What it is and why, in your own words." }
+    views:
+      - name: Board
+        default: true
+        kind: board
+        group: State
+        about: "Where does each feature stand?"
+        hidden: [Last moved]
+      - name: Table
+        kind: table
+        about: "Every feature, by state."
+        sorts: [{ field: State, dir: asc }, { field: Priority, dir: asc }]
+        hidden: [Last moved]
+      - name: Roadmap
+        kind: list
+        group: Target date
+        about: "What is due when, by month."
+        filters:
+          rules:
+            - { field: State, op: in, values: [Idea, Planned, Building] }
+        sorts: [{ field: Target date, dir: asc }]
+        hidden: [Last moved]
+  - name: Issues
+    about: "A bug, a question or a risk: how serious it is, where it stands, and who owns it."
+    fields:
+      - { name: Title, kind: text, about: "What is wrong, in one line." }
+      - name: Kind
+        kind: choice
+        choices: [Bug, Question, Risk]
+        default: Bug
+        about: "What kind of issue it is."
+      - name: How serious
+        kind: choice
+        choices: [Blocks us, Hurts, Minor]
+        tones: { Blocks us: bad, Hurts: warn }
+        default: Hurts
+        about: "How much it gets in the way."
+      - name: State
+        kind: choice
+        choices: [Open, Being fixed, Closed]
+        tones: { Being fixed: accent, Closed: good }
+        default: Open
+        about: "Where it stands."
+      - { name: Feature, kind: relation, relates_to: Features, about: "The feature it is about." }
+      - { name: Owner, kind: person, about: "Which of you owns it." }
+      - { name: Reported by, kind: relation, relates_to: Clients, about: "The client who reported it; empty when you found it yourselves." }
+      - { name: Found on, kind: date, about: "The day it was found." }
+      - { name: What happened, kind: text, about: "What happened, and what you expected." }
+      - { name: How to see it, kind: text, about: "The steps that show it." }
+      - name: Moving
+        kind: choice
+        choices: [Not moving]
+        tones: { Not moving: bad }
+        about: "Not moving when an open issue has not changed for seven days. Alpha's to set, each morning."
+      - { name: Last moved, kind: date, about: "The last day it changed. Alpha's to set." }
+      - { name: Seen as, kind: text, kept: true, about: "What it held when Not moving last looked, so a change can be told." }
+    views:
+      - name: Open
+        default: true
+        kind: table
+        about: "What is still wrong, most serious first."
+        filters:
+          rules:
+            - { field: State, op: in, values: [Open, Being fixed] }
+        sorts: [{ field: How serious, dir: asc }, { field: Found on, dir: desc }]
+        hidden: [What happened, How to see it, Last moved]
+      - name: Mine
+        kind: table
+        about: "What is still wrong and yours, most serious first."
+        filters:
+          rules:
+            - { field: State, op: in, values: [Open, Being fixed] }
+            - { field: Owner, op: me }
+        sorts: [{ field: How serious, dir: asc }, { field: Found on, dir: desc }]
+        hidden: [What happened, How to see it, Last moved]
+      - name: Board
+        kind: board
+        group: State
+        about: "Where does each issue stand?"
+        hidden: [Last moved]
+      - name: Closed
+        kind: table
+        about: "What has been put right."
+        filters:
+          rules:
+            - { field: State, op: in, values: [Closed] }
+        sorts: [{ field: Found on, dir: desc }]
+        hidden: [Last moved]
+      - name: Report an issue
+        kind: form
+        about: "Report what is wrong."
+        hidden: [State, Moving, Last moved]
+  - name: Notes
+    about: "Something written down: a meeting, an idea, some research, or a decision."
+    fields:
+      - { name: Title, kind: text, about: "What the note is." }
+      - { name: Date, kind: date, about: "The day it is about." }
+      - name: Kind
+        kind: choice
+        choices: [Meeting, Idea, Research, Decision]
+        tones: { Decision: good }
+        default: Idea
+        about: "A meeting's tasks are proposed for your yes; Decisions are a list of their own."
+      - { name: Features, kind: relation, relates_to: Features, many: true, about: "The features it is about." }
+      - { name: Issues, kind: relation, relates_to: Issues, many: true, about: "The issues it is about." }
+      - { name: By, kind: person, about: "Which of you wrote it." }
+      - { name: Read for tasks, kind: text, kept: true, about: "What the note said when its tasks were last proposed." }
+      - { name: Note, kind: notes, about: "The note itself. Type @ to mention one of you or a row." }
+    views:
+      - name: Newest first
+        default: true
+        kind: table
+        about: "Every note, newest first."
+        sorts: [{ field: Date, dir: desc }]
+      - name: Meetings
+        kind: table
+        filters: { rules: [{ field: Kind, op: in, values: [Meeting] }] }
+        sorts: [{ field: Date, dir: desc }]
+      - name: Decisions
+        kind: table
+        about: "What you decided, newest first."
+        filters: { rules: [{ field: Kind, op: in, values: [Decision] }] }
+        sorts: [{ field: Date, dir: desc }]
+      - name: Research
+        kind: table
+        filters: { rules: [{ field: Kind, op: in, values: [Research] }] }
+        sorts: [{ field: Date, dir: desc }]
+      - name: Ideas
+        kind: table
+        filters: { rules: [{ field: Kind, op: in, values: [Idea] }] }
+        sorts: [{ field: Date, dir: desc }]
+  - name: Clients
+    about: "A firm you speak with: where it stands with you, and what comes next."
+    fields:
+      - { name: Name, kind: text, about: "The firm." }
+      - name: Stage
+        kind: choice
+        choices: [Prospect, Pilot, Client, Past]
+        tones: { Pilot: accent, Client: good }
+        default: Prospect
+        about: "Where it stands with you."
+      - { name: Contact, kind: text, about: "Who you speak to there." }
+      - { name: Ours, kind: person, about: "Which of you looks after it." }
+      - { name: Next step, kind: text, about: "What happens next." }
+      - { name: Next step by, kind: date, about: "When the next step is due." }
+      - name: Last spoke
+        kind: summary
+        summary: { of: Conversations, op: max, field: Date }
+        about: "The day of its latest conversation."
+      - name: Conversations
+        kind: summary
+        summary: { of: Conversations, op: count }
+        about: "How many conversations you have had."
+      - name: Open issues
+        kind: summary
+        summary: { of: Issues, op: count, where: { field: State, op: in, values: [Open, Being fixed] } }
+        about: "How many issues it reported are not closed."
+    views:
+      - name: By stage
+        default: true
+        kind: table
+        about: "Every client, and what comes next."
+        sorts: [{ field: Stage, dir: asc }, { field: Next step by, dir: asc }]
+      - name: Board
+        kind: board
+        group: Stage
+        about: "Where does each client stand?"
+  - name: Conversations
+    about: "One talk with one client: what was said and what they asked for."
+    fields:
+      - { name: About, kind: text, about: "What the conversation was about." }
+      - { name: Client, kind: relation, relates_to: Clients, about: "The client it was with." }
+      - { name: Date, kind: date, about: "The day you spoke." }
+      - name: How
+        kind: choice
+        choices: [Call, Meeting, Email, Message]
+        default: Call
+        about: "How you spoke."
+      - { name: Who spoke, kind: person, about: "Which of you spoke with them." }
+      - { name: They asked for, kind: text, about: "What they asked for, in a line." }
+      - { name: Features, kind: relation, relates_to: Features, many: true, about: "The features it touches." }
+      - { name: Issues, kind: relation, relates_to: Issues, many: true, about: "The issues it touches." }
+      - { name: New modules, kind: relation, relates_to: New modules, many: true, about: "The new modules it touches." }
+      - { name: What was said, kind: notes, about: "What was said, in your own words." }
+    views:
+      - name: Newest first
+        default: true
+        kind: table
+        about: "Every conversation with every client, newest first."
+        sorts: [{ field: Date, dir: desc }]
+  - name: New modules
+    about: "A module you propose to build: for whom, what it would do, and where the proposal stands."
+    fields:
+      - { name: Name, kind: text, about: "The module, as you call it." }
+      - name: State
+        kind: choice
+        choices: [Proposed, Discussing, Agreed, Building, Dropped]
+        tones: { Agreed: good, Building: accent, Dropped: bad }
+        default: Proposed
+        about: "Where the proposal stands. Make it a feature once it is Agreed."
+      - { name: For, kind: relation, relates_to: Clients, about: "The client it is for; empty when it is for everyone." }
+      - { name: Raised by, kind: person, about: "Which of you raised it." }
+      - { name: Raised on, kind: date, about: "The day it was raised." }
+      - { name: Became, kind: relation, relates_to: Features, about: "The feature it became. Alpha's to set." }
+      - { name: What it would do, kind: notes, about: "What the module would do, and for whom." }
+    views:
+      - name: Proposals
+        default: true
+        kind: gallery
+        about: "Every proposal, with where its discussion stands."
+        sorts: [{ field: State, dir: asc }, { field: Raised on, dir: desc }]
+  - name: Documents
+    about: "A file worth keeping: a spec, a design, a contract, a deck. Alpha reads what is in it."
+    documents: [Spec, Design, Contract, Deck, Other]
+    fields:
+      - { name: Title, kind: text, about: "What the document is." }
+      - name: Kind
+        kind: choice
+        choices: [Spec, Design, Contract, Deck, Other]
+        default: Other
+        about: "What kind of document it is."
+      - { name: File, kind: file, about: "The file itself." }
+      - { name: Feature, kind: relation, relates_to: Features, about: "The feature it belongs to." }
+      - { name: Added by, kind: person, about: "Which of you added it." }
+      - { name: Added, kind: date, about: "The day it was added." }
+    views:
+      - name: Newest first
+        default: true
+        kind: table
+        about: "Every document, newest first."
+        sorts: [{ field: Added, dir: desc }]

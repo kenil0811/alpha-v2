@@ -1,0 +1,8 @@
+Name,State,Owner,Priority,Target date,Summary
+Online booking page,Shipped,Sam,High,2026-11-28,A public page where a client picks a class and a time.
+Card payments at booking,Building,Sam,High,2026-12-14,"Take payment when a class is booked, so no-shows fall."
+Waiting list for full classes,Building,Ana,Medium,2026-12-21,
+Reminder messages,Planned,,Medium,2027-01-04,
+Studio owner's weekly report,Planned,,Low,2027-01-19,
+Memberships and class packs,Idea,,Medium,,
+Teacher's phone view,Idea,,Low,,

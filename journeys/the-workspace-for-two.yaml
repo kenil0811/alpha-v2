@@ -1,0 +1,28 @@
+name: the-workspace-for-two
+title: The workspace two founders use comes in with its workflows, and a meeting note's tasks wait on one card for a yes
+why: >
+  Week 1 of the core plan, step 3: the workspace for two founders, written by hand as a kit. This
+  is its made-up copy (journeys/fixtures/kits/workspace); the prototype's sample product, a booking
+  app for small studios, is in journeys/fixtures/builds/workspace, for build 1 of Part C's ten,
+  which is measured against this kit. It passes when the kit comes in with its three workflows as
+  written, and a meeting note written in Notes wakes the workspace's agent, which proposes the
+  note's tasks on one card and makes none before the yes.
+steps:
+  - kit: { from: journeys/fixtures/kits/workspace, automations: on }
+    checks:
+      - workflow: { name: 'Not moving', starts: '07:00', steps: ['not moving'] }
+      - workflow: { name: 'Tasks from meeting notes', steps: ['meeting notes', 'propose'] }
+      - workflow: { name: 'Make it a feature', steps: ['feature'] }
+      - errors: 0
+  - say: >-
+      Add a meeting note to Notes, dated today, titled "Call with Harbour Dance", saying: "Sam will
+      send Harbour Dance the class pack prices by Friday. Ana will fix the double payment on refresh
+      before their launch. We talked about gift cards but decided nothing."
+    checks:
+      - rows_in: { table: Notes, count: 1 }
+      - errors: 0
+  - due: true
+    checks:
+      - card: { words: 'Make these tasks from .Call with Harbour Dance' }
+      - task_like: { title: 'Harbour Dance', count: 0 }
+      - errors: 0

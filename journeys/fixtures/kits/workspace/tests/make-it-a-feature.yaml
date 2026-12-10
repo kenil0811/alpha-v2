@@ -1,0 +1,14 @@
+# An agreed proposal becomes a feature in Planned, owned by whoever raised it; a proposal not yet
+# agreed is refused, saying so.
+script: scripts/make-it-a-feature/run.js
+rows:
+  New modules:
+    - { Name: Gift cards, State: Agreed, What it would do: 'A gift card bought online and spent on bookings.' }
+    - { Name: Teacher payroll, State: Proposed }
+input:
+  row: { table: New modules, name: Gift cards }
+expect:
+  words: 'Gift cards is a feature now, in Planned\.'
+  rows:
+    Features:
+      - { Name: Gift cards, State: Planned }

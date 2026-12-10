@@ -1,0 +1,17 @@
+# A feature in Building that has not changed since it was last looked at, long ago, is Not moving;
+# one in Building looked at for the first time is not; a shipped one loses the mark.
+script: scripts/not-moving/run.js
+rows:
+  Features:
+    - { Name: Waiting list, State: Building, Last moved: '2026-11-01', Seen as: '1f3cc829' }
+    - { Name: Card payments, State: Building }
+    - { Name: Booking page, State: Shipped, Moving: Not moving }
+expect:
+  words: 'Not moving: 1 feature in Building and 0 open issues\.'
+  rows:
+    Features:
+      - { Name: Waiting list, Moving: Not moving, Last moved: '2026-11-01' }
+then:
+  # the next morning nothing changed, so nothing is written again
+  - expect:
+      words: 'Not moving: 1 feature in Building'

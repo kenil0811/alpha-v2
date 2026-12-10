@@ -1,0 +1,3 @@
+Title,Date,Kind,Features,Note
+Payments go through the provider's hosted form,2026-11-24,Decision,Card payments at booking,"We never hold card numbers. The hosted form is slower to style but keeps us out of card rules."
+What studios said about packs,2026-12-04,Research,Memberships and class packs,"Three of eleven studios sell ten-class packs today, on paper."

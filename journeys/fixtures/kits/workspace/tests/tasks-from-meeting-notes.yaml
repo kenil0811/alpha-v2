@@ -1,0 +1,12 @@
+# A meeting note's words are read for tasks once: the step marks it, and a note that did not change
+# is not read again. An idea is never read.
+script: scripts/read-for-tasks/run.js
+rows:
+  Notes:
+    - { Title: Weekly sync, Kind: Meeting, Note: "Payments are close.\n- Send the test plan by Friday" }
+    - { Title: A check-in screen, Kind: Idea, Note: "A tablet at the door." }
+expect:
+  words: '1 meeting note to read for tasks\.'
+then:
+  - expect:
+      words: 'No meeting note changed\.'

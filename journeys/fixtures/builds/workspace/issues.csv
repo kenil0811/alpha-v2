@@ -1,0 +1,5 @@
+Title,Kind,How serious,State,Feature,Owner,Reported by,Found on,What happened,How to see it
+Payment taken twice when the page is refreshed,Bug,Blocks us,Being fixed,Card payments at booking,Sam,Kiln Pottery Studio,2026-12-08,Refreshing the confirmation page sends the payment again.,"Book a class, pay, then refresh the confirmation page."
+"Who pays the card fee, the studio or the client?",Question,Hurts,Open,Card payments at booking,Sam,Northside Yoga,2026-12-04,,
+Offer expires while the client is paying,Bug,Hurts,Open,Waiting list for full classes,,,2026-12-01,,
+Booking page is slow on older phones,Bug,Minor,Open,Online booking page,,,2026-11-26,,
