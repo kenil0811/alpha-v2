@@ -30,6 +30,7 @@ export type {
   SignInAppView,
 } from './connector-types.ts'
 export type { DayEventView, DayTaskView, DayView } from './day-types.ts'
+export type { SayView } from './discussion-types.ts'
 export type {
   FileView,
   KeptFileView,
@@ -320,6 +321,7 @@ export interface TableView {
   buttons?: { automation: string; label: string }[]
   // the workflows that read its rows one by one, and the rows switched off, which they pass by
   switches?: { by: string[]; off: string[] }
+  discussion?: Record<string, { count: number; last: string; at: string; words: string }> // A8
 }
 
 // A list kept outside a module's tables (people, organizations, tasks, automations, standing
@@ -550,7 +552,7 @@ export interface RunView {
   id: string
   // an automation's run, a connection's read, Alpha's turn changing rows or memory, a removal, a
   // person's revert, a person's change to a memory
-  kind: 'run' | 'read' | 'turn' | 'removal' | 'revert' | 'memory'
+  kind: 'run' | 'read' | 'turn' | 'removal' | 'revert' | 'memory' | 'discussion'
   name: string
   module: string | null // its name
   moduleId: string | null

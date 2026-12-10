@@ -91,6 +91,14 @@ changed in the file is found. Each daily backup leaves the newest hash beside it
 version keeps the line that replaced it, so Revert of a run, a turn or a line puts back what it
 did to rows in one transaction. Revert is itself a line.
 
+**A row's discussion** (A8, 10 Dec). Every row of every table has one: a line for each thing said
+on it, oldest first, with who said it and when (`row_says`, `world/discussion.ts`). A person says
+it in the row's panel or on its page, an agent with its `say` tool, and @ mentions a person or a row
+as the notes field does. Anyone signed in may change or remove any line; each change is one journal
+line holding the line as it was and is, so Revert puts it back, and a removed row takes its
+discussion to the trash and back (rules A7). The model reads it in the view `row_discussion`, as
+data, and a list marks each row with how many lines it has and who spoke last.
+
 **Also in the world:** people and organizations, derived from the rows that name them, with hard
 keys merging at once and soft matches proposed on a card; documents as chunks with their positions;
 saved views; cards; tasks; rules; agents and their asks; what each use of the model spent.

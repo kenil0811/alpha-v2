@@ -4,6 +4,7 @@ import { api } from '../api.ts'
 import { askForNew } from '../ask.ts'
 import { Refusal, useAct } from '../ui/act.tsx'
 import { cn } from '../ui/cn.ts'
+import { SaidOn } from '../ui/discussion.tsx'
 import { lift, settle } from '../ui/motion.ts'
 import { Choice } from '../ui/pill.tsx'
 import type { OnMenu } from './CardMenu.tsx'
@@ -161,6 +162,7 @@ export function Board({
                       </div>
                     ) : null
                   })}
+                  <SaidOn said={data.discussion?.[r.id]} />
                   <ChoiceSelect
                     of={by}
                     className="mt-1 h-6.5 text-sm"

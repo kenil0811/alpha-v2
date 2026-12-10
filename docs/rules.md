@@ -189,6 +189,7 @@ step 4, Kenil's calls of 29 Nov).
 | A4 | A line that adds, changes or lands rows carries a digest of the values it wrote, so `pnpm journal verify` finds a value changed in the file | 4 Nov | test |
 | A5 | In a firm with users, reading a managed module's records is a journal line, folded after its days like the model's reads | 4 Nov | with Dell's contract |
 | A6 | Where Alpha asks people to sign in, every request but the sign-in pages and the Bridge's pairing, door and updates (proved by the link's one-time code, the computer's own key, and the signatures on what it fetches) carries a live session and acts as that person: their conversation and the cards raised in it are theirs alone, and only the owner sets the data, who may sign in, the workspace's name and picture (one for the whole Alpha), and installs a pack, in Settings and in Set up Alpha alike; a member sets the model as the owner does, journaled as theirs | 9 Nov, 19 Nov, 22 Nov | test |
+| A7 | A row's discussion keeps each line with who said it and when; anyone signed in may change or remove any line, and an agent or a workflow may say one, marked as its own. Each line said, changed, removed or brought back is one journal line, in its own transaction, holding the line as it was and as it is, so Revert in Logs puts it back; a removed row takes its discussion to the trash and brings it back with it | 10 Dec | test |
 
 ## Reliability
 

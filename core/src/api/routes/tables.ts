@@ -22,6 +22,7 @@ import {
   type TableView,
   type ViewOf,
 } from '../types.ts'
+import { discussionOf } from './discussion.ts'
 import { readByOf } from './readnow.ts'
 import { fieldViews } from './rows.ts'
 import { switchesOf } from './switches.ts'
@@ -497,6 +498,7 @@ export function registerTables(ctx: Ctx): void {
       readBy: readByOf(ctx, t.id),
       buttons: rowButtons(world, t),
       ...switchesOf(world, t),
+      ...discussionOf(world, listed),
       rows: listed.map((r) => cellSources(rowOut(t, r))),
       names: {
         ...Object.fromEntries(

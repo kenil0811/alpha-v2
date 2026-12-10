@@ -608,6 +608,22 @@ CREATE INDEX runs_parent ON runs (parent);
 
 -- A source switched off on its row, a switch the core keeps beside the row rather than a field of
 -- its table: a step that reads the table passes it by (workflows, Kenil's call 5 of 6 Dec)
+-- A row's discussion (A8, 10 Dec 2026): one line for each thing said on a row, by a person, an agent
+-- or a workflow, oldest first. Anyone signed in may change or remove a line; each change is a
+-- journal line holding the line as it was and is, so Revert puts it back (world/discussion.ts).
+CREATE TABLE row_says (
+  id TEXT PRIMARY KEY,
+  record_id TEXT NOT NULL,
+  by_kind TEXT NOT NULL CHECK (by_kind IN ('person', 'alpha', 'automation')),
+  by_id TEXT,
+  words TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  changed_at TEXT,
+  changed_by TEXT,
+  removed_at TEXT
+);
+CREATE INDEX row_says_record ON row_says (record_id, created_at);
+
 CREATE TABLE row_switches (
   record_id TEXT PRIMARY KEY,
   off_at TEXT NOT NULL,

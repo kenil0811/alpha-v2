@@ -34,6 +34,7 @@ import { More } from './table/More.tsx'
 import { openedAsPage } from './table/page-click.ts'
 import { readByWords } from './table/ReadNow.tsx'
 import { RowPanel, rowAddress } from './table/RowPanel.tsx'
+import { useTaskCounts } from './table/row-marks.ts'
 import { Showing } from './table/Showing.tsx'
 import { SourcePanel } from './table/SourcePanel.tsx'
 import { AddFilter, Chips } from './table/Toolbar.tsx'
@@ -139,13 +140,7 @@ export function TableView({
   const [showingGone, setShowingGone] = useState(false)
   const present = useMemo(() => mirrorRows(data.rows, showingGone), [data.rows, showingGone])
   // the open tasks on each row, drawn beside its name
-  const [taskCounts, setTaskCounts] = useState<Record<string, number>>({})
-  useEffect(() => {
-    if (kept) return
-    api
-      .get<Record<string, number>>(`/api/tables/${data.id}/tasks`)
-      .then(setTaskCounts, () => setTaskCounts({}))
-  }, [data, kept])
+  const taskCounts = useTaskCounts(data, !!kept)
   // a row's notes are on its view, not a column
   const fields = useMemo(() => data.fields.filter((f) => f.kind !== 'notes'), [data.fields])
   const shown = columns(fields, config)
@@ -257,7 +252,7 @@ export function TableView({
     onDuplicate: duplicate,
     onRemove: remove,
   })
-  const card = { onOpen: openRowPanel, onMenu }
+  const card = { onOpen: openRowPanel, onMenu, said: data.discussion }
   // New adds a row, or says why one can't be added here
   const onNew = kept
     ? (kept.onNew ?? why)
@@ -539,6 +534,7 @@ export function TableView({
                 config={config}
                 names={data.names}
                 tasks={taskCounts}
+                said={data.discussion}
                 panelRow={opened ?? picked?.row ?? null}
                 openRow={openRow ?? null}
                 ticked={ticked}

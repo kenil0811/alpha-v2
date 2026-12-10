@@ -10,6 +10,7 @@
 import { type MemoryChange, memoryLinesOf, restoreMemories } from '../agents/memory-history.ts'
 import { seal } from '../audit.ts'
 import { now, one, parse, tx } from '../db.ts'
+import { restoreSays, type SayChange, sayLinesOf } from '../discussion.ts'
 import { append, type Line, lines, read } from '../journal.ts'
 import { type Provenance, Refused } from '../kinds.ts'
 import { actorName, type Table, type WriteCtx } from '../shape/index.ts'
@@ -84,9 +85,15 @@ function rowLines(records: Records, target: UndoTarget): Line[] {
 export function undoable(records: Records, target: UndoTarget): boolean {
   const ls = rowLines(records, target)
   const back = actionLines(records, target).some((l) => doneOf(l).kind !== 'final')
-  return ls.length > 0 || back || memoryLinesOf(records.db, target).length > 0
+  return (
+    ls.length > 0 ||
+    back ||
+    memoryLinesOf(records.db, target).length > 0 ||
+    sayLinesOf(records.db, target).length > 0
+  )
 }
 const memories = (k: number) => `${k === 1 ? 'a memory' : `${k} memories`}`
+const sayings = (k: number) => `${k === 1 ? 'a line of a discussion' : `${k} lines of discussions`}`
 
 // The same value or provenance, whatever order its keys were written in.
 function stable(v: unknown): string {
@@ -125,7 +132,8 @@ export function revert(
       .map((l) => ({ line: l.id, words: doneOf(l).words ?? 'Takes it back' }))
     const finals = actions.filter((l) => doneOf(l).kind === 'final').map((l) => doneOf(l).did)
     const mems = options.unfold ? [] : memoryLinesOf(db, target)
-    if (!ls.length && !takeBacks.length && !mems.length)
+    const sayLs = options.unfold ? [] : sayLinesOf(db, target)
+    if (!ls.length && !takeBacks.length && !mems.length && !sayLs.length)
       throw new Refused(
         finals.length
           ? `That changed no rows, and what it did outside Alpha cannot be called back: ${and(finals.map((f) => `“${f}”`))}.`
@@ -311,6 +319,11 @@ export function revert(
       db,
       mems.flatMap((l) => [...(l.data.memories as MemoryChange[])].reverse()),
     )
+    // and to discussions on rows (A8): a line said goes, one changed or removed is as it was
+    const said = restoreSays(
+      db,
+      sayLs.flatMap((l) => [...(l.data.says as SayChange[])].reverse()),
+    )
 
     // a row brought back and taken out again here is where it was: in the trash under its own
     // removal, and in neither count
@@ -369,7 +382,7 @@ export function revert(
         return `${n(c, 'row')} of ${table} folded in ${c === 1 ? 'is' : 'are'} gone for good; what ${c === 1 ? 'it' : 'they'} held stays on the row ${c === 1 ? 'it was' : 'they were'} folded into.`
       return `${table} was deleted since, so it is left out.`
     })
-    leftWords.push(...mem.left)
+    leftWords.push(...mem.left, ...said.left)
     if (!('line' in target)) {
       const others = new Set(
         lines(db, forTarget(target))
@@ -413,8 +426,17 @@ export function revert(
             : '',
         ].filter(Boolean),
       )
-    const can = per.size > 0 || takeBacks.length > 0 || mem.changes.length > 0
-    const doing = [per.size ? say(false) : '', memWords(false), ...takeBacks.map((t) => t.words)]
+    const sayWords = (past: boolean) =>
+      said.back
+        ? `${sayings(said.back)} ${past ? 'went' : said.back === 1 ? 'goes' : 'go'} back as ${said.back === 1 ? 'it was' : 'they were'}`
+        : ''
+    const can = per.size > 0 || takeBacks.length > 0 || mem.changes.length > 0 || said.back > 0
+    const doing = [
+      per.size ? say(false) : '',
+      memWords(false),
+      sayWords(false),
+      ...takeBacks.map((t) => t.words),
+    ]
       .filter(Boolean)
       .join('; ')
     const words = can
@@ -435,7 +457,7 @@ export function revert(
           ? `Brought back ${columns(cols.back.map((c) => c.name))} to ${and([...per.values()].map((p) => p.name))}, with its values.`
           : bringing
             ? `Brought back ${n(returned.length, 'row')} to ${and([...per.values()].map((p) => p.name))}.`
-            : `Reverted ${what}: ${[per.size ? say(true) : '', memWords(true), ...takeBacks.map((t) => t.words)].filter(Boolean).join('; ')}.`
+            : `Reverted ${what}: ${[per.size ? say(true) : '', memWords(true), sayWords(true), ...takeBacks.map((t) => t.words)].filter(Boolean).join('; ')}.`
       }${leftWords.length ? ` ${leftWords.join(' ')}` : ''}`,
       data: {
         target,
@@ -448,6 +470,7 @@ export function revert(
         from: Object.fromEntries(returned.map((id) => [id, backFrom.get(id)?.id])),
         takeBacks: takeBacks.map((t) => t.line),
         ...(mem.changes.length ? { memories: mem.changes } : {}),
+        ...(said.changes.length ? { says: said.changes } : {}),
         ...(cols.back.length || cols.gone.length
           ? {
               columns: {

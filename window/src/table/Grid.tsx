@@ -75,6 +75,7 @@ export function Grid({
   config,
   names,
   tasks,
+  said,
   panelRow,
   openRow,
   ticked,
@@ -100,6 +101,7 @@ export function Grid({
   config: ViewConfig
   names: Record<string, string>
   tasks: Record<string, number> // open tasks on each row
+  said?: Record<string, { count: number; last: string }> | undefined // each row's discussion (A8)
   panelRow: string | null // the row a panel beside the table shows
   openRow: string | null // the row the address names: brought into view
   ticked: Set<string>
@@ -480,6 +482,7 @@ export function Grid({
                           room={more ? (widths[i] ?? 0) + more - PAD : undefined}
                           under={run.under[i] ?? false}
                           tasks={i === 0 ? (tasks[r.id] ?? 0) : 0}
+                          said={i === 0 ? said?.[r.id] : undefined}
                           tone={
                             toneOf(config, f, r.values[f.slug]) ??
                             (f.id === config.colours.tint ? tint : null)

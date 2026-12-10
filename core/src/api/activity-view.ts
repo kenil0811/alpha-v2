@@ -7,6 +7,9 @@ import { undoable } from '../world/records/index.ts'
 import type { BaseCtx } from './ctx.ts'
 import type { RunView, UndoTarget } from './types.ts'
 
+// the lines a row's discussion keeps of each change (world/discussion.ts)
+const TALK = ['discussed', 'discussion_changed', 'discussion_removed', 'discussion_back'] as const
+
 export function activityView(
   ctx: Pick<BaseCtx, 'world' | 'engine' | 'user'>,
   byWords: (madeBy: string) => string,
@@ -177,6 +180,15 @@ export function activityView(
         ...lineOut(l, 'memory', byWords(`${l.actor.kind}:${l.actor.id ?? ''}`), null),
         undo: undoOf({ line: l.id }, 'Revert', 'the change to memory'),
       }))
+    // what a person said, changed, removed or brought back on a row's discussion (A8), with Revert;
+    // an agent's or a workflow's lines go with its turn or its run
+    const talk = world
+      .lines({ kinds: [...TALK], limit: 500 })
+      .filter((l) => !l.run && !l.turn && Array.isArray(l.data.says))
+      .map((l) => ({
+        ...lineOut(l, 'discussion', byWords(`${l.actor.kind}:${l.actor.id ?? ''}`), l.module),
+        undo: undoOf({ line: l.id }, 'Revert', 'the line in the discussion'),
+      }))
     const tookBack = world.lines({ kinds: ['took_back'], limit: 200 })
     // removals and reverts made outside a run or a turn: the person's, mostly
     const own = rowLines
@@ -208,9 +220,15 @@ export function activityView(
       ...runs,
       ...reads,
       ...alone,
-      ...turnsOut([...rowLines, ...actionsOut(), ...noted]),
+      ...turnsOut([
+        ...rowLines,
+        ...actionsOut(),
+        ...noted,
+        ...world.lines({ kinds: [...TALK], limit: 500 }).filter((l) => l.turn),
+      ]),
       ...own,
       ...changes,
+      ...talk,
     ]
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
       .slice(0, 200)

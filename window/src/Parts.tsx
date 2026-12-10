@@ -11,6 +11,7 @@ import { Actions, Card } from './ui/card.tsx'
 import { Choices } from './ui/choices.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Cut, Cuts } from './ui/cut.tsx'
+import { SaidOn, SayLine } from './ui/discussion.tsx'
 import { Dot, SIGNAL_WORDS } from './ui/dot.tsx'
 import { DropZone } from './ui/drop-zone.tsx'
 import { Field, Select } from './ui/field.tsx'
@@ -32,6 +33,24 @@ import { Switch } from './ui/switch.tsx'
 import { TickBox } from './ui/tick-box.tsx'
 import { UpdateNow } from './ui/update-now.tsx'
 import { type Answer, Chat, YesNo } from './ui/yes-no.tsx'
+
+// made-up lines for the discussion's sample
+const SAID = [
+  {
+    id: 'say_1',
+    by: { kind: 'person' as const, id: 'u_a', name: 'Kenil' },
+    words: 'Harbour Dance would start in spring if we have packs. Is a balance per client hard?',
+    at: '2026-12-08T10:12:00Z',
+    changed: null,
+  },
+  {
+    id: 'say_2',
+    by: { kind: 'alpha' as const, id: 'ag_a', name: 'Workspace' },
+    words: 'Packs are a counter that goes down; monthly renewal needs stored cards.',
+    at: '2026-12-09T09:40:00Z',
+    changed: { at: '2026-12-09T09:45:00Z', by: 'Kenil' },
+  },
+]
 
 // a field's choices, as the parts page shows them
 const CHOICES = {
@@ -274,6 +293,22 @@ export function Parts() {
                 rows={0}
                 problem="Ledger is not connected."
                 onRetry={() => undefined}
+              />
+            </div>
+          </Section>
+          <Section title="A row’s discussion">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col">
+                {SAID.map((s) => (
+                  <SayLine key={s.id} say={s} onChange={() => undefined} />
+                ))}
+              </div>
+              <SaidOn
+                said={{ count: 3, last: 'Kenil', words: 'Then packs first, renewals later.' }}
+              />
+              <SaidOn
+                said={{ count: 3, last: 'Kenil', words: 'Then packs first, renewals later.' }}
+                last
               />
             </div>
           </Section>

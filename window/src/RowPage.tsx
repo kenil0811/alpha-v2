@@ -266,6 +266,14 @@ export function RowPage({
           },
         ]
       : []),
+    {
+      key: 'discussion',
+      title: 'Discussion',
+      about:
+        'What was said on this row, oldest first. Type @ to mention someone; anyone can change or delete a line, and Logs keeps who did.',
+      short: part('discussion'),
+      wide: true,
+    },
     ...(notes ? [{ key: 'notes', title: notes.name, short: part('notes'), wide: true }] : []),
     {
       key: 'memory',

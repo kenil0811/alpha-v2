@@ -3,6 +3,7 @@
 import type { FieldView, RowLine, RowView } from '@alpha/core/api'
 import { dateWords } from '../../time.ts'
 import { cn } from '../../ui/cn.ts'
+import { SaidOn } from '../../ui/discussion.tsx'
 import { FRAME } from '../../ui/frame.tsx'
 import { List } from '../../ui/list.tsx'
 import { Choice, Pill } from '../../ui/pill.tsx'
@@ -10,6 +11,8 @@ import type { OnMenu } from '../CardMenu.tsx'
 import { type Group, groupRows } from '../engine.ts'
 import { TagChips } from '../Tags.tsx'
 import { show, summary, titleOf } from '../values.ts'
+
+type Said = Record<string, { count: number; last: string; words: string }> | undefined
 
 function Value({
   field,
@@ -67,6 +70,7 @@ export function ListView({
   names,
   onOpen,
   onMenu,
+  said,
 }: {
   rows: RowView[]
   lines?: Record<string, RowLine> | undefined // a kept list's rows, each said as one sentence
@@ -75,6 +79,7 @@ export function ListView({
   names: Record<string, string>
   onOpen: (id: string) => void
   onMenu?: OnMenu | undefined // a card's right-click: its row's menu
+  said?: Said // each row's discussion (A8)
 }) {
   const groups: Group[] = group ? groupRows(rows, group, names) : [{ key: '', label: '', rows }]
   return (
@@ -112,6 +117,7 @@ export function ListView({
                         </span>
                       ))}
                     </span>
+                    <SaidOn said={said?.[r.id]} />
                   </>
                 )}
               </button>
@@ -129,12 +135,14 @@ export function GalleryView({
   names,
   onOpen,
   onMenu,
+  said,
 }: {
   rows: RowView[]
   fields: FieldView[]
   names: Record<string, string>
   onOpen: (id: string) => void
   onMenu?: OnMenu | undefined // a card's right-click: its row's menu
+  said?: Said // each row's discussion (A8)
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -161,6 +169,7 @@ export function GalleryView({
                 </span>
               ))}
             </dl>
+            <SaidOn said={said?.[r.id]} last />
           </button>
         ))}
       </div>

@@ -16,6 +16,7 @@ import { NewTask } from '../Tasks.tsx'
 import { dayWords } from '../time.ts'
 import { Button } from '../ui/button.tsx'
 import { cutTip } from '../ui/cut-tip.ts'
+import { Discussion } from '../ui/discussion.tsx'
 import { DropZone, dropped } from '../ui/drop-zone.tsx'
 import { Failed, useFailed } from '../ui/failed.tsx'
 import { Select } from '../ui/field.tsx'
@@ -186,6 +187,13 @@ export function RowBody({
               hideable={only === 'fields'}
             />
           </>
+        )}
+        {/* what was said on the row (A8), right after its fields */}
+        {row.id && shows('discussion') && (
+          <div className="flex flex-col gap-2 border-hair border-b p-4.5">
+            {!only && <div className="font-semibold text-ink-3 text-sm">Discussion</div>}
+            <Discussion row={row.id} />
+          </div>
         )}
         {notes && shows('notes') && (
           <div className="flex flex-col gap-2 border-hair border-b p-4.5">

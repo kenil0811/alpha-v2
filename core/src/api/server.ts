@@ -30,6 +30,7 @@ import { APP_FILE, PAIR, registerComputers, UPDATE } from './routes/computers.ts
 import { registerConnect } from './routes/connect.ts'
 import { registerConnectors } from './routes/connectors.ts'
 import { registerDay } from './routes/day.ts'
+import { registerDiscussion } from './routes/discussion.ts'
 import { registerFields } from './routes/fields.ts'
 import { registerFiles } from './routes/files.ts'
 import { registerHome } from './routes/home.ts'
@@ -243,6 +244,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerTasks(ctx)
   registerTables(ctx)
   registerSwitches(ctx)
+  registerDiscussion(ctx)
   registerFields(ctx)
   registerRows(ctx)
   registerFiles(ctx)

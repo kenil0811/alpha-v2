@@ -112,3 +112,49 @@ rule(
     },
   },
 )
+
+rule(
+  'A7',
+  'a row’s discussion: each line kept with who said or changed it, and put back by Revert',
+  {
+    cases: {
+      'said, changed, removed and brought back through the window: one line each, with the line as it was and is':
+        async (w) => {
+          const row = w.world.records.list(w.table('Suppliers').id)[0]?.id ?? ''
+          const from = w.lastLine()
+          const said = await w.post(`/api/rows/${row}/discussion`, {
+            words: 'Do they deliver on Saturdays?',
+          })
+          const id = String(said.body.id)
+          await w.post(`/api/says/${id}`, { words: 'Do they deliver on Sundays?' })
+          await w.post(`/api/says/${id}/remove`, {})
+          await w.post(`/api/says/${id}/back`, {})
+          const ls = w.linesAfter(from)
+          return (
+            said.status === 200 &&
+            ls.map((l) => l.kind).join(' ') ===
+              'discussed discussion_changed discussion_removed discussion_back' &&
+            ls.every(
+              (l) =>
+                l.actor.kind === 'person' &&
+                Array.isArray(l.data.says) &&
+                (l.data.says as { id: string }[])[0]?.id === id,
+            ) &&
+            w.world.discussion
+              .list(row)
+              .map((s) => s.words)
+              .join() === 'Do they deliver on Sundays?'
+          )
+        },
+      'Revert in Logs puts a changed line back as it was': async (w) => {
+        const row = w.world.records.list(w.table('Suppliers').id)[0]?.id ?? ''
+        const s = await w.post(`/api/rows/${row}/discussion`, { words: 'First words' })
+        const from = w.lastLine()
+        await w.post(`/api/says/${String(s.body.id)}`, { words: 'Second words' })
+        const changed = w.linesAfter(from)[0]?.id
+        const r = await w.post('/api/undo', { line: changed })
+        return r.status === 200 && w.world.discussion.list(row)[0]?.words === 'First words'
+      },
+    },
+  },
+)

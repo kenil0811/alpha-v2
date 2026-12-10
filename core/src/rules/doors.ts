@@ -365,6 +365,13 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/agents/:id/memories': "an agent's memory, which is no row or module",
   'POST /api/memories': 'a memory, which is no row or module',
   'POST /api/rows/:id/memories': 'a memory about a row, which changes no value of the row',
+  'POST /api/rows/:row/discussion':
+    'a line said on a row’s discussion, kept beside the row and never a value of it (A8, rules A7)',
+  'POST /api/says/:id': 'a line of a row’s discussion changed, never a value of the row (rules A7)',
+  'POST /api/says/:id/remove':
+    'a line of a row’s discussion removed, never a value of the row (rules A7)',
+  'POST /api/says/:id/back':
+    'a removed line of a row’s discussion brought back, never a value of the row (rules A7)',
   'POST /api/rows/:row/switch':
     'a source switched off or on, kept by the core beside the row and never a value of it (workflows, call 5)',
   'POST /api/memories/:id': "an agent's memory, which is no row or module",

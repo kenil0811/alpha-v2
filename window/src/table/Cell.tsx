@@ -2,7 +2,7 @@
 // on over the empty cells after it, wrap or are clipped), its mark where Alpha is not sure (R7), its
 // open tasks, and a newer value kept beside it (D3). A click picks it, a double-click edits it.
 import type { FieldView, RowView } from '@alpha/core/api'
-import { ListChecks } from 'lucide-react'
+import { ListChecks, MessageSquare } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { cn } from '../ui/cn.ts'
 import { Dot } from '../ui/dot.tsx'
@@ -31,6 +31,7 @@ export function Cell({
   room,
   under,
   tasks,
+  said,
   tone,
   selected,
   inRange,
@@ -46,6 +47,7 @@ export function Cell({
   room: number | undefined // how wide its words may run on over the empty cells after it
   under: boolean // an empty cell the one before runs on over: no dash
   tasks: number
+  said?: { count: number; last: string } | undefined // its discussion (A8): how many, who last
   tone: string | null
   selected: boolean
   inRange: boolean // under the picked cell, in its ⇧↓ range
@@ -133,6 +135,18 @@ export function Cell({
           >
             <ListChecks className="size-3" />
             {tasks}
+          </span>
+        )}
+        {said && said.count > 0 && (
+          <span
+            data-tip={`${said.count === 1 ? '1 message' : `${said.count} messages`}, last from ${said.last}`}
+            className={cn(
+              'flex shrink-0 items-center gap-0.5 pl-1.5 text-ink-3 text-xs',
+              tasks > 0 ? '' : 'ml-auto',
+            )}
+          >
+            <MessageSquare className="size-3" />
+            {said.count}
           </span>
         )}
       </button>

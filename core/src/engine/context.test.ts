@@ -176,6 +176,7 @@ describe('a table on its first touch', () => {
       'look',
       'module',
       'run',
+      'say',
       'stop_agent',
       'tab',
     ])

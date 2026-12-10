@@ -45,6 +45,7 @@ export interface Kept {
   pointers: Pointer[]
   turnedDown?: Raw[] // the guesses the person turned down on it (✕): back with it, never written again
   judged?: Raw[] // what Alpha judged of it against the module's lines: back with it (G7)
+  says?: Raw[] // its discussion, every line as it was, removed ones too: back with it (A8)
   tabs?: Raw[] // its tabs' kept results: back with it (tabs on every row, G7)
 }
 
@@ -70,6 +71,7 @@ export function keep(records: Records, table: Table, row: Row): Omit<Kept, 'poin
     kit: one(records.db, 'SELECT * FROM kit_rows WHERE record_id = ?', id) ?? null,
     turnedDown: all(records.db, 'SELECT * FROM turned_down WHERE record_id = ?', id),
     judged: all(records.db, 'SELECT * FROM text_judgements WHERE record_id = ?', id),
+    says: all(records.db, 'SELECT * FROM row_says WHERE record_id = ?', id),
     tabs: resultsOfRow(records.db, id) as Raw[],
   }
 }
@@ -156,6 +158,7 @@ export function takeOut(
       'turned_down',
       'text_judgements',
       'row_switches',
+      'row_says',
     ])
       run(records.db, `DELETE FROM ${side} WHERE record_id = ?`, id)
     forgetRowTabs(records.db, id)
@@ -322,15 +325,19 @@ export function bringBack(
           String(p.at),
           (p.beside as string | null) ?? null,
         )
-    // what Alpha judged of it, and its tabs' kept results, as they were
-    for (const j of kept.judged ?? []) {
-      const cols = Object.keys(j)
-      run(
-        records.db,
-        `INSERT OR IGNORE INTO text_judgements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-        ...(cols.map((c) => j[c]) as never[]),
-      )
-    }
+    // what Alpha judged of it, its discussion, and its tabs' kept results, as they were
+    for (const [side, kept_] of [
+      ['text_judgements', kept.judged],
+      ['row_says', kept.says],
+    ] as const)
+      for (const j of kept_ ?? []) {
+        const cols = Object.keys(j)
+        run(
+          records.db,
+          `INSERT OR IGNORE INTO ${side} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+          ...(cols.map((c) => j[c]) as never[]),
+        )
+      }
     bringBackRowTabs(records.db, (kept.tabs ?? []) as Record<string, unknown>[])
     // what the person turned down on it stays turned down, on the fields still there
     for (const d of kept.turnedDown ?? [])

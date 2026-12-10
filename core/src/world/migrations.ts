@@ -390,4 +390,19 @@ CREATE TABLE IF NOT EXISTS row_switches (
 );
 CREATE INDEX IF NOT EXISTS made_files_for ON made_files (made_for, started_at);`)
   },
+  // 23, 10 Dec 2026: a discussion on every row (A8); a world made from schema.sql has it
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS row_says (
+  id TEXT PRIMARY KEY,
+  record_id TEXT NOT NULL,
+  by_kind TEXT NOT NULL CHECK (by_kind IN ('person', 'alpha', 'automation')),
+  by_id TEXT,
+  words TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  changed_at TEXT,
+  changed_by TEXT,
+  removed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS row_says_record ON row_says (record_id, created_at);`)
+  },
 ]
