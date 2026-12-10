@@ -13,6 +13,8 @@ export class Tasks {
   db: Db
   shape: Shape
   personName: (id: string) => string | null
+  // a task given to a person, or handed on to another: they hear of it (world/for-you.ts)
+  given: ((t: Task, was: Task['owner'] | null, ctx: WriteCtx) => void) | null = null
 
   constructor(db: Db, shape: Shape, personName: (id: string) => string | null) {
     this.db = db
@@ -333,14 +335,19 @@ export class Tasks {
   }
 
   add(input: TaskInput, ctx: WriteCtx, by = actorWord(ctx)): Task {
-    return add(this, input, ctx, by)
+    const t = add(this, input, ctx, by)
+    this.given?.(t, null, ctx)
+    return t
   }
   change(
     id: string,
     patch: Partial<Omit<TaskInput, 'title'>> & { title?: string },
     ctx: WriteCtx,
   ): Task {
-    return change(this, id, patch, ctx)
+    const was = patch.owner !== undefined ? (this.get(id)?.owner ?? null) : null
+    const t = change(this, id, patch, ctx)
+    if (patch.owner !== undefined) this.given?.(t, was, ctx)
+    return t
   }
   setState(id: string, state: TaskState, ctx: WriteCtx, words?: string): Task {
     return setState(this, id, state, ctx, words)

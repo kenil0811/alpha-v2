@@ -9,6 +9,7 @@ import { all, type Db, newId, now, one, run, tx } from './db.ts'
 import { type Actor, append, type Line, lines, read } from './journal.ts'
 import { Refused } from './kinds.ts'
 import type { WriteCtx } from './shape/index.ts'
+import type { World } from './world.ts'
 
 export type SayBy = { kind: 'person' | 'alpha' | 'automation'; id: string | null }
 
@@ -76,14 +77,41 @@ function wordsOf(words: string): string {
   return w
 }
 
+// Who said a line on a row, as the window and the journal name them: a person by name, an agent by
+// its name, a workflow by its own.
+export function sayerName(world: World, by: SayBy): string {
+  if (by.kind === 'person')
+    return (
+      one<{ name: string }>(world.db, 'SELECT name FROM users WHERE id = ?', by.id)?.name ??
+      'Someone'
+    )
+  if (by.kind === 'alpha') return (by.id && world.agents.get(by.id)?.name) || 'Alpha'
+  return by.id ?? 'A workflow'
+}
+
 export class Discussion {
   private db: Db
-  private rowOf: (record: string) => RowOf | null
-  private nameOf: (by: SayBy) => string
-  constructor(db: Db, rowOf: (record: string) => RowOf | null, nameOf: (by: SayBy) => string) {
+  private world: World
+  // a line said or changed, with what it said before: who it tags hears of it (world/for-you.ts)
+  heard: ((say: Say, was: string | null, ctx: WriteCtx) => void) | null = null
+  constructor(db: Db, world: World) {
     this.db = db
-    this.rowOf = rowOf
-    this.nameOf = nameOf
+    this.world = world
+  }
+
+  // the row a line is on, as the journal names it
+  private rowOf(record: string): RowOf | null {
+    const got = this.world.records.get(record)
+    return got
+      ? {
+          table: got.table.id,
+          module: got.table.module.id,
+          name: this.world.rowName(got.table, got.record.values) || 'a row',
+        }
+      : null
+  }
+  private nameOf(by: SayBy): string {
+    return sayerName(this.world, by)
   }
 
   // A row's lines, oldest first; the ones removed are not among them.
@@ -146,7 +174,9 @@ export class Discussion {
       this.line(ctx, row, 'discussed', `${this.nameOf(by)} on ${row.name}: ${w}`, [
         { id, record, was: null, is: this.snap(id) },
       ])
-      return this.get(id) as Say
+      const said = this.get(id) as Say
+      this.heard?.(said, null, ctx)
+      return said
     })
   }
 
@@ -176,7 +206,9 @@ export class Discussion {
         `${this.nameOf(by)} changed a line on ${row.name}: ${w}`,
         [{ id, record: s.record, was, is: this.snap(id) }],
       )
-      return this.get(id) as Say
+      const now_ = this.get(id) as Say
+      this.heard?.(now_, s.words, ctx)
+      return now_
     })
   }
 

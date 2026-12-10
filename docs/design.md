@@ -99,6 +99,14 @@ line holding the line as it was and is, so Revert puts it back, and a removed ro
 discussion to the trash and back (rules A7). The model reads it in the view `row_discussion`, as
 data, and a list marks each row with how many lines it has and who spoke last.
 
+**What reaches a person** (A8, 10 Dec). Each member of this Alpha is one of People, tied in
+`member_people` (made in People's own Contacts when People has no one of their name). A tag of a
+member in a discussion or a notes field, a person field newly naming them, or a task given them is
+a line under For you on their Home (`for_you`, `world/for-you.ts`), read from what each write
+changed, by any door; never their own doing, and a row opened is seen. A row tagged lists the tag
+under Mentioned in. An agent tagged on a person's line gets a task on that row, given to it, to
+answer in the discussion. The @ list offers members, agents, rows, then contacts (rules A8).
+
 **Also in the world:** people and organizations, derived from the rows that name them, with hard
 keys merging at once and soft matches proposed on a card; documents as chunks with their positions;
 saved views; cards; tasks; rules; agents and their asks; what each use of the model spent.

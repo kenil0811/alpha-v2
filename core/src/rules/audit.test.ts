@@ -3,9 +3,11 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { keepDefaults } from '../modules/defaults.ts'
 import { lastHash, manifestOf, verify } from '../world/audit.ts'
 import { backupDaily } from '../world/backups.ts'
 import { run } from '../world/db.ts'
+import { personOfMember } from '../world/members.ts'
 import { sheetOf } from './drive.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
@@ -154,6 +156,47 @@ rule(
         const changed = w.linesAfter(from)[0]?.id
         const r = await w.post('/api/undo', { line: changed })
         return r.status === 200 && w.world.discussion.list(row)[0]?.words === 'First words'
+      },
+    },
+  },
+)
+
+rule(
+  'A8',
+  'a tag reaches a member of this Alpha, never the one who tagged, and wakes an agent only on a person’s line',
+  {
+    cases: {
+      'a member tagged hears of it under For you; the one who tagged does not; a contact outside is a link only':
+        async (w) => {
+          await keepDefaults(w.world, { actor: { kind: 'system' } }) // People, where members are
+          const row = w.world.records.list(w.table('Suppliers').id)[0]?.id ?? ''
+          const owner = w.user.id
+          const { id: ann } = w.world.accounts.add('Ann Lee', 'ann@bakery.example', {
+            actor: { kind: 'person', id: owner },
+            user: owner,
+          })
+          const p = personOfMember(w.world, ann)
+          const me = personOfMember(w.world, owner)
+          if (!p || !me) throw new Error('Members are not in People.')
+          const said = await w.post(`/api/rows/${row}/discussion`, {
+            words: `[@Ann Lee](person:${p}) and [@me](person:${me}), look at this.`,
+          })
+          return (
+            said.status === 200 &&
+            w.world.forYou
+              .list(ann)
+              .map((l) => l.kind)
+              .join() === 'tagged' &&
+            w.world.forYou.list(owner).length === 0
+          )
+        },
+      'an agent’s own line never wakes another agent': async (w) => {
+        const row = w.world.records.list(w.table('Suppliers').id)[0]?.id ?? ''
+        const before = w.world.tasks.list({}).length
+        w.world.discussion.say(row, '[@Scout](agent:ag_none) look', {
+          actor: { kind: 'alpha', id: 'ag_x' },
+        })
+        return w.world.tasks.list({}).length === before
       },
     },
   },

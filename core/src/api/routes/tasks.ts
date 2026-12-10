@@ -5,6 +5,7 @@ import { isBuild, STATE_WORDS } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
 import { keptEdit, keptField, keptTable } from '../kept.ts'
 import type { KeptTable, TasksView, TaskView } from '../types.ts'
+import { forYouView } from './for-you.ts'
 
 export function registerTasks(ctx: Ctx): void {
   const { app, world, user, options, live, asPerson, engine } = ctx
@@ -179,6 +180,19 @@ export function registerTasks(ctx: Ctx): void {
         open: '#/',
       })
     }
+    // what reached this person since the app last asked (A8): a tag, a row made theirs, a task
+    const since = world.lines({ after: after - 1, limit: 1 })[0]?.at
+    if (since)
+      for (const f of forYouView(world, user.id).lines) {
+        if (f.seen || f.at <= since) continue
+        notices.push({
+          id: `fy-${f.id}`,
+          title: f.kind === 'task' ? 'A task for you' : f.kind === 'owner' ? 'Yours now' : 'Tagged',
+          subtitle: f.row ? `${f.row.name} · ${f.row.table}` : null,
+          body: `${f.by}: ${f.words}`,
+          open: f.task && !f.row ? `#/tasks/${f.task}` : f.row ? `#/row/${f.row.id}` : '#/',
+        })
+      }
     return { last, notices }
   })
 

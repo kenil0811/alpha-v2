@@ -624,6 +624,30 @@ CREATE TABLE row_says (
 );
 CREATE INDEX row_says_record ON row_says (record_id, created_at);
 
+-- This Alpha's members as People (A8, call 13 of 10 Dec): each member's entry in People, so a tag
+-- and an owner field name the same person (world/members.ts).
+CREATE TABLE member_people (
+  user_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL
+);
+
+-- What reaches a member (A8): a tag of them, a row made theirs, a task given them, each a line under
+-- For you on their Home until they open it (world/for-you.ts).
+CREATE TABLE for_you (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('tagged', 'owner', 'task')),
+  record_id TEXT,
+  say_id TEXT,
+  task_id TEXT,
+  by_kind TEXT NOT NULL,
+  by_id TEXT,
+  words TEXT NOT NULL,
+  at TEXT NOT NULL,
+  seen_at TEXT
+);
+CREATE INDEX for_you_user ON for_you (user_id, seen_at, at);
+
 CREATE TABLE row_switches (
   record_id TEXT PRIMARY KEY,
   off_at TEXT NOT NULL,

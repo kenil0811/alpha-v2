@@ -49,7 +49,7 @@ export const KitTestCase = part(
     script: key(z.string().optional(), 'Or a script it runs, by path: scripts/<name>/run.js.'),
     input: key(
       z.record(z.string(), z.unknown()).default({}),
-      'What the run is handed in alpha.input.',
+      "What the run is handed in alpha.input. A row's button is handed its row as row: { table, name }, one of the rows the case seeds, by its name; the run gets it as the button gives it, { id, table }.",
     ),
     rows: key(
       Rows.default({}),

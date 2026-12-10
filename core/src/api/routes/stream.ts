@@ -100,6 +100,7 @@ export function registerStream(ctx: Ctx): void {
     return {
       lines,
       cards: world.cards.waiting(user.id).map(cardOut),
+      forYou: world.forYou.waiting(user.id),
       asked: world.cards
         .waiting(user.id)
         .filter((c) => {

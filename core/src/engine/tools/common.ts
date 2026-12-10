@@ -175,6 +175,8 @@ export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect>
   answer: () => 'write',
   stop_agent: () => 'write',
   task: (i) => (i.action === 'remove' ? 'remove' : i.action === 'find' ? 'read' : 'write'),
+  // a line of a row's discussion, its own and kept beside the row (A8)
+  say: () => 'write',
   tab: (i) => (i.action === 'list' || i.action === 'read' ? 'read' : 'write'),
   connect: () => 'sign_in',
   look: () => 'read',

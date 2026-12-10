@@ -251,6 +251,27 @@ describe('a row on its own', () => {
     expect(around.mentions).toEqual([
       { table: expect.objectContaining({ name: 'Clients' }), rows: [{ id: bolt, name: 'Bolt' }] },
     ])
+    // a row's discussion that tags it is found too, beside the notes, each row once (A8)
+    const me = world.owner('Kenil')
+    world.discussion.say(bolt, `Ask [Acme](row:${acme}) about the yard.`, {
+      actor: { kind: 'person', id: me.id },
+      user: me.id,
+    })
+    const visit = around.links[0]?.rows[0]?.id as string
+    world.discussion.say(visit, `Same as [Acme](row:${acme}).`, { actor: alpha })
+    const tagged = (
+      await a.inject({ url: `/api/rows/${acme}/around`, headers: ok })
+    ).json() as RowAround
+    expect(tagged.mentions).toEqual(
+      expect.arrayContaining([
+        { table: expect.objectContaining({ name: 'Clients' }), rows: [{ id: bolt, name: 'Bolt' }] },
+        {
+          table: expect.objectContaining({ name: 'Visits' }),
+          rows: [expect.objectContaining({ id: visit })],
+        },
+      ]),
+    )
+    expect(tagged.mentions).toHaveLength(2)
     await a.close()
   })
 

@@ -371,7 +371,7 @@ export function App() {
             layout={layout}
             onLayout={changeLayout}
             name={name}
-            waiting={stream?.cards.length ?? 0}
+            waiting={(stream?.cards.length ?? 0) + (stream?.forYou ?? 0)}
             signals={moduleSignals(stream)}
             tasksDue={(stream?.tasks.today ?? 0) + (stream?.tasks.overdue ?? 0)}
           />

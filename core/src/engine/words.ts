@@ -163,6 +163,8 @@ export function stepWords(tool: string, input: Input): string {
       return input.action === 'search' ? 'Looked in its memory' : 'Noted something to remember'
     case 'run':
       return `Ran ${s(input.automation) || basename(s(input.script))} to try it`
+    case 'say':
+      return 'Said a line on the row'
     case 'connect':
       return `Connect ${s(input.connector)}`
     case 'export': {

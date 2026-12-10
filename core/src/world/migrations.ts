@@ -405,4 +405,26 @@ CREATE INDEX IF NOT EXISTS made_files_for ON made_files (made_for, started_at);`
 );
 CREATE INDEX IF NOT EXISTS row_says_record ON row_says (record_id, created_at);`)
   },
+  // 24, 10 Dec 2026: members as People, and what reaches a member (A8); a world made from
+  // schema.sql has them
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS member_people (
+  user_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS for_you (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('tagged', 'owner', 'task')),
+  record_id TEXT,
+  say_id TEXT,
+  task_id TEXT,
+  by_kind TEXT NOT NULL,
+  by_id TEXT,
+  words TEXT NOT NULL,
+  at TEXT NOT NULL,
+  seen_at TEXT
+);
+CREATE INDEX IF NOT EXISTS for_you_user ON for_you (user_id, seen_at, at);`)
+  },
 ]

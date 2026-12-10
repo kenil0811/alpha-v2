@@ -33,6 +33,7 @@ import { registerDay } from './routes/day.ts'
 import { registerDiscussion } from './routes/discussion.ts'
 import { registerFields } from './routes/fields.ts'
 import { registerFiles } from './routes/files.ts'
+import { registerForYou } from './routes/for-you.ts'
 import { registerHome } from './routes/home.ts'
 import { registerKits } from './routes/kits.ts'
 import { registerMade } from './routes/made.ts'
@@ -245,6 +246,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerTables(ctx)
   registerSwitches(ctx)
   registerDiscussion(ctx)
+  registerForYou(ctx)
   registerFields(ctx)
   registerRows(ctx)
   registerFiles(ctx)

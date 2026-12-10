@@ -372,6 +372,8 @@ export const NOT_DOORS: Record<string, string> = {
     'a line of a row’s discussion removed, never a value of the row (rules A7)',
   'POST /api/says/:id/back':
     'a removed line of a row’s discussion brought back, never a value of the row (rules A7)',
+  'POST /api/for-you/seen':
+    'what reached this person marked seen, never a value of a row (rules A8)',
   'POST /api/rows/:row/switch':
     'a source switched off or on, kept by the core beside the row and never a value of it (workflows, call 5)',
   'POST /api/memories/:id': "an agent's memory, which is no row or module",
@@ -385,6 +387,8 @@ export const NOT_DOORS: Record<string, string> = {
     "the person's message to the Chief of staff proposing an agent's instructions; the Chief of staff changes them through its own tool, under G1",
   'POST /api/agents/:id/sites/remove': "a site off an agent's list, which is no row or module",
   'tool memory': "an agent's memory, which is no row or module",
+  'tool say':
+    'a line of a row’s discussion, kept beside the row and never a value of it (rules A7)',
   'tool list_agents': 'reads the team',
   'tool ask_agent': 'asks another agent, whose own turn goes through these doors',
   'tool browse':

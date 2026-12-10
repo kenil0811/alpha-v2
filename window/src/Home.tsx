@@ -1,4 +1,5 @@
 // Home: the ask box, then its cards: Needs you while something waits (each answered right here),
+// For you while the others have tagged you, made a row yours or given you a task (A8),
 // Set up Alpha until it is done, today's tasks and the ones just completed, each card only while it
 // has something. The date is in the bar (HomeHead), with no greeting. The modules
 // are in the rail; the conversation has its own place on the right of every screen.
@@ -8,6 +9,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { AddApp, AppCard, useHomeApps } from './AppCards.tsx'
 import { api, Problem } from './api.ts'
 import { CardGrid, type GridCard } from './CardGrid.tsx'
+import { ForYou, useForYou } from './ForYou.tsx'
 import { fromWhom, NeedsYou } from './NeedsYou.tsx'
 import { shownScreens } from './plugin/screens.ts'
 import { ReadLine } from './ReadReport.tsx'
@@ -50,6 +52,7 @@ export function Home({
   const last = stream?.lastId
   const [story, setStory] = useStory(last)
   const homeApps = useHomeApps(last)
+  const [forYou, loadForYou] = useForYou(last)
   const load = useCallback(() => {
     api.get<TasksView>('/api/tasks?list=finished').then(setFinished, () => undefined)
     api.get<TasksView>('/api/tasks?list=today').then(
@@ -77,6 +80,13 @@ export function Home({
       key: 'needs',
       width: '1/2', // wide enough that a question stays within two lines
       node: <NeedsYou from={from} />,
+    })
+  // what reached this person from the others, while any of it is there to see
+  if (forYou?.lines.length)
+    grid.push({
+      key: 'for-you',
+      width: '1/2',
+      node: <ForYou view={forYou} onChange={loadForYou} />,
     })
   // Set up Alpha, until the person finishes it or declines
   if (story?.row)

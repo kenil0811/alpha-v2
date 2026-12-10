@@ -14,8 +14,9 @@ import { Computers } from './computers.ts'
 import { Connections } from './connections.ts'
 import { dayOf } from './day.ts'
 import { all, type Db, newId, now, one, openDb, run, tx } from './db.ts'
-import { Discussion, type SayBy } from './discussion.ts'
+import { Discussion, type SayBy, sayerName } from './discussion.ts'
 import { type FileOut, Files } from './files.ts'
+import { ForYou } from './for-you.ts'
 import { HowLines } from './how.ts'
 import {
   type Actor,
@@ -95,6 +96,7 @@ export class World {
   readonly agents: Agents
   readonly memories: Memories
   readonly discussion: Discussion
+  readonly forYou: ForYou
   readonly asks: AgentAsks
   readonly people: People
   readonly tasks: Tasks
@@ -136,22 +138,9 @@ export class World {
     )
     this.asks = new AgentAsks(db)
     // a row's discussion, each line journaled with the row it is on (A8)
-    this.discussion = new Discussion(
-      db,
-      (record) => {
-        const got = this.records.get(record)
-        return got
-          ? {
-              table: got.table.id,
-              module: got.table.module.id,
-              name: this.rowName(got.table, got.record.values) || 'a row',
-            }
-          : null
-      },
-      (by) => this.sayerName(by),
-    )
+    this.discussion = new Discussion(db, this)
     this.people = new People(db, this.shape, this.cards)
-    this.records.watch = this.people
+    this.forYou = new ForYou(db, this) // wired below, once tasks are there (A8)
     this.people.records = this.records
     this.records.personOf = (said, company) => this.people.ref(said, company)
     // one row per person, and the fold of a merge
@@ -166,6 +155,7 @@ export class World {
       decided(this.tasks, card, by)
     }
     this.tasks = new Tasks(db, this.shape, (id) => this.user(id)?.name ?? null)
+    this.forYou.wire()
     this.accounts = new Accounts(db)
     this.shape.onGone = (ids) => this.people.gone(ids)
     // a change of shape asks first, by any door: a maintained kit's maintainer (M4), and the modules
@@ -512,16 +502,9 @@ export class World {
 
   // A row as the person names it: its first text, or the person its first person field holds
   // when that comes first (a circle's member is the person, not why they are there).
-  // Who said a line on a row, as the window and the journal name them: a person by name, an agent
-  // by its name, a workflow by its own.
+  // Who said a line on a row, as the window and the journal name them (world/discussion.ts).
   sayerName(by: SayBy): string {
-    if (by.kind === 'person')
-      return (
-        one<{ name: string }>(this.db, 'SELECT name FROM users WHERE id = ?', by.id)?.name ??
-        'Someone'
-      )
-    if (by.kind === 'alpha') return (by.id && this.agents.get(by.id)?.name) || 'Alpha'
-    return by.id ?? 'A workflow'
+    return sayerName(this, by)
   }
 
   rowName(t: Table, values: Record<string, unknown>): string {

@@ -37,6 +37,7 @@ export type {
   ModuleFileView,
   RowFileView,
 } from './file-types.ts'
+export type { ForYouLineView, ForYouView, MentionView } from './for-you-types.ts'
 
 import type { ViewOf } from './me-types.ts'
 import type { InsideModuleView, ModuleRead, ModuleScript, ModuleSkill } from './module-types.ts'
@@ -203,6 +204,7 @@ export interface FilingView {
 export interface Stream {
   lines: StreamLine[]
   cards: CardView[] // every card waiting for the person
+  forYou: number // the lines under For you not opened yet (A8)
   asked: string[] // those raised by agents this conversation asked
   waiting: { id: string; doing: string | null }[] // this conversation's asks not answered yet
   serving: string | null // the teammate this agent is working for just now

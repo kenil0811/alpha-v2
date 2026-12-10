@@ -55,21 +55,34 @@ export function registerRows(ctx: Ctx): void {
       return r ? [{ id, name: world.rowName(t, r.record.values) || 'A row' }] : []
     })
 
-  // The notes of every table that keeps them, searched for a mention: of a row, or of a person
-  // (under any id merged into them).
+  // The notes of every table that keeps them, and every row's discussion (A8), searched for a
+  // mention: of a row, or of a person (under any id merged into them). Each row that mentions it
+  // once, by its table.
   function mentioning(targets: string[]): RowAround['mentions'] {
-    const out: RowAround['mentions'] = []
+    if (!targets.length) return []
+    const by = new Map<string, Set<string>>()
+    const add = (table: string, id: string) => by.set(table, (by.get(table) ?? new Set()).add(id))
     for (const t of world.shape.tables()) {
       const f = t.fields.find((x) => x.kind === 'notes')
-      if (!f || !targets.length) continue
-      const ids = all<{ id: string }>(
+      if (!f) continue
+      for (const r of all<{ id: string }>(
         world.db,
         `SELECT id FROM ${quote(t.slug)} WHERE ${targets.map(() => `instr(${quote(f.slug)}, ?) > 0`).join(' OR ')}`,
         ...targets,
-      ).map((r) => r.id)
-      if (ids.length) out.push({ table: { id: t.id, name: t.name }, rows: named(t, ids) })
+      ))
+        add(t.id, r.id)
     }
-    return out
+    for (const r of all<{ id: string; table_id: string }>(
+      world.db,
+      `SELECT DISTINCT s.record_id AS id, r.table_id FROM row_says s JOIN records r ON r.id = s.record_id
+       WHERE s.removed_at IS NULL AND r.gone_at IS NULL AND (${targets.map(() => 'instr(s.words, ?) > 0').join(' OR ')})`,
+      ...targets,
+    ))
+      add(r.table_id, r.id)
+    return [...by].flatMap(([id, rows]) => {
+      const t = world.shape.table(id)
+      return t ? [{ table: { id: t.id, name: t.name }, rows: named(t, [...rows]) }] : []
+    })
   }
 
   app.get('/api/rows/:row', async (req): Promise<RowPageView> => {

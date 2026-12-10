@@ -178,8 +178,19 @@ async function runCase(
         return structuredClone(found.answer)
       },
     }
+    // A row's button's row named by a seeded row's name, handed as the button hands it: { id, table }
+    const rowNamed = (input: Record<string, unknown>): Record<string, unknown> => {
+      const r = input.row as { table?: unknown; name?: unknown; id?: unknown } | undefined
+      if (!r || r.id || typeof r.table !== 'string' || typeof r.name !== 'string') return input
+      const t = world.shape.ownTable(module.id, r.table)
+      const found = t && world.records.list(t.id).find((x) => world.rowName(t, x.values) === r.name)
+      if (!t || !found)
+        throw new Refused(`The case hands a row ${r.name} in ${r.table}, which it does not seed.`)
+      return { ...input, row: { id: found.id, table: t.name } }
+    }
     // One run and what it is expected to leave; `nth` names a later run in what a failure says.
-    const run = async (input: Record<string, unknown>, expect: KitTestCase['expect'], nth = '') => {
+    const run = async (given: Record<string, unknown>, expect: KitTestCase['expect'], nth = '') => {
+      const input = rowNamed(given)
       const out = c.automation
         ? await (async () => {
             const a = automations(world, module.id).find((x) => x.name === c.automation)

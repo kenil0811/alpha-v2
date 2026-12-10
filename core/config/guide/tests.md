@@ -4,7 +4,7 @@ Tests: a module's tests, on made-up rows and recorded answers, and what each run
 A test: tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: a workflow or a script, the made-up rows it starts from, the pages and connection reads it meets, the model's recorded answers, and the rows it should leave. A refusal by a wall fails it. Use it when the module promises something that can be shown on made-up rows: each line of how we'll know it works that a test can hold.
 - automation (words, optional): The workflow it runs, by name (run as its author asking, so a paused one runs).
 - script (words, optional): Or a script it runs, by path: scripts/<name>/run.js.
-- input (a map of names to any value): What the run is handed in alpha.input.
+- input (a map of names to any value): What the run is handed in alpha.input. A row's button is handed its row as row: { table, name }, one of the rows the case seeds, by its name; the run gets it as the button gives it, { id, table }.
 - rows (a map of names to list of map of names to any values): Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows.
 - pages (a map of names to any value): By address: what browser.open or browser.extract gets there; { fail, kind } fails as a site would (blocked, sign_in, gone). Use it when the run reads the web.
 - connections (a list of the keys below): Connections it makes, each with its reads answered from what is recorded; a read with no answer fails the case. Use it when the run reads through a connector the kit names in uses.

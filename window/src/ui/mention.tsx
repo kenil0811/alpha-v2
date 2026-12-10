@@ -1,10 +1,11 @@
 // Words with a person or a row mentioned, as a row's notes and its discussion keep them: Markdown,
 // each mention a link ([@Ann](person:p_1), [Acme](row:r_1)). In a box the link never shows: a
 // mention reads as its name on a soft tag (Kenil, 10 Dec), typing inside one turns it back into
-// plain words, and a delete that reaches one takes it whole. Typing @ and a few letters offers
-// people and rows from the same finder as ⌘K; a pick (a click, Enter or Tab) puts the tag in place
-// of what was typed. MentionWords is how kept words read: Markdown, a mention opening its page.
-import type { FoundRow } from '@alpha/core/api'
+// plain words, and a delete that reaches one takes it whole. Typing @ and a few letters offers this
+// Alpha's members first, then its agents, then rows of any module, then contacts outside the firm
+// (Kenil, 10 Dec); a pick (a click, Enter or Tab) puts the tag in place of what was typed.
+// MentionWords is how kept words read: Markdown, a mention opening its page.
+import type { MentionView } from '@alpha/core/api'
 import {
   type KeyboardEvent,
   type RefObject,
@@ -26,20 +27,20 @@ export const opens = (url: string) =>
     ? `#/people/${url.slice(7)}`
     : url.startsWith('row:')
       ? `#/row/${url.slice(4)}`
-      : /^(https?:|mailto:)/.test(url)
-        ? url
-        : ''
+      : url.startsWith('agent:')
+        ? `#/agent/${url.slice(6)}`
+        : /^(https?:|mailto:)/.test(url)
+          ? url
+          : ''
 
 // Kept words as the box shows them: plain words, and mentions, each its name and its link.
 export type Piece = { text: string; link?: string }
 
-// What ⌘K's finder found, as a mention: a person by their page, a row by its own.
-export function mentionOf(f: FoundRow): Piece | null {
-  const person = /^#\/people\/([\w-]+)$/.exec(f.href)
-  if (person) return { text: `@${f.label}`, link: `person:${person[1]}` }
-  const row = /^#\/table\/[\w-]+\/([\w-]+)$/.exec(f.href)
-  return row ? { text: f.label, link: `row:${row[1]}` } : null
-}
+// An offer of the @ list as a tag: a member, an agent or a contact by @ and their name, a row by its.
+export const mentionOf = (f: MentionView): Piece => ({
+  text: f.kind === 'row' ? f.label : `@${f.label}`,
+  link: f.link,
+})
 
 // Kept words read: Markdown, mentions as links in the window.
 export function MentionWords({ words, className }: { words: string; className?: string }) {
@@ -70,7 +71,7 @@ export function MentionWords({ words, className }: { words: string; className?: 
   )
 }
 
-const MENTION = /\[([^\]\n]+)\]\(((?:person|row):[\w-]+)\)/g
+const MENTION = /\[([^\]\n]+)\]\(((?:person|row|agent):[\w-]+)\)/g
 
 export function piecesOf(kept: string): Piece[] {
   const out: Piece[] = []
@@ -186,7 +187,7 @@ export function MentionBox({
   const box = boxRef ?? own
   const under = useRef<HTMLDivElement>(null)
   const caret = useRef<number | null>(null)
-  const [found, setFound] = useState<FoundRow[]>([])
+  const [found, setFound] = useState<MentionView[]>([])
   const pieces = piecesOf(value)
   const plain = plainOf(pieces)
   // the caret where the change left it, once the box shows the new words; and the box as tall as
@@ -219,16 +220,16 @@ export function MentionBox({
   const look = () => {
     const a = asking()
     if (!a) return setFound([])
-    api.get<FoundRow[]>(`/api/find?words=${encodeURIComponent(a.words)}`).then(
-      (f) => setFound(f.filter((x) => mentionOf(x)).slice(0, 6)),
+    api.get<MentionView[]>(`/api/mentions?words=${encodeURIComponent(a.words)}`).then(
+      (f) => setFound(f.slice(0, 8)),
       () => setFound([]),
     )
   }
-  const pick = (f: FoundRow) => {
+  const pick = (f: MentionView) => {
     const a = asking()
     const m = mentionOf(f)
     setFound([])
-    if (!a || !m) return
+    if (!a) return
     const out = picked(pieces, a.at, a.to, m)
     caret.current = out.caret
     onChange(keptOf(out.pieces))
@@ -306,7 +307,7 @@ export function MentionBox({
       <Popover anchor={box} open={found.length > 0} onClose={() => setFound([])}>
         {found.map((f) => (
           <button
-            key={f.href}
+            key={f.link}
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick(f)}

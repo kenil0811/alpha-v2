@@ -27,3 +27,23 @@ mention its name on a soft tag drawn under the words, and keeps Markdown links b
 a mention turns it into words, a delete that reaches one takes it whole, Enter or Tab picks the
 first offer, and the box grows with wrapped lines. The discussion and the notes field both use it,
 with its logic tested (`ui/mention.test.ts`).
+
+## Step 2: who can be tagged, and what reaches them
+
+Kenil's note (08:50) and his yes to calls 12 to 17 (08:56):
+
+- **Members as People.** `world/members.ts` and `member_people` (migration 24): a member's People
+  entry, found by name or made in People's own Contacts. People never keys the owner's own
+  addresses, so the owner is tied by name.
+- **For you.** `world/for-you.ts` and `for_you`: a tag in a discussion line or a notes field, a
+  person field newly naming a member, a task given them; read from the write's own line and the
+  version it kept, by any door (records' watch runs it before People's), never the doer's own.
+  `/api/for-you`, `/seen`; seen when the row's discussion is opened; the stream's `forYou` count on
+  the rail; the Mac app's notices. Home's For you card (`ForYou.tsx`, ui-rules O6).
+- **The @ list.** `/api/mentions`: members, agents, rows by the start of a word of their name (a
+  setup table's left out), contacts by theirs; `agent:` links open the agent. `say` is a write in
+  the gate's effects, as a task is, so a tagged agent answers without a card.
+- **An agent tagged** on a person's line gets a task on the row, given to it, to answer there.
+- **Mentioned in** also lists rows whose discussion tags this row.
+- `pnpm kit test` hands a row's button its row by name (`input.row: { table, name }`).
+- Rule A8 with its test; design.md; ui-rules O6 and R13.
