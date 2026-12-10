@@ -74,3 +74,8 @@ Kenil's note (08:50) and his yes to calls 12 to 17 (08:56):
   `the-workspace-for-two`: the three workflows come in as written, and a meeting note's tasks wait
   on one card, none made before the yes (passed, 10 Dec 14:36). Its scheduler step took about ten
   minutes in each of three runs, though the card came sooner; why is not looked into yet.
+- **A window never left stale** (10 Dec, the shared Alpha in Safari): the server sent every change,
+  but Safari's live socket never reached it (Chrome's and WebKit's did, from the same Mac; iCloud
+  Private Relay is the suspect). `listen()` now asks again every four seconds while its socket is
+  not open, and whenever the tab is shown again; checked with the socket refused in WebKit: a sent
+  line showed in 1.3 s and its reply in 4.8 s, no reload.

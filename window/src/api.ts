@@ -189,20 +189,33 @@ async function sameBuild(): Promise<void> {
   else if (h.build && h.build !== build) window.location.reload()
 }
 
-// Live events from the core; reconnects when the core comes back.
+// Live events from the core; reconnects when the core comes back. While the socket is not open (a
+// browser or a relay in between that will not carry it: Safari through iCloud Private Relay), the
+// window asks again every few seconds as though told the world moved, and whenever the person comes
+// back to the tab, so a screen is never left stale until a reload.
 export function listen(on: (e: LiveEvent) => void): () => void {
   let ws: WebSocket | null = null
   let closed = false
+  let live = false
   let retry: ReturnType<typeof setTimeout> | undefined
+  const asked = setInterval(() => {
+    if (!live && document.visibilityState === 'visible') on({ type: 'lines' })
+  }, 4000)
+  const back = () => {
+    if (document.visibilityState === 'visible') on({ type: 'lines' })
+  }
+  document.addEventListener('visibilitychange', back)
   const open = () => {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
     ws = new WebSocket(`${proto}://${window.location.host}/ws`, socketProtocols())
     ws.onmessage = (m) => on(JSON.parse(String(m.data)) as LiveEvent)
     ws.onopen = () => {
+      live = true
       on({ type: 'lines' })
       void sameBuild()
     }
     ws.onclose = () => {
+      live = false
       if (!closed) retry = setTimeout(open, 1500)
     }
   }
@@ -210,6 +223,8 @@ export function listen(on: (e: LiveEvent) => void): () => void {
   return () => {
     closed = true
     clearTimeout(retry)
+    clearInterval(asked)
+    document.removeEventListener('visibilitychange', back)
     ws?.close()
   }
 }
