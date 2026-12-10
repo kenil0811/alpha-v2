@@ -1,4 +1,4 @@
-// The run tool: a try of a module's automation or script, in a world of its own on made-up rows
+// The run tool: a try of a module's workflow or script, in a world of its own on made-up rows
 // (modules/trial.ts), so building or changing a module never writes the person's rows (Kenil,
 // 1 Dec); or, only on the person's own words asking for it now, a run in their world, waited for a
 // short while (config/limits.yaml run_wait_seconds) and otherwise left to go on by itself.
@@ -29,13 +29,13 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
     tool(
       'run',
       [
-        'Try a module’s automation or script before saying it works. A try runs in a world of its own: the module’s tables and files with the made-up rows you give (rows: by table, values by field name, a relation by the name of a made-up row there), shaped like the person’s and never copies of them; on: the made-up row whose button to press, for a row’s button. It reads sites as the person’s site rules allow, or the pages you give (pages: by address), reads a connection only from answers you give (connections: connector, account, reads), sends nothing and asks the person nothing; it says what it left, what it would draft and what it would ask, and is thrown away. Nothing of a try is in the person’s rows, so there is never anything to tidy after it.',
+        'Try a module’s workflow or script before saying it works. A try runs in a world of its own: the module’s tables and files with the made-up rows you give (rows: by table, values by field name, a relation by the name of a made-up row there), shaped like the person’s and never copies of them; on: the made-up row whose button to press, for a row’s button. It reads sites as the person’s site rules allow, or the pages you give (pages: by address), reads a connection only from answers you give (connections: connector, account, reads), sends nothing and asks the person nothing; it says what it left, what it would draft and what it would ask, and is thrown away. Nothing of a try is in the person’s rows, so there is never anything to tidy after it.',
         'A run in the person’s world happens only when they ask for it now in their own words (run it now, read them now): real: true, with asked_in quoting them. Its steps go to Logs and its outcome comes back when it ends within a short while; a longer one goes on by itself, and this says so.',
-        "automation: a workflow's name, handed only what its own runs are (its steps' runs.input, a filed document, a row for a button), so the try proves the run that will happen; step: one step of it alone, by name, handed in input what the steps before it would hand it (rows, handed); script: its name (scripts/<name>/) or its path; input: what a script tried by name is handed.",
+        "workflow: a workflow's name, run from its first step to its last and handed only what its own runs are (its steps' runs.input, a filed document, a row for a button, the made-up rows in the state it starts on), so the try proves the run that will happen; step: one step of it alone, by name, handed in input what the steps before it would hand it (rows, handed); script: its name (scripts/<name>/) or its path; input: what a script tried by name is handed.",
       ].join('\n'),
       {
         module: z.string(),
-        automation: z.string().optional(),
+        workflow: z.string().optional(),
         step: z.string().optional(),
         script: z.string().optional(),
         input: z.record(z.string(), z.unknown()).optional(),
@@ -71,7 +71,7 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
               world,
               module,
               {
-                ...(a.automation ? { automation: a.automation } : {}),
+                ...(a.workflow ? { automation: a.workflow } : {}),
                 ...(a.step ? { step: a.step } : {}),
                 ...(a.script ? { script: a.script } : {}),
                 ...(a.input ? { input: a.input } : {}),
@@ -101,12 +101,12 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
           let run: ReturnType<AutomationRunner['runScript']>
           let what: string
           let seconds: number
-          if (a.automation) {
+          if (a.workflow) {
             const automation = automations(world, module.id).find(
-              (x) => x.name.toLowerCase() === a.automation?.toLowerCase(),
+              (x) => x.name.toLowerCase() === a.workflow?.toLowerCase(),
             )
             if (!automation)
-              throw new Refused(`${module.name} has no automation called ${a.automation}.`)
+              throw new Refused(`${module.name} has no workflow called ${a.workflow}.`)
             run = hands.runner.runAutomation(automation, who, a.input ?? {}, { asked: true })
             what = automation.name
             seconds = wait.automation
@@ -124,7 +124,7 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
             )
             what = a.script
             seconds = wait.script
-          } else throw new Refused('Give the automation or the script to run.')
+          } else throw new Refused('Give the workflow or the script to run.')
           const ended = await within(run, seconds)
           if (!ended.done)
             return ok({

@@ -141,7 +141,7 @@ const cache = new Map<string, { mtime: number; value: unknown }>()
 
 const About = z.object({
   boundary: z.string(),
-  automation: z.string(),
+  workflow: z.string(),
   row: z.string(),
   person: z.string(),
   card: z.string(),

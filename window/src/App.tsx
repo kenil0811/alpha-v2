@@ -415,6 +415,7 @@ export function App() {
                       change={place.change ?? null}
                       workflow={place.workflow ?? null}
                       step={place.step ?? null}
+                      tidy={place.tidy ?? false}
                       version={version}
                     />
                   ) : place.at === 'parts' ? (

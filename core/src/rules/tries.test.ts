@@ -68,7 +68,7 @@ rule('D14', 'an agent’s try never writes the firm’s rows', {
       const run = await withButton(w)
       const before = rowsOf(w)
       const r = await run({
-        automation: 'Add the next visit',
+        workflow: 'Add the next visit',
         rows: { Suppliers: [{ Name: 'Mill Lane Flour' }] },
         on: 'Mill Lane Flour',
       })
@@ -87,7 +87,7 @@ rule('D14', 'an agent’s try never writes the firm’s rows', {
       const harbor = w.world.records.list(w.table('Suppliers').id)[0]?.id
       const before = rowsOf(w)
       const unasked = await run({
-        automation: 'Add the next visit',
+        workflow: 'Add the next visit',
         input: { row: { id: harbor, table: 'Suppliers' } },
         real: true,
         asked_in: 'add a visit for Harbor',
@@ -95,7 +95,7 @@ rule('D14', 'an agent’s try never writes the firm’s rows', {
       const refused = !!unasked.isError && rowsOf(w) === before
       // the person's message this turn is "Tidy up the suppliers."
       const asked = await run({
-        automation: 'Add the next visit',
+        workflow: 'Add the next visit',
         input: { row: { id: harbor, table: 'Suppliers' } },
         real: true,
         asked_in: 'tidy up the suppliers',
@@ -116,7 +116,7 @@ rule('D15', 'nothing untried runs on the firm’s rows: a kept automation waits 
         )?.state
       const before = state()
       await run({
-        automation: 'Add the next visit',
+        workflow: 'Add the next visit',
         rows: { Suppliers: [{ Name: 'Mill Lane Flour' }] },
         on: 'Mill Lane Flour',
       })

@@ -7,15 +7,13 @@ import { all } from '../world/db.ts'
 import type { WriteCtx } from '../world/shape/index.ts'
 import type { Task } from '../world/tasks/index.ts'
 import type { World } from '../world/world.ts'
+import type { Brief } from './brief.ts'
 import {
   agreedBrief,
   BRIEF,
-  BRIEF_PARTS,
-  type Brief,
   BUILD_TITLE,
   buildAutomations,
   cardsOf,
-  partOf,
   questionsOf,
   READY,
   type Ready,
@@ -140,13 +138,6 @@ export function lastAlong(world: World, task: string): string | null {
   const l = world.lines({ turnPrefix: `task:${task}:`, kinds: ['along'], limit: 400 }).at(-1)
   return l?.words ?? null
 }
-
-// The brief's parts the module has something to say in, as the card names them.
-export const briefParts = (b: Brief) =>
-  BRIEF_PARTS.flatMap(([k, label]) => {
-    const p = partOf(b[k])
-    return p ? [{ label, line: p.line, more: p.more ?? [] }] : []
-  })
 
 // The modules a build made, while they are there.
 export function madeIn(world: World, task: string): { id: string; name: string }[] {

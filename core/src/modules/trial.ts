@@ -28,7 +28,7 @@ import { stage } from './makekit.ts'
 import { AutomationRunner } from './runs/index.ts'
 import { asksBeforeSites, moduleNetwork, onList } from './runs/reach.ts'
 import type { RunFor, RunPlace } from './runs/types.ts'
-import { noteTried, releaseTried } from './tried.ts'
+import { noteFlowTried, noteTried, releaseTried } from './tried.ts'
 
 type Values = Record<string, unknown>
 
@@ -117,6 +117,8 @@ class TryRunner extends AutomationRunner {
     siteWall(this.real, this.realModule, url, who)
   }
   override wantsSignIn(): void {}
+  // an agent is never woken in a try: the step says it would be, and the ones after it run on
+  override readonly wakesNobody = true
 }
 
 // Each table's rows by id, by field name, to say what a run changed.
@@ -290,7 +292,7 @@ export async function tryModule(
   live: { browser: () => BrowserEngine; runner: AutomationRunner },
   who: RunFor,
 ): Promise<TryOutcome> {
-  if (!ask.automation && !ask.script) throw new Refused('Name the automation or the script to try.')
+  if (!ask.automation && !ask.script) throw new Refused('Name the workflow or the script to try.')
   const root = mkdtempSync(join(tmpdir(), 'alpha-try-'))
   let world: World | null = null
   try {
@@ -372,7 +374,7 @@ export async function tryModule(
           x.name.toLowerCase() === (ask.automation as string).toLowerCase() ||
           x.file?.replace(/^(automations|workflows)\//, '').replace(/\.md$/, '') === ask.automation,
       )
-      if (!a) throw new Refused(`${module.name} has no automation called ${ask.automation}.`)
+      if (!a) throw new Refused(`${module.name} has no workflow called ${ask.automation}.`)
       // a try proves the run that will happen: it is handed only what its own runs are handed
       // (Kenil's journeys, 1 Dec: a reader tried with a url its morning run never had)
       const handed = new Set(['lastRun', 'decided'])
@@ -437,6 +439,9 @@ export async function tryModule(
         noteTried(real, module, path, ask.automation ?? path)
         switched.push(...releaseTried(real, module, path))
       }
+    // and a whole workflow's, from its first step to its last (rules D17)
+    if (out.state === 'ok' && !refused.length && tried && !ask.step)
+      noteFlowTried(real, module, tried.name)
     const left: TryOutcome['left'] = []
     for (const [table, rows] of after) {
       const was = before.get(table) ?? new Map()

@@ -9,7 +9,7 @@ import { shapeTools } from '../engine/tools/shape.ts'
 import { automations } from '../modules/automations.ts'
 import { afterBuildAnswer, BUILD_TITLE, READY } from '../modules/builds.ts'
 import { keep } from '../modules/keep.ts'
-import { automationTried, noteTried } from '../modules/tried.ts'
+import { automationTried, noteFlowTried, noteTried } from '../modules/tried.ts'
 import type { Card } from '../world/cards.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
@@ -21,7 +21,33 @@ const BRIEF = {
   know: [{ what: 'Who uses it', answer: 'The owner and three drivers', from: 'you' }],
   checks: ['Each van shows what it carries', 'A part below its minimum is flagged'],
   steps: ['A list of vans and the parts on each', 'A flag on a part below its minimum'],
+  workflows: [
+    {
+      name: 'Count the suppliers',
+      starts: 'every morning at 7',
+      steps: [{ name: 'Count the suppliers', does: 'Counts them.' }],
+    },
+  ],
 }
+
+// the one script and the workflow of two steps a build keeps, one handing on to the next
+const GREET = `export default async () => ({ words: 'Greeted.' })
+`
+const TWO = `---
+name: Count and greet
+trigger: { every: day, at: '07:00' }
+steps:
+  - name: Count
+    does: Counts the suppliers.
+    runs: { script: scripts/suppliers/run.js }
+  - name: Greet
+    does: Greets them.
+    runs: { script: scripts/greet/run.js }
+touches: []
+effects: []
+---
+Counts the suppliers, then greets them.
+`
 
 const COUNT = `export default async (alpha) => {
   const r = await alpha.rows.list('Suppliers')
@@ -161,6 +187,35 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
         /A flag on a part below its minimum/.test(steps)
       )
     },
+    'the brief draws what it does by itself, or says nothing does': async (w) => {
+      const b = aBuild(w)
+      b.asked()
+      const { workflows, ...undrawn } = BRIEF
+      const without = await b.call('build', { action: 'brief', brief: undrawn })
+      const drawn = await b.call('build', { action: 'brief', brief: BRIEF })
+      const card = b.cards()[0]
+      const shown = /By itself[\s\S]*Count the suppliers.*every morning at 7[\s\S]*1\. Count/.test(
+        card?.detail ?? '',
+      )
+      // a brief that said nothing runs by itself, answered: a workflow is not part of it
+      await b.call('build', { action: 'brief', brief: { ...BRIEF, workflows: [] } })
+      b.answer(b.cards()[0], 'Build it')
+      const bakery = w.table('Suppliers').module
+      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
+      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
+      const kept = await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx).then(
+        () => '',
+        (e: Error) => e.message,
+      )
+      return (
+        workflows.length === 1 &&
+        without.refused &&
+        /Draw what it does by itself/.test(without.text) &&
+        !drawn.refused &&
+        shown &&
+        /says nothing runs by itself/.test(kept)
+      )
+    },
     'a build Set up Alpha started was agreed there: its brief is kept without a card': async (
       w,
     ) => {
@@ -261,6 +316,51 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
         /Try Count the suppliers first/.test(untried.text) &&
         !tried.refused &&
         !!b.cards().find((c) => c.call?.tool === READY)
+      )
+    },
+    'Ready is refused while a workflow of several steps has no try from start to end': async (
+      w,
+    ) => {
+      const b = aBuild(w)
+      b.asked()
+      await b.call('build', { action: 'brief', brief: BRIEF })
+      b.answer(b.cards()[0], 'Build it')
+      const bakery = w.table('Suppliers').module
+      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
+      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
+      await keep(w.world, bakery, 'scripts/greet/run.js', GREET, ctx)
+      await keep(w.world, bakery, 'workflows/count-and-greet.md', TWO, ctx)
+      const ready = () =>
+        b.call('build', {
+          action: 'ready',
+          ready: {
+            built: ['A count of the suppliers each morning'],
+            checks: BRIEF.checks.map((check) => ({ check, result: 'passed', how: 'A test.' })),
+          },
+        })
+      // each step's script tried on its own is not the workflow tried
+      noteTried(w.world, bakery, 'scripts/suppliers/run.js', 'Count')
+      noteTried(w.world, bakery, 'scripts/greet/run.js', 'Greet')
+      const apart = await ready()
+      noteFlowTried(w.world, bakery, 'Count and greet')
+      const whole = await ready()
+      const card = b.cards().find((c) => c.call?.tool === READY)
+      const view = await w.get(`/api/builds/${b.task}`)
+      const flows = (view.body.ready as { workflows: { steps: unknown[]; tried: boolean }[] })
+        .workflows
+      // a script changed since is a workflow to try again
+      await keep(w.world, bakery, 'scripts/greet/run.js', `${GREET}// again\n`, ctx)
+      noteTried(w.world, bakery, 'scripts/greet/run.js', 'Greet')
+      const stale = await ready()
+      return (
+        apart.refused &&
+        /Try Count and greet from start to end first/.test(apart.text) &&
+        !whole.refused &&
+        /Count and greet\*\*, every day at 07:00: Count → Greet/.test(card?.detail ?? '') &&
+        flows.length === 1 &&
+        flows[0]?.steps.length === 2 &&
+        flows[0].tried &&
+        stale.refused
       )
     },
   },

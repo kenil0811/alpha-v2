@@ -19,7 +19,7 @@ export const About = z.discriminatedUnion('kind', [
     module: z.string().optional(),
     agent: z.string().optional(),
   }),
-  z.object({ kind: z.literal('automation'), module: z.string() }),
+  z.object({ kind: z.literal('workflow'), module: z.string() }),
   z.object({ kind: z.literal('row'), row: z.string(), card: z.string().optional() }),
   z.object({
     kind: z.literal('tab'),
@@ -76,8 +76,8 @@ export function aboutLine(world: World, a: SayAbout, me: string | null = null): 
         place: m ? `, module ${m.name}` : agent ? `, agent ${agent}` : '',
       })
     }
-    case 'automation':
-      return fill(lines.automation, { module: moduleOf(a.module).name })
+    case 'workflow':
+      return fill(lines.workflow, { module: moduleOf(a.module).name })
     case 'row': {
       const r = world.records.get(a.row)
       if (!r) throw new Refused('That row is not there.')

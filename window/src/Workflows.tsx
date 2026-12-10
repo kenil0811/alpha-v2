@@ -43,8 +43,8 @@ export function WorkflowsCard({ m, version }: { m: ModuleView; version: number }
   const [adding, setAdding] = useState(false)
   // its words go to Alpha, where workflows are made, saying they are this module's
   const keep = async (words: string) => {
-    await api.post('/api/say', { words, about: { kind: 'automation', module: m.id } })
-    notify({ words: 'Sent to Alpha: the workflow shows here once it is made.' })
+    await api.post('/api/say', { words, about: { kind: 'workflow', module: m.id } })
+    notify({ words: 'Sent to Alpha: the workflow shows here once it is built.' })
   }
   return (
     <Part
@@ -142,7 +142,7 @@ export function Steps({ w, className }: { w: WorkflowView; className?: string })
 // seen to take.
 export function Trouble({ w }: { w: WorkflowView }) {
   const r = w.shown
-  if (w.before) return <span className="text-sm text-warn">{rebuilt(w)}</span>
+  if (w.before) return <Rebuild w={w} className="self-start text-sm" />
   if (w.waits) return <Waits w={w} className="self-start text-sm" />
   if (r?.state === 'running')
     return <Busy className="text-ink-3 text-sm">{`Running since ${dateWords(r.at, 'clock')}`}</Busy>
@@ -163,7 +163,19 @@ export function Trouble({ w }: { w: WorkflowView }) {
 }
 
 // a workflow kept in the shape modules had before workflows (rules W13)
-const rebuilt = (w: WorkflowView) => `Runs again once ${w.module?.name ?? 'its module'} is rebuilt`
+// : opening the change that rebuilds it
+function Rebuild({ w, className }: { w: WorkflowView; className?: string }) {
+  const words = `Runs again once ${w.module?.name ?? 'its module'} is rebuilt`
+  if (!w.module) return <span className={cn('text-warn', className)}>{words}</span>
+  return (
+    <a
+      href={`#/new/change/${w.module.id}?tidy`}
+      className={cn('text-warn hover:underline', className)}
+    >
+      {words}
+    </a>
+  )
+}
 
 // what it waits on in amber, opening that card (rules W6)
 function Waits({ w, className }: { w: WorkflowView; className?: string }) {
@@ -292,15 +304,7 @@ export function RunLine({
           <ChangeStart key="start" w={w} onChange={onChange}>{`Starts ${w.when}`}</ChangeStart>
         ),
         <span key="ran">{ran}</span>,
-        w.before ? (
-          <span key="before" className="text-warn">
-            {rebuilt(w)}
-          </span>
-        ) : w.waits ? (
-          <Waits key="waits" w={w} />
-        ) : (
-          next
-        ),
+        w.before ? <Rebuild key="before" w={w} /> : w.waits ? <Waits key="waits" w={w} /> : next,
       ]}
     />
   )

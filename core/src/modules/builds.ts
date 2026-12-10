@@ -11,7 +11,8 @@ import type { Actor } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
 import { BUILD_TITLE, taskOfTurn } from '../world/tasks/types.ts'
 import type { World } from '../world/world.ts'
-import { automations, stepScripts } from './automations.ts'
+import { automations, isWorkflowFile, stepScripts, whenWords } from './automations.ts'
+import { type Brief, briefDetail, bullets, partOf } from './brief.ts'
 
 // what New module puts before the person's words in the task's title (window/src/NewModule.tsx)
 export { BUILD_TITLE }
@@ -67,42 +68,6 @@ export function cardsOf(world: World, task: string, tool: string): Card[] {
     .filter((c) => c.call?.tool === tool)
 }
 
-// A brief: the job in the person's words and how we'll know it works, always; the rest only where
-// this module has something to say in it. Its steps are what will be built, each as the person will
-// meet it, and become the build's steps on Build it.
-// Read at a glance (Kenil, 2 Dec: "can't expect the user to be bombarded with so much info"): each
-// part is one short line, with a few short points more for whoever opens it; kept short by the
-// builder's own words, never a count in code (Kenil, 2 Dec: "i dont want it hardcoded").
-export interface BriefPart {
-  line: string
-  more?: string[] | undefined
-}
-
-export interface Brief {
-  name: string
-  job: string
-  checks: string[]
-  steps: string[]
-  keeps?: BriefPart | undefined
-  does?: BriefPart | undefined
-  see?: BriefPart | undefined
-  needs?: BriefPart | undefined
-  asks_first?: BriefPart | undefined
-  found?: BriefPart | undefined
-  chose?: BriefPart | undefined
-  // what it knows before the brief (who uses it, how the work is done today, where the data is, how
-  // often, what is decided from it, what working looks like), each with where it came from
-  know?: Know[] | undefined
-}
-
-export interface Know {
-  what: string
-  answer: string
-  from: 'you' | 'found' | 'assumed'
-}
-
-export const KNOW_FROM = { you: 'you said', found: 'found', assumed: 'assumed' } as const
-
 // Ready: what was not done and why, first; what was built; every check of the brief with its
 // result; what it needs from the person.
 export interface Ready {
@@ -133,11 +98,11 @@ export function keptBrief(world: World, task: string): Brief | null {
 export function agreedBrief(
   world: World,
   task: string,
-): { name: string | null; checks: string[] } | null {
+): { name: string | null; checks: string[]; workflows: Brief['workflows'] } | null {
   const card = cardsOf(world, task, BRIEF).find((c) => c.answer === BUILD_IT)
   const b = card ? (card.call?.input as Brief | undefined) : keptBrief(world, task)
   if (!card && !agreedBefore(world, task)) return null
-  return { name: b?.name ?? null, checks: b?.checks ?? [] }
+  return { name: b?.name ?? null, checks: b?.checks ?? [], workflows: b?.workflows }
 }
 
 // A build's own questions about the work (the ask tool's plain cards), oldest first.
@@ -172,6 +137,23 @@ export function refuseBeforeBrief(
   if (!task || agreedBrief(world, task)) return
   throw new Refused(
     `Nothing is built before the brief: ${what} waits until the person answers the brief Build it. Look first, ask about the work, then put the brief on a card (the build tool's brief).`,
+  )
+}
+
+// A wall: in a build whose brief the person answered says nothing runs by itself, no new workflow is
+// kept: what runs by itself is drawn on a brief they answer first (rules D16).
+export function refuseUndrawn(
+  world: World,
+  turn: string | null | undefined,
+  module: string,
+  rel: string,
+): void {
+  const task = buildOf(world, turn)
+  if (!task || !isWorkflowFile(rel) || automations(world, module).some((a) => a.file === rel))
+    return
+  if (agreedBrief(world, task)?.workflows?.length !== 0) return
+  throw new Refused(
+    `The brief they answered says nothing runs by itself, so ${rel} is not part of it: put the changed brief, with this workflow drawn on it, on a new card (the build tool's brief).`,
   )
 }
 
@@ -290,47 +272,6 @@ export function turnOn(
     .join(' ')
 }
 
-// each part's label, short enough to sit beside its line
-export const BRIEF_PARTS: [keyof Brief, string][] = [
-  ['keeps', 'It keeps'],
-  ['does', 'By itself'],
-  ['see', 'You’ll see'],
-  ['needs', 'It needs'],
-  ['asks_first', 'It asks first'],
-  ['found', 'I found'],
-  ['chose', 'I chose'],
-]
-
-const bullets = (lines: string[]) => lines.map((l) => `- ${l.trim()}`).join('\n')
-
-// A part as it was kept: one line and its points (a brief of before 2 Dec was a paragraph).
-export const partOf = (v: unknown): BriefPart | null =>
-  typeof v === 'string'
-    ? v.trim()
-      ? { line: v.trim() }
-      : null
-    : v && typeof v === 'object' && typeof (v as BriefPart).line === 'string'
-      ? (v as BriefPart)
-      : null
-
-// The brief as its card shows it: the job, then each part this module has something to say in,
-// one line with its points, then how we'll know it works.
-export function briefDetail(b: Brief): string {
-  return [
-    `**The job:** ${b.job.trim()}`,
-    ...BRIEF_PARTS.flatMap(([k, label]) => {
-      const p = partOf(b[k])
-      return p ? [`**${label}:** ${p.line}${p.more?.length ? `\n${bullets(p.more)}` : ''}`] : []
-    }),
-    ...(b.know?.length
-      ? [
-          `**What I know**\n${bullets(b.know.map((k) => `${k.what}: ${k.answer} (${KNOW_FROM[k.from] ?? k.from})`))}`,
-        ]
-      : []),
-    `**How we’ll know it works**\n${bullets(b.checks)}`,
-  ].join('\n\n')
-}
-
 // what counts as looking something up: the web, a site, the person's own files and connections
 const RESEARCH = /^(WebSearch|WebFetch)$|__(look|browse|file)$|^mcp__(?!alpha__)/
 
@@ -389,6 +330,17 @@ export function openBrief(
   if (fresh && !b.know?.length)
     throw new Refused(
       'Say what you know before the brief (know): who uses it, how the work is done today, where the data is, how often, what they decide from it, what working looks like, each with where it came from (you, found or assumed).',
+    )
+  // what it does by itself is drawn, each workflow as its steps, or said to be nothing (the
+  // workflows design, call 12: the person corrects the flow before anything exists)
+  if (!b.workflows)
+    throw new Refused(
+      'Draw what it does by itself (workflows): each workflow with when it starts and its steps in order, a short sentence each. Several sources of one kind are one step that reads a list, never a step or a workflow each; what follows in the same run is the next step. Give [] when nothing of it runs by itself.',
+    )
+  const unstarted = b.workflows.find((f) => !f.steps.length)
+  if (unstarted)
+    throw new Refused(
+      `${unstarted.name} has no steps: say what it does, a step at a time, in order.`,
     )
   const brief: Brief = {
     ...b,
@@ -475,6 +427,7 @@ export function openReady(
   by: { actor: Actor; user: string },
   tried: (id: string) => boolean,
   behind: string[] = [], // steps whose words are older than their scripts (rules W9, does.ts)
+  whole: (id: string) => boolean = tried, // whether a workflow was tried from start to end
 ): string {
   const task = buildOf(world, turn)
   if (!task) throw new Refused('Ready is for a build on New module, in its own thread.')
@@ -496,6 +449,13 @@ export function openReady(
     throw new Refused(
       `Try ${untried.map((a) => a.name).join(' and ')} first (the run tool, on made-up rows), and fix what fails: Ready comes once a try of what it runs, as its code is now, has passed.`,
     )
+  // and a workflow of several steps from its first to its last, since steps that each work alone
+  // may still hand the next one nothing (the workflows design, call 12)
+  const parts = buildAutomations(world, task).filter((a) => stepScripts(a).length && !whole(a.id))
+  if (parts.length)
+    throw new Refused(
+      `Try ${parts.map((a) => a.name).join(' and ')} from start to end first (the run tool, workflow: its name, no step, on made-up rows its first step finds), and see that each step hands the next what it needs: Ready comes once a try of the whole, as its steps are now, has passed.`,
+    )
   // what a step does is said as its code is now (rules W9)
   if (behind.length) throw new Refused(behind.join(' '))
   // a module that works is what Ready hands over (Kenil, 2 Dec): a check that failed is fixed first,
@@ -509,6 +469,10 @@ export function openReady(
   const name =
     agreedBrief(world, task)?.name ?? (world.tasks.get(task)?.title ?? '').slice(BUILD_TITLE.length)
   const mark = { passed: '✓', failed: '✗', 'cannot prove': '–' } as const
+  // each workflow it built, as its steps in order
+  const flows = buildAutomations(world, task).map(
+    (a) => `**${a.name}**, ${whenWords(a.trigger)}: ${a.steps.map((s) => s.name).join(' → ')}`,
+  )
   const detail = [
     ...(r.not_done?.trim() ? [`**What was not done, and why**\n\n${r.not_done.trim()}`] : []),
     ...(r.built.length ? [`**What was built**\n\n${bullets(r.built)}`] : []),
@@ -519,7 +483,7 @@ export function openReady(
       )
       .join('\n')}`,
     ...(r.needs?.trim() ? [`**What it needs from you**\n\n${r.needs.trim()}`] : []),
-    `**Turn it on**\n\n${turnOnWords(world, task, tried)}`,
+    `**Turn it on**\n\n${turnOnWords(world, task, tried)}${flows.length ? `\n\n${bullets(flows)}` : ''}`,
   ].join('\n\n')
   for (const c of cardsOf(world, task, READY).filter((x) => x.state === 'waiting'))
     world.cards.withdraw(c.id, by.actor, 'A newer Ready takes its place.')

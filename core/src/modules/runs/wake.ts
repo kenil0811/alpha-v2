@@ -92,6 +92,11 @@ export async function wake(
     found = said.found ?? found
     id = out.id
   } else id = runner.openRun(s, `${step.name ?? s.name} came due.`, at)
+  if (runner.wakesNobody) {
+    const words = `Would wake ${agent ? agentName(runner.world, agent) : 'its agent'}.`
+    runner.noteRun(id, words, {})
+    return { id, state: 'ok', words, result: null }
+  }
   const person = by ? runner.world.user(by) : undefined
   if (!by || !person || !runner.give) {
     const words = `${s.name} could not start its agent: it has nobody to work for.`

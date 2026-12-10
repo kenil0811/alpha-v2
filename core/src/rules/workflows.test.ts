@@ -749,6 +749,61 @@ rule('W13', 'a module’s workflow kept before workflows runs only once its modu
   },
 })
 
+rule('W15', 'a list written out as steps, a copy each, is refused: it is rows one step reads', {
+  world: [['jobs']],
+  cases: {
+    'one script on different inputs, or a reader copied with another address': async (w) => {
+      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id }
+      const reader = (url: string) =>
+        `// reads ${url}\nexport default async (alpha) => {\n  const page = await alpha.browser.open('${url}')\n  return { words: page.title }\n}\n`
+      const keepScript = (name: string, code: string) =>
+        keep(w.world, jobsOf(w), `scripts/${name}/run.js`, code, ctx)
+      await keepScript('north', reader('https://north.example/jobs'))
+      await keepScript('south', reader('https://south.example/jobs?page=2'))
+      const wf = (name: string, at: string, steps: string) =>
+        `---\nname: ${name}\ntrigger: ${at}\nsteps:\n${steps}touches: [Jobs]\n---\nReads.\n`
+      const st = (name: string, script: string, input = '') =>
+        `  - name: ${name}\n    does: Reads it.\n    runs: { script: scripts/${script}${input} }\n`
+      const daily = "{ every: day, at: '07:00' }"
+      // two steps of one workflow, the one script pointed at two boards
+      const steps = await keepRefused(
+        w,
+        'both.md',
+        wf(
+          'Read both',
+          daily,
+          st('Read north', 'north/run.js', ", input: { board: 'n' }") +
+            st('Read south', 'north/run.js', ", input: { board: 's' }"),
+        ),
+      )
+      // a workflow a board, minutes apart, each with a script of its own that differs only in words
+      const first = await keepRefused(
+        w,
+        'north.md',
+        wf('North', daily, st('North', 'north/run.js')),
+      )
+      const second = await keepRefused(
+        w,
+        'south.md',
+        wf('South', "{ every: day, at: '07:05' }", st('South', 'south/run.js')),
+      )
+      // two things done with one script, started differently, stand
+      const monthly = await keepRefused(
+        w,
+        'monthly.md',
+        wf('Monthly', '{ every: month }', st('Monthly', 'north/run.js', ', input: { months: 1 }')),
+      )
+      return (
+        /one list written out as copies/.test(steps) &&
+        first === '' &&
+        /North and South|South and North/.test(second) &&
+        /a row of a setup table/.test(second) &&
+        monthly === ''
+      )
+    },
+  },
+})
+
 rule(
   'W14',
   'a kit’s setup row may start switched off, and an update never changes a row’s switch',

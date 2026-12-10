@@ -27,7 +27,8 @@ steps:
     checks:
       - build: { brief: true, workflows: 2, ready: true, automations: paused }
       - workflow: { starts: '07:00', steps: ['read|source|find|collect', 'rank|score', 'shortlist'] }
-      - workflow: { starts: 'shortlisted', steps: ['appl', 'tailor|resume'] }
+      # one step or two: they asked for an application with the resume tailored, one thing
+      - workflow: { starts: 'shortlisted', steps: ['appl|tailor|resume'] }
       - sources_as_rows:
           - /boards/northgate/
           - /boards/riverline/
@@ -54,6 +55,7 @@ steps:
   - edit: { table: Jobs, row: 'Product Manager, Checkout', to: Shortlisted }
   - due: true
     checks:
-      - in_state: { state: Shortlisted, at_least: 2, at_most: 4 }
+      # the one that picks a job up may move it on, so those that were shortlisted count too
+      - in_state: { state: Shortlisted, ever: true, at_least: 2, at_most: 4 }
       - picked_up: { state: Shortlisted, by: 'appl' }
       - errors: 0

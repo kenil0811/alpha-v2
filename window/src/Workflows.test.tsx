@@ -238,9 +238,12 @@ describe('a workflow on its module’s Workflows card (ui-rules M6)', () => {
       next: null,
       shown: null,
     }
-    expect(card(before)).toMatch(/text-warn">Runs again once Job watch is rebuilt</)
+    // and opens the change that rebuilds it
+    const asks =
+      /href="#\/new\/change\/[\w-]+\?tidy" class="[^"]*text-warn[^"]*">Runs again once Job watch is rebuilt</
+    expect(card(before)).toMatch(asks)
     const line = runLine(before)
-    expect(line).toMatch(/text-warn">Runs again once Job watch is rebuilt</)
+    expect(line).toMatch(asks)
     expect(line).not.toContain('Next run')
   })
 

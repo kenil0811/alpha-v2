@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { all, run } from '../world/db.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
-import { automations, stepScripts } from './automations.ts'
+import { type Automation, automations, stepScripts } from './automations.ts'
 import { heldForBuild } from './builds.ts'
 
 // The folder a script lives in (scripts/<name>/), and the hash of everything in it.
@@ -51,6 +51,55 @@ export function automationTried(world: World, id: string): boolean {
   const m = a?.module ? world.shape.module(a.module) : undefined
   const scripts = a ? stepScripts(a) : []
   return !scripts.length || (!!m && scripts.every((s) => tried(world, m, s)))
+}
+
+// A workflow of several steps as it runs now: its steps in order and the code each runs, so a try
+// of it counts only while none of them changed.
+function flowHash(module: Module, steps: Automation['steps']): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(
+        steps.map((s) => [
+          s.name,
+          s.runs ? codeHash(module, s.runs.script) : null,
+          s.wakes ?? null,
+          s.makes ?? null,
+        ]),
+      ),
+    )
+    .digest('hex')
+    .slice(0, 16)
+}
+
+// A try of a whole workflow that passed, from its first step to its last, noted as the code it ran.
+export function noteFlowTried(world: World, module: Module, name: string): void {
+  const a = automations(world, module.id).find((x) => x.name.toLowerCase() === name.toLowerCase())
+  if (!a || a.steps.length < 2) return
+  world.line({
+    actor: { kind: 'alpha' },
+    kind: 'tried',
+    words: `Tried ${a.name} from start to end in a world of its own, on made-up rows: it worked.`,
+    data: { module: module.id, workflow: a.file, hash: flowHash(module, a.steps) },
+    module: module.id,
+  })
+}
+
+// Whether a workflow, as it is now, has a try from its first step to its last that passed: steps
+// that each work alone may still hand the next one nothing (the workflows design: "each workflow
+// tried from start to end"). One of a single step is its script's try.
+export function workflowTried(world: World, id: string): boolean {
+  const a = automations(world).find((x) => x.id === id)
+  const m = a?.module ? world.shape.module(a.module) : undefined
+  if (!a || !m || a.steps.length < 2) return automationTried(world, id)
+  const hash = flowHash(m, a.steps)
+  return all<{ data: string }>(
+    world.db,
+    "SELECT data FROM journal WHERE kind = 'tried' AND module_id = ? ORDER BY id DESC LIMIT 200",
+    m.id,
+  ).some((l) => {
+    const d = JSON.parse(l.data) as { workflow?: string; hash?: string }
+    return d.workflow === a.file && d.hash === hash
+  })
 }
 
 // Whether the code a script runs as it is now has a try that passed.

@@ -24,8 +24,8 @@ changed_lines: 10
 document_page_chunks: 200
 
 # How long a journey waits for one step's turn before calling it stuck: a journeys-runner
-# judgement, never met by the person.
-journey_step_minutes: 10
+# judgement, never met by the person. A whole module built in one turn takes about 12.
+journey_step_minutes: 20
 
 # Runs of a journey with --times and no number: enough to tell a flaky pass from a sure one.
 # A journeys-runner judgement, never met by the person.

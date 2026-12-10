@@ -65,6 +65,6 @@ describe('what a message is about', () => {
       /new choice of Region in Leads/,
     )
     expect(() => aboutLine(world, { kind: 'row', row: 'r_gone' })).toThrow(/not there/)
-    expect(() => aboutLine(world, { kind: 'automation', module: 'm_gone' })).toThrow(/not there/)
+    expect(() => aboutLine(world, { kind: 'workflow', module: 'm_gone' })).toThrow(/not there/)
   })
 })

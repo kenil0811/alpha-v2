@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { buildModules, openBrief, openReady } from '../../modules/builds.ts'
 import { doesBehind } from '../../modules/does.ts'
-import { automationTried } from '../../modules/tried.ts'
+import { automationTried, workflowTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
@@ -36,7 +36,6 @@ const Brief = z.object({
       'What will be built, in order, each as the person will meet it (“a Report tab on each supplier”, “every morning at 7, read new invoices from your mail”)',
     ),
   keeps: Part('What it keeps'),
-  does: Part('What it does by itself, and when'),
   see: Part('What they will see, and where'),
   needs: Part(
     'What it needs from them: a connection, a file, a sign-in, and whether it runs on their computer',
@@ -46,6 +45,37 @@ const Brief = z.object({
     'What you found when you looked things up or opened their own items, and where (the addresses you read)',
   ),
   chose: Part('What you chose for them, and why'),
+  workflows: z
+    .array(
+      z.object({
+        name: z.string().describe('What it is called, as the person will see it (Find jobs)'),
+        starts: z
+          .string()
+          .describe(
+            'When it starts, in a few words (every morning at 7; when a job becomes Shortlisted; by a button on each job)',
+          ),
+        steps: z
+          .array(
+            z.object({
+              name: z.string().describe('What the step is called (Source jobs)'),
+              does: z
+                .string()
+                .describe('What it does, in one short sentence, as the person would say it'),
+            }),
+          )
+          .describe('Its steps, in the order they run: one or many'),
+        hands_on: z
+          .string()
+          .optional()
+          .describe(
+            'What it hands on and to what, in a few words (each shortlisted job starts Prepare an application)',
+          ),
+      }),
+    )
+    .optional()
+    .describe(
+      'What it does by itself: each workflow drawn as its steps, for the person to correct before anything is built; [] when nothing of it runs by itself. In a change, the workflows it adds or changes',
+    ),
   know: z
     .array(
       z.object({
@@ -94,8 +124,8 @@ export function buildTools({ world, here, ctx }: Tooling): ToolEntry[] {
     tool(
       'build',
       [
-        'A build on New module, in its own thread, is held by two cards. brief: before anything is built, what will be made, fitted to this module and read at a glance: always its name, the job in the person’s words, checks (how we’ll know it works, a few short lines) and steps (what will be built, as they will meet it); keeps, does, see, needs, asks_first, found and chose only where this module has something to say in them, each one short line with at most a few short points. Nothing of the module is made until the person answers it Build it; their own words change it, and the changed brief goes on a new card.',
-        'ready: once it is built and proven, read at a glance, a short line each: what was not done and why, what was built, every check of the brief with its result (passed, failed or cannot prove) and how, and what it needs from them. Its automations stay paused until the person presses Turn it on.',
+        'A build on New module, in its own thread, is held by two cards. brief: before anything is built, what will be made, fitted to this module and read at a glance: always its name, the job in the person’s words, checks (how we’ll know it works, a few short lines) and steps (what will be built, as they will meet it); workflows (what it does by itself, each workflow as its steps in order, or [] when nothing runs by itself); keeps, see, needs, asks_first, found and chose only where this module has something to say in them, each one short line with at most a few short points. Nothing of the module is made until the person answers it Build it; their own words change it, and the changed brief goes on a new card.',
+        'ready: once it is built and proven, read at a glance, a short line each: what was not done and why, what was built, every check of the brief with its result (passed, failed or cannot prove) and how, and what it needs from them. Each workflow is tried from start to end first (run, naming the workflow). Its workflows stay paused until the person presses Turn it on.',
       ].join('\n'),
       {
         action: z.enum(['brief', 'ready']),
@@ -115,7 +145,15 @@ export function buildTools({ world, here, ctx }: Tooling): ToolEntry[] {
           }
           if (!a.ready) throw new Refused('Give what Ready says.')
           return ok(
-            openReady(world, c.turn, a.ready, by, (id) => automationTried(world, id), behind),
+            openReady(
+              world,
+              c.turn,
+              a.ready,
+              by,
+              (id) => automationTried(world, id),
+              behind,
+              (id) => workflowTried(world, id),
+            ),
           )
         })
       },

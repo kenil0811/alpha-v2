@@ -1,16 +1,18 @@
 // A build on New module (step 3b): the flow the window draws, and Delete midway, on the person's
 // word, with what it made or keeping it.
 import { z } from 'zod'
+import { whenWords } from '../../modules/automations.ts'
+import { briefParts } from '../../modules/brief.ts'
 import {
-  briefParts,
   buildParts,
   buildSpent,
   dropBuild,
   firstRuns,
   lastAlong,
 } from '../../modules/build-view.ts'
+import { buildAutomations } from '../../modules/builds.ts'
 import { deleteModule } from '../../modules/remove.ts'
-import { automationTried } from '../../modules/tried.ts'
+import { automationTried, workflowTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
 import { isBuild } from '../../world/tasks/index.ts'
 import type { Ctx } from '../ctx.ts'
@@ -69,6 +71,12 @@ export function registerBuilds(ctx: Ctx): void {
             built: p.ready.built ?? [],
             checks: p.ready.checks ?? [],
             needs: p.ready.needs?.trim() || null,
+            workflows: buildAutomations(world, t.id).map((a) => ({
+              name: a.name,
+              starts: whenWords(a.trigger),
+              steps: a.steps.map((s) => ({ name: s.name })),
+              tried: workflowTried(world, a.id),
+            })),
             turnOn: p.ready.turnOn,
           }
         : null,

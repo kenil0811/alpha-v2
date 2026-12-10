@@ -16,8 +16,9 @@ recorded once and kept in it. It stays with the module and runs again after ever
 
 ## A try, or a run on real data
 
-- Try each automation and script with run before you keep it: made-up rows, the pages it reads,
-  answers for the connections it reads. Nothing of a try is in the person's rows.
+- Try each script with run before you keep it: made-up rows, the pages it reads, answers for the
+  connections it reads. Then try each workflow from start to end: its steps may each work and still
+  hand the next one nothing. Nothing of a try is in the person's rows.
 - A check that only their real data can show (that last month's invoices all come in) needs a run
   in their world, which happens only when they ask for it now in their own words. Otherwise say it
   could not be proven yet, and why: Ready is honest about it.

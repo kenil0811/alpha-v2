@@ -8,6 +8,7 @@ import type { BuildView } from '@alpha/core/api'
 import { Pencil } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, listen } from './api.ts'
+import { BriefFlows, Flows } from './BuildFlows.tsx'
 import { CardBox } from './CardBox.tsx'
 import { TaskWork } from './TaskThread.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
@@ -29,6 +30,8 @@ const AT: Record<BuildView['stage'], number> = {
   on: 4,
 }
 const MARK = { passed: '✓', failed: '✗', 'cannot prove': '–' } as const
+
+type BriefRow = NonNullable<BuildView['brief']>['parts'][number]
 
 const noName = () => undefined
 // a build's cost so far, in US dollars as Claude prices it
@@ -206,7 +209,7 @@ function Brief({
     { label: 'The job', line: brief.job, more: [] as string[] },
     ...knows,
     ...brief.parts,
-  ]
+  ] as BriefRow[]
   return (
     <Section
       title="The brief"
@@ -221,7 +224,9 @@ function Brief({
               <span className="w-28 shrink-0 self-start pt-0.5 text-ink-3 text-sm">{p.label}</span>
             }
             title={
-              p.more.length ? (
+              p.workflows ? (
+                <BriefFlows flows={p.workflows} />
+              ) : p.more.length ? (
                 <button
                   type="button"
                   className="flex items-start gap-1.5 text-left font-normal"
@@ -428,10 +433,19 @@ function Ready({
           {r.needs}
         </p>
       )}
+      {r.workflows.length > 0 && (
+        <div className="flex flex-col gap-2 text-md">
+          <span className="text-ink-3 text-sm">By itself, once it is on</span>
+          <Flows flows={r.workflows} />
+        </div>
+      )}
       {r.waiting && (
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex items-center justify-end gap-3">
-            <span className="min-w-0 text-ink-3 text-sm">{r.turnOn}</span>
+            {/* said only where the workflows above do not: nothing runs, or one waits untried */}
+            {(!r.workflows.length || r.workflows.some((w) => !w.tried)) && (
+              <span className="min-w-0 text-ink-3 text-sm">{r.turnOn}</span>
+            )}
             <Button
               variant="primary"
               busy={busy}

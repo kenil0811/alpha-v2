@@ -18,7 +18,7 @@ Weigh both, and say why in the brief.
 
 ## Start from what is there
 
-- Add to a module that is there before you make another: a table, a tab, an automation in the
+- Add to a module that is there before you make another: a table, a tab, a workflow in the
   module the work belongs to.
 - Relate to the firm's own rows (its people, clients, jobs) rather than copying them.
 - Read through a connection they already have rather than asking them to type.
@@ -28,7 +28,7 @@ Weigh both, and say why in the brief.
 - Its business case: what it is for, in a few lines, first.
 - The tables that hold the work (tables-and-fields).
 - Where the data comes from (sources-and-connections), and what reads it in by itself
-  (automations-and-agents).
+  (workflows-and-agents).
 - How they see it: lists, a page, a tab on each row (tabs-pages-and-charts).
 - What it decides by, as lines they change (rules-and-boundaries).
 - How we know it works (proving-it), and NOTES.md, its living brief.

@@ -10,7 +10,7 @@ Read the guide topic rules before you write one.
 
 - Every business number and criterion (a fit, a threshold, payment terms, a reminder's lead time)
   is a line of the module's rules or a row of a setup table, which the person reads and changes.
-  Never a constant in a script, a page or an automation's file.
+  Never a constant in a script, a page or a workflow's file.
 - A setup table's rows can be written as text, with headings and how a line reads (module, set
   text), so the person reads them as sentences.
 - A line the person states goes on its card (rule, kind module_rule), and only their Keep keeps it.

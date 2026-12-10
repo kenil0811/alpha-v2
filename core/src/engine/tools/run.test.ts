@@ -117,7 +117,7 @@ describe('the run tool', () => {
     const started = Date.now()
     const out = await said({
       module: 'Reading room',
-      automation: 'Read everything',
+      workflow: 'Read everything',
       real: true,
       asked_in: 'run it now',
     })

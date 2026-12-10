@@ -14,6 +14,7 @@ export type Place =
       change?: string
       workflow?: string
       step?: string
+      tidy?: boolean // it was built before workflows: make what it does by itself into them
     } // New module: what it should do, then the build's task; or a change to a module (its id), about one of its workflows or a step of it
   | { at: 'plugin'; name: string } // a plugin's own page
   | { at: 'item'; kind: 'automation' | 'run' | 'rule'; id: string }
@@ -111,15 +112,18 @@ export function placeOf(address: string): Place {
   if (hash === '#/conversation' || hash === '#/conversation/setup')
     return { at: 'conversation', setup: hash.endsWith('/setup') }
   // New module, its Setup, or the build it started: the task in the address, so it reopens there
-  const ch = /^#\/new\/change\/([\w-]+)(?:\?workflow=([\w-]+)(?:&step=([^&]+))?)?$/.exec(hash)
+  const ch = /^#\/new\/change\/([\w-]+)(?:\?(?:(tidy)|workflow=([\w-]+)(?:&step=([^&]+))?))?$/.exec(
+    hash,
+  )
   if (ch?.[1])
     return {
       at: 'new',
       setup: false,
       task: null,
       change: ch[1],
-      ...(ch[2] ? { workflow: ch[2] } : {}),
-      ...(ch[3] ? { step: decodeURIComponent(ch[3]) } : {}),
+      ...(ch[2] ? { tidy: true } : {}),
+      ...(ch[3] ? { workflow: ch[3] } : {}),
+      ...(ch[4] ? { step: decodeURIComponent(ch[4]) } : {}),
     }
   const nm = /^#\/new(?:\/([\w-]+))?$/.exec(hash)
   if (nm)

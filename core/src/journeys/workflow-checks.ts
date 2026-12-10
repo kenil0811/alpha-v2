@@ -6,6 +6,7 @@
 // each step's run did by its records (rules W10).
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { bareCode } from '@alpha/kit-sdk'
 import { z } from 'zod'
 import { workflowView } from '../api/workflow-view.ts'
 import { automations, whenWords } from '../modules/automations.ts'
@@ -39,15 +40,17 @@ export const WorkflowChecks = [
       says: z.string().optional(),
     }),
   }),
-  // the rows of the firm's tables whose choice holds this state: so many
+  // the rows of the firm's tables whose choice holds this state, or ever held it: so many
   z.object({
     in_state: z.object({
       state: z.string(),
+      ever: z.boolean().optional(),
       at_least: z.number().optional(),
       at_most: z.number().optional(),
     }),
   }),
-  // every row in this state has a row of a table named like this pointing at it
+  // every row that came to this state has a row of a table named like this pointing at it: what
+  // picks one up may move it on (a job Shortlisted, then Applying)
   z.object({ picked_up: z.object({ state: z.string(), by: z.string() }) }),
   // the rows of tables named like this whose name fits: so many
   z.object({ named_rows: z.object({ table: z.string(), name: z.string(), count: z.number() }) }),
@@ -100,25 +103,20 @@ function workflowsOf(world: World): Workflow[] {
   )
 }
 
-// A script's code with its words, numbers and comments taken out, so two that differ only in
-// what they are pointed at read the same.
+// A step's code as the wall on copies reads it (rules W15).
 function bare(dir: string, script: string | null): string | null {
   const file = script ? join(dir, script) : ''
-  if (!file || !existsSync(file)) return null
-  return readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
-    .replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, "''")
-    .replace(/\b\d+(\.\d+)?\b/g, '0')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return file && existsSync(file) ? bareCode(readFileSync(file, 'utf8')) : null
 }
 
 const fits = (pattern: string, words: string) => new RegExp(pattern, 'i').test(words)
 const showFlow = (w: Workflow) =>
   `${w.name} (${w.starts}): ${w.steps.map((s) => s.name).join(' → ')}`
 
-// The rows of the firm's tables whose choice field holds the state, each with its table.
-function inState(world: World, state: string) {
+// The rows of the firm's tables whose choice field holds the state, each with its table; with
+// `ever`, those that held it once and moved on too, by the values each row kept.
+function inState(world: World, state: string, ever = false) {
+  const is = (v: unknown) => String(v ?? '').toLowerCase() === state.toLowerCase()
   const tables = firm(world).flatMap((m) => world.shape.tables(m))
   return tables.flatMap((t) => {
     const fields = t.fields.filter((f) =>
@@ -127,7 +125,16 @@ function inState(world: World, state: string) {
     return world.records
       .list(t.id)
       .filter((r) =>
-        fields.some((f) => String(r.values[f.slug] ?? '').toLowerCase() === state.toLowerCase()),
+        fields.some(
+          (f) =>
+            is(r.values[f.slug]) ||
+            (ever &&
+              all<{ vals: string }>(
+                world.db,
+                'SELECT vals FROM versions WHERE record_id = ?',
+                r.id,
+              ).some((v) => is((JSON.parse(v.vals) as Record<string, unknown>)[f.id]))),
+        ),
       )
       .map((r) => ({ table: t, row: r }))
   })
@@ -217,17 +224,22 @@ export function workflowCheck(check: object, world: World): Saw | null {
     }
   }
   if ('in_state' in check) {
-    const c = check.in_state as { state: string; at_least?: number; at_most?: number }
-    const rows = inState(world, c.state)
+    const c = check.in_state as {
+      state: string
+      ever?: boolean
+      at_least?: number
+      at_most?: number
+    }
+    const rows = inState(world, c.state, c.ever)
     return {
-      check: `${c.at_least ?? 0} to ${c.at_most ?? 'any'} row(s) ${c.state}`,
+      check: `${c.at_least ?? 0} to ${c.at_most ?? 'any'} row(s) ${c.state}${c.ever ? ', now or before' : ''}`,
       ok: rows.length >= (c.at_least ?? 0) && rows.length <= (c.at_most ?? Infinity),
       saw: rows.map((x) => world.rowName(x.table, x.row.values)).join('; ') || 'none',
     }
   }
   if ('picked_up' in check) {
     const c = check.picked_up as { state: string; by: string }
-    const rows = inState(world, c.state)
+    const rows = inState(world, c.state, true)
     const by = firm(world)
       .flatMap((m) => world.shape.tables(m))
       .filter((t) => fits(c.by, t.name))

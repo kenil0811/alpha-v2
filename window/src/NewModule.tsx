@@ -64,6 +64,11 @@ export async function giveBuilder(
   return t.id
 }
 
+// A module built before workflows, made again as them: what it is about, and what is sent when the
+// person says no more.
+const TIDY = 'making what it does by itself into workflows'
+const REBUILD = 'Make it into workflows.'
+
 // What the builder is asked: the person's words, and each file brought in by its name and its id,
 // which the file tool opens exactly (two files can share a name).
 export const askFor = (words: string, files: { name: string; hash: string }[]) =>
@@ -79,6 +84,7 @@ export function NewModule({
   change = null,
   workflow = null,
   step = null,
+  tidy = false,
   version,
   onBuild = giveBuilder,
 }: {
@@ -87,6 +93,7 @@ export function NewModule({
   change?: string | null // a module to change (Change this module, in its menu), by id
   workflow?: string | null // the workflow of it the change is about (Change this workflow), by id
   step?: string | null // and the step of it, by name (Ask Alpha to change this step)
+  tidy?: boolean // what it does by itself made into workflows (Rebuild it, rules W13)
   version: number
   onBuild?: (
     words: string,
@@ -110,7 +117,7 @@ export function NewModule({
   const [about, setAbout] = useState<string | null>(null)
   useEffect(() => {
     if (!workflow) {
-      setAbout(null)
+      setAbout(tidy ? TIDY : null)
       return
     }
     api.get<{ name: string }>(`/api/workflows/${workflow}`).then(
@@ -118,7 +125,8 @@ export function NewModule({
         setAbout(step ? `the step ${step} of its workflow ${w.name}` : `its workflow ${w.name}`),
       () => setAbout(null),
     )
-  }, [workflow, step])
+  }, [workflow, step, tidy])
+  const rebuilds = !!changing && about === TIDY
   const [files, setFiles] = useState<{ name: string; hash: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -159,7 +167,8 @@ export function NewModule({
     setProblem(null)
     try {
       const id = await onBuild(
-        askFor(words, files),
+        // a rebuild needs no more said: what it is about says it
+        askFor(words.trim() || REBUILD, files),
         changing ? { ...changing, about: about ?? undefined } : undefined,
       )
       window.location.hash = `#/new/${id}`
@@ -205,7 +214,9 @@ export function NewModule({
             }
             placeholder={
               changing
-                ? 'Say what should change, in your own words'
+                ? rebuilds
+                  ? 'Anything else that should change, or just Send'
+                  : 'Say what should change, in your own words'
                 : 'Tell me what it should do, in your own words'
             }
             rows={4}
@@ -219,7 +230,7 @@ export function NewModule({
                 const box = e.currentTarget
                 box.setRangeText('\n', box.selectionStart, box.selectionEnd, 'end')
                 setWords(box.value)
-              } else if (words.trim()) void build()
+              } else if (words.trim() || rebuilds) void build()
             }}
             className={cn(
               'min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink shadow-pop transition-colors placeholder:text-ink-3',
@@ -252,7 +263,11 @@ export function NewModule({
                 e.target.value = ''
               }}
             />
-            <Button variant="primary" disabled={!words.trim()} onClick={() => void build()}>
+            <Button
+              variant="primary"
+              disabled={!words.trim() && !rebuilds}
+              onClick={() => void build()}
+            >
               <Send className="size-4" />
               Send
             </Button>

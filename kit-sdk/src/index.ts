@@ -18,6 +18,7 @@ import {
 export * from './agent.ts'
 export * from './automation.ts'
 export * from './check.ts'
+export * from './copies.ts'
 export * from './format.ts'
 export * from './kinds.ts'
 export * from './manifest.ts'

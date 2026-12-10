@@ -1,9 +1,16 @@
 // Keeping a file in a module (`keep`): a script, a skill, an automation, a page or the module's notes.
 // Each keep is a commit in the module's folder, so its versions can be read back; an automation kept
 // from the desk starts on, since the person asked for it.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
-import { KitTestCase, pageLookProblems, type ShapeTable, workflowProblems } from '@alpha/kit-sdk'
+import {
+  type CopyStep,
+  copyProblems,
+  KitTestCase,
+  pageLookProblems,
+  type ShapeTable,
+  workflowProblems,
+} from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { keepComponent } from '../pages/components.ts'
@@ -12,8 +19,8 @@ import { maintainerOf, refuseManaged } from '../world/maintained.ts'
 import { asks } from '../world/shape/asks.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
-import { parseAutomation, syncAutomations, whenWords } from './automations.ts'
-import { holdForBuild } from './builds.ts'
+import { type AutomationFile, parseAutomation, syncAutomations, whenWords } from './automations.ts'
+import { holdForBuild, refuseUndrawn } from './builds.ts'
 import { refuseDoesBehind } from './does.ts'
 import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
@@ -65,7 +72,11 @@ function check(world: World, module: Module, rel: string, text: string): string 
           `${a.name}'s step ${s.name} runs ${s.runs.script}, which is not kept yet: keep it first.`,
         )
     }
-    const problems = workflowProblems(a.name, a, shapeTables(world, module), usedTables(module))
+    const problems = [
+      ...workflowProblems(a.name, a, shapeTables(world, module), usedTables(module)),
+      // a list written out as steps, a copy each (W15), beside the module's other workflows
+      ...copyProblems([...copySteps(module, rel, a), ...otherSteps(module, rel)], rel),
+    ]
     if (problems.length) throw new Refused(problems.join(' '))
     return `${a.name} is on, ${whenWords(a.trigger)}`
   }
@@ -100,6 +111,37 @@ function check(world: World, module: Module, rel: string, text: string): string 
       throw new Refused(`${rel} needs front matter with a name and a description.`)
   }
   return null
+}
+
+// A workflow's steps as the wall on copies sees them, each with the code it runs.
+const copySteps = (module: Module, rel: string, a: AutomationFile): CopyStep[] =>
+  a.steps.map((s) => {
+    const file = s.runs ? join(module.dir, s.runs.script) : ''
+    return {
+      workflow: a.name,
+      file: rel,
+      step: s.name,
+      trigger: a.trigger,
+      script: s.runs?.script ?? null,
+      input: s.runs?.input ?? null,
+      code: file && existsSync(file) ? readFileSync(file, 'utf8') : null,
+    }
+  })
+
+// The steps of the module's other workflows; one that cannot be read is said where it is kept.
+function otherSteps(module: Module, rel: string): CopyStep[] {
+  const dir = join(module.dir, 'workflows')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .map((f) => `workflows/${f}`)
+    .filter((f) => f.endsWith('.md') && f !== rel)
+    .flatMap((f) => {
+      try {
+        return copySteps(module, f, parseAutomation(readFileSync(join(module.dir, f), 'utf8'), f))
+      } catch {
+        return []
+      }
+    })
 }
 
 // The module's tables as the walls on a workflow see them, those of the modules inside it too.
@@ -162,6 +204,8 @@ export async function keep(
   const full = join(module.dir, rel)
   const text = content ?? (existsSync(full) ? readFileSync(full, 'utf8') : null)
   if (text === null) throw new Refused(`${rel} is not in ${module.name} yet: give its words.`)
+  // a workflow the build's brief said there would not be (rules D16)
+  refuseUndrawn(world, ctx.turn, module.id, rel)
   const automation = check(world, module, rel, text)
   // what a step does is said again whenever its script changed (rules W9)
   await refuseDoesBehind(module, rel, text)

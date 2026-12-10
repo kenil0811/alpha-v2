@@ -30,8 +30,9 @@ Every question you can answer by looking is one they do not have to.
 - Ask what changes what you would build: how often, how many, who acts on it, what they decide
   from it, what must never happen. Not what you can find out, and not what you can choose well
   for them (say it in the brief instead).
-- Ask until you know six things: who uses it, how the work is done today, where the data is, how
-  often, what they decide from it, and what working looks like. Leave a question out only when
+- Ask until you know six things: who uses it, how the work is done today (the stages in order:
+  what starts it, what follows, where it passes to other work), where the data is, how often, what
+  they decide from it, and what working looks like. Leave a question out only when
   their words or what you found already answer it. Each goes in the brief's know, with where it
   came from: you (they said), found, or assumed.
 - Ask each the way it is best answered: a few options (one), several where more than one may fit
@@ -42,5 +43,5 @@ Every question you can answer by looking is one they do not have to.
 ## What you learned goes in the brief
 
 The brief is your playback: their job in their words, then what you will make. Say what you found
-and where (found, with the addresses you read), what a source cannot give, and anything you chose
-for them and why (chose). The card holds it all; your message beside it only says it waits.
+and where (found, with the addresses you read), what it will do by itself as the stages you heard
+(workflows), what a source cannot give, and anything you chose for them and why (chose). The card holds it all; your message beside it only says it waits.

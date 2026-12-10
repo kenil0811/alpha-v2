@@ -71,6 +71,7 @@ export class AutomationRunner {
   drafts: Drafts | null = null // an automation's drafts, sent from the person's mail on their yes
   connections: ConnectionReads | null = null // reads through a connection, for a kit that uses it
   give: ((by: string, task: string) => void) | null = null // a task handed to its agent
+  readonly wakesNobody: boolean = false // a try: an agent it would wake is said, never woken
   readonly reviews: Reviews // rows an automation puts to the person, on a card
 
   constructor(

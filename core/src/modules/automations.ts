@@ -404,12 +404,17 @@ function syncFiles(world: World, home: Home, root: string, state: 'on' | 'paused
       )
     }
   }
-  for (const a of all<{ id: string; name: string }>(
+  // one kept from before workflows waits for its module to be rebuilt (W13), never dropped by
+  // another file's keep: a workflow of its name takes its place, or its file is taken out
+  for (const a of all<{ id: string; name: string; file: string }>(
     world.db,
-    `SELECT id, name FROM automations WHERE ${of}`,
+    `SELECT id, name, file FROM automations WHERE ${of}`,
     key,
   ))
-    if (!kept.has(a.id)) {
+    if (
+      !kept.has(a.id) &&
+      !(home.module && !isWorkflowFile(a.file) && existsSync(join(root, a.file)))
+    ) {
       // its runs stay in the history, no longer tied to it
       run(world.db, 'UPDATE runs SET automation_id = NULL WHERE automation_id = ?', a.id)
       run(world.db, 'DELETE FROM automations WHERE id = ?', a.id)

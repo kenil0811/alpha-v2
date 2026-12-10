@@ -4,9 +4,9 @@
 boundary: >-
   They wrote this as a new boundary on {where}'s Boundaries. Write it with the rule tool (kind
   boundary{place}) for their Save; if it is not a boundary, say so.
-automation: >-
-  They wrote this as a new automation of {module}, on its Setup. Make it with the automation tool, in
-  {module}.
+workflow: >-
+  They wrote this as a new workflow of {module}, on its Setup: something {module} should do by itself.
+  It is a change to {module}, so hand it to the Module builder in their words.
 row: >-
   They wrote this about the row {row} in {table} (id {id}){card}.
 person: >-

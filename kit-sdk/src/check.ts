@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { agentProblems, readAgents } from './agent.ts'
 import { triggersOf } from './automation.ts'
+import { type CopyStep, copyProblems } from './copies.ts'
 import { CALLS } from './index.ts'
 import { API_VERSIONS_SERVED } from './kinds.ts'
 import { type KitManifest, Manifest, Setup } from './manifest.ts'
@@ -257,6 +258,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     ? readdirSync(workflowsDir).filter((f) => f.endsWith('.md'))
     : []
   const readByRow = new Set<string>()
+  const copySteps: CopyStep[] = []
   for (const f of workflowFiles) {
     const text = readFileSync(join(workflowsDir, f), 'utf8')
     const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text)
@@ -292,6 +294,19 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
         )
     }
     problems.push(...workflowProblems(name, w, shapes, usedTables))
+    for (const step of w.steps) {
+      const script = step.runs?.script ?? null
+      copySteps.push({
+        workflow: name,
+        file: `workflows/${f}`,
+        step: step.name,
+        trigger: w.trigger,
+        script,
+        input: step.runs?.input ?? null,
+        code:
+          script && existsSync(join(dir, script)) ? readFileSync(join(dir, script), 'utf8') : null,
+      })
+    }
     for (const t of w.touches ?? [])
       if (!own.has(t) && !usedTables.has(t))
         problems.push(
@@ -316,6 +331,8 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
             )
     if (!(fm[2] as string).trim()) problems.push(`${name} has no brief under its front matter.`)
   }
+  // a list written out as steps, a copy each (rule W15)
+  problems.push(...copyProblems(copySteps))
   // a row starts switched off only where a workflow reads its table row by row (rule W14)
   for (const r of startsOff)
     if (!readByRow.has(r.table.toLowerCase()))

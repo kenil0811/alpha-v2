@@ -520,6 +520,14 @@ files or tables, by any door (D21): the turn that made the change hears what bro
 (Claude Code's Stop hook asks the gate, which also holds a turn that left a module file unkept,
 D20), and a change outside a chat puts a card on Home only when a check that passed now fails.
 Module details shows each check, how it last came out, and Run now.
+With workflows (10 Dec, the workflows design's last step): the builder hears the work as stages,
+draws them on the brief as the module's workflows, each a start and its steps in order, for the
+person to correct before anything exists (D16, `modules/brief.ts`); a list written out as copies
+is refused where files are kept (W15, kit-sdk's `copies.ts`); each workflow of several steps is
+tried from start to end before Ready (D17), where an agent a step would wake is said and never
+woken; and Ready draws each with its steps. A module from before workflows is made into them by a
+change build ("Runs again once … is rebuilt" opens it), its old automations kept in sight until
+a workflow of their name takes their place or their files are taken out.
 Step 5 (2 Dec): Change this module, in a module's menu, opens a build for that module on New
 module (the build sits on it, and goes by its name): the builder reads it whole, asks only what
 the change needs, puts a short brief of the change, and its checks pass again before Ready. The

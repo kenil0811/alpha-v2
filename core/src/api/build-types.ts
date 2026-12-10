@@ -5,6 +5,16 @@ import type { TaskLineView } from './types.ts'
 
 export type BuildStage = 'understand' | 'brief' | 'build' | 'ready' | 'on'
 
+// A workflow as a build draws it: on the brief as the builder said it, each step with its
+// sentence; on Ready as it was kept, ticked once tried from start to end.
+export interface BuildFlowView {
+  name: string
+  starts: string // when it starts, in words
+  steps: { name: string; does?: string }[]
+  hands_on?: string | undefined // what it hands on, on the brief
+  tried?: boolean
+}
+
 export interface BuildView {
   id: string
   name: string | null // the module as the brief names it, once there is one
@@ -21,7 +31,8 @@ export interface BuildView {
     card: string
     waiting: boolean
     job: string
-    parts: { label: string; line: string; more: string[] }[] // only those it has something to say in
+    // only those it has something to say in; what it does by itself, its workflows drawn
+    parts: { label: string; line: string; more: string[]; workflows?: BuildFlowView[] }[]
     know: { what: string; answer: string; from: 'you' | 'found' | 'assumed' }[]
     checks: string[]
   } | null
@@ -33,7 +44,8 @@ export interface BuildView {
     built: string[]
     checks: { check: string; result: 'passed' | 'failed' | 'cannot prove'; how: string }[]
     needs: string | null
-    turnOn: string // what Turn it on switches on, as code works it out
+    workflows: BuildFlowView[] // what Turn it on switches on, each as its steps
+    turnOn: string // and in words, as code works it out
   } | null
   made: { id: string; name: string }[] // the modules this build made, for Delete
   firstRuns: { name: string; ok: boolean; words: string }[] // what ran when it was turned on
