@@ -7,4 +7,4 @@ date, the folder (Labels) and the conversation (Thread), with each row pointing 
 For anything older, or in another folder, search Outlook itself. A message's text is read only
 when it is needed, by its Message ID.
 
-Outlook only reads for now: Alpha cannot save a draft or send from it yet.
+Outlook reads, saves a draft in Drafts (draft), and sends (send). A send always waits for the person's yes on a card; a draft can be taken back with Revert.

@@ -1,0 +1,29 @@
+name: a-workflow-sends-after-a-yes
+title: A workflow's script sends through Gmail only after the owner's yes on a card in Gmail's words, and its run goes on from there
+why: >
+  Core plan A1 (rule L4): a workflow's script may act through a connection of a connector its kit
+  names, once its file names the effect. On its own, the first send waits on a card in the
+  connector's own words and nothing leaves; on the yes the run goes again and the email goes,
+  once, a line in Logs, and the day's schedule does not run it again, in that tick or the next
+  (the scheduler's double run, fixed 10 Dec). A made-up kit (journeys/fixtures/kits/order-notes) and Gmail on recorded
+  answers (journeys/fixtures/gmail), never a real account.
+steps:
+  - connect: { connector: gmail, account: owner@example.com }
+  - kit: { from: journeys/fixtures/kits/order-notes, automations: on }
+  - due: true
+    checks:
+      - permission_cards: 1
+      - connector_calls: { words: 'Gmail: send', count: 0 }
+      - errors: 0
+  - answer: { choice: 'Yes' }
+  - due: true
+    checks:
+      - connector_calls: { words: 'Gmail: send', count: 1 }
+      - cards_waiting: 0
+      - errors: 0
+  # the next tick: the run that went on after the yes was the day's, so nothing runs or asks again
+  - due: true
+    checks:
+      - connector_calls: { words: 'Gmail: send', count: 1 }
+      - cards_waiting: 0
+      - errors: 0

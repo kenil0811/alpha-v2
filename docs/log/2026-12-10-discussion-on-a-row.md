@@ -79,3 +79,26 @@ Kenil's note (08:50) and his yes to calls 12 to 17 (08:56):
   Private Relay is the suspect). `listen()` now asks again every four seconds while its socket is
   not open, and whenever the tab is shown again; checked with the socket refused in WebKit: a sent
   line showed in 1.3 s and its reply in 4.8 s, no reload.
+
+## Step 5: a script acts, Outlook sends (no daily email, on Kenil's word)
+
+- **A script acts through a connection** (core plan A1, rule L4): `alpha.connections.act(connection,
+  tool, input)` for a connector the kit names in `uses`, once the workflow names
+  `connections.act` in its effects. A read stays a read. On its own, an act asks on a card in the
+  connector's words (`script_act`), the step waits and the run goes again on the yes (K3); three
+  unchanged yeses offer Always for that workflow and that tool (`act:<connector>.<tool>`); a Never
+  refuses; a May lets it go. Each act is a `call` and a `called` line on the run, with its undo,
+  so Revert on the run takes back what the connector can. A try and a kit's test act on nothing
+  and say what they would have done. `modules/runs/acts.ts` (the connection calls moved there
+  from `api.ts`), `connectors/acts.ts`.
+- **`alpha.rows.remove(table, row)`**: a row of a table the workflow touches into the trash, named
+  in effects (a new effect class, `removes`); a boundary that asks first puts it on a card.
+- **Outlook drafts and sends** (A2): `draft` (a write, Revert deletes it) and `send` (outward,
+  final, on a card), through Graph; its sign-in asks for `Mail.ReadWrite` and `Mail.Send`, so a
+  connection made before signs in again once.
+- Journey `a-workflow-sends-after-a-yes`: Gmail on recorded answers, a made-up kit
+  (`journeys/fixtures/kits/order-notes`).
+- **The scheduler's double run** (asked 9 Dec, fixed on Kenil's yes): a workflow that goes again
+  on a yes is not also judged due by its trigger in the same tick (`resumeRuns` hands back what it
+  resumed), and when that run ends well it counts as the trigger's run (`last_run_at`), so a daily
+  schedule does not run it again that day. Before, a second card asked at once after the yes.

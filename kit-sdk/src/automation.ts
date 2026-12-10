@@ -129,8 +129,8 @@ export const Touches = key(
 )
 export const Effects = key(
   z.array(z.string()).optional(),
-  'The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run.',
-  'always, for a run that reads the web, a connection, or drafts mail.',
+  'The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run.',
+  'always, for a run that reads the web or a connection, acts through a connection, removes a row, or drafts mail.',
 )
 export const Needs = key(
   z

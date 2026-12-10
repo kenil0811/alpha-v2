@@ -28,6 +28,7 @@ import { automations } from '../modules/automations.ts'
 import { checkChanged } from '../modules/checks.ts'
 import { DRAFT, Drafts } from '../modules/drafts.ts'
 import { REVIEW } from '../modules/reviews.ts'
+import { connectionsOf } from '../modules/runs/acts.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
 import { keepAlphaAgents } from '../modules/shipped.ts'
 import { switchOn } from '../plugins/plugins.ts'
@@ -124,6 +125,7 @@ export async function runOne(
     },
   )
   runner.drafts = drafts
+  runner.connections = connectionsOf(connectors, world)
   // a fresh Alpha's: no way to Claude until the story's Claude chapter is given the runner's token
   const routed =
     journey.claude === 'unset' ? await unsetRoute(world, home) : await tokenRoute(world, home)
@@ -196,15 +198,12 @@ export async function runOne(
   const limit = config.limits().journey_step_minutes * 60_000
   for (const [i, step] of (passed ? journey.steps : []).entries()) {
     const t0 = Date.now()
-    // a sentence said and a question answered start a desk turn; a draft answered or an answer with
-    // no card to answer does not (it waited out the step's ten minutes)
+    // a sentence said and a card a turn opened answered start a desk turn (a Save approved in
+    // Permissions too); a draft, a maintained kit's card (M4), a scheduled run's or none does not
     const first = step.answer ? world.cards.waiting(user.id)[0] : undefined
     const speaker = personNamed(world, user, step.as) // the owner, or the member it names
-    // a Save card approved in Permissions is answered as on the card, so its turn goes on too;
-    // a maintained kit's card is answered on its own (rules M4), with no turn after it
-    const noTurn = [DRAFT, MAINTAINED_SHAPE]
-    const turns =
-      !!step.say || !!step.approve_rule || (!!first && !noTurn.includes(first.call?.tool ?? ''))
+    const onTurn = !!first?.turn && ![DRAFT, MAINTAINED_SHAPE].includes(first.call?.tool ?? '')
+    const turns = !!step.say || !!step.approve_rule || onTurn
     const done = turns ? idle(speaker.id) : Promise.resolve(true)
     let what: string
     if (step.say) {

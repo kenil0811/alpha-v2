@@ -28,7 +28,7 @@ An agent's routine: Work an agent does by itself on a clock: agents/<key>/automa
 - makes.choice (a map of names to words, optional): Each chooser's pick by its key; last is the newest it offers.
 - wakes (true or false, or words): Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent. Use it when the work needs judgement (words to weigh, a reply to write), which a script cannot do; its script, when it has one, only looks and says whether to wake.
 - touches (a list of words, optional): The tables it may write, a wall; left out, its own module's tables. Use it when it writes a table of another module, or must be held to fewer than its own.
-- effects (a list of words, optional): The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run. Always, for a run that reads the web, a connection, or drafts mail.
+- effects (a list of words, optional): The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run. Always, for a run that reads the web or a connection, acts through a connection, removes a row, or drafts mail.
 - needs (the keys below): What it depends on, checked at install and shown when missing. Use it when it cannot run without a connection or another module's table.
 - needs.connectors (a list of words): Connectors it needs connected.
 - needs.tables (a list of words): Tables it needs, by name.

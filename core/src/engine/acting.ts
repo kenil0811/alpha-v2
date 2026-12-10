@@ -16,6 +16,7 @@ import {
 } from '@alpha/connector-sdk'
 import { config } from '../config.ts'
 import { refusedBy, WAITS } from '../gates/gates.ts'
+import { actAlways, actAnswered, SCRIPT_ACT } from '../modules/runs/acts.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Card } from '../world/cards.ts'
 import type { Actor } from '../world/journal.ts'
@@ -320,6 +321,7 @@ export function handedBack(
 // The person's answer on an acting card counts toward Always for that agent on that site; with
 // Always, the standing permission is given.
 export function answered(world: World, card: Card, always: boolean, user: User): void {
+  actAnswered(world, card, always, user) // a workflow's act through a connection (runs/acts.ts)
   if (card.call?.tool !== ACT || (card.state !== 'yes' && card.state !== 'no')) return
   const { agent, site } = card.call.input as { agent: string; site: string }
   const covered = coveredBy(agent, site, user.id)
@@ -335,6 +337,7 @@ export function actingView(
   card: Card,
 ): { picture: string | null; always: string | null; watch: string | null } | null {
   const tool = card.call?.tool
+  if (tool === SCRIPT_ACT) return { picture: null, always: actAlways(world, card), watch: null }
   if (tool !== ACT && tool !== PRESS && tool !== HAND) return null
   const i = card.call?.input as { agent: string; site: string; picture?: string; tab?: string }
   const offered =

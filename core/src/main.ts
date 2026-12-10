@@ -29,6 +29,7 @@ import { keepDefaults } from './modules/defaults.ts'
 import { Drafts } from './modules/drafts.ts'
 import { checkSigned } from './modules/kits/index.ts'
 import { installInbox } from './modules/packs.ts'
+import { connectionsOf } from './modules/runs/acts.ts'
 import { AutomationRunner } from './modules/runs/index.ts'
 import { keepAlphaAgents } from './modules/shipped.ts'
 import { platformHere } from './platform/index.ts'
@@ -267,15 +268,8 @@ const drafts = new Drafts(
   },
 )
 runner.drafts = drafts
-// a kit's script reads through the connections of a connector its kit names (reads only)
-runner.connections = {
-  list: (connector) =>
-    world.connections
-      .list()
-      .filter((k) => k.connector.toLowerCase() === connector.toLowerCase())
-      .map((k) => ({ id: k.id, account: k.account, state: k.state, lastReadAt: k.lastSyncAt })),
-  read: (id, read, input, asker) => connectors.readThrough(id, read, input, asker),
-}
+// a kit's script reads and acts through the connections of a connector its kit names
+runner.connections = connectionsOf(connectors, world)
 // Alpha's plugins: only those alpha.yaml's plugins line names, each with its host (rules P1); one
 // that does not load is said and left out
 const { plugins, problems: pluginProblems } = await switchOn(install.plugins, {

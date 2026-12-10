@@ -8,6 +8,7 @@ import { type Field, findField, type Table } from '../../world/shape/index.ts'
 import { matching } from '../../world/tabs/reads.ts'
 import { automations, nextRun, shownAutomations } from '../automations.ts'
 import { type JudgeSpec, judge } from '../judging.ts'
+import { actCalls } from './acts.ts'
 import { verdictOf } from './judge-lines.ts'
 import type { AutomationRunner } from './runner.ts'
 import { noteRead, tabCalls } from './tab-calls.ts'
@@ -414,25 +415,12 @@ export function api(
       )
       return null
     },
-    // the connections of a connector the kit names in its uses, and one read through one of them:
-    // never a change, which the connector service refuses whatever the kit asks
-    'connections.list': async (p: Record<string, unknown>) => {
-      const name = usable(String(p.connector ?? ''))
-      return runner.connections?.list(name) ?? []
-    },
-    'connections.read': async (p: Record<string, unknown>) => {
-      affecting('connections.read')
-      const reads = runner.connections
-      if (!reads) return refuse('No connection can be read where this runs.')
-      const conn = runner.world.connections.get(String(p.connection ?? ''))
-      if (!conn) return refuse(`There is no connection ${String(p.connection)}.`)
-      usable(conn.connector)
-      const input = (p.input && typeof p.input === 'object' ? p.input : {}) as Record<
-        string,
-        unknown
-      >
-      return reads.read(conn.id, String(p.read ?? ''), input, who.user)
-    },
+    // the connections of a connector the kit names in its uses, a read or an act through one, and
+    // a row put in the trash (acts.ts)
+    ...actCalls({
+      ...{ runner, module, label, runId, who, automationId, actor, refuse },
+      ...{ affecting, looking, usable, tableOf, writable },
+    }),
     'browser.open': async (p: Record<string, unknown>) => {
       affecting('browser.open')
       runner.reach(module, String(p.url), runId, who)

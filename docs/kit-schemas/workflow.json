@@ -470,7 +470,7 @@
       }
     },
     "effects": {
-      "description": "The calls with an effect it may make (draft.email, browser.open, connections.read); any other is refused before a card. Left out (an older file): allowed, and said in the run.",
+      "description": "The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run.",
       "type": "array",
       "items": {
         "type": "string"

@@ -1,9 +1,9 @@
 // Outlook: the person's Microsoft 365 mail, calendar and contacts through Microsoft Graph, signed in
-// as them with their organisation's own sign-in app, so it reaches only their own. It reads, and
-// writes nothing (drafts and sends are not built yet): Inbox and Sent Items land in the same Mail
-// table as Gmail's, with the same fields, so what reads Mail reads both; events and contacts in the
-// Events and Contacts every source shares (calendar.ts). The first read goes back 90 days;
-// each one after asks Graph only what changed.
+// as them with their organisation's own sign-in app, so it reaches only their own. It reads, saves a
+// draft in their Drafts and sends from their mailbox, a send always on their yes (core plan A2):
+// Inbox and Sent Items land in the same Mail table as Gmail's, with the same fields, so what reads
+// Mail reads both; events and contacts in the Events and Contacts every source shares (calendar.ts).
+// The first read goes back 90 days; each one after asks Graph only what changed.
 import { readFileSync } from 'node:fs'
 import {
   type Call,
@@ -28,7 +28,7 @@ const SELECT =
   'id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,categories'
 
 interface Ask {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'DELETE'
   body?: unknown
   prefer?: string[]
 }
@@ -49,6 +49,8 @@ export async function graph<T>(c: Call, path: string, ask: Ask = {}): Promise<T>
     ...(ask.body ? { body: JSON.stringify(ask.body) } : {}),
     signal: AbortSignal.timeout(60_000),
   })
+  // a send is accepted and a delete done with nothing to say
+  if (res.status === 202 || res.status === 204) return {} as T
   if (res.ok) return (await res.json()) as T
   const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
   const said = body.error?.message ?? `${res.status} ${res.statusText}`
@@ -203,6 +205,32 @@ async function find(c: Call, message: string, select: string): Promise<Message> 
   return m
 }
 
+// A message to write: one To and at most one Cc, each an address, as Gmail's.
+const Outgoing = {
+  to: z.string(),
+  cc: z.string().optional(),
+  subject: z.string(),
+  body: z.string(),
+}
+type Outgoing = { to: string; cc?: string | undefined; subject: string; body: string }
+const recipients = (list: string | undefined) =>
+  (list ?? '')
+    .split(/[,;]/)
+    .map((a) => a.trim())
+    .filter(Boolean)
+    .map((address) => ({ emailAddress: { address } }))
+const message = (m: Outgoing) => ({
+  subject: m.subject,
+  body: { contentType: 'Text', content: m.body },
+  toRecipients: recipients(m.to),
+  ...(m.cc ? { ccRecipients: recipients(m.cc) } : {}),
+})
+const preview = (m: Outgoing & { draft?: string | undefined }) => ({
+  words: `${m.draft ? 'Send your draft to' : 'Send an email to'} ${m.to}: “${m.subject}”`,
+  detail: `To: ${m.to}${m.cc ? `\nCc: ${m.cc}` : ''}\nSubject: ${m.subject}\n\n${m.body}`,
+  yes: 'Send it',
+})
+
 interface Me {
   displayName?: string
   mail?: string | null
@@ -216,7 +244,9 @@ export const outlook: Connector = {
     auth: 'oauth',
     oauth: {
       provider: 'microsoft',
-      scopes: ['User.Read', 'Mail.Read', 'Calendars.Read', 'Contacts.Read'],
+      // writing a draft and sending were asked for from 10 Dec: a connection signed in before signs
+      // in again once, as renewing its sign-in with them is refused
+      scopes: ['User.Read', 'Mail.ReadWrite', 'Mail.Send', 'Calendars.Read', 'Contacts.Read'],
     },
     icon: 'mail',
     account: { label: 'Work address', placeholder: 'you@yourcompany.com' },
@@ -315,6 +345,58 @@ export const outlook: Connector = {
             attachments: files,
           }
         }),
+    }),
+    draft: defineTool({
+      description:
+        'Save a draft in the person’s Outlook Drafts. It goes to no one. Its draft id is what send takes to send this very draft.',
+      input: Outgoing,
+      effect: 'write',
+      words: (m) => `Saved a draft to ${m.to}`,
+      run: async (c, m) =>
+        c.call('draft', { to: m.to, subject: m.subject }, async () => {
+          const made = await graph<{ id: string }>(c, '/me/messages', {
+            method: 'POST',
+            body: message(m),
+          })
+          return { saved: true, to: m.to, subject: m.subject, draft: made.id }
+        }),
+      undo: {
+        kind: 'counter',
+        said: 'Revert deletes the draft again.',
+        words: (m) => `Deletes the draft to ${m.to}`,
+        run: (c, m, result) => {
+          const id = (result as { draft?: string } | null)?.draft
+          if (!id) throw new Problem(`The draft to ${m.to} has no id to find it by.`, 'gone')
+          return c.call('discard', { draft: id }, async () => {
+            await graph(c, `/me/messages/${encodeURIComponent(id)}`, { method: 'DELETE' })
+            return { discarded: true }
+          })
+        },
+      },
+    }),
+    send: defineTool({
+      description:
+        'Send an email from the person’s Outlook. It waits for their yes on a card first. To send a draft saved with draft, give its id as draft and its to, cc, subject and body as saved: that draft goes from Drafts.',
+      input: { ...Outgoing, draft: z.string().optional() },
+      effect: 'outward',
+      undo: 'final',
+      preview,
+      words: (m) => `${m.draft ? 'Send your draft to' : 'Send an email to'} ${m.to}`,
+      run: async (c, m) =>
+        c.call(
+          'send',
+          { to: m.to, subject: m.subject, ...(m.draft ? { draft: m.draft } : {}) },
+          async () => {
+            if (m.draft)
+              await graph(c, `/me/messages/${encodeURIComponent(m.draft)}/send`, { method: 'POST' })
+            else
+              await graph(c, '/me/sendMail', {
+                method: 'POST',
+                body: { message: message(m), saveToSentItems: true },
+              })
+            return { sent: true, to: m.to, subject: m.subject }
+          },
+        ),
     }),
   },
   // who they signed in as: the account this connection is for, or sign in again as that one

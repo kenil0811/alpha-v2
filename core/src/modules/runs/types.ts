@@ -1,4 +1,6 @@
 // Runs: a run's outcome, who it is for, its row, a proposed task, a filing.
+
+import type { ToolSays } from '../../connectors/acts.ts'
 import { parse as fromJson } from '../../world/db.ts'
 
 // The card that asks whether an automation that did not finish three times runs again or is left.
@@ -34,6 +36,16 @@ export interface ConnectionReads {
     input: Record<string, unknown>,
     asker: string | null,
   ): Promise<unknown>
+  // what a tool through it is before it runs (its effect, its words, whether it can be taken
+  // back), and the act itself once the script API's gate allowed it (core plan A1); none where a
+  // run acts on nothing (a try, a kit's test), which says what it would have done instead
+  says?(connection: string, tool: string, input: Record<string, unknown>): Promise<ToolSays | null>
+  act?(
+    connection: string,
+    tool: string,
+    input: Record<string, unknown>,
+    asker: string | null,
+  ): Promise<{ result: unknown; undo: { kind: string; words: string | null } | null }>
 }
 
 export interface RunPlace {

@@ -20,9 +20,12 @@ import { keptOf, lastRunOf, resumeWaiting } from './workflow.ts'
 // automation at a time. Each automation is judged on its own: one that cannot be judged says so, and
 // the others still run.
 export async function runDue(runner: AutomationRunner, nowMs = Date.now()): Promise<void> {
-  resumeRuns(runner)
+  // one that goes again on a yes is not also judged due in the same tick: its run is starting,
+  // and a second, by its trigger, would ask again at once
+  const resumed = resumeRuns(runner)
   await resumeWaiting(runner)
   for (const a of shownAutomations(runner.world)) {
+    if (resumed.has(a.id)) continue
     let judged: Judged | null
     try {
       judged = judge(runner, a, nowMs)
@@ -168,7 +171,8 @@ function failed(
 // still means what it meant, not at the automation's next trigger, which can be the next day. A card
 // the desk's own turn opened is the desk's to carry on; a draft's yes sends the draft itself and
 // starts nothing.
-export function resumeRuns(runner: AutomationRunner): void {
+export function resumeRuns(runner: AutomationRunner): Set<string> {
+  const resumed = new Set<string>()
   for (const a of shownAutomations(runner.world)) {
     if (runner.held.has(a.id)) continue
     const last = one<RunRowDb>(
@@ -197,6 +201,7 @@ export function resumeRuns(runner: AutomationRunner): void {
     // the run started here is the automation's newest, so the next tick finds no yes after it; a
     // workflow goes on from the step that asked (rules W6)
     const at = keptOf(runner.world, last.id).at
+    resumed.add(a.id)
     runner
       .runAutomation(
         a,
@@ -204,8 +209,19 @@ export function resumeRuns(runner: AutomationRunner): void {
         {},
         { asked: true, ...(at !== undefined ? { from: { run: last.id, step: at } } : {}) },
       )
+      // ended well, it is the run its trigger was due for: a schedule is not due again that day
+      .then((out) => {
+        if (out.state === 'ok')
+          exec(
+            runner.world.db,
+            'UPDATE automations SET last_run_at = ? WHERE id = ?',
+            new Date().toISOString(),
+            a.id,
+          )
+      })
       .catch(() => undefined)
   }
+  return resumed
 }
 
 // Whether any of an automation's triggers reads the journal (a filing, a change), so its place in it

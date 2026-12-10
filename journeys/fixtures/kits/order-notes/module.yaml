@@ -1,0 +1,18 @@
+# A made-up kit for the journey of a workflow acting through a connection (core plan A1): each
+# morning it tells the bakery's flour supplier what to send, by email through the owner's Gmail.
+# Never a client's.
+name: Order notes
+version: 0.1.0
+api: 7
+business_case:
+  for: A bakery that orders its flour by email.
+  keeps: What to order from the supplier each week.
+  decides: What the supplier is asked for.
+uses:
+  - { connector: gmail }
+tables:
+  - name: Orders
+    about: One thing to order from the supplier.
+    fields:
+      - { name: Item, kind: text, about: What to order. }
+      - { name: Bags, kind: number, about: How many bags. }

@@ -30,7 +30,7 @@ export * from './words.ts'
 export * from './workflow.ts'
 
 // What a call may do beyond the world: the gates read it. A call with none stays inside.
-export type CallEffect = 'leaves_world' | 'sign_in' | null
+export type CallEffect = 'leaves_world' | 'sign_in' | 'removes' | null
 
 export interface Call {
   name: string // dotted: the place on the alpha object (rows.land)
@@ -236,6 +236,29 @@ export const CALLS: Call[] = [
       'one of a connector’s reads through one of its connections, for a connector the kit names in `uses`: only a read, never a change; the automation names it in effects',
     effect: 'leaves_world',
     since: 3,
+  },
+  {
+    name: 'connections.act',
+    signature: 'alpha.connections.act(connection, tool, input)',
+    params: ['connection', 'tool', 'input'],
+    args: z.looseObject({ connection: z.string(), tool: z.string(), input: record.optional() }),
+    answer:
+      'what the connector’s tool gives once it is done; in a try or a kit’s test, { done: false, would }, as nothing is acted on there',
+    words:
+      'a write or a send through one of a connector’s connections (Gmail’s send, a change in a business system), for a connector the kit names in `uses`; the workflow names it in effects. The first asks the person on a card in the connector’s words and the step waits, going on after their yes; three unchanged yeses offer Always for that workflow and that tool. In Logs, and Revert takes it back where the connector can',
+    effect: 'leaves_world',
+    since: 7,
+  },
+  {
+    name: 'rows.remove',
+    signature: 'alpha.rows.remove(table, row)',
+    params: ['table', 'row'],
+    args: z.looseObject({ table: z.string(), row: z.string() }),
+    answer: 'nothing',
+    words:
+      'a row of a table the workflow touches put in the trash for 30 days, where Revert brings it back; the workflow names it in effects, and a boundary that asks first puts it on a card',
+    effect: 'removes',
+    since: 7,
   },
   {
     name: 'people.list',

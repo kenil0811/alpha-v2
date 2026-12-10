@@ -20,7 +20,7 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     asked.push({ method, url: url.toString(), body })
     const a = answers(url, method, body)
-    return new Response(JSON.stringify(a.json ?? {}), {
+    return new Response(a.status === 204 ? null : JSON.stringify(a.json ?? {}), {
       status: a.status ?? 200,
       headers: { 'content-type': 'application/json', ...a.headers },
     })
@@ -380,5 +380,38 @@ describe('the calendar and contacts', () => {
       Phones: '+1 555 0100',
       Title: 'Owner',
     })
+  })
+})
+
+describe('a draft and a send', () => {
+  it('saves a draft in Drafts, deletes it again on Revert, and sends a message or a saved draft', async () => {
+    answers = (url, method) => {
+      if (method === 'POST' && url.pathname.endsWith('/me/messages')) return { json: { id: 'd1' } }
+      if (method === 'DELETE') return { status: 204 }
+      if (method === 'POST' && url.pathname.endsWith('/send')) return { status: 202 }
+      if (method === 'POST' && url.pathname.endsWith('/me/sendMail')) return { status: 202 }
+      return { status: 404, json: { error: { message: `nothing at ${url.pathname}` } } }
+    }
+    const h = host()
+    const m = { to: 'priya@harbor.example', subject: 'Prices', body: 'The class pack prices.' }
+    const saved = await outlook.tools.draft?.run(call(h), m as never)
+    expect(saved).toEqual({ saved: true, to: m.to, subject: 'Prices', draft: 'd1' })
+    expect(asked[0]?.body).toEqual({
+      subject: 'Prices',
+      body: { contentType: 'Text', content: 'The class pack prices.' },
+      toRecipients: [{ emailAddress: { address: 'priya@harbor.example' } }],
+    })
+    const undo = outlook.tools.draft?.undo
+    if (!undo || undo === 'final') throw new Error('a draft is taken back')
+    await undo.run(call(h), m as never, saved)
+    expect(asked[1]).toMatchObject({ method: 'DELETE' })
+    expect(asked[1]?.url).toContain('/me/messages/d1')
+    await outlook.tools.send?.run(call(h), m as never)
+    expect(asked[2]?.url).toContain('/me/sendMail')
+    expect(asked[2]?.body).toMatchObject({ saveToSentItems: true })
+    await outlook.tools.send?.run(call(h), { ...m, draft: 'd1' } as never)
+    expect(asked[3]?.url).toContain('/me/messages/d1/send')
+    expect(outlook.tools.send?.effect).toBe('outward')
+    expect(outlook.manifest.oauth?.scopes).toContain('Mail.Send')
   })
 })
