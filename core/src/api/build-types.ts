@@ -45,6 +45,10 @@ export interface BuildView {
     checks: { check: string; result: 'passed' | 'failed' | 'cannot prove'; how: string }[]
     needs: string | null
     workflows: BuildFlowView[] // what Turn it on switches on, each as its steps
+    // a change to a module that is there: what Turn it on changes in it, as code worked it out,
+    // and what stays as the module has it because it changed since the build began
+    changes: string[]
+    kept: string[]
     turnOn: string // and in words, as code works it out
   } | null
   made: { id: string; name: string }[] // the modules this build made, for Delete

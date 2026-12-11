@@ -540,7 +540,18 @@ fault and each workflow tried from start to end (D17). Turn it on installs the d
 is installed, then drops what marks a kit, so it is a module made here; it switches on what was
 tried and runs it once (D18, `modules/turn-on.ts`). What needs the module to be there waits for
 that press: the person's own rows from a file, each Never or Ask first line on its Save card, a
-look at a page on a real row. A change to a module that is there still goes through the doors.
+look at a page on a real row.
+A change in a draft (11 Dec, step 2, `modules/draft-change.ts`): at Build it the module is copied
+into the build's draft as a kit, its module.yaml as the core writes it now and its files, never
+its rows, with the hashes of what was copied kept beside it. The builder changes the copy; the
+doors stay shut to the build, so the module runs as it is. Ready says what changes, worked out
+from the copy, and a workflow the change left alone needs no new try (D17). Turn it on brings the
+copy in: a file only where the module's own is as it was copied, tables and lists only where the
+copy changed them (through the same shaping a kit's update uses), a shipped row only where none
+has its key, and nothing deleted; a workflow it added is switched on, and only what it added or
+changed runs once (D18). A managed module takes no change; a kit someone else keeps takes it on
+the person's one yes and its keeper is told (M4). A small change outside a build still goes
+through the doors.
 Step 5 (2 Dec): Change this module, in a module's menu, opens a build for that module on New
 module (the build sits on it, and goes by its name): the builder reads it whole, asks only what
 the change needs, puts a short brief of the change, and its checks pass again before Ready. The

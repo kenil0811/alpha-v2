@@ -40,6 +40,12 @@ export function moduleTools({ world, hands, ctx }: Tooling): ToolEntry[] {
             )
           if (!m) throw new Refused(`There is no module called ${a.module}.`)
           if (a.action === 'read') return ok(readModule(world, m))
+          // a change made in a draft is checked and tested there: the module itself is as it was
+          const changing = draftOf(world, ctx().turn)
+          if (changing && (a.action === 'check' || a.action === 'test'))
+            throw new Refused(
+              `This build changes ${m.name} in its draft (${changing.dir}): check and test the whole of the draft with the build tool (check). ${m.name} itself is as it was until the person's Turn it on.`,
+            )
           if (a.action === 'check') {
             const { problems, notes } = checkModule(world, m)
             return ok({

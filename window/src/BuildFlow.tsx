@@ -376,7 +376,7 @@ function Ready({
   return (
     <Section
       title="Ready"
-      about={`Every check of the brief, and what Turn it on starts.${b.draft ? ' Nothing of it is in your Alpha until you press Turn it on.' : ''}`}
+      about={`Every check of the brief, and what Turn it on starts.${b.draft ? (r.changes.length ? ' The module is as it was until you press Turn it on.' : ' Nothing of it is in your Alpha until you press Turn it on.') : ''}`}
     >
       <Fold
         className="text-md"
@@ -439,6 +439,22 @@ function Ready({
           {r.needs}
         </p>
       )}
+      {r.changes.length > 0 && (
+        <div className="flex flex-col gap-2 text-md">
+          <span className="text-ink-3 text-sm">What changes</span>
+          <List>
+            {r.changes.map((c) => (
+              <Row key={c} wrap title={<span className="font-normal">{c}</span>} />
+            ))}
+          </List>
+        </div>
+      )}
+      {r.kept.length > 0 && (
+        <p className="text-ink-2 text-md">
+          <span className="text-ink">Stays as it is: </span>
+          {r.kept.join(', ')}
+        </p>
+      )}
       {r.workflows.length > 0 && (
         <div className="flex flex-col gap-2 text-md">
           <span className="text-ink-3 text-sm">By itself, once it is on</span>
@@ -453,7 +469,11 @@ function Ready({
             {!r.workflows.length || r.workflows.some((w) => !w.tried) ? (
               <span className="min-w-0 text-ink-3 text-sm">{r.turnOn}</span>
             ) : (
-              b.draft && <span className="min-w-0 text-ink-3 text-sm">Puts it in your Alpha.</span>
+              b.draft && (
+                <span className="min-w-0 text-ink-3 text-sm">
+                  {r.changes.length ? 'Brings the change in.' : 'Puts it in your Alpha.'}
+                </span>
+              )
             )}
             <Button
               variant="primary"

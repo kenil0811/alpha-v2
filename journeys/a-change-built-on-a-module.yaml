@@ -18,7 +18,8 @@ steps:
       answers: [{ card: '^Build it$', choice: Build it }]
       until: '^Turn it on$'
     checks:
-      - build: { brief: true, ready: true, made: 0 }
+      # made on a copy (11 Dec): Ready says what changes, and the module is as it was until then
+      - build: { brief: true, ready: true, made: 0, ready_says: ['What changes'] }
       - module_tests: { module: Invoices, failing: 0 }
       - errors: 0
   - build:

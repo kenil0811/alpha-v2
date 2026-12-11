@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { openBrief } from '../../modules/build-brief.ts'
 import { buildModules, draftOf, openReady } from '../../modules/builds.ts'
 import { doesBehind } from '../../modules/does.ts'
+import { changeBase } from '../../modules/draft-change.ts'
 import { checkDraft, draftFaults } from '../../modules/draft-check.ts'
 import { automationTried, workflowTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -172,7 +173,9 @@ export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
           a.action === 'ready' ? await doesBehind(world, buildModules(world, c.turn)) : []
         // a draft is put in a world of its own first, so Ready is never for one that cannot go in
         const drafted = a.action === 'ready' ? draftOf(world, c.turn) : null
-        const faults = drafted ? await draftFaults(world, drafted.dir) : null
+        const faults = drafted
+          ? await draftFaults(world, drafted.dir, changeBase(world, drafted.task)?.module)
+          : null
         return guard(() => {
           const by = { actor: c.actor, user: here.current.user.id }
           if (a.action === 'brief') {

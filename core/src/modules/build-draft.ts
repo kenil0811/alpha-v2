@@ -54,6 +54,8 @@ export function startDraft(world: World, task: string, name: string): string {
 export const dropDraft = (world: World, task: string): void => {
   seen.delete(task)
   rmSync(draftDir(world, task), { recursive: true, force: true })
+  // and, for a change, what its copy was made from (draft-change.ts)
+  rmSync(`${draftDir(world, task)}.base.json`, { force: true })
 }
 
 // The pages a build's tries read live, kept for that build's later tries (config/limits.yaml,
@@ -127,7 +129,8 @@ export function usableKits(world: World): { name: string; version: string; modul
 
 // What is wrong with the draft, every problem at once: the kit check a developer runs, then what
 // would stop it going into this Alpha (a module or a table of a name that is taken here).
-export function draftProblems(world: World, dir: string): string[] {
+// `changing`: the module the draft is a changed copy of, whose own name and tables are its to keep.
+export function draftProblems(world: World, dir: string, changing?: string | null): string[] {
   if (!existsSync(join(dir, 'module.yaml'))) return ['The draft has no module.yaml yet.']
   let problems: string[]
   try {
@@ -142,13 +145,14 @@ export function draftProblems(world: World, dir: string): string[] {
     )
   const m = draftManifest(dir)
   if (typeof m === 'string') return problems.length ? problems : [m]
-  if (world.shape.ownModule(m.name) ?? world.shape.module(m.title ?? m.name))
+  const named = world.shape.ownModule(m.name) ?? world.shape.module(m.title ?? m.name)
+  if (named && named.id !== changing)
     problems.push(
       `There is already a module called ${m.title ?? m.name} here: give this one another name.`,
     )
   for (const t of m.tables) {
     const taken = world.shape.table(t.name)
-    if (taken)
+    if (taken && taken.module.id !== changing)
       problems.push(
         `There is already a table called ${t.name} here, in ${taken.module.name}: a table's name is one module's. Name this one for what it holds here, or read that table (uses) if it is the same thing.`,
       )
@@ -188,7 +192,7 @@ const asModule = (dir: string) => ({ dir }) as Module
 export const scriptsOf = (a: AutomationFile): string[] =>
   a.steps.flatMap((s) => (s.runs ? [s.runs.script] : []))
 
-function flowHash(dir: string, a: AutomationFile): string {
+export function flowHash(dir: string, a: AutomationFile): string {
   return createHash('sha256')
     .update(
       JSON.stringify(
@@ -308,4 +312,15 @@ export function builtFrom(world: World, task: string): string | null {
   )[0]
   const id = line ? (JSON.parse(line.data) as { module?: string }).module : undefined
   return id && world.shape.module(id) ? id : null
+}
+
+// The workflows a change added or changed, by their files, as its Turn it on noted them; none for
+// a new module, whose workflows are all its build's.
+export function builtFlows(world: World, task: string): string[] | null {
+  const line = all<{ data: string }>(
+    world.db,
+    "SELECT data FROM journal WHERE kind = 'built' AND json_extract(data, '$.build') = ? ORDER BY id DESC LIMIT 1",
+    task,
+  )[0]
+  return line ? ((JSON.parse(line.data) as { flows?: string[] }).flows ?? null) : null
 }

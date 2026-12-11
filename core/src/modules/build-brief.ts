@@ -5,6 +5,7 @@
 import type { Card } from '../world/cards.ts'
 import type { Actor } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
+import { refuseManaged } from '../world/maintained.ts'
 import type { World } from '../world/world.ts'
 import { type Brief, briefDetail, partOf } from './brief.ts'
 import { hasDraft, startDraft } from './build-draft.ts'
@@ -21,6 +22,7 @@ import {
   TURN_IT_ON,
   turnOn,
 } from './builds.ts'
+import { stageChange } from './draft-change.ts'
 
 // what counts as looking something up: the web, a site, the person's own files and connections
 const RESEARCH = /^(WebSearch|WebFetch)$|__(look|browse|file)$|^mcp__(?!alpha__)/
@@ -47,6 +49,9 @@ export function openBrief(
       'A brief is for a build on New module, in its own thread. Elsewhere, ask on a card as you would.',
     )
   if (!b.job.trim() || !b.name.trim()) throw new Refused('A brief names the module and its job.')
+  // a managed module is changed only by a newer signed pack (rules M2): no brief for a change to it
+  const changing = changeOf(world, task)
+  if (changing) refuseManaged(world, changing, 'be changed by a build', by)
   if (!b.checks.some((c) => c.trim()))
     throw new Refused(
       'A brief says how we’ll know it works: each check a line the build will prove.',
@@ -147,10 +152,21 @@ function makeSteps(
   return world.tasks.list({ parent: task }).map((t) => t.id)
 }
 
-// A new module's build begins its draft at Build it, and is told where it is and how to work in
-// it; a change to a module that is there goes through the doors, on the module itself.
+// A build begins its draft at Build it, and is told where it is and how to work in it: a new
+// module's with nothing in it yet, a change's a copy of the module as it is now (draft-change.ts).
 function draftWords(world: World, task: string, name: string): string {
-  if (changeOf(world, task)) return ''
+  const changing = changeOf(world, task)
+  const module = changing ? world.shape.module(changing) : undefined
+  if (changing) {
+    if (!module) return ''
+    try {
+      const dir = stageChange(world, task, module)
+      return `Change it in its draft, a copy of ${module.name} as it is now, yours to write: ${dir}. There: ${DRAFT_WAY} (module: ${module.name}). Its rows are not in the copy and are never yours to change before Turn it on: setup.yaml holds only rows the change adds. ${module.name} runs as it is until they press Turn it on, which brings the change in, so shape, keep, module set and writing rows are not for this build. `
+    } catch (err) {
+      if (!(err instanceof Refused)) throw err
+      return `${err.message} Tell the person so, in a line. `
+    }
+  }
   const dir = startDraft(world, task, name.trim() || 'The module')
   return `Build it in its draft, a kit's folder that is yours to write: ${dir}. There: ${DRAFT_WAY} (module: its name). Nothing of it is in the person's Alpha until they press Turn it on, so shape, keep, module set and writing rows are not for this build. `
 }

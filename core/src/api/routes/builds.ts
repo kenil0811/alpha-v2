@@ -75,6 +75,8 @@ export function registerBuilds(ctx: Ctx): void {
             built: p.ready.built ?? [],
             checks: p.ready.checks ?? [],
             needs: p.ready.needs?.trim() || null,
+            changes: p.ready.changes ?? [],
+            kept: p.ready.kept ?? [],
             // a draft not in yet shows its workflows as its files say them
             workflows:
               hasDraft(world, t.id) && !builtFrom(world, t.id)

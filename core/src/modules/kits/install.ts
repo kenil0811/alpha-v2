@@ -338,7 +338,7 @@ export async function update(
 // module.yaml is not one of a kit's files on update, so without this a kit that came to use
 // another's tables was refused reading them (a run's walls read its uses from module.yaml), the
 // version stayed the first, and a tab the update added or changed (a chooser) never came.
-function takeUses(
+export function takeUses(
   module: Module,
   manifest: { version: string; uses: unknown[]; tabs?: unknown[] | undefined },
 ): void {
@@ -360,7 +360,7 @@ function takeUses(
 // the person let a reader reach on a card (its journal line), so a site the kit drops goes and
 // one the person allowed stays. module.yaml is not one of a kit's files on update, so without
 // this its list never changed.
-function updateSites(
+export function updateSites(
   world: World,
   module: Module,
   kit: string[],

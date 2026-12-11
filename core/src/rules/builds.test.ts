@@ -2,13 +2,15 @@
 // answers its brief Build it; a new module is then written in its draft, and nothing of it is in
 // the firm's world until their Turn it on puts it in; Ready lists every check of that brief; a
 // change to a module that is there goes through the doors, its workflows paused until Turn it on.
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
+import { parse, stringify } from 'yaml'
 import { fileWall } from '../engine/filewall.ts'
 import { buildTools } from '../engine/tools/build.ts'
 import type { Tooling } from '../engine/tools/common.ts'
 import { deskTools } from '../engine/tools/desk.ts'
+import { moduleTools } from '../engine/tools/module.ts'
 import { rowTools } from '../engine/tools/rows.ts'
 import { runTools } from '../engine/tools/run.ts'
 import { shapeTools } from '../engine/tools/shape.ts'
@@ -22,6 +24,7 @@ import { AutomationRunner } from '../modules/runs/index.ts'
 import { automationTried, noteFlowTried, noteTried } from '../modules/tried.ts'
 import { putIn } from '../modules/turn-on.ts'
 import type { Card } from '../world/cards.ts'
+import { one } from '../world/db.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
 
@@ -111,6 +114,18 @@ const COUNT_AND_GREET = TWO.replace('scripts/suppliers/run.js', 'scripts/vans/ru
   .replace('Counts the suppliers.', 'Counts the vans.')
   .replace('Counts the suppliers, then greets them.', 'Counts the vans, then greets them.')
 
+// A draft's module.yaml as a test changes it: a field added to one of its tables.
+interface DraftYaml {
+  tables: { name: string; fields: { name: string; kind: string; about?: string }[] }[]
+}
+function fieldOf(
+  m: DraftYaml,
+  table: string,
+  field: DraftYaml['tables'][number]['fields'][number],
+) {
+  m.tables.find((t) => t.name === table)?.fields.push(field)
+}
+
 // A build New module started, its thread's turn, and the tools as its builder holds them there. A
 // change to a module that is there (Change this module) sits on that module.
 function aBuild(w: RuleWorld, change?: string) {
@@ -137,12 +152,19 @@ function aBuild(w: RuleWorld, change?: string) {
     ...buildTools(tooling),
     ...deskTools(tooling),
     ...runTools(tooling),
+    ...moduleTools(tooling),
   ]
   // the build's draft, and a file written in it as the builder's file tools write one
   const draft = draftDir(w.world, task.id)
   const write = (rel: string, text: string) => {
     mkdirSync(dirname(join(draft, rel)), { recursive: true })
     writeFileSync(join(draft, rel), text)
+  }
+  // the draft's module.yaml changed as the builder would edit it
+  const edit = (how: (m: DraftYaml) => void) => {
+    const m = parse(readFileSync(join(draft, 'module.yaml'), 'utf8')) as DraftYaml
+    how(m)
+    writeFileSync(join(draft, 'module.yaml'), stringify(m))
   }
   const call = async (name: string, input: Record<string, unknown>) => {
     const t = tools.find((x) => x.name === name)
@@ -212,6 +234,7 @@ function aBuild(w: RuleWorld, change?: string) {
     looked,
     draft,
     write,
+    edit,
     begun,
     ready,
   }
@@ -230,6 +253,7 @@ const TABLE = {
 }
 
 rule('D16', 'in a build, nothing of the module is made before its brief is answered Build it', {
+  world: [['managed']],
   cases: {
     'a table and a row wait for Build it; a new module is then written in its draft': async (w) => {
       const b = aBuild(w)
@@ -304,8 +328,7 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
       )
     },
     'the brief draws what it does by itself, or says nothing does': async (w) => {
-      // a change to a module that is there: built through the doors, on the module itself
-      const b = aBuild(w, 'Bakery')
+      const b = aBuild(w)
       b.asked()
       const { workflows, ...undrawn } = BRIEF
       const without = await b.call('build', { action: 'brief', brief: undrawn })
@@ -314,24 +337,59 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
       const shown = /By itself[\s\S]*Count the suppliers.*every morning at 7[\s\S]*1\. Count/.test(
         card?.detail ?? '',
       )
-      // a brief that said nothing runs by itself, answered: a workflow is not part of it
-      await b.call('build', { action: 'brief', brief: { ...BRIEF, workflows: [] } })
-      b.answer(b.cards()[0], 'Build it')
-      const bakery = w.table('Suppliers').module
-      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
-      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
-      const kept = await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx).then(
-        () => '',
-        (e: Error) => e.message,
-      )
+      const nothing = await b.call('build', {
+        action: 'brief',
+        brief: { ...BRIEF, workflows: [] },
+      })
       return (
         workflows.length === 1 &&
         without.refused &&
         /Draw what it does by itself/.test(without.text) &&
         !drawn.refused &&
         shown &&
-        /says nothing runs by itself/.test(kept)
+        !nothing.refused
       )
+    },
+    'a change is made on a copy of the module, which is as it was until Turn it on': async (w) => {
+      const b = aBuild(w, 'Bakery')
+      const said = await b.begun()
+      const bakery = w.table('Suppliers').module
+      const before = automations(w.world, bakery.id).length
+      // the copy holds its files and its tables as they are now, never its rows
+      const copied =
+        existsSync(join(b.draft, 'workflows', 'counter.md')) &&
+        !existsSync(join(b.draft, 'setup.yaml')) &&
+        /name: Bakery[\s\S]*Suppliers/.test(readFileSync(join(b.draft, 'module.yaml'), 'utf8'))
+      const door = await b.call('shape', {
+        action: 'add_fields',
+        table: 'Suppliers',
+        fields: [{ name: 'Phone', kind: 'text', about: 'Their number.' }],
+      })
+      const live = await b.call('module', { action: 'check', module: 'Bakery' })
+      b.edit((m) =>
+        fieldOf(m, 'Suppliers', { name: 'Phone', kind: 'text', about: 'Their number.' }),
+      )
+      b.write('scripts/suppliers/run.js', COUNT)
+      b.write('workflows/count-the-suppliers.md', DAILY)
+      const checked = await b.call('build', { action: 'check' })
+      return (
+        /a copy of Bakery as it is now/.test(said) &&
+        copied &&
+        door.refused &&
+        /belongs in the draft/.test(door.text) &&
+        live.refused &&
+        /"problems":\s*"none"/.test(checked.text) &&
+        /Count the suppliers/.test(checked.text) &&
+        !/Counter/.test(checked.text) &&
+        !w.table('Suppliers').fields.some((f) => f.name === 'Phone') &&
+        automations(w.world, bakery.id).length === before
+      )
+    },
+    'a managed module takes no change from a build': async (w) => {
+      const b = aBuild(w, 'Case desk')
+      b.asked()
+      const brief = await b.call('build', { action: 'brief', brief: BRIEF })
+      return brief.refused && /managed by/.test(brief.text) && !existsSync(b.draft)
     },
     'a build Set up Alpha started was agreed there: its brief is kept without a card': async (
       w,
@@ -494,32 +552,48 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
         flows[0].tried
       )
     },
-    'in a change to a module that is there, a kept workflow is tried before Ready': async (w) => {
+    'a change’s Ready says what it changes; a workflow it left alone needs no new try': async (
+      w,
+    ) => {
       const b = aBuild(w, 'Bakery')
       await b.begun()
-      const bakery = w.table('Suppliers').module
-      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
-      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
-      await keep(w.world, bakery, 'scripts/greet/run.js', GREET, ctx)
-      await keep(w.world, bakery, 'workflows/count-and-greet.md', TWO, ctx)
+      const none = await b.ready()
+      b.edit((m) =>
+        fieldOf(m, 'Suppliers', { name: 'Phone', kind: 'text', about: 'Their number.' }),
+      )
+      b.write('scripts/suppliers/run.js', COUNT)
+      b.write('workflows/count-the-suppliers.md', DAILY)
       const untried = await b.ready()
-      noteTried(w.world, bakery, 'scripts/suppliers/run.js', 'Count')
-      noteTried(w.world, bakery, 'scripts/greet/run.js', 'Greet')
-      const apart = await b.ready()
-      noteFlowTried(w.world, bakery, 'Count and greet')
-      const whole = await b.ready()
+      await b.call('run', {
+        module: 'Bakery',
+        workflow: 'Count the suppliers',
+        rows: { Suppliers: [{ Name: 'Mill Lane Flour' }] },
+      })
+      const ok = await b.ready()
+      const card = b.cards().find((c) => c.call?.tool === READY)
+      const view = await w.get(`/api/builds/${b.task}`)
+      const ready = view.body.ready as { changes: string[]; workflows: { name: string }[] }
       return (
+        none.refused &&
+        /changes nothing yet/.test(none.text) &&
         untried.refused &&
-        /Try Count and greet first/.test(untried.text) &&
-        apart.refused &&
-        /from start to end first/.test(apart.text) &&
-        !whole.refused
+        /Try Count the suppliers from start to end first/.test(untried.text) &&
+        !/Counter/.test(untried.text) &&
+        !ok.refused &&
+        /What changes[\s\S]*A new workflow, Count the suppliers[\s\S]*Suppliers gains Phone/.test(
+          card?.detail ?? '',
+        ) &&
+        /Brings the change into Bakery/.test(card?.detail ?? '') &&
+        ready.changes.length === 2 &&
+        ready.workflows.map((x) => x.name).join() === 'Count the suppliers' &&
+        view.body.draft === true
       )
     },
   },
 })
 
 rule('D18', 'nothing a build made runs until the person turns the build on', {
+  world: [['maintained']],
   cases: {
     'a new module is in the firm’s world only from Turn it on, which puts its draft in': async (
       w,
@@ -596,28 +670,80 @@ rule('D18', 'nothing a build made runs until the person turns the build on', {
         view.body.stage === 'ready'
       )
     },
-    'in a change, a workflow kept and tried stays paused; Turn it on switches it on': async (w) => {
+    'Turn it on brings a change in, leaves what changed meanwhile, and deletes nothing': async (
+      w,
+    ) => {
       const b = aBuild(w, 'Bakery')
       await b.begun()
       const bakery = w.table('Suppliers').module
-      const ctx = { actor: { kind: 'alpha' as const }, user: w.user.id, turn: b.turn }
-      await keep(w.world, bakery, 'scripts/suppliers/run.js', COUNT, ctx)
-      noteTried(w.world, bakery, 'scripts/suppliers/run.js', 'Count the suppliers')
-      const said = await keep(w.world, bakery, 'workflows/count-the-suppliers.md', DAILY, ctx)
-      const state = () =>
-        automations(w.world, bakery.id).find((a) => a.name === 'Count the suppliers')?.state
-      const held = state()
+      const rows = w.world.records.list(w.table('Suppliers').id).length
+      const counter = automations(w.world, bakery.id).find((a) => a.file === 'workflows/counter.md')
+      // the change: a field more and one fewer, a workflow, a row it ships, its notes rewritten
+      b.edit((m) => {
+        fieldOf(m, 'Suppliers', { name: 'Phone', kind: 'text', about: 'Their number.' })
+        const t = m.tables.find((x) => x.name === 'Suppliers')
+        if (t) t.fields = t.fields.filter((f) => f.name !== 'Email')
+      })
+      b.write('scripts/suppliers/run.js', COUNT)
+      b.write('workflows/count-the-suppliers.md', DAILY)
+      b.write('setup.yaml', 'Suppliers:\n  - key: hill\n    values: { Name: Hill Street Dairy }\n')
+      b.write('NOTES.md', '# Bakery\n\nThe build’s notes.\n')
+      // meanwhile someone rewrote the module's own notes: theirs stands
+      writeFileSync(join(bakery.dir, 'NOTES.md'), '# Bakery\n\nWritten while the build was open.\n')
+      noteDraftTried(w.world, b.task, b.draft, {
+        scripts: ['scripts/suppliers/run.js'],
+        workflow: 'Count the suppliers',
+        whole: true,
+      })
+      const put = await b.ready()
+      const ready = b.cards().find((c) => c.call?.tool === READY)
+      const stays = /Stays as it is[\s\S]*its notes/.test(ready?.detail ?? '')
+      const done = w.world.cards.answer(ready?.id ?? '', 'Turn it on', {
+        kind: 'person',
+        id: w.user.id,
+      })
+      const said = await putIn(w.world, done, w.user.id)
+      const fields = w.table('Suppliers').fields.map((f) => f.name)
+      const flows = automations(w.world, bakery.id)
+      const view = await w.get(`/api/builds/${b.task}`)
+      return (
+        !put.refused &&
+        stays &&
+        /The change is in Bakery now/.test(said) &&
+        /NOTES\.md/.test(said) &&
+        /Turned on Count the suppliers/.test(said) &&
+        fields.includes('Phone') &&
+        fields.includes('Email') &&
+        flows.find((a) => a.name === 'Count the suppliers')?.state === 'on' &&
+        flows.find((a) => a.file === 'workflows/counter.md')?.state === counter?.state &&
+        w.world.records.list(w.table('Suppliers').id).length === rows + 1 &&
+        /Written while the build was open/.test(
+          readFileSync(join(bakery.dir, 'NOTES.md'), 'utf8'),
+        ) &&
+        existsSync(join(bakery.dir, 'workflows', 'count-the-suppliers.md')) &&
+        installedKits(w.world).some((k) => k.module === bakery.id && k.version === '0.1.0') &&
+        !existsSync(b.draft) &&
+        view.body.stage === 'on'
+      )
+    },
+    'a change to a kit someone else keeps is told to them': async (w) => {
+      const b = aBuild(w, 'Supply')
+      await b.begun()
+      b.edit((m) => fieldOf(m, 'Parts', { name: 'Bin', kind: 'text', about: 'Where it is kept.' }))
+      b.write('NOTES.md', '# Supply\n\nParts say where they are kept.\n')
       await b.ready()
       const ready = b.cards().find((c) => c.call?.tool === READY)
-      const switches = /Switches on Count the suppliers/.test(ready?.detail ?? '')
-      const on = b.answer(ready, 'Turn it on') ?? ''
-      return (
-        held === 'paused' &&
-        /stays paused until the person presses Turn it on/.test(JSON.stringify(said)) &&
-        switches &&
-        /Turned on Count the suppliers/.test(on) &&
-        state() === 'on'
+      const done = w.world.cards.answer(ready?.id ?? '', 'Turn it on', {
+        kind: 'person',
+        id: w.user.id,
+      })
+      await putIn(w.world, done, w.user.id)
+      const told = one<{ n: number }>(
+        w.world.db,
+        'SELECT count(*) AS n FROM kit_changes WHERE module_id = ?',
+        w.table('Parts').module.id,
       )
+      return w.table('Parts').fields.some((f) => f.name === 'Bin') && told?.n === 1
     },
   },
 })

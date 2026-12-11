@@ -21,6 +21,7 @@ import {
   installDraft,
 } from './build-draft.ts'
 import { buildAutomations, READY, TURN_IT_ON } from './builds.ts'
+import { applyChange, changeBase } from './draft-change.ts'
 
 interface Runs {
   runAutomation(
@@ -44,9 +45,18 @@ export async function putIn(world: World, card: Card, user: string): Promise<str
       .map((a) => a.file),
   )
   const by = { actor: { kind: 'person' as const, id: user }, user, turn: card.turn ?? null }
+  // a change is brought into its module; a new module's draft is installed (build-draft.ts)
+  const changing = !!changeBase(world, task)
   let module: Awaited<ReturnType<typeof installDraft>>['module']
+  let fresh: string[] | null = null
+  let stayed: string[] = []
   try {
-    module = (await installDraft(world, task, by)).module
+    if (changing) {
+      const out = await applyChange(world, task, by)
+      module = out.module
+      fresh = out.fresh
+      stayed = out.kept
+    } else module = (await installDraft(world, task, by)).module
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err)
     world.line({
@@ -62,6 +72,8 @@ export async function putIn(world: World, card: Card, user: string): Promise<str
   const on: string[] = []
   const held: string[] = []
   for (const a of automations(world, module.id)) {
+    // in a change only a workflow it added is switched on: one that was there keeps its state
+    if (fresh && !fresh.includes(a.file)) continue
     if (!tried.has(a.file)) {
       held.push(a.name)
       continue
@@ -79,8 +91,13 @@ export async function putIn(world: World, card: Card, user: string): Promise<str
   }
   dropDraft(world, task)
   return [
-    `${module.name} is in their Alpha now, a module made here: from here on it changes through the doors (shape, keep, module), as any module does.`,
-    on.length ? `Turned on ${on.join(', ')}.` : 'Nothing in it runs by itself.',
+    changing
+      ? `The change is in ${module.name} now: from here on it changes through the doors (shape, keep, module), as any module does.`
+      : `${module.name} is in their Alpha now, a module made here: from here on it changes through the doors (shape, keep, module), as any module does.`,
+    stayed.length
+      ? `Left as the module had ${stayed.length === 1 ? 'it' : 'them'}, changed since the build began: ${stayed.join(', ')}. Tell the person, and make the change there through the doors if it is still wanted.`
+      : '',
+    on.length ? `Turned on ${on.join(', ')}.` : changing ? '' : 'Nothing in it runs by itself.',
     held.length ? `${held.join(', ')} stays paused: no try ran it from start to end.` : '',
     'Say in a line what is on and when it first runs, and finish.',
   ]

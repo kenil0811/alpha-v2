@@ -17,6 +17,7 @@ import type { World } from '../world/world.ts'
 import { automations, isWorkflowFile, stepScripts, whenWords } from './automations.ts'
 import { type Brief, briefDetail, bullets, partOf } from './brief.ts'
 import {
+  builtFlows,
   builtFrom,
   draftDir,
   draftFlows,
@@ -24,8 +25,8 @@ import {
   draftManifest,
   draftProblems,
   hasDraft,
-  startDraft,
 } from './build-draft.ts'
+import { changeBase, changeSummary, flowAsBefore } from './draft-change.ts'
 
 // what New module puts before the person's words in the task's title (window/src/NewModule.tsx)
 export { BUILD_TITLE }
@@ -88,6 +89,10 @@ export interface Ready {
   built: string[]
   checks: { check: string; result: 'passed' | 'failed' | 'cannot prove'; how: string }[]
   needs?: string | undefined
+  // a change made in a draft, as code works it out: what Turn it on changes in the module, and
+  // what of the module stays as it is because it changed since the build began
+  changes?: string[] | undefined
+  kept?: string[] | undefined
 }
 
 // A build Set up Alpha started: the person already said yes to its playback there.
@@ -236,9 +241,12 @@ const keptIn = (world: World, task: string) =>
 export function buildAutomations(world: World, task: string): ReturnType<typeof automations> {
   const kept = keptIn(world, task)
   const built = builtFrom(world, task)
+  // a change's are the workflows it added or changed, never the rest of its module's
+  const flows = builtFlows(world, task)
   return automations(world).filter(
     (a) =>
-      (built && a.module === built) || kept.some((k) => k.module === a.module && k.path === a.file),
+      (built && a.module === built && (!flows || flows.includes(a.file))) ||
+      kept.some((k) => k.module === a.module && k.path === a.file),
   )
 }
 
@@ -255,12 +263,15 @@ export function draftWorkflows(
   task: string,
 ): { name: string; starts: string; steps: string[]; tried: boolean }[] {
   const dir = draftDir(world, task)
-  return draftFlows(dir).map((a) => ({
-    name: a.name,
-    starts: a.trigger ? whenWords(a.trigger) : '',
-    steps: a.steps.map((s) => s.name),
-    tried: draftFlowTried(world, task, dir, a),
-  }))
+  // in a change, only the workflows it adds or changes: the rest run as they did
+  return draftFlows(dir)
+    .filter((a) => !flowAsBefore(world, task, a))
+    .map((a) => ({
+      name: a.name,
+      starts: a.trigger ? whenWords(a.trigger) : '',
+      steps: a.steps.map((s) => s.name),
+      tried: draftFlowTried(world, task, dir, a),
+    }))
 }
 
 // A wall: an automation kept in a build waits paused until the person turns the build on. The
@@ -344,11 +355,12 @@ export function turnOnWords(world: World, task: string, tried: (id: string) => b
     const flows = draftWorkflows(world, task)
     const on = flows.filter((f) => f.tried).map((f) => f.name)
     const untried = flows.filter((f) => !f.tried).map((f) => f.name)
+    const changing = changeBase(world, task)
     return [
-      `Puts ${name} in your Alpha.`,
+      changing ? `Brings the change into ${name}.` : `Puts ${name} in your Alpha.`,
       on.length
         ? `Switches on ${on.join(', ')}.`
-        : flows.length
+        : flows.length || changing
           ? ''
           : 'Nothing in it runs by itself.',
       untried.length
@@ -398,7 +410,7 @@ export function openReady(
   const draft = hasDraft(world, task) ? draftDir(world, task) : null
   if (draft) {
     // a draft that the check faults cannot go in, so it gets no Ready (the core plan, B4)
-    const problems = faults ?? draftProblems(world, draft)
+    const problems = faults ?? draftProblems(world, draft, changeBase(world, task)?.module)
     if (problems.length)
       throw new Refused(
         `The draft cannot go in as it is: ${problems.join(' ')} Fix it, check again (the build tool's check), and put Ready on its card when the check finds nothing.`,
@@ -410,6 +422,12 @@ export function openReady(
         `Try ${untried.map((f) => f.name).join(' and ')} from start to end first (the run tool, workflow: its name, no step, on made-up rows its first step finds), and see that each step hands the next what it needs: Ready comes once a try of the whole, as its code is now, has passed.`,
       )
   }
+  // a change says what it changes, worked out from its draft; one that changes nothing is not ready
+  const change = draft && changeBase(world, task) ? changeSummary(world, task) : null
+  if (change && !change.changes.length)
+    throw new Refused(
+      'The draft is still as the module was when it was copied: it changes nothing yet. Make the change in the draft, check it, then put Ready.',
+    )
   // what it built is tried before it is handed over, so Turn it on switches on all of it (rules
   // D17, the workflows design's call 6)
   const untried = buildAutomations(world, task).filter(
@@ -455,6 +473,12 @@ export function openReady(
       )
       .join('\n')}`,
     ...(r.needs?.trim() ? [`**What it needs from you**\n\n${r.needs.trim()}`] : []),
+    ...(change ? [`**What changes**\n\n${bullets(change.changes)}`] : []),
+    ...(change?.kept.length
+      ? [
+          `**Stays as it is**\n\nChanged since this build began, so left alone: ${change.kept.join(', ')}`,
+        ]
+      : []),
     `**Turn it on**\n\n${turnOnWords(world, task, tried)}${flows.length ? `\n\n${bullets(flows)}` : ''}`,
   ].join('\n\n')
   for (const c of cardsOf(world, task, READY).filter((x) => x.state === 'waiting'))
@@ -464,13 +488,16 @@ export function openReady(
     words: `${name.trim() || 'The module'} is ready`,
     detail,
     options: [TURN_IT_ON],
-    call: { tool: READY, input: { task, ...r } },
+    call: {
+      tool: READY,
+      input: { task, ...r, ...(change ? { changes: change.changes, kept: change.kept } : {}) },
+    },
     actor: by.actor,
     user: by.user,
     turn: turn ?? null,
   })
   return draft
-    ? `Ready is on a card (${card.id}). Nothing of the build is in the person's Alpha until they press Turn it on.`
+    ? `Ready is on a card (${card.id}). ${change ? 'The module is as it was' : "Nothing of the build is in the person's Alpha"} until they press Turn it on.`
     : `Ready is on a card (${card.id}). Nothing of the build runs until the person presses Turn it on.`
 }
 
