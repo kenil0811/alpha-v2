@@ -11,7 +11,8 @@ Read the guide topics pages, tabs and components before you write one.
 - A list (a table's saved view) to scan, sort and act on rows. Try this first.
 - A page for the whole picture: how the work stands this month, what needs them today.
 - A tab on each row for what that row needs that its fields cannot show: a supplier's invoices
-  and how they pay, a deal's report. Set it with the module tool (set tabs).
+  and how they pay, a deal's report. It is one of the module's tabs: in a new module's draft,
+  tabs in module.yaml; in a module that is there, the module tool (set tabs).
 - A chart only where the shape over time or the split matters more than the numbers.
 
 ## How it is drawn
@@ -27,4 +28,6 @@ Read the guide topics pages, tabs and components before you write one.
 ## Look at it
 
 Look at each page and each tab drawn on a real row (look, with module, page and row) before you
-say it works, and read what the page kit reports it drew. Fix what is wrong, or say it.
+say it works, and read what the page kit reports it drew. Fix what is wrong, or say it. A new
+module has no real row until Turn it on puts it in: the check holds its pages to the page rules
+before, and you look at each on a real row straight after.

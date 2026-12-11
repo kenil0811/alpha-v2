@@ -1,13 +1,25 @@
-// Turn it on runs what it switched on once, on the firm's real rows, straight away (Kenil, 2 Dec:
-// "we need to try to fix and give a proper module"): a module whose figures an automation works
-// out shows them at once, not at its next time. The person's Turn it on is their word for that
-// run. Only what runs on its own does (a clock, a pattern, a row's change), never a row's button or
-// a filed document, which wait for theirs; the builder then hears how each run went, to look at the
-// real rows the brief's checks were about.
+// Turn it on. A build that works in a draft (build-draft.ts) puts its draft in first, the way a kit
+// is installed, and switches on each workflow a try ran from start to end. Then what it switched on
+// runs once, on the firm's real rows, straight away (Kenil, 2 Dec: "we need to try to fix and give
+// a proper module"): a module whose figures a workflow works out shows them at once, not at its
+// next time. The person's Turn it on is their word for that run. Only what runs on its own does (a
+// clock, a pattern, a row's change), never a row's button or a filed document, which wait for
+// theirs; the builder then hears how each run went, to look at the real rows the brief's checks
+// were about.
 import { triggersOf } from '@alpha/kit-sdk'
 import type { Card } from '../world/cards.ts'
+import { run } from '../world/db.ts'
 import type { World } from '../world/world.ts'
-import type { Automation } from './automations.ts'
+import { type Automation, automations } from './automations.ts'
+import {
+  builtFrom,
+  draftDir,
+  draftFlows,
+  draftFlowTried,
+  dropDraft,
+  hasDraft,
+  installDraft,
+} from './build-draft.ts'
 import { buildAutomations, READY, TURN_IT_ON } from './builds.ts'
 
 interface Runs {
@@ -19,6 +31,63 @@ interface Runs {
 
 export const isTurnOn = (c: Card): boolean => c.call?.tool === READY && c.answer === TURN_IT_ON
 
+// A draft put in at its Turn it on: the module made, each workflow tried from start to end switched
+// on, the draft gone. What it says to the builder; a draft that cannot go in stays, with why, and
+// the build is not on.
+export async function putIn(world: World, card: Card, user: string): Promise<string> {
+  const task = (card.call?.input as { task?: string } | undefined)?.task
+  if (!task || !hasDraft(world, task) || builtFrom(world, task)) return ''
+  const dir = draftDir(world, task)
+  const tried = new Set(
+    draftFlows(dir)
+      .filter((a) => draftFlowTried(world, task, dir, a))
+      .map((a) => a.file),
+  )
+  const by = { actor: { kind: 'person' as const, id: user }, user, turn: card.turn ?? null }
+  let module: Awaited<ReturnType<typeof installDraft>>['module']
+  try {
+    module = (await installDraft(world, task, by)).module
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err)
+    world.line({
+      actor: { kind: 'system' },
+      kind: 'error',
+      words: `Turn it on could not put the module in: ${why}`,
+      data: { build: task },
+      user,
+      turn: card.turn ?? null,
+    })
+    return `Turn it on could not put the module in: ${why} Nothing of it is in their Alpha. Fix the draft, check it, and put Ready on a new card; tell the person in a line what happened.`
+  }
+  const on: string[] = []
+  const held: string[] = []
+  for (const a of automations(world, module.id)) {
+    if (!tried.has(a.file)) {
+      held.push(a.name)
+      continue
+    }
+    run(world.db, "UPDATE automations SET state = 'on' WHERE id = ?", a.id)
+    world.line({
+      actor: { kind: 'person', id: user },
+      kind: 'automation',
+      words: `Turned on ${a.name}.`,
+      data: { automation: a.id, state: 'on', build: task },
+      user,
+      module: a.module,
+    })
+    on.push(a.name)
+  }
+  dropDraft(world, task)
+  return [
+    `${module.name} is in their Alpha now, a module made here: from here on it changes through the doors (shape, keep, module), as any module does.`,
+    on.length ? `Turned on ${on.join(', ')}.` : 'Nothing in it runs by itself.',
+    held.length ? `${held.join(', ')} stays paused: no try ran it from start to end.` : '',
+    'Say in a line what is on and when it first runs, and finish.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 // Each automation the build switched on that runs by itself, run once now; what each said.
 export async function runOnceOn(
   world: World,
@@ -29,8 +98,16 @@ export async function runOnceOn(
   const task = (card.call?.input as { task?: string } | undefined)?.task
   if (!task) return ''
   const ran: string[] = []
-  for (const a of buildAutomations(world, task)) {
-    const own = triggersOf(a.trigger).some((t) => 'every' in t || 'cron' in t || 'changes' in t)
+  // what starts on a row's state runs after what starts by the clock or a change, so the rows the
+  // first leave in that state are taken up now and not at the scheduler's next look
+  const onState = (a: Automation) => triggersOf(a.trigger).some((t) => 'becomes' in t)
+  const order = [...buildAutomations(world, task)].sort(
+    (a, b) => Number(onState(a)) - Number(onState(b)),
+  )
+  for (const a of order) {
+    const own = triggersOf(a.trigger).some(
+      (t) => 'every' in t || 'cron' in t || 'changes' in t || 'becomes' in t,
+    )
     if (a.state !== 'on' || !a.steps.some((s) => s.runs) || !own) continue
     const out = await runner.runAutomation(a, { user, turn: null }).catch((err) => ({
       state: 'failed',
@@ -41,4 +118,16 @@ export async function runOnceOn(
   return ran.length
     ? `Each ran once now, on the real rows: ${ran.join('; ')}. Look at the rows the brief's checks were about, and say in a line or two how they came out; mend what is wrong.`
     : ''
+}
+
+// Turn it on, whole: a draft put in, then what is on run once. What the builder is told.
+export async function turnItOn(
+  world: World,
+  runner: Runs | null,
+  card: Card,
+  user: string,
+): Promise<string> {
+  const put = await putIn(world, card, user)
+  const ran = runner ? await runOnceOn(world, runner, card, user) : ''
+  return `${put} ${ran}`.trim()
 }

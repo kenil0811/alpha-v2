@@ -528,6 +528,19 @@ tried from start to end before Ready (D17), where an agent a step would wake is 
 woken; and Ready draws each with its steps. A module from before workflows is made into them by a
 change build ("Runs again once … is rebuilt" opens it), its old automations kept in sight until
 a workflow of their name takes their place or their files are taken out.
+In a draft (10 Dec, the core plan's Part B, step 1): a new module is written whole, as a kit, in a
+folder of its build's own under the firm's data (`<tenant>/drafts/<task>`, `modules/build-draft.ts`),
+begun at Build it. The builder writes its files there with its file tools, module.yaml too, as a
+developer writes a kit; the file wall lets that build write its own draft and no module's folder,
+and the doors on the firm's world (shape, keep, module set, the row tools) stay shut to it (D16).
+The build tool's check gives every problem at once: the kit check, a name taken in this Alpha, then
+the draft's tests, made the way a try makes it (`modules/draft-check.ts`). A try runs from the draft
+as it runs from a module (`trial.ts`), noted by its build. Ready needs a draft the check does not
+fault and each workflow tried from start to end (D17). Turn it on installs the draft the way a kit
+is installed, then drops what marks a kit, so it is a module made here; it switches on what was
+tried and runs it once (D18, `modules/turn-on.ts`). What needs the module to be there waits for
+that press: the person's own rows from a file, each Never or Ask first line on its Save card, a
+look at a page on a real row. A change to a module that is there still goes through the doors.
 Step 5 (2 Dec): Change this module, in a module's menu, opens a build for that module on New
 module (the build sits on it, and goes by its name): the builder reads it whole, asks only what
 the change needs, puts a short brief of the change, and its checks pass again before Ready. The

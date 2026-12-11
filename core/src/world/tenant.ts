@@ -1,5 +1,5 @@
-// Where a tenant's files are on this machine: its world, files, modules, desks, agents and
-// backups, under a tenant id on every path.
+// Where a tenant's files are on this machine: its world, files, modules, the drafts of modules
+// being built, desks, agents and backups, under a tenant id on every path.
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { newId } from './db.ts'
@@ -9,6 +9,7 @@ export interface TenantPaths {
   world: string
   files: string
   modules: string
+  drafts: string // a build's module, whole, until its Turn it on (modules/build-draft.ts)
   desks: string
   agents: string
   instructions: string
@@ -22,6 +23,7 @@ export function tenantPaths(dir: string): TenantPaths {
     world: join(dir, 'world.sqlite'),
     files: join(dir, 'files'),
     modules: join(dir, 'modules'),
+    drafts: join(dir, 'drafts'),
     desks: join(dir, 'desk'),
     agents: join(dir, 'agents'),
     instructions: join(dir, 'instructions'),

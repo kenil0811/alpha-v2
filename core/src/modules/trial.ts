@@ -21,6 +21,14 @@ import { setBusinessCase } from '../world/shape/manifest.ts'
 import { syncTabs } from '../world/tabs/store.ts'
 import { World } from '../world/world.ts'
 import { automations, stepScripts, syncAutomations } from './automations.ts'
+import {
+  copyDraft,
+  draftManifest,
+  landShipped,
+  noteDraftTried,
+  readOnce,
+  usableKits,
+} from './build-draft.ts'
 import type { Drafts } from './drafts.ts'
 import { installedKits } from './kits/index.ts'
 import { fieldsOf } from './kits/shape.ts'
@@ -60,13 +68,21 @@ export interface TryOutcome {
   asked: string[] // what it would have asked the person on a card
   refused: string[]
   switched_on?: string[] // automations the wall paused, on now that their code's try passed
+  pages_used_again?: string // a draft's try: pages an earlier try of its build read, not read anew
 }
 
 const CTX = { actor: { kind: 'alpha' as const } }
 
 // The firm's own site walls, on a try's live read: a Never closes the site, and where the owner
 // asks before new sites, a try reads only those on the module's list (no card is raised for a try).
-function siteWall(real: World, module: Module, url: string, who: RunFor): void {
+function siteWall(
+  real: World,
+  // the module tried, or a build's draft: the draft is no module yet, so its list is its builder's
+  // own (the sites the person named or allowed in the build)
+  of: { module: Module } | { draft: string; sites: RunPlace },
+  url: string,
+  who: RunFor,
+): void {
   let host: string
   try {
     host = new URL(url).host.toLowerCase()
@@ -78,30 +94,34 @@ function siteWall(real: World, module: Module, url: string, who: RunFor): void {
       effect: 'outward',
       tool: 'network',
       site: host,
-      modules: [module.id],
+      modules: 'module' in of ? [of.module.id] : [],
       automation: null,
       user: who.user,
       onItsOwn: true,
     }),
   ).never
   if (denied) throw new Refused(refusedBy(denied))
-  if (asksBeforeSites(real) && !onList(moduleNetwork(module), host))
-    throw new Refused(
-      `${host} is not on ${module.name}'s list, and the person asks before new sites: a try reads only the sites on its list. Give the page in pages, or ask the person.`,
-    )
+  if (!asksBeforeSites(real)) return
+  if (
+    'module' in of ? onList(moduleNetwork(of.module), host) : onList(moduleNetwork(of.sites), host)
+  )
+    return
+  throw new Refused(
+    'module' in of
+      ? `${host} is not on ${of.module.name}'s list, and the person asks before new sites: a try reads only the sites on its list. Give the page in pages, or ask the person.`
+      : `${host} is not a site the person named or allowed in this build, and they ask before new sites: a try reads only those. Give the page in pages, or ask the person.`,
+  )
 }
 
 // A runner for the try's world: a site read live passes the firm's walls first, and a site that
 // wants a sign-in says so in the try, never with a card.
 class TryRunner extends AutomationRunner {
-  real: World
-  realModule: Module
+  wall: (url: string, who: RunFor) => void
   constructor(
     world: World,
     engine: () => BrowserEngine,
     from: AutomationRunner,
-    real: World,
-    m: Module,
+    wall: (url: string, who: RunFor) => void,
   ) {
     super(world, engine, {
       owner: from.owner,
@@ -110,11 +130,10 @@ class TryRunner extends AutomationRunner {
       judgeLines: from.linesAsk,
       write: from.writeAsk,
     })
-    this.real = real
-    this.realModule = m
+    this.wall = wall
   }
   override reach(_module: RunPlace, url: string, _runId: string, who: RunFor): void {
-    siteWall(this.real, this.realModule, url, who)
+    this.wall(url, who)
   }
   override wantsSignIn(): void {}
   // an agent is never woken in a try: the step says it would be, and the ones after it run on
@@ -231,6 +250,33 @@ export function stageModule(
   return { order, names, dir: join(root, 'kits', module.id) }
 }
 
+// A build's draft and the modules it reads, in the order to make them: the draft is the kit as it
+// is, copied so nothing of a try is written in it; each module it uses is staged from the firm's
+// world beside it, as a module tried is.
+export function stageDraft(
+  real: World,
+  draft: string,
+  root: string,
+): { order: string[]; dir: string } {
+  const dir = copyDraft(draft, join(root, 'kits', 'draft'))
+  const order: string[] = []
+  let uses: { kit?: string }[] = []
+  try {
+    const y = parse(readFileSync(join(dir, 'module.yaml'), 'utf8')) as { uses?: unknown } | null
+    uses = Array.isArray(y?.uses) ? (y.uses as { kit?: string }[]) : []
+  } catch {
+    // a module.yaml that cannot be read yet uses nothing: the check says what is wrong with it
+  }
+  const here = usableKits(real)
+  for (const u of uses) {
+    const m = here.find((k) => k.name === u.kit)
+    const module = m ? real.shape.module(m.module) : undefined
+    if (module)
+      for (const d of stageModule(real, module, root).order) if (!order.includes(d)) order.push(d)
+  }
+  return { order: [...order, dir], dir }
+}
+
 // The staged modules made in a world of their own, together: every module and its tables first,
 // then every relation (two modules may each point at the other: Jobs reads Billing's invoices,
 // Billing's invoices point at Jobs' jobs), then the summaries; their files, text and documents;
@@ -284,22 +330,57 @@ export async function buildTogether(world: World, order: string[], main: string)
   return made.get(main) as Module
 }
 
-// The try itself: staged, made, seeded, run, said, thrown away.
-export async function tryModule(
+// A build's draft tried (modules/build-draft.ts): where it is, whose build, what it is called, and
+// the place whose list of sites it reads by while it is no module yet (its builder's own).
+export interface DraftTried {
+  task: string
+  dir: string
+  name: string
+  sites: RunPlace
+}
+
+// The try itself: staged, made, seeded, run, said, thrown away. A module of the firm's, or a
+// build's draft, which is made the same way from its own folder.
+export const tryModule = (
   real: World,
   module: Module,
   ask: TryAsk,
   live: { browser: () => BrowserEngine; runner: AutomationRunner },
   who: RunFor,
+): Promise<TryOutcome> => trying(real, { module }, ask, live, who)
+
+export const tryDraft = (
+  real: World,
+  draft: DraftTried,
+  ask: TryAsk,
+  live: { browser: () => BrowserEngine; runner: AutomationRunner },
+  who: RunFor,
+): Promise<TryOutcome> => trying(real, { draft }, ask, live, who)
+
+async function trying(
+  real: World,
+  of: { module: Module } | { draft: DraftTried },
+  ask: TryAsk,
+  live: { browser: () => BrowserEngine; runner: AutomationRunner },
+  who: RunFor,
 ): Promise<TryOutcome> {
   if (!ask.automation && !ask.script) throw new Refused('Name the workflow or the script to try.')
+  const name = 'module' in of ? of.module.name : of.draft.name
+  // a draft that cannot be read is no module to make yet: the check says what is wrong with it
+  if ('draft' in of && typeof draftManifest(of.draft.dir) === 'string')
+    throw new Refused(
+      'The draft’s module.yaml is not right yet, so there is nothing to try: run the build tool’s check and fix what it says.',
+    )
   const root = mkdtempSync(join(tmpdir(), 'alpha-try-'))
   let world: World | null = null
   try {
-    const { order, dir } = stageModule(real, module, root)
+    const { order, dir } =
+      'module' in of ? stageModule(real, of.module, root) : stageDraft(real, of.draft.dir, root)
     world = await World.open(join(root, 'home', 'tenants', 't_try'))
     const own = await buildTogether(world, order, dir)
     const tables = world.shape.tables()
+    // a draft's try starts with what the draft ships, but in the tables it gives rows for
+    if ('draft' in of) landShipped(world, own, dir, Object.keys(ask.rows ?? {}))
     const ids = seed(world, ask.rows ?? {})
     const pages = ask.pages ?? {}
     const page = (url: string) => {
@@ -311,21 +392,35 @@ export async function tryModule(
         )
       return p
     }
+    // a draft's try keeps the pages it reads live for its build's later tries (build-draft.ts)
+    const reused = new Set<string>()
+    const once = async <T>(key: string, url: string, read: () => Promise<T>): Promise<T> => {
+      if (!('draft' in of)) return read()
+      const got = await readOnce(of.draft.task, `${key} ${url}`, read)
+      if (got.reused) reused.add(url)
+      return got.page
+    }
     const engine = () =>
       ({
         as: (reader: string) => ({
           open: async (url: string) =>
-            url in pages ? page(url) : live.browser().as(reader).open(url),
+            url in pages
+              ? page(url)
+              : once(`open ${reader}`, url, () => live.browser().as(reader).open(url)),
           extract: async (url: string, spec: unknown) =>
             url in pages
               ? page(url)
-              : live
-                  .browser()
-                  .as(reader)
-                  .extract(url, spec as Parameters<BrowserEngine['extract']>[1]),
+              : once(`extract ${reader} ${JSON.stringify(spec)}`, url, () =>
+                  live
+                    .browser()
+                    .as(reader)
+                    .extract(url, spec as Parameters<BrowserEngine['extract']>[1]),
+                ),
         }),
       }) as unknown as BrowserEngine
-    const runner = new TryRunner(world, engine, live.runner, real, module)
+    const runner = new TryRunner(world, engine, live.runner, (url, by) =>
+      siteWall(real, 'module' in of ? of : { draft: of.draft.dir, sites: of.draft.sites }, url, by),
+    )
     // its connections answer only from what the try gives; a read with none fails it, in words
     const w = world
     const reads = new Map<string, NonNullable<TryAsk['connections']>[number]['reads']>()
@@ -374,7 +469,7 @@ export async function tryModule(
           x.name.toLowerCase() === (ask.automation as string).toLowerCase() ||
           x.file?.replace(/^(automations|workflows)\//, '').replace(/\.md$/, '') === ask.automation,
       )
-      if (!a) throw new Refused(`${module.name} has no workflow called ${ask.automation}.`)
+      if (!a) throw new Refused(`${name} has no workflow called ${ask.automation}.`)
       // a try proves the run that will happen: it is handed only what its own runs are handed
       // (Kenil's journeys, 1 Dec: a reader tried with a url its morning run never had)
       const handed = new Set(['lastRun', 'decided'])
@@ -434,14 +529,22 @@ export async function tryModule(
     )
     // an automation the wall paused for this code goes on now (rules D15)
     const switched: string[] = []
-    if (out.state === 'ok' && !refused.length)
+    const worked = out.state === 'ok' && !refused.length
+    if (worked && 'module' in of) {
       for (const path of paths) {
-        noteTried(real, module, path, ask.automation ?? path)
-        switched.push(...releaseTried(real, module, path))
+        noteTried(real, of.module, path, ask.automation ?? path)
+        switched.push(...releaseTried(real, of.module, path))
       }
-    // and a whole workflow's, from its first step to its last (rules D17)
-    if (out.state === 'ok' && !refused.length && tried && !ask.step)
-      noteFlowTried(real, module, tried.name)
+      // and a whole workflow's, from its first step to its last (rules D17)
+      if (tried && !ask.step) noteFlowTried(real, of.module, tried.name)
+    }
+    // a draft's try is noted by its build: nothing of it is in the firm's world to switch on
+    if (worked && 'draft' in of)
+      noteDraftTried(real, of.draft.task, of.draft.dir, {
+        scripts: paths,
+        workflow: tried?.name,
+        whole: !!tried && !ask.step,
+      })
     const left: TryOutcome['left'] = []
     for (const [table, rows] of after) {
       const was = before.get(table) ?? new Map()
@@ -462,6 +565,11 @@ export async function tryModule(
       asked: world.cards.waiting().map((c) => c.words),
       refused,
       ...(switched.length ? { switched_on: switched } : {}),
+      ...(reused.size
+        ? {
+            pages_used_again: `${reused.size} page(s) an earlier try of this build read were used again, not read anew. The first real run reads them all anew.`,
+          }
+        : {}),
     }
   } finally {
     world?.close()

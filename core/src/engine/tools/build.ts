@@ -1,14 +1,17 @@
 // The build tool (the Module builder redesign, step 3): a build on New module is held by two cards,
 // the brief before anything is built (Build it) and Ready before anything runs (Turn it on). The
-// walls that hold them are in modules/builds.ts.
+// walls that hold them are in modules/builds.ts. A build that works in a draft checks the whole of
+// it here, in one call (modules/draft-check.ts).
 import { z } from 'zod'
-import { buildModules, openBrief, openReady } from '../../modules/builds.ts'
+import { openBrief } from '../../modules/build-brief.ts'
+import { buildModules, draftOf, openReady } from '../../modules/builds.ts'
 import { doesBehind } from '../../modules/does.ts'
+import { checkDraft, draftFaults } from '../../modules/draft-check.ts'
 import { automationTried, workflowTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
-import { guard, ok, tool } from './common.ts'
+import { guard, guardAsync, ok, tool } from './common.ts'
 
 // one short line, read at a glance, and at most a few short points more for whoever opens it
 const Part = (what: string) =>
@@ -119,24 +122,57 @@ const Ready = z.object({
     .describe('What it needs from them after it is on (never “press Turn it on”)'),
 })
 
-export function buildTools({ world, here, ctx }: Tooling): ToolEntry[] {
+export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
   return [
     tool(
       'build',
       [
         'A build on New module, in its own thread, is held by two cards. brief: before anything is built, what will be made, fitted to this module and read at a glance: always its name, the job in the person’s words, checks (how we’ll know it works, a few short lines) and steps (what will be built, as they will meet it); workflows (what it does by itself, each workflow as its steps in order, or [] when nothing runs by itself); keeps, see, needs, asks_first, found and chose only where this module has something to say in them, each one short line with at most a few short points. Nothing of the module is made until the person answers it Build it; their own words change it, and the changed brief goes on a new card.',
         'ready: once it is built and proven, read at a glance, a short line each: what was not done and why, what was built, every check of the brief with its result (passed, failed or cannot prove) and how, and what it needs from them. Each workflow is tried from start to end first (run, naming the workflow). Its workflows stay paused until the person presses Turn it on.',
+        'check: for a build in its draft, the whole draft at once, whenever you want: every problem the kit check finds (what `pnpm kit check` says of a kit) and what would clash with this Alpha, then its own tests (tests/<name>.yaml; test: one by name), each in a world of its own on its made-up rows, and which workflows no try has run from start to end yet. A draft with problems is not tested. Ready comes once the check finds no problem.',
       ].join('\n'),
       {
-        action: z.enum(['brief', 'ready']),
+        action: z.enum(['brief', 'ready', 'check']),
         brief: Brief.optional(),
         ready: Ready.optional(),
+        test: z.string().optional(),
       },
       async (a) => {
         const c = ctx()
+        if (a.action === 'check')
+          return guardAsync(async () => {
+            const draft = draftOf(world, c.turn)
+            if (!draft)
+              throw new Refused(
+                'check is for a build while it works in its draft. A module that is there is checked and tested with the module tool.',
+              )
+            const out = await checkDraft(
+              world,
+              draft.task,
+              draft.dir,
+              hands?.runner.ask ?? null,
+              a.test,
+            )
+            return ok({
+              draft: draft.dir,
+              problems: out.problems.length ? out.problems : 'none',
+              tests: out.tests
+                ? {
+                    passed: out.tests.passed,
+                    failed: out.tests.failed.length ? out.tests.failed : 'none',
+                  }
+                : out.problems.length
+                  ? 'not run: fix the problems first'
+                  : 'none kept yet (tests/<name>.yaml)',
+              ...(out.untried.length ? { not_tried_from_start_to_end: out.untried } : {}),
+            })
+          })
         // a step's words older than its script hold Ready (rules W9), read from the modules' history
         const behind =
           a.action === 'ready' ? await doesBehind(world, buildModules(world, c.turn)) : []
+        // a draft is put in a world of its own first, so Ready is never for one that cannot go in
+        const drafted = a.action === 'ready' ? draftOf(world, c.turn) : null
+        const faults = drafted ? await draftFaults(world, drafted.dir) : null
         return guard(() => {
           const by = { actor: c.actor, user: here.current.user.id }
           if (a.action === 'brief') {
@@ -153,6 +189,7 @@ export function buildTools({ world, here, ctx }: Tooling): ToolEntry[] {
               (id) => automationTried(world, id),
               behind,
               (id) => workflowTried(world, id),
+              faults,
             ),
           )
         })

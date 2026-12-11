@@ -3,7 +3,7 @@
 // from the tables, checked and read in at once (modules/parts.ts); check gives every problem at
 // once; test runs its own tests in worlds of their own.
 import { z } from 'zod'
-import { refuseBeforeBrief } from '../../modules/builds.ts'
+import { draftOf, refuseBeforeBrief } from '../../modules/builds.ts'
 import { checkModule, PARTS, readModule, setPart, testModule } from '../../modules/parts.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
@@ -32,6 +32,12 @@ export function moduleTools({ world, hands, ctx }: Tooling): ToolEntry[] {
       async (a) =>
         guardAsync(async () => {
           const m = world.shape.module(a.module)
+          // a build's draft is no module yet: its files are read and written there, and checked whole
+          const draft = m ? null : draftOf(world, ctx().turn)
+          if (draft)
+            throw new Refused(
+              `There is no module called ${a.module} yet: this build's module is in its draft (${draft.dir}). Read and write its files there, and check and test the whole of it with the build tool (check).`,
+            )
           if (!m) throw new Refused(`There is no module called ${a.module}.`)
           if (a.action === 'read') return ok(readModule(world, m))
           if (a.action === 'check') {

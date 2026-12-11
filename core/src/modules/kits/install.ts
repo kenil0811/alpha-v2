@@ -27,9 +27,14 @@ export async function install(
   world: World,
   kitDir: string,
   ctx: WriteCtx,
-  options: { signed?: boolean; adopt?: boolean } = {},
+  // kits: what its `uses` may name, when a build's draft goes in (the modules made here as well)
+  options: {
+    signed?: boolean
+    adopt?: boolean
+    kits?: { name: string; version: string }[]
+  } = {},
 ): Promise<Module> {
-  checked(kitDir, world)
+  checked(kitDir, world, options.kits)
   const { manifest, setup, files } = readKit(kitDir)
   const agents = join(kitDir, 'agents')
   refuseClashes(world, agents, null, manifest.name)
@@ -398,7 +403,7 @@ export const titleOf = (world: World, manifest: { name: string; title?: string |
   manifest.title && !world.shape.module(manifest.title) ? manifest.title : manifest.name
 
 // The kit's tables written as text, by name, with how each is (step 3).
-const textsOf = (m: { tables: { name: string; text?: TextSpec | undefined }[] }) =>
+export const textsOf = (m: { tables: { name: string; text?: TextSpec | undefined }[] }) =>
   Object.fromEntries(m.tables.flatMap((t) => (t.text ? [[t.name, t.text]] : [])))
 
 // A new module's folder, gone again when what made it fails: the world's rows roll back, the files do not.

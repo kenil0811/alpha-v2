@@ -130,7 +130,7 @@ export class ClaudeCodeProvider implements Provider {
   }
 
   options(spec: SessionSpec): Options {
-    const { deskDir, modules, granted, registry, gate } = spec
+    const { deskDir, modules, drafts, granted, registry, gate } = spec
     if (!spec.resume) gate.freshSession()
     const home = process.env.HOME ?? ''
     const env: Record<string, string> = {
@@ -246,7 +246,7 @@ export class ClaudeCodeProvider implements Provider {
       permissionMode: 'default',
       canUseTool,
       mcpServers: registry.servers(),
-      additionalDirectories: [modules, ...granted],
+      additionalDirectories: [modules, drafts, ...granted],
       sandbox: {
         enabled: true,
         failIfUnavailable: true,
@@ -254,7 +254,7 @@ export class ClaudeCodeProvider implements Provider {
         allowUnsandboxedCommands: false,
         filesystem: {
           denyRead: home ? [home] : [],
-          allowRead: [deskDir, modules, ...granted],
+          allowRead: [deskDir, modules, drafts, ...granted],
           denyWrite: granted,
         },
         network: {},

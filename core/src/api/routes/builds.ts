@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { whenWords } from '../../modules/automations.ts'
 import { briefParts } from '../../modules/brief.ts'
+import { builtFrom, dropDraft, hasDraft } from '../../modules/build-draft.ts'
 import {
   buildParts,
   buildSpent,
@@ -10,7 +11,7 @@ import {
   firstRuns,
   lastAlong,
 } from '../../modules/build-view.ts'
-import { buildAutomations } from '../../modules/builds.ts'
+import { buildAutomations, draftWorkflows, TURN_IT_ON } from '../../modules/builds.ts'
 import { deleteModule } from '../../modules/remove.ts'
 import { automationTried, workflowTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -31,7 +32,10 @@ export function registerBuilds(ctx: Ctx): void {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const t = buildOf(id)
     const p = buildParts(world, t, (a) => automationTried(world, a))
-    const working = engine.busy(user, t.owner.id ?? undefined, t.id)
+    // at work too while its Turn it on puts the draft in and runs it once
+    const working =
+      engine.busy(user, t.owner.id ?? undefined, t.id) ||
+      (engine.turning(user) && !!p.ready && p.ready.card.answer === TURN_IT_ON)
     return {
       id: t.id,
       name: p.name,
@@ -71,16 +75,27 @@ export function registerBuilds(ctx: Ctx): void {
             built: p.ready.built ?? [],
             checks: p.ready.checks ?? [],
             needs: p.ready.needs?.trim() || null,
-            workflows: buildAutomations(world, t.id).map((a) => ({
-              name: a.name,
-              starts: whenWords(a.trigger),
-              steps: a.steps.map((s) => ({ name: s.name })),
-              tried: workflowTried(world, a.id),
-            })),
+            // a draft not in yet shows its workflows as its files say them
+            workflows:
+              hasDraft(world, t.id) && !builtFrom(world, t.id)
+                ? draftWorkflows(world, t.id).map((f) => ({
+                    name: f.name,
+                    starts: f.starts,
+                    steps: f.steps.map((name) => ({ name })),
+                    tried: f.tried,
+                  }))
+                : buildAutomations(world, t.id).map((a) => ({
+                    name: a.name,
+                    starts: whenWords(a.trigger),
+                    steps: a.steps.map((s) => ({ name: s.name })),
+                    // a draft's were tried before it went in: its Turn it on switched on those
+                    tried: builtFrom(world, t.id) ? a.state === 'on' : workflowTried(world, a.id),
+                  })),
             turnOn: p.ready.turnOn,
           }
         : null,
       made: p.made,
+      draft: hasDraft(world, t.id) && !builtFrom(world, t.id),
       firstRuns: p.stage === 'on' ? firstRuns(world, t.id, p.ready?.card.decidedAt ?? null) : [],
     }
   })
@@ -108,6 +123,7 @@ export function registerBuilds(ctx: Ctx): void {
         )
         gone.push(m.name)
       }
+    dropDraft(world, id) // a build in a draft leaves nothing else behind
     const words = dropBuild(world, id, asPerson, gone)
     live()
     return { words }

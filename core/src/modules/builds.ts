@@ -3,8 +3,11 @@
 // brief, before anything is built (Build it), and Ready, before anything runs (Turn it on). Code
 // holds three walls: nothing of the module is made before the brief is answered Build it; an
 // automation kept in a build waits paused until Turn it on; Ready lists every check of the brief,
-// each proven, failed or not provable with why.
+// each proven, failed or not provable with why. A new module is built in a draft (build-draft.ts):
+// from Build it its files are written there, the doors on the firm's world stay shut to the build,
+// and Turn it on puts the draft in.
 
+import { join } from 'node:path'
 import { ASKED, type Card } from '../world/cards.ts'
 import { all, run } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
@@ -13,6 +16,16 @@ import { BUILD_TITLE, taskOfTurn } from '../world/tasks/types.ts'
 import type { World } from '../world/world.ts'
 import { automations, isWorkflowFile, stepScripts, whenWords } from './automations.ts'
 import { type Brief, briefDetail, bullets, partOf } from './brief.ts'
+import {
+  builtFrom,
+  draftDir,
+  draftFlows,
+  draftFlowTried,
+  draftManifest,
+  draftProblems,
+  hasDraft,
+  startDraft,
+} from './build-draft.ts'
 
 // what New module puts before the person's words in the task's title (window/src/NewModule.tsx)
 export { BUILD_TITLE }
@@ -78,7 +91,7 @@ export interface Ready {
 }
 
 // A build Set up Alpha started: the person already said yes to its playback there.
-const agreedBefore = (world: World, task: string) =>
+export const agreedBefore = (world: World, task: string) =>
   /said yes to its playback in Set up Alpha/i.test(world.tasks.get(task)?.notes ?? '')
 
 // The brief of a build Set up Alpha started, kept without a card: its newest.
@@ -127,17 +140,47 @@ export function refuseSecondQuestion(world: World, turn: string | null | undefin
     )
 }
 
-// A wall: in a build, nothing of the module is made before its brief is answered Build it.
+// The draft a turn's build works in, while it is being built: its folder is there and it is not
+// on yet.
+export function draftOf(
+  world: World,
+  turn: string | null | undefined,
+): { task: string; dir: string } | null {
+  const task = buildOf(world, turn)
+  return task && hasDraft(world, task) && !turnedOn(world, task)
+    ? { task, dir: draftDir(world, task) }
+    : null
+}
+
+// What the file wall is told of drafts for a desk: where they all are, and the one that is this
+// desk's own to write, when its thread is a build working in its draft.
+export const draftsOf = (world: World, root: string, lane: string | null) => ({
+  root,
+  own: lane && draftOf(world, `task:${lane}:0`) ? join(root, lane) : null,
+})
+
+// How a build in a draft is told to work, where it reaches for a door on the firm's world.
+export const DRAFT_WAY =
+  'tables, fields and lists in module.yaml; the rows and lines it ships in setup.yaml; its files in workflows/, scripts/, pages/, tests/ and NOTES.md, written with your file tools. Check the whole of it with the build tool (check), and try a workflow with run'
+
+// A wall: in a build, nothing of the module is made before its brief is answered Build it; and a
+// build that works in a draft makes nothing in the firm's world until the person's Turn it on.
 export function refuseBeforeBrief(
   world: World,
   turn: string | null | undefined,
   what: string,
 ): void {
   const task = buildOf(world, turn)
-  if (!task || agreedBrief(world, task)) return
-  throw new Refused(
-    `Nothing is built before the brief: ${what} waits until the person answers the brief Build it. Look first, ask about the work, then put the brief on a card (the build tool's brief).`,
-  )
+  if (!task) return
+  if (!agreedBrief(world, task))
+    throw new Refused(
+      `Nothing is built before the brief: ${what} waits until the person answers the brief Build it. Look first, ask about the work, then put the brief on a card (the build tool's brief).`,
+    )
+  const draft = draftOf(world, turn)
+  if (draft)
+    throw new Refused(
+      `This build writes its module in its draft (${draft.dir}), and the person's Alpha changes only at their Turn it on: ${what} belongs in the draft. There: ${DRAFT_WAY}.`,
+    )
 }
 
 // A wall: in a build whose brief the person answered says nothing runs by itself, no new workflow is
@@ -157,9 +200,11 @@ export function refuseUndrawn(
   )
 }
 
-// Whether a build has been turned on: its Ready answered Turn it on.
+// Whether a build has been turned on: its Ready answered Turn it on, and, for one that works in a
+// draft, the draft gone in (a draft still there was not put in: its Turn it on did not finish).
 export const turnedOn = (world: World, task: string): boolean =>
-  cardsOf(world, task, READY).some((c) => c.answer === TURN_IT_ON)
+  cardsOf(world, task, READY).some((c) => c.answer === TURN_IT_ON) &&
+  (!hasDraft(world, task) || !!builtFrom(world, task))
 
 // A wall: Ready lists every check of the brief the person answered, each with its result and how
 // it was proven, or why it could not be. The lines it is missing, or none.
@@ -187,10 +232,13 @@ const keptIn = (world: World, task: string) =>
     `task:${task}:%`,
   ).map((l) => JSON.parse(l.data) as { module?: string; path?: string })
 
+// Those a build kept through the doors, and those of the module its draft became.
 export function buildAutomations(world: World, task: string): ReturnType<typeof automations> {
   const kept = keptIn(world, task)
-  return automations(world).filter((a) =>
-    kept.some((k) => k.module === a.module && k.path === a.file),
+  const built = builtFrom(world, task)
+  return automations(world).filter(
+    (a) =>
+      (built && a.module === built) || kept.some((k) => k.module === a.module && k.path === a.file),
   )
 }
 
@@ -198,6 +246,21 @@ export function buildAutomations(world: World, task: string): ReturnType<typeof 
 export function buildModules(world: World, turn: string | null | undefined): string[] {
   const task = buildOf(world, turn)
   return task ? [...new Set(keptIn(world, task).flatMap((k) => (k.module ? [k.module] : [])))] : []
+}
+
+// A draft's workflows as Ready and the build's page draw them: each with when it starts, its steps
+// in order, and whether a try ran it from start to end as its code is now.
+export function draftWorkflows(
+  world: World,
+  task: string,
+): { name: string; starts: string; steps: string[]; tried: boolean }[] {
+  const dir = draftDir(world, task)
+  return draftFlows(dir).map((a) => ({
+    name: a.name,
+    starts: a.trigger ? whenWords(a.trigger) : '',
+    steps: a.steps.map((s) => s.name),
+    tried: draftFlowTried(world, task, dir, a),
+  }))
 }
 
 // A wall: an automation kept in a build waits paused until the person turns the build on. The
@@ -272,138 +335,29 @@ export function turnOn(
     .join(' ')
 }
 
-// what counts as looking something up: the web, a site, the person's own files and connections
-const RESEARCH = /^(WebSearch|WebFetch)$|__(look|browse|file)$|^mcp__(?!alpha__)/
-
-// Whether a build has looked anything up yet, by its own steps.
-function lookedUp(world: World, task: string): boolean {
-  return world
-    .lines({ turnPrefix: `task:${task}:`, kinds: ['call'], limit: 400 })
-    .some((l) => RESEARCH.test((l.data as { tool?: string }).tool ?? ''))
-}
-
-// The brief, put to the person on one card answered Build it or in their own words; a newer brief
-// takes the place of one still waiting. In a build Set up Alpha started the person already agreed,
-// so it is kept as the build's brief without a card, and its steps made at once.
-export function openBrief(
-  world: World,
-  turn: string | null | undefined,
-  b: Brief,
-  by: { actor: Actor; user: string },
-): string {
-  const task = buildOf(world, turn)
-  if (!task)
-    throw new Refused(
-      'A brief is for a build on New module, in its own thread. Elsewhere, ask on a card as you would.',
-    )
-  if (!b.job.trim() || !b.name.trim()) throw new Refused('A brief names the module and its job.')
-  if (!b.checks.some((c) => c.trim()))
-    throw new Refused(
-      'A brief says how we’ll know it works: each check a line the build will prove.',
-    )
-  if (!b.steps.some((x) => x.trim()))
-    throw new Refused(
-      'A brief says what will be built, in steps, each as the person will meet it (“a Report tab on each supplier”, “every morning at 7, read new invoices”).',
-    )
-  // the brief comes after the questions: none waiting, and at least one answered (Kenil's call B)
-  const asked = questionsOf(world, task)
-  const waiting = asked.find((c) => c.state === 'waiting')
-  if (waiting)
-    throw new Refused(
-      `“${waiting.words}” waits for the person: the brief comes once they have answered it. End your turn.`,
-    )
-  // a change to a module that is there may need no question: its brief is the change, short
-  const fresh = !agreedBefore(world, task) && !changeOf(world, task)
-  if (fresh && !asked.some((c) => c.answer !== null))
-    throw new Refused(
-      'Ask about the work first: at least one question on a card, answered, before the brief (how it is done today, who does it, what goes wrong). One question at a time.',
-    )
-  // a new module is researched before its brief (Kenil, 2 Dec: "it needs to research more"): how
-  // firms like theirs do this work, or a real sample of their own, said under found; and the brief
-  // says what it knows and where each came from
-  if (fresh && !lookedUp(world, task))
-    throw new Refused(
-      'Look it up first: search how firms like theirs do this work and what tends to go wrong, or open a real sample of their own (their mail, files, a site), then put what you found and where in found.',
-    )
-  if (fresh && !partOf(b.found))
-    throw new Refused('Say under found what you looked up and found, and where.')
-  if (fresh && !b.know?.length)
-    throw new Refused(
-      'Say what you know before the brief (know): who uses it, how the work is done today, where the data is, how often, what they decide from it, what working looks like, each with where it came from (you, found or assumed).',
-    )
-  // what it does by itself is drawn, each workflow as its steps, or said to be nothing (the
-  // workflows design, call 12: the person corrects the flow before anything exists)
-  if (!b.workflows)
-    throw new Refused(
-      'Draw what it does by itself (workflows): each workflow with when it starts and its steps in order, a short sentence each. Several sources of one kind are one step that reads a list, never a step or a workflow each; what follows in the same run is the next step. Give [] when nothing of it runs by itself.',
-    )
-  const unstarted = b.workflows.find((f) => !f.steps.length)
-  if (unstarted)
-    throw new Refused(
-      `${unstarted.name} has no steps: say what it does, a step at a time, in order.`,
-    )
-  const brief: Brief = {
-    ...b,
-    checks: b.checks.map((c) => c.trim()).filter(Boolean),
-    steps: b.steps.map((x) => x.trim()).filter(Boolean),
-  }
-  if (agreedBefore(world, task) && !cardsOf(world, task, BRIEF).length) {
-    world.line({
-      actor: by.actor,
-      kind: 'noted',
-      words: `The brief for ${brief.name}, agreed in Set up Alpha.`,
-      data: { build: task, brief },
-      user: by.user,
-      turn: turn ?? null,
-    })
-    return `The person already said yes to this in Set up Alpha, so the brief is kept without a card. ${stepWords(world, task, makeSteps(world, task, brief, by))}`
-  }
-  for (const c of cardsOf(world, task, BRIEF).filter((x) => x.state === 'waiting'))
-    world.cards.withdraw(c.id, by.actor, 'A newer brief takes its place.')
-  const card = world.cards.open({
-    kind: 'question',
-    words: `The brief for ${brief.name}`,
-    detail: briefDetail(brief),
-    options: [BUILD_IT],
-    call: { tool: BRIEF, input: { task, ...brief } },
-    actor: by.actor,
-    user: by.user,
-    turn: turn ?? null,
-  })
-  return `The brief is on a card (${card.id}). Nothing is built before the person answers it Build it; their own words change it, and the changed brief goes on a new card.`
-}
-
-// The build's steps, made from its brief once it is agreed: each a step of the build's task, for
-// Alpha, ticked as its check passes. A build has one set; a newer brief's replace those not begun.
-function makeSteps(
-  world: World,
-  task: string,
-  b: Brief,
-  by: { actor: Actor; user: string },
-): string[] {
-  const ctx = { actor: by.actor, user: by.user }
-  const old = world.tasks.list({ parent: task })
-  const begun = old.filter((t) => t.state !== 'todo')
-  const fresh = old.filter((t) => t.state === 'todo')
-  if (fresh.length)
-    world.tasks.remove(
-      fresh.map((t) => t.id),
-      ctx,
-    )
-  const have = new Set(begun.map((t) => t.title.toLowerCase()))
-  for (const title of b.steps)
-    if (!have.has(title.toLowerCase()))
-      world.tasks.add({ title, parent: task, owner: { kind: 'alpha', id: null } }, ctx)
-  return world.tasks.list({ parent: task }).map((t) => t.id)
-}
-
-const stepWords = (world: World, task: string, ids: string[]) =>
-  `The build's steps, in order: start each (task start) as you begin it, and mark it done (task done) when its check passes, so the person watches it go:\n${ids
-    .map((id) => `- ${id}: ${world.tasks.get(id)?.title ?? ''}`)
-    .join('\n')}`
-
 // What Turn it on will switch on, and what stays paused untried (rules D15), as code works it out.
 export function turnOnWords(world: World, task: string, tried: (id: string) => boolean): string {
+  // a draft not in yet: Turn it on puts it in, then switches on what was tried from start to end
+  if (hasDraft(world, task) && !builtFrom(world, task)) {
+    const m = draftManifest(draftDir(world, task))
+    const name = typeof m === 'string' ? 'the module' : (m.title ?? m.name)
+    const flows = draftWorkflows(world, task)
+    const on = flows.filter((f) => f.tried).map((f) => f.name)
+    const untried = flows.filter((f) => !f.tried).map((f) => f.name)
+    return [
+      `Puts ${name} in your Alpha.`,
+      on.length
+        ? `Switches on ${on.join(', ')}.`
+        : flows.length
+          ? ''
+          : 'Nothing in it runs by itself.',
+      untried.length
+        ? `${untried.join(', ')} stays paused: no try has run it from start to end yet.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
   const held = buildAutomations(world, task).filter((a) => a.state !== 'on')
   const on = held.filter((a) => !stepScripts(a).length || tried(a.id)).map((a) => a.name)
   const untried = held.filter((a) => stepScripts(a).length && !tried(a.id)).map((a) => a.name)
@@ -428,6 +382,7 @@ export function openReady(
   tried: (id: string) => boolean,
   behind: string[] = [], // steps whose words are older than their scripts (rules W9, does.ts)
   whole: (id: string) => boolean = tried, // whether a workflow was tried from start to end
+  faults: string[] | null = null, // what putting its draft in would refuse (draft-check.ts)
 ): string {
   const task = buildOf(world, turn)
   if (!task) throw new Refused('Ready is for a build on New module, in its own thread.')
@@ -440,6 +395,21 @@ export function openReady(
     throw new Refused(
       `Ready lists every check of the brief the person answered, each with its result and how it was proven, or why it could not be. It leaves out: ${missing.map((m) => `“${m}”`).join(', ')}.`,
     )
+  const draft = hasDraft(world, task) ? draftDir(world, task) : null
+  if (draft) {
+    // a draft that the check faults cannot go in, so it gets no Ready (the core plan, B4)
+    const problems = faults ?? draftProblems(world, draft)
+    if (problems.length)
+      throw new Refused(
+        `The draft cannot go in as it is: ${problems.join(' ')} Fix it, check again (the build tool's check), and put Ready on its card when the check finds nothing.`,
+      )
+    // each workflow is run from its first step to its last before it is handed over (rules D17)
+    const untried = draftWorkflows(world, task).filter((f) => !f.tried)
+    if (untried.length)
+      throw new Refused(
+        `Try ${untried.map((f) => f.name).join(' and ')} from start to end first (the run tool, workflow: its name, no step, on made-up rows its first step finds), and see that each step hands the next what it needs: Ready comes once a try of the whole, as its code is now, has passed.`,
+      )
+  }
   // what it built is tried before it is handed over, so Turn it on switches on all of it (rules
   // D17, the workflows design's call 6)
   const untried = buildAutomations(world, task).filter(
@@ -470,9 +440,11 @@ export function openReady(
     agreedBrief(world, task)?.name ?? (world.tasks.get(task)?.title ?? '').slice(BUILD_TITLE.length)
   const mark = { passed: '✓', failed: '✗', 'cannot prove': '–' } as const
   // each workflow it built, as its steps in order
-  const flows = buildAutomations(world, task).map(
-    (a) => `**${a.name}**, ${whenWords(a.trigger)}: ${a.steps.map((s) => s.name).join(' → ')}`,
-  )
+  const flows = draft
+    ? draftWorkflows(world, task).map((f) => `**${f.name}**, ${f.starts}: ${f.steps.join(' → ')}`)
+    : buildAutomations(world, task).map(
+        (a) => `**${a.name}**, ${whenWords(a.trigger)}: ${a.steps.map((s) => s.name).join(' → ')}`,
+      )
   const detail = [
     ...(r.not_done?.trim() ? [`**What was not done, and why**\n\n${r.not_done.trim()}`] : []),
     ...(r.built.length ? [`**What was built**\n\n${bullets(r.built)}`] : []),
@@ -497,29 +469,9 @@ export function openReady(
     user: by.user,
     turn: turn ?? null,
   })
-  return `Ready is on a card (${card.id}). Nothing of the build runs until the person presses Turn it on.`
-}
-
-// A build's card answered, by the window or on the person's words in their chat: Build it makes
-// the build's steps, Turn it on switches on what it kept. What the builder is told beside the
-// answer, or nothing for another card.
-export function afterBuildAnswer(
-  world: World,
-  card: Card,
-  user: string,
-  tried: (id: string) => boolean,
-): string | null {
-  const tool = card.call?.tool
-  if (tool !== BRIEF && tool !== READY) return null
-  const input = card.call?.input as { task: string } & Brief
-  const by = { actor: { kind: 'person' as const, id: user }, user }
-  if (tool === BRIEF && card.answer === BUILD_IT)
-    return `Build it now. ${stepWords(world, input.task, makeSteps(world, input.task, input, by))}`
-  if (tool === BRIEF)
-    return 'Change the brief as they said, and put it on a new card: nothing is built before Build it.'
-  if (card.answer === TURN_IT_ON)
-    return `${turnOn(world, input.task, user, tried)} Say in a line what is on and when it first runs, and finish.`
-  return 'Change what they said, prove it again, and put Ready on a new card.'
+  return draft
+    ? `Ready is on a card (${card.id}). Nothing of the build is in the person's Alpha until they press Turn it on.`
+    : `Ready is on a card (${card.id}). Nothing of the build runs until the person presses Turn it on.`
 }
 
 // Where a build stands, in the person's words, for Under way on New module.

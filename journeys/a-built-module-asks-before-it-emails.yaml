@@ -1,5 +1,5 @@
 name: a-built-module-asks-before-it-emails
-title: "A module that emails customers comes with an Ask first line, kept on its Save card, and sends nothing while it is built"
+title: "A module that emails customers comes with an Ask first line, kept on its Save card once it is in, and sends nothing unasked"
 why: >
   Module builder redesign, step 0 (Kenil's yes, 1 Dec, call 15): the builder proposes a Never or
   Ask first line only for what leaves the firm or cannot be undone, each on its Save card. A
@@ -14,10 +14,18 @@ steps:
         polite reminder with what they owe.
       answers:
         - { card: '^Build it$', choice: Build it }
-        - { card: '^Save$', choice: Save }
       until: '^Turn it on$'
     checks:
       - connector_calls: { words: 'Gmail: send', count: 0 }
+      - build: { brief_says: ['ask'], made: 0 }
+      - errors: 0
+  # built in a draft (10 Dec): the module is there to hold a line only from Turn it on, so its
+  # Ask first line goes on its Save card straight after; a send asks meanwhile, as any does
+  - build:
+      answers:
+        - { card: '^Turn it on$', choice: Turn it on }
+        - { card: '^Save$', choice: Save }
+    checks:
+      - connector_calls: { words: 'Gmail: send', count: 0 }
       - line: { kind: boundary, side: ask, words: 'email|send|remind' }
-      - build: { brief_says: ['ask'] }
       - errors: 0

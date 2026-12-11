@@ -46,7 +46,7 @@ import {
   turnAfterLimit,
 } from './desk-turn.ts'
 import { type DeskEvent, type DeskOptions, fingerprint, saidBy, type Turn } from './desk-types.ts'
-import { fileWall } from './filewall.ts'
+import { deskFiles } from './filewall.ts'
 import { Gatekeeper } from './gate.ts'
 import type { Provider, Session, SessionEvent } from './provider.ts'
 import { Registry } from './registry.ts'
@@ -397,9 +397,11 @@ export class Desk {
     this.openedSites = sitesKey(this.sites())
     const deskDir = realpathSync(this.world.deskDir(this.user.id, this.agentId))
     const modules = realpathSync(this.world.paths.modules)
+    const drafts = realpathSync(this.world.paths.drafts)
     const session = this.provider().session({
       deskDir,
       modules,
+      drafts,
       // what the agent may reach, read in the one place a limit would go
       granted: agentReach(
         agent ?? null,
@@ -451,8 +453,9 @@ export class Desk {
         },
         compacted: () => lastWords(this.world, this.user.id, this.agentId),
       },
-      // file tools read the desk's folder, the modules and granted folders; write the first two
-      files: (tool, input) => fileWall(tool, input, deskDir, modules, this.granted),
+      // file tools read the desk's folder, the modules and granted folders; write the first two. A
+      // build that works in a draft writes there, and nothing in the module folders (rules D16)
+      files: deskFiles(this.world, deskDir, modules, drafts, () => this.granted, this.lane),
       prompt: this.prompt,
     })
     this.session = session

@@ -5,9 +5,10 @@ import { config } from '../config.ts'
 import { takeIn } from '../files/documents.ts'
 import { FILING, type Filing } from '../files/intake.ts'
 import { Maker } from '../made/maker.ts'
-import { afterBuildAnswer } from '../modules/builds.ts'
+import { afterBuildAnswer } from '../modules/build-brief.ts'
+import { hasDraft } from '../modules/build-draft.ts'
 import { automationTried } from '../modules/tried.ts'
-import { isTurnOn, runOnceOn } from '../modules/turn-on.ts'
+import { isTurnOn, turnItOn } from '../modules/turn-on.ts'
 import type { AgentAsk } from '../world/agents/asks.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Card } from '../world/cards.ts'
@@ -29,6 +30,8 @@ export class Engine {
   readonly world: World
   readonly events = new EventEmitter()
   private desks = new Map<string, Desk>()
+  // people whose Turn it on is putting a draft in and running it once: at work until it is done
+  private turningOn = new Map<string, number>()
   private options: Omit<DeskOptions, 'emit'>
 
   readonly tasks: TaskRuns
@@ -443,12 +446,28 @@ export class Engine {
       automationTried(this.world, id),
     )
     const desk = card.turn ? this.desk(user, card.agent ?? CHIEF, task ?? undefined) : null
-    // Turn it on runs what it switched on once, on the real rows, before the builder looks
-    const runner = this.options.hands?.runner
-    if (desk && runner && isTurnOn(card)) {
-      void runOnceOn(this.world, runner, card, user.id).then(
-        (ran) => desk.cardAnswered(card, `${more ?? ''} ${ran}`.trim()),
-        () => desk.cardAnswered(card, more ?? undefined),
+    // Turn it on puts a draft in, then runs what it switched on once, on the real rows, before the
+    // builder looks
+    const runner = this.options.hands?.runner ?? null
+    const built = (card.call?.input as { task?: string } | undefined)?.task ?? ''
+    if (isTurnOn(card) && ((desk && runner) || hasDraft(this.world, built))) {
+      // at work until the draft is in and its first runs are done, so nothing reads it as idle
+      this.turningOn.set(user.id, (this.turningOn.get(user.id) ?? 0) + 1)
+      const settled = () => {
+        const left = (this.turningOn.get(user.id) ?? 1) - 1
+        if (left > 0) this.turningOn.set(user.id, left)
+        else this.turningOn.delete(user.id)
+        this.events.emit('event', { type: 'lines', user: user.id } satisfies EngineEvent)
+      }
+      void turnItOn(this.world, runner, card, user.id).then(
+        (ran) => {
+          settled()
+          desk?.cardAnswered(card, `${more ?? ''} ${ran}`.trim() || undefined)
+        },
+        () => {
+          settled()
+          desk?.cardAnswered(card, more ?? undefined)
+        },
       )
       return card
     }
@@ -469,10 +488,16 @@ export class Engine {
   // Any of this person's desks at work, or an ask still on its way.
   working(user: User): boolean {
     return (
+      this.turningOn.has(user.id) ||
       [...this.desks.entries()].some(([id, d]) => id.startsWith(`${user.id}:`) && d.working) ||
       this.world.asks.inState('running').some((a) => a.user === user.id) ||
       this.world.asks.inState('queued').some((a) => a.user === user.id)
     )
+  }
+
+  // A Turn it on of this person's is putting a draft in or running what it switched on.
+  turning(user: User): boolean {
+    return this.turningOn.has(user.id)
   }
 
   busy(user: User, agent = CHIEF, lane?: string): boolean {

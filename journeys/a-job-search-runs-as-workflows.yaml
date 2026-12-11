@@ -25,7 +25,9 @@ steps:
       answers: [{ card: '^Build it$', choice: Build it }]
       until: '^Turn it on$'
     checks:
-      - build: { brief: true, workflows: 2, ready: true, automations: paused }
+      # built in its draft: nothing of it is in the world before Turn it on, and the checks of its
+      # shape read the draft
+      - build: { brief: true, workflows: 2, ready: true, automations: paused, made: 0 }
       - workflow: { starts: '07:00', steps: ['read|source|find|collect', 'rank|score', 'shortlist'] }
       # one step or two: they asked for an application with the resume tailored, one thing
       - workflow: { starts: 'shortlisted', steps: ['appl|tailor|resume'] }
@@ -41,7 +43,7 @@ steps:
   - build:
       answers: [{ card: '^Turn it on$', choice: Turn it on }]
     checks:
-      - build: { automations: on }
+      - build: { automations: on, made: 1 }
       - workflow_ran: { starts: '07:00', state: ok, says: 'quarry' }
       - in_state: { state: Shortlisted, at_least: 1, at_most: 3 }
       # the same job on two boards is one job

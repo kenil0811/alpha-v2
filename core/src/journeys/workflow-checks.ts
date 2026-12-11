@@ -3,13 +3,17 @@
 // order; their sources kept as rows; no two steps that are copies of one another; what a
 // workflow's newest run did; the rows standing in a state, and whether another table picked each
 // of them up; the rows of a table that carry a name; and the counts its view gives, against what
-// each step's run did by its records (rules W10).
+// each step's run did by its records (rules W10). A build whose draft is not in yet (its Turn it on
+// not pressed) is read from the draft: its workflows and the rows it ships are the module to be.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bareCode } from '@alpha/kit-sdk'
+import { parse } from 'yaml'
 import { z } from 'zod'
 import { workflowView } from '../api/workflow-view.ts'
 import { automations, whenWords } from '../modules/automations.ts'
+import { builtFrom, draftDir, draftFlows, hasDraft } from '../modules/build-draft.ts'
+import { BUILD_TITLE } from '../modules/builds.ts'
 import { installedKits } from '../modules/kits/index.ts'
 import { didIn } from '../modules/runs/workflow.ts'
 import { all } from '../world/db.ts'
@@ -90,17 +94,56 @@ function firm(world: World): string[] {
     .filter((m) => !own.has(m))
 }
 
-// The workflows of the firm's own modules, each with its steps in order.
+// The drafts of builds not turned on yet, each a kit's folder.
+export const draftsWaiting = (world: World): string[] =>
+  world.tasks
+    .list()
+    .filter(
+      (t) => t.title.startsWith(BUILD_TITLE) && hasDraft(world, t.id) && !builtFrom(world, t.id),
+    )
+    .map((t) => draftDir(world, t.id))
+
+// The workflows of the firm's own modules, and of a draft not in yet, each with its steps in order.
 function workflowsOf(world: World): Workflow[] {
-  return firm(world).flatMap((m) =>
-    automations(world, m).map((a) => ({
-      id: a.id,
-      name: a.name,
-      starts: whenWords(a.trigger),
-      steps: a.steps.map((s) => ({ name: s.name, script: s.runs?.script ?? null })),
-      dir: world.shape.module(m)?.dir ?? '',
-    })),
-  )
+  return [
+    ...firm(world).flatMap((m) =>
+      automations(world, m).map((a) => ({
+        id: a.id,
+        name: a.name,
+        starts: whenWords(a.trigger),
+        steps: a.steps.map((s) => ({ name: s.name, script: s.runs?.script ?? null })),
+        dir: world.shape.module(m)?.dir ?? '',
+      })),
+    ),
+    ...draftsWaiting(world).flatMap((dir) =>
+      draftFlows(dir).map((a) => ({
+        id: '',
+        name: a.name,
+        starts: a.trigger ? whenWords(a.trigger) : '',
+        steps: a.steps.map((s) => ({ name: s.name, script: s.runs?.script ?? null })),
+        dir,
+      })),
+    ),
+  ]
+}
+
+// The rows a draft ships in its setup tables, by table: every value of each, as words.
+function draftSetup(dir: string): { table: string; rows: string[][] }[] {
+  const read = (f: string) => {
+    try {
+      return (parse(readFileSync(join(dir, f), 'utf8')) ?? {}) as Record<string, unknown>
+    } catch {
+      return {}
+    }
+  }
+  const tables = (read('module.yaml').tables ?? []) as { name?: string; setup?: boolean }[]
+  const setup = read('setup.yaml') as Record<string, { values?: Record<string, unknown> }[]>
+  return tables
+    .filter((t) => t.setup && t.name)
+    .map((t) => ({
+      table: t.name as string,
+      rows: (setup[t.name as string] ?? []).map((r) => Object.values(r.values ?? r).map(String)),
+    }))
 }
 
 // A step's code as the wall on copies reads it (rules W15).
@@ -170,16 +213,24 @@ export function workflowCheck(check: object, world: World): Saw | null {
     const setup = firm(world)
       .flatMap((m) => world.shape.tables(m))
       .filter((t) => t.setup)
-    const values = setup.flatMap((t) =>
-      world.records.list(t.id).flatMap((r) => Object.values(r.values).map(String)),
-    )
+    const drafted = draftsWaiting(world).flatMap(draftSetup)
+    const values = [
+      ...setup.flatMap((t) =>
+        world.records.list(t.id).flatMap((r) => Object.values(r.values).map(String)),
+      ),
+      ...drafted.flatMap((t) => t.rows.flat()),
+    ]
     const missing = wanted.filter((p) => !values.some((v) => v.includes(p)))
+    const seen = [
+      ...setup.map((t) => `${t.name} (${world.records.count(t.id)} rows)`),
+      ...drafted.map((t) => `${t.table} (${t.rows.length} rows, in its draft)`),
+    ]
     return {
       check: `${wanted.length} source(s) kept as rows of a setup table`,
       ok: !missing.length,
-      saw: !setup.length
+      saw: !seen.length
         ? 'no setup tables'
-        : `${setup.map((t) => `${t.name} (${world.records.count(t.id)} rows)`).join(', ')}${missing.length ? `; not there: ${missing.join(', ')}` : ''}`,
+        : `${seen.join(', ')}${missing.length ? `; not there: ${missing.join(', ')}` : ''}`,
     }
   }
   if ('copies' in check) {

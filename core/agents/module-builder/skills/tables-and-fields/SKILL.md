@@ -8,7 +8,8 @@ Read the guide topics tables and views before you shape them.
 
 ## Tables
 
-- The business case first (shape), then the tables that hold it.
+- The business case first, then the tables that hold it: in a new module's draft both are in
+  module.yaml, with each table's lists; in a module that is there, shape.
 - One table per kind of thing the work is about (jobs, suppliers, invoices), never one per period
   (no "March invoices") or per person: a date or a relation does that, and a list filters it.
 - Never a table that is only a name: if all it would hold is a list of names, it is a choice.

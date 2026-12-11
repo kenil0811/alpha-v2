@@ -48,5 +48,7 @@ export interface BuildView {
     turnOn: string // and in words, as code works it out
   } | null
   made: { id: string; name: string }[] // the modules this build made, for Delete
+  // built in a draft that is not in yet: nothing of it is in the person's Alpha until Turn it on
+  draft: boolean
   firstRuns: { name: string; ok: boolean; words: string }[] // what ran when it was turned on
 }

@@ -54,10 +54,15 @@ export function readKit(dir: string): {
   return { manifest: parsed.data, setup, files: walk(dir).filter((f) => !f.startsWith('agents/')) }
 }
 
-// What the checker finds wrong, as one refusal.
-export function checked(dir: string, world: World): void {
+// What the checker finds wrong, as one refusal. `kits` names what its `uses` may name in place of
+// the installed kits: a module built here may read the modules made here too (build-draft.ts).
+export function checked(
+  dir: string,
+  world: World,
+  kits?: { name: string; version: string }[],
+): void {
   const problems = checkKit(dir, {
-    kits: installedKits(world).map((k) => ({ name: k.kit, version: k.version })),
+    kits: kits ?? installedKits(world).map((k) => ({ name: k.kit, version: k.version })),
     models: config.models().agents,
   })
   if (problems.length) throw new Refused(`The kit is not right: ${problems.join(' ')}`)

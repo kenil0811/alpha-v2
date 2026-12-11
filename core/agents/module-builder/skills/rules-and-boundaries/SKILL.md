@@ -13,14 +13,18 @@ Read the guide topic rules before you write one.
   Never a constant in a script, a page or a workflow's file.
 - A setup table's rows can be written as text, with headings and how a line reads (module, set
   text), so the person reads them as sentences.
-- A line the person states goes on its card (rule, kind module_rule), and only their Keep keeps it.
+- A line the person states goes on its card (rule, kind module_rule), and only their Keep keeps
+  it. In a new module's build the lines they gave you are on the brief they answered, so they go in
+  setup.yaml under their headings and arrive with the module, theirs to change there.
 - A line that needs judging ("the client sounds unhappy") is judged by Alpha, and says so.
 
 ## Boundaries
 
 - Propose a Never or an Ask first line only for what leaves the firm (an email, a message, a
   payment) or cannot be undone, and only where the module could do it. Each goes on its Save card
-  (rule, kind boundary), and only their Save makes it hold.
+  (rule, kind boundary), and only their Save makes it hold. A new module is not there to hold a
+  line until Turn it on: say on Ready which lines you will propose, and put each on its Save card
+  straight after their press. Until then nothing leaves the firm unasked, since a send asks.
 - A May (no card where one would ask) is the person's to give, never yours to propose.
 - Say in the brief what it asks them first (asks_first).
 

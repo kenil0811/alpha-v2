@@ -5,9 +5,13 @@
 import { z } from 'zod'
 import { config } from '../../config.ts'
 import { automations } from '../../modules/automations.ts'
+import { draftManifest } from '../../modules/build-draft.ts'
+import { draftOf } from '../../modules/builds.ts'
 import type { AutomationRunner } from '../../modules/runs/index.ts'
-import { tryModule } from '../../modules/trial.ts'
+import { tryDraft, tryModule } from '../../modules/trial.ts'
+import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
+import type { Module } from '../../world/shape/index.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
 import { guardAsync, ok, tool } from './common.ts'
@@ -23,6 +27,10 @@ export function quoted(words: string | undefined, message: string | null): boole
 }
 
 const Rows = z.record(z.string(), z.array(z.record(z.string(), z.unknown())))
+
+// Whether a name the builder gives is the draft's module: its kit name or the title it shows.
+const sameName = (said: string, m: { name: string; title?: string | undefined }) =>
+  [m.name, m.title ?? ''].some((n) => n.toLowerCase() === said.toLowerCase())
 
 export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
   return [
@@ -63,26 +71,51 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
       async (a) =>
         guardAsync(async () => {
           if (!hands) throw new Refused('Runs are not set up in this core.')
-          const module = world.shape.module(a.module)
-          if (!module) throw new Refused(`There is no module called ${a.module}.`)
           const who = { user: here.current.user.id, turn: here.current.turn }
-          if (!a.real) {
-            const out = await tryModule(
-              world,
-              module,
-              {
-                ...(a.workflow ? { automation: a.workflow } : {}),
-                ...(a.step ? { step: a.step } : {}),
-                ...(a.script ? { script: a.script } : {}),
-                ...(a.input ? { input: a.input } : {}),
-                ...(a.rows ? { rows: a.rows } : {}),
-                ...(a.on ? { on: a.on } : {}),
-                ...(a.pages ? { pages: a.pages } : {}),
-                ...(a.connections ? { connections: a.connections } : {}),
-              },
-              { browser: hands.browser, runner: hands.runner },
-              who,
+          // a build in its draft tries the draft: its module is not in the world yet
+          const draft = draftOf(world, here.current.turn)
+          const drafted = draft ? draftManifest(draft.dir) : null
+          const module = world.shape.module(a.module)
+          const ofDraft =
+            draft &&
+            (!module || (drafted && typeof drafted !== 'string' && sameName(a.module, drafted)))
+          if (ofDraft && a.real)
+            throw new Refused(
+              'A build in its draft has nothing in the person’s world to run: try it (no real), on made-up rows. Its first real run is the one their Turn it on starts.',
             )
+          if (!module && !ofDraft) throw new Refused(`There is no module called ${a.module}.`)
+          if (!a.real) {
+            const ask = {
+              ...(a.workflow ? { automation: a.workflow } : {}),
+              ...(a.step ? { step: a.step } : {}),
+              ...(a.script ? { script: a.script } : {}),
+              ...(a.input ? { input: a.input } : {}),
+              ...(a.rows ? { rows: a.rows } : {}),
+              ...(a.on ? { on: a.on } : {}),
+              ...(a.pages ? { pages: a.pages } : {}),
+              ...(a.connections ? { connections: a.connections } : {}),
+            }
+            const live = { browser: hands.browser, runner: hands.runner }
+            const out =
+              ofDraft && draft
+                ? await tryDraft(
+                    world,
+                    {
+                      task: draft.task,
+                      dir: draft.dir,
+                      name: a.module,
+                      // its sites: those the person named or allowed its builder in this build
+                      sites: {
+                        id: null,
+                        name: a.module,
+                        dir: world.agents.dirOf(here.current.agent ?? CHIEF),
+                      },
+                    },
+                    ask,
+                    live,
+                    who,
+                  )
+                : await tryModule(world, module as Module, ask, live, who)
             const result = JSON.stringify(out.result ?? null)
             return ok({
               tried:
@@ -91,6 +124,7 @@ export function runTools({ world, here, hands }: Tooling): ToolEntry[] {
               result: result.length > 8000 ? `${result.slice(0, 8000)}…` : JSON.parse(result),
             })
           }
+          if (!module) throw new Refused(`There is no module called ${a.module}.`)
           // a wall: the person's world is run in only on their own words, asking for it now
           if (here.fromSubagent || !quoted(a.asked_in, here.current.message))
             throw new Refused(

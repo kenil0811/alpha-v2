@@ -345,7 +345,10 @@ function Steps({ b }: { b: BuildView }) {
       </Fold>
     )
   return (
-    <Section title="Building" about={`${done} of ${b.steps.length} steps done`}>
+    <Section
+      title="Building"
+      about={`${done} of ${b.steps.length} steps done.${b.draft ? ' It is being built in a draft: nothing in your Alpha changes until you press Turn it on.' : ''}`}
+    >
       {list}
     </Section>
   )
@@ -371,7 +374,10 @@ function Ready({
   const later = r.checks.filter((c) => c.result === 'cannot prove').length
   const failed = r.checks.length - passed - later
   return (
-    <Section title="Ready" about="Every check of the brief, and what Turn it on starts.">
+    <Section
+      title="Ready"
+      about={`Every check of the brief, and what Turn it on starts.${b.draft ? ' Nothing of it is in your Alpha until you press Turn it on.' : ''}`}
+    >
       <Fold
         className="text-md"
         summary={
@@ -442,9 +448,12 @@ function Ready({
       {r.waiting && (
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex items-center justify-end gap-3">
-            {/* said only where the workflows above do not: nothing runs, or one waits untried */}
-            {(!r.workflows.length || r.workflows.some((w) => !w.tried)) && (
+            {/* said only where the workflows above do not: nothing runs, or one waits untried;
+                a draft says it is not in their Alpha yet */}
+            {!r.workflows.length || r.workflows.some((w) => !w.tried) ? (
               <span className="min-w-0 text-ink-3 text-sm">{r.turnOn}</span>
+            ) : (
+              b.draft && <span className="min-w-0 text-ink-3 text-sm">Puts it in your Alpha.</span>
             )}
             <Button
               variant="primary"

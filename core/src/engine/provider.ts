@@ -51,6 +51,7 @@ export interface Decision {
 export interface SessionSpec {
   deskDir: string
   modules: string
+  drafts: string // where builds keep their drafts: read by any desk, written by a build in its own
   granted: string[] // folders the person granted, read-only
   userName: string
   resume?: string

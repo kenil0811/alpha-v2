@@ -8,12 +8,15 @@ Read the guide topic sources before you name one.
 
 ## Where it comes from
 
-- Another module's tables: relate to them and name what the module reads (module, set uses).
-  Never copy their rows.
+- Another module's tables: relate to them and name what the module reads (uses in a new module's
+  module.yaml, naming that module as a kit by its name; the module tool's set uses in one that is
+  there). Never copy their rows.
 - A system the firm already runs, through its connector: read only, and named in what it reads.
 - A site: read as the person's site rules allow; one that needs a sign-in asks them to sign in
   once, in their own browser.
-- A file they bring in: imported once, each value keeping its cell as its source.
+- A file they bring in: imported once, each value keeping its cell as its source. In a new
+  module's build its rows come in after Turn it on, when the tables are there: say on Ready how
+  many will.
 - Their own typing, only where nothing else holds it.
 
 ## What the brief says

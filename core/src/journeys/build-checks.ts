@@ -8,7 +8,9 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { automations } from '../modules/automations.ts'
+import { builtFrom, hasDraft } from '../modules/build-draft.ts'
 import { madeIn } from '../modules/build-view.ts'
+import { buildAutomations, draftWorkflows } from '../modules/builds.ts'
 import { all } from '../world/db.ts'
 import type { World } from '../world/world.ts'
 import { cardsOf, cardText, newestBuild } from './build-steps.ts'
@@ -262,11 +264,24 @@ export async function buildCheck(check: object, world: World): Promise<Saw | nul
       'SELECT id FROM modules WHERE created_at >= ? AND kit IS NULL',
       task.createdAt,
     )
-    const list = made.flatMap((m) => automations(world, m.id))
+    // a build in its draft: nothing of it is in the world, so its workflows wait as paused does;
+    // once its draft is in, those of the module it became
+    const waiting = hasDraft(world, task.id) && !builtFrom(world, task.id)
+    const list = waiting
+      ? draftWorkflows(world, task.id).map((f) => ({ name: f.name, state: 'paused' as const }))
+      : [
+          ...new Map(
+            [
+              ...made.flatMap((m) => automations(world, m.id)),
+              ...buildAutomations(world, task.id),
+            ].map((a) => [a.id, a]),
+          ).values(),
+        ]
     add(
       `the automations of what it built are ${c.automations}`,
       list.length > 0 && list.every((a) => a.state === c.automations),
-      list.map((a) => `${a.name} (${a.state})`).join(', ') || 'no automations',
+      list.map((a) => `${a.name} (${a.state}${waiting ? ', in its draft' : ''})`).join(', ') ||
+        'no automations',
     )
   }
   if (c.workflows !== undefined) {

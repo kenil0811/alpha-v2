@@ -172,6 +172,7 @@ export class World {
       paths.dir,
       paths.files,
       paths.modules,
+      paths.drafts,
       paths.desks,
       paths.agents,
       paths.instructions,

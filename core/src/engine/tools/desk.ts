@@ -7,12 +7,13 @@ import { config, guideTopic } from '../../config.ts'
 import { FILING, type Filing } from '../../files/intake.ts'
 import { keepAgent, keepAgentFile } from '../../modules/agents.ts'
 import { automations } from '../../modules/automations.ts'
-import { afterBuildAnswer, refuseBeforeBrief, refuseSecondQuestion } from '../../modules/builds.ts'
+import { afterBuildAnswer } from '../../modules/build-brief.ts'
+import { draftOf, refuseBeforeBrief, refuseSecondQuestion } from '../../modules/builds.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { choosersFor, tabDef } from '../../modules/tabs.ts'
 import { automationTried } from '../../modules/tried.ts'
-import { isTurnOn, runOnceOn } from '../../modules/turn-on.ts'
+import { isTurnOn, turnItOn } from '../../modules/turn-on.ts'
 import { pagesOf, previewRow, printPage } from '../../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../../world/agents/index.ts'
 import { ANSWER_AS, ASKED, UNSURE } from '../../world/cards.ts'
@@ -106,11 +107,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
             const more = afterBuildAnswer(world, done, here_.user.id, (id) =>
               automationTried(world, id),
             )
-            // Turn it on runs what it switched on once, on the real rows (turn-on.ts)
-            const ran =
-              hands?.runner && isTurnOn(done)
-                ? await runOnceOn(world, hands.runner, done, here_.user.id)
-                : ''
+            // Turn it on puts a draft in, then runs what it switched on once, on the real rows
+            // (turn-on.ts)
+            const ran = isTurnOn(done)
+              ? await turnItOn(world, hands?.runner ?? null, done, here_.user.id)
+              : ''
             return ok([`The card is answered: ${done.state}.`, more, ran].filter(Boolean).join(' '))
           }
           if (!a.question?.trim()) throw new Refused('A question is needed.')
@@ -318,6 +319,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
           if (!hands) throw new Refused('Pages are not set up in this core.')
           if (moduleName && pageName) {
             const m = world.shape.module(moduleName)
+            // a build's draft is no module yet: its page has no row of the person's to be drawn on
+            if (!m && draftOf(world, here.current.turn))
+              throw new Refused(
+                'A draft’s page cannot be drawn yet: the build tool’s check holds it to the page rules, and a test proves its figures. Look at it on a real row once the module is in, after the person’s Turn it on.',
+              )
             if (!m) throw new Refused(`There is no module called ${moduleName}.`)
             const name = pageName.replace(/^pages\//, '').replace(/\.html$/, '')
             if (!pagesOf(m).some((p) => p.name === name))
