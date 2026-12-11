@@ -5,7 +5,7 @@ A test: tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: 
 - automation (words, optional): The workflow it runs, by name (run as its author asking, so a paused one runs).
 - script (words, optional): Or a script it runs, by path: scripts/<name>/run.js.
 - input (a map of names to any value): What the run is handed in alpha.input. A row's button is handed its row as row: { table, name }, one of the rows the case seeds, by its name; the run gets it as the button gives it, { id, table }.
-- rows (a map of names to list of map of names to any values): Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows.
+- rows (a map of names to list of map of names to any values): Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows. A relation is given by the name of a row the case seeds in the table it points at.
 - pages (a map of names to any value): By address: what browser.open or browser.extract gets there; { fail, kind } fails as a site would (blocked, sign_in, gone). Use it when the run reads the web.
 - connections (a list of the keys below): Connections it makes, each with its reads answered from what is recorded; a read with no answer fails the case. Use it when the run reads through a connector the kit names in uses.
 - connections[].connector (words): The connector, by name.
@@ -24,6 +24,11 @@ A test: tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: 
 - expect.words (words, optional): A pattern (a regular expression) the run's words match.
 - expect.result (any value, optional): What the script returns, as it returns it.
 - expect.rows (a map of names to list of map of names to any values): Rows the run leaves, by table: each found by the values given, which it must hold.
+- expect.tasks (a list of the keys below, optional): Tasks open on the list after the run, each found by its title (a pattern), and its due day, priority and the row it is on (by the row's name) where given; [] for none at all.
+- expect.tasks[].title (words): A pattern its title matches (Look at vite 9).
+- expect.tasks[].due (words, optional): The day it is due, like 2026-12-14.
+- expect.tasks[].priority (one of `high`, `normal`, `low`, optional): Its priority.
+- expect.tasks[].on (words, optional): The row it is on, by the name of a row the case seeds or the run lands.
 - then (a list of the keys below): Runs after the first, in the same world: each with what the sites and connections show by then, what the person did in between, and what it should leave. Use it when the second run matters: a reader meeting a new listing, a changed one, one gone, or a row the person changed.
 - then[].input (a map of names to any value, optional): Its input, when it differs.
 - then[].pages (a map of names to any value): What the sites show by then.
@@ -40,3 +45,8 @@ A test: tests/<name>.yaml: one case `pnpm kit test` runs in a world of its own: 
 - then[].expect.words (words, optional): A pattern (a regular expression) the run's words match.
 - then[].expect.result (any value, optional): What the script returns, as it returns it.
 - then[].expect.rows (a map of names to list of map of names to any values): Rows the run leaves, by table: each found by the values given, which it must hold.
+- then[].expect.tasks (a list of the keys below, optional): Tasks open on the list after the run, each found by its title (a pattern), and its due day, priority and the row it is on (by the row's name) where given; [] for none at all.
+- then[].expect.tasks[].title (words): A pattern its title matches (Look at vite 9).
+- then[].expect.tasks[].due (words, optional): The day it is due, like 2026-12-14.
+- then[].expect.tasks[].priority (one of `high`, `normal`, `low`, optional): Its priority.
+- then[].expect.tasks[].on (words, optional): The row it is on, by the name of a row the case seeds or the run lands.

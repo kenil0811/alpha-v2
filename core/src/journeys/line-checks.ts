@@ -29,6 +29,9 @@ export const LineChecks = [
       reads: z.string().optional(), // its reading as field, test and value, a pattern ("Fee Sets 3")
     }),
   }),
+  // where on a module's Rules the person writes lines of one kind: a table written as text, by its
+  // name or one of its headings, whether or not it holds a line yet
+  z.object({ rule_place: z.object({ matches: z.string() }) }),
 ] as const
 
 interface Want {
@@ -43,6 +46,8 @@ interface Want {
 
 export function lineCheck(check: object, world: World, user: string): Saw | null {
   if ('text_line' in check) return textLine(check.text_line as TextWant, world)
+  if ('rule_place' in check)
+    return rulePlace((check.rule_place as { matches: string }).matches, world)
   if (!('line' in check)) return null
   const w = check.line as Want
   const lines: {
@@ -80,6 +85,19 @@ export function lineCheck(check: object, world: World, user: string): Saw | null
     check: `a ${w.off ? 'switched-off ' : ''}${w.kind === 'how' ? 'How to work line' : 'boundary'}${w.for ? ` for ${w.for}` : ''}${w.side ? `, ${w.side}` : ''}${w.from ? `, ${w.from === 'kit' ? "a kit's" : w.from}` : ''}${w.words ? ` matching /${w.words}/` : ''}${w.count !== undefined ? `, ${w.count} of its kind` : ''}`,
     ok,
     saw: lines.map((r) => `${where(r)} (${from(r)}): ${r.words}`).join(' | ') || 'none',
+  }
+}
+
+// A place on Rules for lines of one kind: a table written as text named so, or with such a heading.
+function rulePlace(matches: string, world: World): Saw {
+  const places = world.shape
+    .tables()
+    .filter((x) => !!x.written?.text)
+    .flatMap((t) => [t.name, ...Object.keys(t.written?.text?.headings ?? {})])
+  return {
+    check: `a place on Rules (a table written as text, or one of its headings) matching /${matches}/`,
+    ok: places.some((p) => new RegExp(matches, 'i').test(p)),
+    saw: places.join(' | ') || 'none',
   }
 }
 

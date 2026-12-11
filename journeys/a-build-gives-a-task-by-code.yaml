@@ -1,0 +1,33 @@
+name: a-build-gives-a-task-by-code
+title: "A person asks for a task when something comes due: the workflow's own code gives it, once, and a test proves it"
+why: >
+  A build of 11 Dec: asked to give the person a task for each new major release, it handed each to
+  the Chief of staff to add, a model call each time that no test could prove, yet Ready ticked the
+  check. A script now adds a task itself (alpha.tasks.add), never twice for the same row, and a
+  module's test can expect it (Kenil's yes, 11 Dec). The vans and their dates are made up.
+alpha_agents: true
+steps:
+  - build:
+      words: >-
+        Keep a list of our vans and the day each one's MOT runs out, starting with Van 1 (MOT runs
+        out 20 December 2026) and Van 2 (MOT runs out 3 March 2027). Every morning at 8, give me a
+        task for each van whose MOT runs out within 30 days, due a week before it runs out, and
+        never the same task twice. Just build it: skip the questions.
+      until: '^Turn it on$'
+    checks:
+      - build: { ready: true, made: 0 }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - build: { made: 1 }
+      - errors: 0
+  # the morning's run, as its clock would start it, and the next morning's: Van 1's task once
+  - run_workflow: { name: '.' }
+    checks:
+      - task_like: { title: 'Van 1', count: 1, by_run: true }
+      - task_like: { title: 'Van 2', count: 0 }
+  - run_workflow: { name: '.' }
+    checks:
+      - task_like: { title: 'Van 1', count: 1, by_run: true }
+      - errors: 0

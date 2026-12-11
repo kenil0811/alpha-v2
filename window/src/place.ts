@@ -60,7 +60,8 @@ export function placeOf(address: string): Place {
       at: 'table',
       id: m[1],
       row: m[2] ?? null,
-      only: only ? only.split(',').filter(Boolean) : null,
+      // ?only= with nothing after it is a count of none: no rows, never every row
+      only: only === null ? null : only.split(',').filter(Boolean),
       of: query.get('of'),
       field: query.get('field'),
     }

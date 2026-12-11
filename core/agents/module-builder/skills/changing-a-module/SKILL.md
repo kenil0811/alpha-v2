@@ -32,7 +32,7 @@ the change in.
   What must change in rows that are there (a new field filled in, a state moved) you do after
   Turn it on, with the row tools, and Ready says so under what it needs.
 - A file someone changed in the module while you built stays as they left it: Turn it on tells
-  you which, and you make the change there through the doors if it is still wanted.
+  you which, and if the change is still wanted it is a fix on a copy (the build tool's mend).
 - A change another module reads (a table it reads, a field it relates to) asks first.
 - Check the whole draft (build, check): its tests run again with yours. A workflow you changed, or
   whose code you changed, is tried again from start to end before Ready.

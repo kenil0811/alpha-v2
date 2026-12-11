@@ -10,7 +10,7 @@ import { extname, join } from 'node:path'
 import { z } from 'zod'
 import type { buildServer } from '../api/server.ts'
 import type { Engine } from '../engine/engine.ts'
-import type { Card } from '../world/cards.ts'
+import { ASKED, type Card } from '../world/cards.ts'
 import { all } from '../world/db.ts'
 import type { Task } from '../world/tasks/index.ts'
 import type { User, World } from '../world/world.ts'
@@ -24,8 +24,16 @@ export const Build = z.object({
   words: z.string().optional(), // as typed on New module; {site} said as the made-up site
   module: z.string().optional(), // a change to this module, as its menu's Change this module sends
   files: z.string().optional(), // a folder of the repository, each file in it brought in with Import
+  // asked: the builder's own question about the work, whatever it asks (never its brief or Ready)
   answers: z
-    .array(z.object({ card: z.string(), choice: z.string(), times: z.number().optional() }))
+    .array(
+      z.object({
+        card: z.string().default(''),
+        asked: z.boolean().optional(),
+        choice: z.string(),
+        times: z.number().optional(),
+      }),
+    )
     .default([]),
   until: z.string().optional(), // the step ends at the first card that fits, left waiting
   // cards answered before the step gives up: a build that never settles fails the journey rather
@@ -149,8 +157,11 @@ export async function build(
       said.push(`stopped at “${shown}”, left waiting`)
       return { ok: true, what: `${said.join('; ')}${lastSaid(h, task.id)}` }
     }
+    const asked = card.kind === 'question' && (!card.call || card.call.tool === ASKED)
     const at = step.answers.findIndex(
-      (a, i) => new RegExp(a.card, 'im').test(text) && (a.times ?? Infinity) > (used.get(i) ?? 0),
+      (a, i) =>
+        (a.asked ? asked : new RegExp(a.card, 'im').test(text)) &&
+        (a.times ?? Infinity) > (used.get(i) ?? 0),
     )
     if (at >= 0) used.set(at, (used.get(at) ?? 0) + 1)
     const choice =

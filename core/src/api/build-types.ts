@@ -49,10 +49,18 @@ export interface BuildView {
     // and what stays as the module has it because it changed since the build began
     changes: string[]
     kept: string[]
+    // a new module, read from its draft: what is in it, what arrives with it, what it reads
+    holds: { label: string; line: string }[]
+    assumed: string[] // what the builder assumed, where the person skipped its questions
+    failing: { name: string; why: string }[] // tests that fail and prove no check of the brief
+    // each page the builder looked at in the draft, as drawn on made-up rows: its picture's hash
+    pictures: { page: string; title: string; picture: string }[]
     turnOn: string // and in words, as code works it out
   } | null
   made: { id: string; name: string }[] // the modules this build made, for Delete
   // built in a draft that is not in yet: nothing of it is in the person's Alpha until Turn it on
   draft: boolean
+  // a fix once it is on, made on a copy of the module until their Turn it on: what was wrong
+  mend: string | null
   firstRuns: { name: string; ok: boolean; words: string }[] // what ran when it was turned on
 }

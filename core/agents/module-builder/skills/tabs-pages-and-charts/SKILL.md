@@ -28,6 +28,7 @@ Read the guide topics pages, tabs and components before you write one.
 ## Look at it
 
 Look at each page and each tab drawn on a real row (look, with module, page and row) before you
-say it works, and read what the page kit reports it drew. Fix what is wrong, or say it. A new
-module has no real row until Turn it on puts it in: the check holds its pages to the page rules
-before, and you look at each on a real row straight after.
+say it works, and read what the page kit reports it drew. Fix what is wrong, or say it. In a
+build the page is in its draft: look draws it there on the rows the draft ships and the made-up
+rows you give (rows), and the person sees that picture on Ready. Look at it again on a real row
+once Turn it on has put the module in.

@@ -442,9 +442,7 @@ export class Engine {
         user: user.id,
       })
     // a build's brief or Ready: Build it makes its steps, Turn it on switches on what it kept
-    const more = afterBuildAnswer(this.world, card, user.id, (id) =>
-      automationTried(this.world, id),
-    )
+    const more = afterBuildAnswer(this.world, card, user.id)
     const desk = card.turn ? this.desk(user, card.agent ?? CHIEF, task ?? undefined) : null
     // Turn it on puts a draft in, then runs what it switched on once, on the real rows, before the
     // builder looks

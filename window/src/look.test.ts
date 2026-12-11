@@ -477,6 +477,16 @@ describe('the window’s rules (docs/ui-rules.md)', () => {
     expect(found).toEqual([])
   })
 
+  it('R11: no picture or frame is drawn from the core by its address alone, which carries no token', () => {
+    // a picture or a file goes through CorePicture or useCoreFile (ui/core-file.tsx)
+    const found: string[] = []
+    for (const file of sources(SRC)) {
+      const text = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '')
+      if (/\bsrc=(?:"|\{`|\{')\/api\//.test(text)) found.push(relative(SRC, file))
+    }
+    expect(found).toEqual([])
+  })
+
   it('T2: no cards of counts on a table', () => {
     expect(existsSync(join(SRC, 'table', 'Metrics.tsx'))).toBe(false)
   })

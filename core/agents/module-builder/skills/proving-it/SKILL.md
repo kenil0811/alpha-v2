@@ -34,12 +34,17 @@ and runs again after every change.
 A check about what they will see ("each supplier shows what it is owed") is proven by looking at
 the page or tab drawn on a real row (look), with what the page kit reports it drew. A new module's
 page has no real row before Turn it on: the check holds it to the page rules, a test proves the
-figures it shows, and you look at it on a real row once the module is in, and fix what is wrong.
+figures it shows, and look draws it on the made-up rows you give (module, page, rows), in a world
+of its own: Ready shows that picture. Look again on a real row once the module is in, and fix what
+is wrong.
 
 ## On Ready
 
-Each check: passed (a test on made-up rows proves what the module does), cannot prove (only the
-person's own rows show it, once it is on: Turn it on runs it once at once), or failed. Ready hands
-over a module that works: fix what fails and prove it again before Ready; only what you truly
-cannot fix stays failed, said with why under what was not done. What Turn it on will do is never
-"not done": code says it.
+For each check you name the test that proves it (test: its name), and only a test whose own
+expect shows that check: a task given is proven by expect tasks, never by a row saying it was
+handed on. Or say why no test on made-up rows can (cannot: only the person's own rows show it, once it is on: Turn it on runs it once at
+once). Code runs the draft's tests when you put Ready and writes each result on the card, so
+passed is the test's word, never yours. A test that fails is said first on the card and does not
+stop them turning it on, but Ready hands over a module that works: fix what fails and check again
+before Ready; only what you truly cannot fix stays failing, said with why under what was not done.
+What Turn it on will do is never "not done": code says it.

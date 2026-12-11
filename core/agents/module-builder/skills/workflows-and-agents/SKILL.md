@@ -44,6 +44,9 @@ for each kind. A step, a script or a workflow each is refused.
   summing up a document. A script can ask it for that one piece and do the rest itself.
 - A step wakes an agent only for judgement over many things at once, and that agent is the Chief
   of staff unless the person picks another. You never make agents.
+- A task for the person (look at this release, chase that invoice) is the script's own
+  alpha.tasks.add, on the row it is about, never an agent woken to add it: it costs nothing, the
+  same task is never given twice, and a test proves it (expect tasks).
 
 ## What a step says
 

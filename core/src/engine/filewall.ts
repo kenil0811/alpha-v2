@@ -1,7 +1,7 @@
 // The walls on the route's file tools: what a turn may read and write.
 import { realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { draftsOf } from '../modules/builds.ts'
+import { draftsOf, MEND_WAY } from '../modules/builds.ts'
 import type { World } from '../world/world.ts'
 import type { Decision } from './provider.ts'
 
@@ -30,7 +30,7 @@ export function fileWall(
   deskDir: string,
   modules: string,
   granted: string[],
-  drafts?: { root: string; own: string | null },
+  drafts?: { root: string; own: string | null; on?: boolean },
 ): Decision {
   const path = String(input.file_path ?? input.path ?? input.notebook_path ?? '')
   if (tool === 'Read') {
@@ -47,6 +47,12 @@ export function fileWall(
       return {
         allow: false,
         reason: `This build writes its module in its draft, ${drafts.own}: nothing of it goes in the module folders before the person's Turn it on.`,
+      }
+    // a build that is on changes its module only on a copy (modules/build-mend.ts)
+    if (drafts?.on && inside(path, deskDir, [modules]))
+      return {
+        allow: false,
+        reason: `This build is on: its module changes only on a copy. ${MEND_WAY}.`,
       }
     if (/(^|\/)module\.yaml$/.test(path) && inside(path, deskDir, [modules]))
       return {

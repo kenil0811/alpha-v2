@@ -83,7 +83,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       async ({ table, rows }) =>
         guard(() => {
           const t = tableOf(world, table)
-          refuseBeforeBrief(world, ctx().turn, `adding rows to ${t.name}`)
+          refuseBeforeBrief(world, ctx().turn, `adding rows to ${t.name}`, true)
           asText(t)
           cardsCited(world, rows)
           addedOnAnswer(world, t, ctx().user ?? null)
@@ -126,7 +126,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
       async ({ table, rows, remove }) =>
         guard(() => {
           const t = tableOf(world, table)
-          refuseBeforeBrief(world, ctx().turn, `changing ${t.name}'s rows`)
+          refuseBeforeBrief(world, ctx().turn, `changing ${t.name}'s rows`, true)
           asText(t, rows)
           const said: string[] = []
           if (rows?.length) {

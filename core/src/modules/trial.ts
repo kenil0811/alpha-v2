@@ -160,8 +160,13 @@ function byName(t: Table, values: Values): Values {
 }
 
 // The made-up rows, each table's after the tables its relations point at; a relation's value by
-// the name of a made-up row there (or its id), a list for a relation holding several.
-function seed(world: World, rows: Record<string, Values[]>): Map<string, string> {
+// the name of a made-up row there (or its id), a list for a relation holding several. A kit's test
+// seeds its case's rows the same way (kittest.ts), `by` saying whose rows they are.
+export function seed(
+  world: World,
+  rows: Record<string, Values[]>,
+  by: 'try' | 'test' = 'try',
+): Map<string, string> {
   const ids = new Map<string, string>() // table:name → id
   const pending = Object.entries(rows)
   for (let pass = 0; pending.length && pass <= pending.length; pass++)
@@ -169,7 +174,11 @@ function seed(world: World, rows: Record<string, Values[]>): Map<string, string>
       const [name, list] = pending[i] as [string, Values[]]
       const t = world.shape.table(name)
       if (!t)
-        throw new Refused(`The try gives rows for ${name}, which the module has no table called.`)
+        throw new Refused(
+          by === 'test'
+            ? `The case seeds rows in ${name}, which the kit has no table called.`
+            : `The try gives rows for ${name}, which the module has no table called.`,
+        )
       const targets = t.fields.filter((f) => f.kind === 'relation' && f.relatesTo)
       const waits = targets.some(
         (f) =>
@@ -198,7 +207,10 @@ function seed(world: World, rows: Record<string, Values[]>): Map<string, string>
           t.id,
           values.map((v) => ({
             values: v,
-            provenance: { kind: 'estimated', basis: 'made up for a try' },
+            provenance: {
+              kind: 'estimated',
+              basis: by === 'test' ? 'the test' : 'made up for a try',
+            },
           })),
           CTX,
         )

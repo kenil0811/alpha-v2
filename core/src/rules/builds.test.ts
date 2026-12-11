@@ -18,10 +18,8 @@ import { automations } from '../modules/automations.ts'
 import { afterBuildAnswer } from '../modules/build-brief.ts'
 import { draftDir, noteDraftTried } from '../modules/build-draft.ts'
 import { BUILD_TITLE, READY } from '../modules/builds.ts'
-import { keep } from '../modules/keep.ts'
 import { installedKits } from '../modules/kits/index.ts'
 import { AutomationRunner } from '../modules/runs/index.ts'
-import { automationTried, noteFlowTried, noteTried } from '../modules/tried.ts'
 import { putIn } from '../modules/turn-on.ts'
 import type { Card } from '../world/cards.ts'
 import { one } from '../world/db.ts'
@@ -114,6 +112,15 @@ const COUNT_AND_GREET = TWO.replace('scripts/suppliers/run.js', 'scripts/vans/ru
   .replace('Counts the suppliers.', 'Counts the vans.')
   .replace('Counts the suppliers, then greets them.', 'Counts the vans, then greets them.')
 
+// where the core's own browser is kept, to draw a draft's page
+const BROWSERS = join(import.meta.dirname, '..', '..', '..', '.data', 'browsers')
+const FLEET = `<title>Fleet</title><script>
+alpha.page(async () => [
+  { heading: 'The fleet', level: 1 },
+  { text: 'Every van and what it carries.' },
+])
+</script>`
+
 // A draft's module.yaml as a test changes it: a field added to one of its tables.
 interface DraftYaml {
   tables: { name: string; fields: { name: string; kind: string; about?: string }[] }[]
@@ -143,7 +150,11 @@ function aBuild(w: RuleWorld, change?: string) {
   const tooling = {
     world: w.world,
     here: w.here,
-    hands: { runner: new AutomationRunner(w.world, () => engine), browser: () => engine },
+    hands: {
+      runner: new AutomationRunner(w.world, () => engine),
+      browser: () => engine,
+      browsers: BROWSERS,
+    },
     ctx: () => ({ actor: { kind: 'alpha' as const }, user: w.user.id, turn, said: null }),
   } as unknown as Tooling
   const tools = [
@@ -206,7 +217,7 @@ function aBuild(w: RuleWorld, change?: string) {
   const answer = (card: Card | undefined, choice: string) => {
     if (!card) throw new Error('No card to answer.')
     const done = w.world.cards.answer(card.id, choice, { kind: 'person', id: w.user.id })
-    return afterBuildAnswer(w.world, done, w.user.id, (id) => automationTried(w.world, id))
+    return afterBuildAnswer(w.world, done, w.user.id)
   }
   // the brief answered Build it, after a question and something looked up
   const begun = async (brief: object = BRIEF) => {
@@ -214,13 +225,16 @@ function aBuild(w: RuleWorld, change?: string) {
     await call('build', { action: 'brief', brief })
     return answer(cards()[0], 'Build it') ?? ''
   }
-  const ready = (checks?: { check: string; result: string; how: string }[]) =>
+  // Ready as the builder puts it: each check with the test that proves it, or why none can
+  const ready = (checks?: { check: string; test?: string; cannot?: string }[], not_done?: string) =>
     call('build', {
       action: 'ready',
       ready: {
         built: ['A list of vans'],
         checks:
-          checks ?? BRIEF.checks.map((check) => ({ check, result: 'passed', how: 'A test.' })),
+          checks ??
+          BRIEF.checks.map((check) => ({ check, cannot: 'Only their own vans show it.' })),
+        ...(not_done ? { not_done } : {}),
       },
     })
   return {
@@ -265,15 +279,10 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
         ],
       })
       const before = !w.world.shape.table('Vans')
-      // the brief comes after a question about the work, answered, and never beside one waiting
-      const unasked = await b.call('build', { action: 'brief', brief: BRIEF })
+      // the brief never sits beside a question still waiting
       const first = b.question('How do you count a van’s stock today?')
-      const second = await b.call('ask', { question: 'Who restocks the vans?' })
       const beside = await b.call('build', { action: 'brief', brief: BRIEF })
       w.world.cards.answer(first.id, 'By phone', { kind: 'person', id: w.user.id })
-      // a new module's brief waits for something looked up
-      const unresearched = await b.call('build', { action: 'brief', brief: BRIEF })
-      b.looked()
       await b.call('build', { action: 'brief', brief: BRIEF })
       const steps = b.answer(b.cards()[0], 'Build it') ?? ''
       // from Build it the module is written in its draft: the doors on the firm's world stay shut
@@ -303,13 +312,8 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
         wall(join(roots.modules, 'bakery', 'scripts', 'a.js'), null)
       return (
         files &&
-        unresearched.refused &&
-        /Look it up first/.test(unresearched.text) &&
-        unasked.refused &&
-        /Ask about the work first/.test(unasked.text) &&
-        second.refused &&
-        /One question at a time/.test(second.text) &&
         beside.refused &&
+        /waits for the person/.test(beside.text) &&
         early.refused &&
         /Nothing is built before the brief/.test(early.text) &&
         row.refused &&
@@ -348,6 +352,36 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
         !drawn.refused &&
         shown &&
         !nothing.refused
+      )
+    },
+    'Skip the questions has it built on its best guess, with no brief card': async (w) => {
+      const b = aBuild(w)
+      const q = b.question('How do you count a van’s stock today?')
+      const told = b.answer(q, 'Skip the questions') ?? ''
+      const kept = await b.call('build', {
+        action: 'brief',
+        brief: {
+          ...BRIEF,
+          know: [{ what: 'Who uses it', answer: 'The owner alone', from: 'assumed' }],
+        },
+      })
+      const noCard = !b.cards().length
+      b.write('module.yaml', KIT)
+      const put = await b.ready()
+      const card = b.cards().find((c) => c.call?.tool === READY)
+      const view = await w.get(`/api/builds/${b.task}`)
+      return (
+        /skipped the questions/.test(told) &&
+        !kept.refused &&
+        /kept without a card/.test(kept.text) &&
+        noCard &&
+        existsSync(join(b.draft, 'module.yaml')) &&
+        w.world.tasks.list({ parent: b.task }).length === 2 &&
+        !put.refused &&
+        /Assumed, since you skipped the questions[\s\S]*Who uses it: The owner alone/.test(
+          card?.detail ?? '',
+        ) &&
+        (view.body.ready as { assumed: string[] }).assumed.length === 1
       )
     },
     'a change is made on a copy of the module, which is as it was until Turn it on': async (w) => {
@@ -425,45 +459,119 @@ rule('D16', 'in a build, nothing of the module is made before its brief is answe
 })
 
 rule('D17', 'a build’s Ready card lists every check of the brief the person answered', {
+  // tries in worlds of their own and a page drawn: seconds each when the whole check runs beside
+  timeout: 30_000,
   cases: {
     'Ready is refused before the brief, and while it leaves a check out': async (w) => {
       const b = aBuild(w)
       const first = await b.ready([])
       await b.begun()
       b.write('module.yaml', KIT)
-      const one = await b.ready([
-        { check: 'Each van shows what it carries', result: 'passed', how: 'Looked at Van 1.' },
-      ])
+      b.write('scripts/vans/run.js', VANS)
+      const shows = { check: 'Each van shows what it carries', test: 'each-van-shows' }
+      const flagged = 'A part below its minimum is flagged'
+      b.write(
+        'tests/each-van-shows.yaml',
+        "script: scripts/vans/run.js\nrows: { Vans: [{ Name: Van 1 }] }\nexpect: { state: ok, words: '1 vans' }\n",
+      )
+      const one = await b.ready([shows])
+      const unsaid = await b.ready([shows, { check: flagged }])
+      const unknown = await b.ready([shows, { check: flagged, test: 'no-such-test' }])
       const both = await b.ready([
-        { check: 'Each van shows what it carries', result: 'passed', how: 'Looked at Van 1.' },
-        {
-          check: 'A part below its minimum is flagged',
-          result: 'cannot prove',
-          how: 'No part is below its minimum yet.',
-        },
-      ])
-      // a check that failed reaches Ready only with what could not be fixed, and why
-      const broken = await b.ready([
-        { check: 'Each van shows what it carries', result: 'failed', how: 'Van 2 showed nothing.' },
-        {
-          check: 'A part below its minimum is flagged',
-          result: 'passed',
-          how: 'A test flags a made-up part.',
-        },
+        shows,
+        { check: flagged, cannot: 'No part is below its minimum yet.' },
       ])
       const card = b.cards().find((c) => c.call?.tool === READY)
+      const view = await w.get(`/api/builds/${b.task}`)
+      const ready = view.body.ready as {
+        checks: { result: string; how: string }[]
+        holds: { label: string; line: string }[]
+      }
       return (
-        broken.refused &&
-        /fix it and prove it again/.test(broken.text) &&
         first.refused &&
         /comes after the brief/.test(first.text) &&
         one.refused &&
         /A part below its minimum is flagged/.test(one.text) &&
+        unsaid.refused &&
+        /Neither is given/.test(unsaid.text) &&
+        unknown.refused &&
+        /keeps no test called no-such-test/.test(unknown.text) &&
         !both.refused &&
         !!card &&
         card.options[0] === 'Turn it on' &&
-        /could not be proven/.test(card.detail ?? '') &&
+        // the result is the test's own, never the builder's word for it
+        ready.checks[0]?.result === 'passed' &&
+        /Its test passes: each van shows/.test(ready.checks[0]?.how ?? '') &&
+        ready.checks[1]?.result === 'cannot prove' &&
+        /no test can show it/.test(card.detail ?? '') &&
+        ready.holds[0]?.label === 'What is in it' &&
+        /Vans\. No pages\./.test(ready.holds[0]?.line ?? '') &&
         /Puts Van stock in your Alpha/.test(card.detail ?? '')
+      )
+    },
+    'a failing test is said first and does not block, once what could not be fixed is said': async (
+      w,
+    ) => {
+      const b = aBuild(w)
+      await b.begun()
+      b.write('module.yaml', KIT)
+      b.write('scripts/vans/run.js', VANS)
+      const yaml = (words: string) =>
+        `script: scripts/vans/run.js\nrows: { Vans: [{ Name: Van 1 }] }\nexpect: { state: ok, words: '${words}' }\n`
+      b.write('tests/each-van-shows.yaml', yaml('1 vans'))
+      b.write('tests/a-part-is-flagged.yaml', yaml('1 flagged'))
+      b.write('tests/an-extra.yaml', yaml('2 vans'))
+      const checks = [
+        { check: 'Each van shows what it carries', test: 'each-van-shows' },
+        { check: 'A part below its minimum is flagged', test: 'a-part-is-flagged' },
+      ]
+      const silent = await b.ready(checks)
+      const said = await b.ready(checks, 'Flagging needs the parts list, which is not built yet.')
+      const card = b.cards().find((c) => c.call?.tool === READY)
+      const view = await w.get(`/api/builds/${b.task}`)
+      const ready = view.body.ready as {
+        checks: { result: string }[]
+        failing: { name: string }[]
+      }
+      return (
+        silent.refused &&
+        /fix it and check again/.test(silent.text) &&
+        !said.refused &&
+        /^\*\*2 tests fail\*\*/.test(card?.detail ?? '') &&
+        ready.checks.map((c) => c.result).join() === 'passed,failed' &&
+        ready.failing.map((f) => f.name).join() === 'an-extra' &&
+        card?.options[0] === 'Turn it on'
+      )
+    },
+    'a page of the draft is drawn before Turn it on, and its picture is on Ready': async (w) => {
+      const b = aBuild(w)
+      await b.begun()
+      b.write('module.yaml', KIT)
+      b.write('pages/fleet.html', FLEET)
+      const none = await b.call('look', { module: 'Van stock', page: 'depot' })
+      const seen = await b.call('look', {
+        module: 'Van stock',
+        page: 'fleet',
+        rows: { Vans: [{ Name: 'Van 1' }] },
+      })
+      await b.ready()
+      const view = await w.get(`/api/builds/${b.task}`)
+      const ready = view.body.ready as {
+        pictures: { page: string; title: string; picture: string }[]
+        holds: { line: string }[]
+      }
+      return (
+        none.refused &&
+        /no page called depot/.test(none.text) &&
+        !seen.refused &&
+        /The draft's page fleet/.test(seen.text) &&
+        ready.pictures.length === 1 &&
+        ready.pictures[0]?.page === 'fleet' &&
+        // a page is named by its title wherever Ready names it, never by its file
+        ready.pictures[0]?.title === 'Fleet' &&
+        existsSync(w.world.files.path(ready.pictures[0]?.picture ?? '')) &&
+        /Pages: Fleet\./.test(ready.holds[0]?.line ?? '') &&
+        !w.world.shape.module('Van stock')
       )
     },
     'a draft the check faults gets no Ready': async (w) => {
@@ -593,6 +701,8 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
 })
 
 rule('D18', 'nothing a build made runs until the person turns the build on', {
+  // tries in worlds of their own and a page drawn: seconds each when the whole check runs beside
+  timeout: 30_000,
   world: [['maintained']],
   cases: {
     'a new module is in the firm’s world only from Turn it on, which puts its draft in': async (
@@ -622,7 +732,7 @@ rule('D18', 'nothing a build made runs until the person turns the build on', {
       const m = w.world.shape.module('Van stock')
       const a = m ? automations(w.world, m.id).find((x) => x.name === 'Count the vans') : undefined
       const view = await w.get(`/api/builds/${b.task}`)
-      // made here now: a door that was shut to the build opens on it, and it is no kit's
+      // made here now, no kit's; and the build changes it only on a copy from here on
       const after = await b.call('shape', {
         action: 'add_fields',
         table: 'Vans',
@@ -641,7 +751,119 @@ rule('D18', 'nothing a build made runs until the person turns the build on', {
         !existsSync(b.draft) &&
         view.body.stage === 'on' &&
         (view.body.made as { name: string }[]).map((x) => x.name).join() === 'Van stock' &&
-        !after.refused
+        after.refused &&
+        /mend/.test(after.text)
+      )
+    },
+    'once it is on, a fix is made on a copy, and only its Turn it on brings it in': async (w) => {
+      const b = aBuild(w)
+      await b.begun()
+      b.write('module.yaml', KIT)
+      b.write('scripts/vans/run.js', VANS)
+      b.write('workflows/count-the-vans.md', COUNT_VANS)
+      noteDraftTried(w.world, b.task, b.draft, {
+        scripts: ['scripts/vans/run.js'],
+        workflow: 'Count the vans',
+        whole: true,
+      })
+      await b.ready()
+      const first = b.cards().find((c) => c.call?.tool === READY)
+      const on = w.world.cards.answer(first?.id ?? '', 'Turn it on', {
+        kind: 'person',
+        id: w.user.id,
+      })
+      await putIn(w.world, on, w.user.id)
+      // their own rows still come in; the module's shape does not change through the doors
+      const rows = await b.call('write', {
+        table: 'Vans',
+        rows: [{ values: { Name: 'Van 2' }, provenance: { kind: 'assumed', basis: 'a test' } }],
+      })
+      const shut = await b.call('shape', {
+        action: 'add_fields',
+        table: 'Vans',
+        fields: [{ name: 'Plate', kind: 'text', about: 'Its number plate.' }],
+      })
+      const vague = await b.call('build', { action: 'mend', wrong: ' ' })
+      const begun = await b.call('build', { action: 'mend', wrong: 'Vans need their plate' })
+      const copied = existsSync(join(b.draft, 'workflows', 'count-the-vans.md'))
+      const mid = (await w.get(`/api/builds/${b.task}`)).body
+      // the fix in the copy, checked and put on Ready again
+      b.edit((m) => fieldOf(m, 'Vans', { name: 'Plate', kind: 'text', about: 'Its plate.' }))
+      const door = await b.call('shape', {
+        action: 'add_fields',
+        table: 'Vans',
+        fields: [{ name: 'Plate', kind: 'text', about: 'Its number plate.' }],
+      })
+      await b.ready()
+      const fix = b.cards().find((c) => c.call?.tool === READY)
+      const plate = () => w.table('Vans').fields.some((f) => f.name === 'Plate')
+      const before = plate()
+      const ready = (await w.get(`/api/builds/${b.task}`)).body
+      const done = w.world.cards.answer(fix?.id ?? '', 'Turn it on', {
+        kind: 'person',
+        id: w.user.id,
+      })
+      const said = await putIn(w.world, done, w.user.id)
+      const after = (await w.get(`/api/builds/${b.task}`)).body
+      return (
+        !rows.refused &&
+        shut.refused &&
+        /This build is on[\s\S]*mend/.test(shut.text) &&
+        vague.refused &&
+        !begun.refused &&
+        /a copy of Van stock as it is now/.test(begun.text) &&
+        copied &&
+        mid.stage === 'build' &&
+        mid.mend === 'Vans need their plate' &&
+        door.refused &&
+        /belongs in the draft/.test(door.text) &&
+        fix?.words === 'A fix to Van stock is ready' &&
+        /What changes[\s\S]*Plate/.test(fix?.detail ?? '') &&
+        ready.stage === 'ready' &&
+        !before &&
+        /The fix is in Van stock now/.test(said) &&
+        plate() &&
+        !existsSync(b.draft) &&
+        after.stage === 'on' &&
+        after.mend === null
+      )
+    },
+    'after Turn it on a workflow of several steps says its first run once': async (w) => {
+      const b = aBuild(w)
+      await b.begun()
+      b.write('module.yaml', KIT)
+      b.write('scripts/vans/run.js', VANS)
+      b.write('scripts/greet/run.js', GREET)
+      b.write('workflows/count-and-greet.md', COUNT_AND_GREET)
+      await b.call('run', { module: 'Van stock', workflow: 'Count and greet' })
+      await b.ready()
+      const ready = b.cards().find((c) => c.call?.tool === READY)
+      const done = w.world.cards.answer(ready?.id ?? '', 'Turn it on', {
+        kind: 'person',
+        id: w.user.id,
+      })
+      await putIn(w.world, done, w.user.id)
+      // its first run as the runner keeps it: the workflow's run, and a run of each step under it
+      const m = w.world.shape.module('Van stock')
+      const a = automations(w.world, m?.id).find((x) => x.name === 'Count and greet')
+      const at = new Date().toISOString()
+      const run = (id: string, words: string, parent: string | null, step: string | null) =>
+        w.world.db
+          .prepare(
+            `INSERT INTO runs (id, automation_id, module_id, started_at, ended_at, state, words, parent, step)
+             VALUES (?, ?, ?, ?, ?, 'ok', ?, ?, ?)`,
+          )
+          .run(id, a?.id ?? '', m?.id ?? '', at, at, words, parent, step)
+      run('n_whole', 'Count: 1 van. Greet: said hello.', null, null)
+      run('n_count', '1 van.', 'n_whole', 'Count')
+      run('n_greet', 'Said hello.', 'n_whole', 'Greet')
+      const view = await w.get(`/api/builds/${b.task}`)
+      const first = view.body.firstRuns as { name: string; words: string }[]
+      return (
+        view.body.stage === 'on' &&
+        first.length === 1 &&
+        first[0]?.name === 'Count and greet' &&
+        /Count: 1 van/.test(first[0].words)
       )
     },
     'a draft that cannot go in stays, and the build is not on': async (w) => {

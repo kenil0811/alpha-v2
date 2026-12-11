@@ -54,6 +54,17 @@ describe('what is open beside the page', () => {
     expect(pageOf({ kind: 'rows', id: 't_9:r_1,r_2' })).toBe('#/table/t_9?only=r_1,r_2')
   })
 
+  it('a figure that counted no rows opens beside as well, on none of them', () => {
+    // a 0 on a page opened the whole table once, as if nothing had been counted
+    const none = linkBeside('#/table/t_9?only=', '#/module/m_1')
+    expect(none).toEqual({ kind: 'rows', id: 't_9:' })
+    expect(splitBeside(withBeside('#/module/m_1', none)).opened).toEqual(none)
+    // and its page is the table showing none of its rows, never all of them
+    const page = placeOf(pageOf({ kind: 'rows', id: 't_9:' }) ?? '')
+    expect(page).toMatchObject({ at: 'table', id: 't_9', only: [] })
+    expect(placeOf('#/table/t_9')).toMatchObject({ at: 'table', only: null })
+  })
+
   it('opens a file beside the page, its page one click away', () => {
     expect(linkBeside('#/file/0123456789abcdef', '#/module/m_1')).toEqual({
       kind: 'file',

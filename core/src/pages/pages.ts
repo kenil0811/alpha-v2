@@ -43,7 +43,8 @@ function fileOf(module: Module, name: string): string {
 // A page's file as it is now: what a saved version keeps, to be drawn as it was after any update
 export const pageFile = (module: Module, name: string): string => fileOf(module, name)
 
-export function pagesOf(module: Module): PageInfo[] {
+// (a build's draft is read the same way: all it needs is the folder)
+export function pagesOf(module: Pick<Module, 'dir'>): PageInfo[] {
   const dir = join(module.dir, 'pages')
   if (!existsSync(dir)) return []
   return readdirSync(dir)

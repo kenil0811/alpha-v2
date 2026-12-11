@@ -27,6 +27,7 @@ import { World } from '../world/world.ts'
 import { automations } from './automations.ts'
 import { install } from './kits/index.ts'
 import { AutomationRunner } from './runs/index.ts'
+import { seed } from './trial.ts'
 
 // a case, with its words, is the kit format's (kit-sdk/src/tests.ts)
 const Case = KitTestCase
@@ -107,16 +108,9 @@ async function runCase(
       const list = Array.isArray(m.network) ? m.network.map(String) : []
       writeFileSync(manifest, stringify({ ...m, network: [...new Set([...list, ...hosts])] }))
     }
-    for (const [tableName, rows] of Object.entries(c.rows)) {
-      const t = world.shape.table(tableName)
-      if (!t)
-        throw new Refused(`The case seeds rows in ${tableName}, which the kit has no table called.`)
-      world.records.add(
-        t.id,
-        rows.map((values) => ({ values, provenance: { kind: 'estimated', basis: 'the test' } })),
-        ctx,
-      )
-    }
+    // seeded as a try seeds them: a table after those its relations point at, and a relation's
+    // value by the name of a row the case seeds there
+    seed(world, c.rows, 'test')
     const page = (url: string) => {
       if (!(url in pages)) throw new Refused(`The case has no page recorded for ${url}.`)
       const p = pages[url] as { fail?: unknown; kind?: unknown } | null
@@ -216,10 +210,46 @@ async function runCase(
         const t = world.shape.table(tableName)
         if (!t) throw new Refused(`The case expects rows in ${tableName}, which is not there.`)
         const landed = world.records.list(t.id).map((r) => byName(t, r.values))
+        // said as a person reads it, since Ready shows it to them: what was looked for, and what
+        // the table's rows hold in those same fields
         for (const want of rows)
-          if (!landed.some((have) => matches(have, want)))
+          if (!landed.some((have) => matches(have, want))) {
+            const held = landed
+              .slice(0, 5)
+              .map((have) => said(Object.fromEntries(Object.keys(want).map((k) => [k, have[k]]))))
             throw new Refused(
-              `${nth}No row in ${t.name} has ${JSON.stringify(want)}; the table holds ${JSON.stringify(landed)}.`,
+              `${nth}No row in ${t.name} has ${said(want)}; the table holds ${landed.length ? `${landed.length} row${landed.length === 1 ? '' : 's'}: ${held.join(' | ')}${landed.length > 5 ? ' and more' : ''}` : 'no rows'}.`,
+            )
+          }
+      }
+      // the tasks open on the list after the run, each said as the person would read it
+      if (expect.tasks) {
+        const open = world.tasks.list({ open: true }).map((k) => {
+          const row = k.place.row ? world.records.get(k.place.row) : undefined
+          return {
+            title: k.title,
+            due: k.due?.slice(0, 10) ?? null,
+            priority: k.priority,
+            on: row ? world.rowName(row.table, row.record.values) : null,
+          }
+        })
+        const shown = open
+          .map((k) => `${k.title}${k.due ? `, due ${k.due}` : ''}${k.on ? `, on ${k.on}` : ''}`)
+          .join(' | ')
+        if (!expect.tasks.length && open.length)
+          throw new Refused(`${nth}No task was expected; the list holds ${shown}.`)
+        for (const want of expect.tasks)
+          if (
+            !open.some(
+              (k) =>
+                new RegExp(want.title, 'i').test(k.title) &&
+                (!want.due || k.due === want.due) &&
+                (!want.priority || k.priority === want.priority) &&
+                (!want.on || k.on === want.on),
+            )
+          )
+            throw new Refused(
+              `${nth}No task on the list is ${[`titled /${want.title}/`, want.due ? `due ${want.due}` : '', want.priority ? `${want.priority} priority` : '', want.on ? `on ${want.on}` : ''].filter(Boolean).join(', ')}; ${open.length ? `the list holds ${shown}` : 'the list is empty'}.`,
             )
       }
     }
@@ -244,6 +274,15 @@ async function runCase(
     rmSync(home, { recursive: true, force: true })
   }
 }
+
+// A row's values as words: Flag: Never counted, Parts: 3.
+const said = (values: Record<string, unknown>): string =>
+  Object.entries(values)
+    .map(
+      ([k, v]) =>
+        `${k}: ${v === undefined || v === null ? 'nothing' : typeof v === 'object' ? JSON.stringify(v) : String(v)}`,
+    )
+    .join(', ')
 
 // The kits a kit uses, each from the folder beside it whose module.yaml names it, and the ones
 // those use, first. One that is not beside it is left for the install to say.
@@ -276,7 +315,7 @@ function byHand(world: World, later: KitTestCase['then'][number], nth: string): 
     const t = world.shape.table(tableName)
     if (!t) throw new Refused(`${nth}The case changes rows in ${tableName}, which is not there.`)
     const row = world.records.list(t.id).find((r) => matches(byName(t, r.values), want))
-    if (!row) throw new Refused(`${nth}No row in ${t.name} has ${JSON.stringify(want)} to change.`)
+    if (!row) throw new Refused(`${nth}No row in ${t.name} has ${said(want)} to change.`)
     return { t, row }
   }
   for (const [tableName, changes] of Object.entries(later.change))

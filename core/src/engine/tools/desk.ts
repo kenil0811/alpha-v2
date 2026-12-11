@@ -8,7 +8,9 @@ import { FILING, type Filing } from '../../files/intake.ts'
 import { keepAgent, keepAgentFile } from '../../modules/agents.ts'
 import { automations } from '../../modules/automations.ts'
 import { afterBuildAnswer } from '../../modules/build-brief.ts'
-import { draftOf, refuseBeforeBrief, refuseSecondQuestion } from '../../modules/builds.ts'
+import { draftManifest } from '../../modules/build-draft.ts'
+import { draftOf, refuseBeforeBrief } from '../../modules/builds.ts'
+import { lookAtDraft } from '../../modules/draft-look.ts'
 import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { choosersFor, tabDef } from '../../modules/tabs.ts'
@@ -104,9 +106,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
               changeFromCard(world, card, here_.user.id)
             const done = world.cards.answer(card.id, choice, { kind: 'person', id: here_.user.id })
             // a build's brief or Ready: Build it makes its steps, Turn it on switches on what it kept
-            const more = afterBuildAnswer(world, done, here_.user.id, (id) =>
-              automationTried(world, id),
-            )
+            const more = afterBuildAnswer(world, done, here_.user.id)
             // Turn it on puts a draft in, then runs what it switched on once, on the real rows
             // (turn-on.ts)
             const ran = isTurnOn(done)
@@ -115,8 +115,6 @@ export function deskTools(t: Tooling): ToolEntry[] {
             return ok([`The card is answered: ${done.state}.`, more, ran].filter(Boolean).join(' '))
           }
           if (!a.question?.trim()) throw new Refused('A question is needed.')
-          // in a build, one question at a time (builds.ts)
-          refuseSecondQuestion(world, here_.turn)
           // a wall: the question is read at a glance; the rest is the card's detail
           const most = config.limits().question_characters
           if (a.question.trim().length > most)
@@ -306,24 +304,52 @@ export function deskTools(t: Tooling): ToolEntry[] {
     ),
     tool(
       'look',
-      'Open a web page the way a person sees it: drawn by a browser, at a person’s pace, keeping to the site’s robots rules; it stops at a sign-in or a bot check and says so. Without css: its title, text and links. With css: how many elements match and the first few as HTML, to write or check a reader’s extraction. With module and page instead of url: a picture of that module’s page as the person will see it, drawn with its data, to look at before saying it is done; a page drawn for a row (a tab, a record’s page) is drawn for row (its id or its name) or, without it, the first row it shows on, with its choosers’ first picks.',
+      'Open a web page the way a person sees it: drawn by a browser, at a person’s pace, keeping to the site’s robots rules; it stops at a sign-in or a bot check and says so. Without css: its title, text and links. With css: how many elements match and the first few as HTML, to write or check a reader’s extraction. With module and page instead of url: a picture of that module’s page as the person will see it, drawn with its data, to look at before saying it is done; a page drawn for a row (a tab, a record’s page) is drawn for row (its id or its name) or, without it, the first row it shows on, with its choosers’ first picks. In a build, the page of its draft: drawn in a world of its own on the rows the draft ships and the made-up rows you give (rows: by table, as run takes them), and shown on Ready.',
       {
         url: z.string().optional(),
         css: z.string().optional(),
         module: z.string().optional(),
         page: z.string().optional(),
         row: z.string().optional(),
+        rows: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).optional(),
       },
-      async ({ url, css, module: moduleName, page: pageName, row: rowAsked }) =>
+      async ({ url, css, module: moduleName, page: pageName, row: rowAsked, rows }) =>
         guardAsync(async () => {
           if (!hands) throw new Refused('Pages are not set up in this core.')
           if (moduleName && pageName) {
+            // a build in its draft looks at the draft's page: drawn in a world of its own, on the
+            // rows the draft ships and the made-up rows given (modules/draft-look.ts)
+            const draft = draftOf(world, here.current.turn)
+            const drafted = draft ? draftManifest(draft.dir) : null
             const m = world.shape.module(moduleName)
-            // a build's draft is no module yet: its page has no row of the person's to be drawn on
-            if (!m && draftOf(world, here.current.turn))
-              throw new Refused(
-                'A draft’s page cannot be drawn yet: the build tool’s check holds it to the page rules, and a test proves its figures. Look at it on a real row once the module is in, after the person’s Turn it on.',
+            const ofDraft =
+              draft &&
+              (!m ||
+                (drafted &&
+                  typeof drafted !== 'string' &&
+                  [drafted.name, drafted.title ?? ''].some(
+                    (n) => n.toLowerCase() === moduleName.toLowerCase(),
+                  )))
+            if (draft && ofDraft) {
+              if (!hands.browsers)
+                throw new Refused('Alpha has no browser here to draw pages with.')
+              const seen = await lookAtDraft(
+                world,
+                draft,
+                pageName,
+                { browsers: hands.browsers, rows, row: rowAsked },
+                { user: here.current.user.id, turn: here.current.turn },
               )
+              return {
+                content: [
+                  {
+                    type: 'text',
+                    text: `The draft's page ${pageName}, as the person will see it${seen.on ? ` on ${seen.on}` : ''}, drawn on the rows it ships and the made-up rows given. Ready shows this picture.`,
+                  },
+                  { type: 'image', data: seen.png.toString('base64'), mimeType: 'image/png' },
+                ],
+              }
+            }
             if (!m) throw new Refused(`There is no module called ${moduleName}.`)
             const name = pageName.replace(/^pages\//, '').replace(/\.html$/, '')
             if (!pagesOf(m).some((p) => p.name === name))

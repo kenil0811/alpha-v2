@@ -1,0 +1,24 @@
+name: a-build-skips-the-questions
+title: "A person skips the builder's questions: it builds on its best guess, with no brief card, and Ready says what it assumed"
+why: >
+  The core plan, B6 and call 12 (Kenil's yes, 9 Dec), and the week 2 design's call 4 (10 Dec): at
+  any question the person may skip the rest. The builder then asks nothing more, its brief is kept
+  without a card, the module is built in its draft on its best guess, and the Ready card says what
+  it assumed. Nothing is in the firm's world before Turn it on. The firm and its vans are made up.
+alpha_agents: true
+steps:
+  - build:
+      words: >-
+        Keep track of what is on each of our vans, and tell me every Monday which parts are
+        running low. Just build it: skip the questions.
+      answers:
+        - { asked: true, choice: Skip the questions, times: 1 }
+      until: '^Turn it on$'
+    checks:
+      - build: { brief: false, ready: true, made: 0, ready_says: ['Assumed'] }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - build: { made: 1 }
+      - errors: 0

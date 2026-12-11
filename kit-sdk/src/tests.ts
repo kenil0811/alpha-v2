@@ -19,6 +19,22 @@ export const TestExpect = key(
         Rows.default({}),
         'Rows the run leaves, by table: each found by the values given, which it must hold.',
       ),
+      tasks: key(
+        z
+          .array(
+            z.object({
+              title: key(z.string(), 'A pattern its title matches (Look at vite 9).'),
+              due: key(z.string().optional(), 'The day it is due, like 2026-12-14.'),
+              priority: key(z.enum(['high', 'normal', 'low']).optional(), 'Its priority.'),
+              on: key(
+                z.string().optional(),
+                'The row it is on, by the name of a row the case seeds or the run lands.',
+              ),
+            }),
+          )
+          .optional(),
+        "Tasks open on the list after the run, each found by its title (a pattern), and its due day, priority and the row it is on (by the row's name) where given; [] for none at all.",
+      ),
     })
     .default({ state: 'ok', rows: {} }),
   'What the run should leave: its end, its words, its result and the rows it holds.',
@@ -53,7 +69,7 @@ export const KitTestCase = part(
     ),
     rows: key(
       Rows.default({}),
-      "Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows.",
+      "Made-up rows put in before it runs, by table: shaped like the real ones, never copies of the firm's rows. A relation is given by the name of a row the case seeds in the table it points at.",
     ),
     pages: key(
       z.record(z.string(), z.unknown()).default({}),

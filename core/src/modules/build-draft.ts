@@ -314,6 +314,19 @@ export function builtFrom(world: World, task: string): string | null {
   return id && world.shape.module(id) ? id : null
 }
 
+// A fix under way once the build is on (build-mend.ts): its draft is there again, a copy of the
+// module it made; what was wrong, as the builder said it when it began the fix.
+export function mendOf(world: World, task: string): { wrong: string } | null {
+  if (!hasDraft(world, task) || !builtFrom(world, task)) return null
+  const line = all<{ data: string }>(
+    world.db,
+    "SELECT data FROM journal WHERE kind = 'noted' AND json_extract(data, '$.build') = ? AND json_extract(data, '$.mend') IS NOT NULL ORDER BY id DESC LIMIT 1",
+    task,
+  )[0]
+  const wrong = line ? (JSON.parse(line.data) as { mend?: string }).mend : undefined
+  return { wrong: wrong || 'a fix' }
+}
+
 // The workflows a change added or changed, by their files, as its Turn it on noted them; none for
 // a new module, whose workflows are all its build's.
 export function builtFlows(world: World, task: string): string[] | null {

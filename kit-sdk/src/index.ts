@@ -305,6 +305,24 @@ export const CALLS: Call[] = [
     since: 1,
   },
   {
+    name: 'tasks.add',
+    signature: 'alpha.tasks.add({ title, due, priority, notes, about: { table, row } })',
+    params: 'object',
+    args: z.looseObject({
+      title: z.string(),
+      due: z.string().optional(),
+      priority: z.enum(['high', 'normal', 'low']).optional(),
+      notes: z.string().optional(),
+      about: z.looseObject({ table: z.string(), row: z.string() }).optional(),
+    }),
+    answer:
+      '{ task, added }: the task’s id, and added false when the same task (its title, on the same row) was still open, so none is given twice',
+    words:
+      'a task on the person’s list, due on a day (2026-12-14) and on a row of a table the kit may read where it is about one: the run’s own work, never an agent woken to add it; in a try or a kit’s test it stays in that world',
+    effect: null,
+    since: 7,
+  },
+  {
     name: 'draft.email',
     signature:
       'alpha.draft.email({ to, cc, subject, body, kind, key, about: { table, row }, note })',

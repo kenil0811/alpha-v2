@@ -7,10 +7,11 @@ import type { Actor } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
 import { refuseManaged } from '../world/maintained.ts'
 import type { World } from '../world/world.ts'
-import { type Brief, briefDetail, partOf } from './brief.ts'
-import { hasDraft, startDraft } from './build-draft.ts'
+import { type Brief, briefDetail } from './brief.ts'
+import { startDraft } from './build-draft.ts'
 import {
   agreedBefore,
+  agreedBrief,
   BRIEF,
   BUILD_IT,
   buildOf,
@@ -19,20 +20,10 @@ import {
   DRAFT_WAY,
   questionsOf,
   READY,
+  skipped,
   TURN_IT_ON,
-  turnOn,
 } from './builds.ts'
 import { stageChange } from './draft-change.ts'
-
-// what counts as looking something up: the web, a site, the person's own files and connections
-const RESEARCH = /^(WebSearch|WebFetch)$|__(look|browse|file)$|^mcp__(?!alpha__)/
-
-// Whether a build has looked anything up yet, by its own steps.
-function lookedUp(world: World, task: string): boolean {
-  return world
-    .lines({ turnPrefix: `task:${task}:`, kinds: ['call'], limit: 400 })
-    .some((l) => RESEARCH.test((l.data as { tool?: string }).tool ?? ''))
-}
 
 // The brief, put to the person on one card answered Build it or in their own words; a newer brief
 // takes the place of one still waiting. In a build Set up Alpha started the person already agreed,
@@ -60,31 +51,11 @@ export function openBrief(
     throw new Refused(
       'A brief says what will be built, in steps, each as the person will meet it (“a Report tab on each supplier”, “every morning at 7, read new invoices”).',
     )
-  // the brief comes after the questions: none waiting, and at least one answered (Kenil's call B)
-  const asked = questionsOf(world, task)
-  const waiting = asked.find((c) => c.state === 'waiting')
+  // the brief never sits beside a question still waiting: their answer may change it
+  const waiting = questionsOf(world, task).find((c) => c.state === 'waiting')
   if (waiting)
     throw new Refused(
       `“${waiting.words}” waits for the person: the brief comes once they have answered it. End your turn.`,
-    )
-  // a change to a module that is there may need no question: its brief is the change, short
-  const fresh = !agreedBefore(world, task) && !changeOf(world, task)
-  if (fresh && !asked.some((c) => c.answer !== null))
-    throw new Refused(
-      'Ask about the work first: at least one question on a card, answered, before the brief (how it is done today, who does it, what goes wrong). One question at a time.',
-    )
-  // a new module is researched before its brief (Kenil, 2 Dec: "it needs to research more"): how
-  // firms like theirs do this work, or a real sample of their own, said under found; and the brief
-  // says what it knows and where each came from
-  if (fresh && !lookedUp(world, task))
-    throw new Refused(
-      'Look it up first: search how firms like theirs do this work and what tends to go wrong, or open a real sample of their own (their mail, files, a site), then put what you found and where in found.',
-    )
-  if (fresh && !partOf(b.found))
-    throw new Refused('Say under found what you looked up and found, and where.')
-  if (fresh && !b.know?.length)
-    throw new Refused(
-      'Say what you know before the brief (know): who uses it, how the work is done today, where the data is, how often, what they decide from it, what working looks like, each with where it came from (you, found or assumed).',
     )
   // what it does by itself is drawn, each workflow as its steps, or said to be nothing (the
   // workflows design, call 12: the person corrects the flow before anything exists)
@@ -101,6 +72,20 @@ export function openBrief(
     ...b,
     checks: b.checks.map((c) => c.trim()).filter(Boolean),
     steps: b.steps.map((x) => x.trim()).filter(Boolean),
+  }
+  // they skipped the questions: the brief is kept without a card and built on its best guess
+  if (skipped(world, task) && !cardsOf(world, task, BRIEF).some((c) => c.answer === BUILD_IT)) {
+    for (const c of cardsOf(world, task, BRIEF).filter((x) => x.state === 'waiting'))
+      world.cards.withdraw(c.id, by.actor, 'They skipped the questions: it is built at once.')
+    world.line({
+      actor: by.actor,
+      kind: 'noted',
+      words: `The brief for ${brief.name}, kept without a card: they skipped the questions.`,
+      data: { build: task, brief },
+      user: by.user,
+      turn: turn ?? null,
+    })
+    return `They skipped the questions, so the brief is kept without a card: build it now on your best guess, and Ready will say what you assumed (each know you marked assumed). ${draftWords(world, task, brief.name)}${stepWords(world, task, makeSteps(world, task, brief, by))}`
   }
   if (agreedBefore(world, task) && !cardsOf(world, task, BRIEF).length) {
     world.line({
@@ -177,25 +162,24 @@ const stepWords = (world: World, task: string, ids: string[]) =>
     .join('\n')}`
 
 // A build's card answered, by the window or on the person's words in their chat: Build it makes
-// the build's steps, Turn it on switches on what it kept. What the builder is told beside the
-// answer, or nothing for another card.
-export function afterBuildAnswer(
-  world: World,
-  card: Card,
-  user: string,
-  tried: (id: string) => boolean,
-): string | null {
+// the build's steps and begins its draft; a question answered Skip the questions has the builder
+// stop asking; Turn it on is told by what puts the draft in (turn-on.ts). What the builder is told
+// beside the answer, or nothing for another card.
+export function afterBuildAnswer(world: World, card: Card, user: string): string | null {
   const tool = card.call?.tool
-  if (tool !== BRIEF && tool !== READY) return null
+  if (tool !== BRIEF && tool !== READY) {
+    const task = buildOf(world, card.turn)
+    return task && skipped(world, task) && !agreedBrief(world, task)
+      ? 'They skipped the questions: ask nothing more. Put the brief now (the build tool’s brief) on your best guess, each thing you assumed marked so under know. It is kept without a card, and you build at once.'
+      : null
+  }
   const input = card.call?.input as { task: string } & Brief
   const by = { actor: { kind: 'person' as const, id: user }, user }
   if (tool === BRIEF && card.answer === BUILD_IT)
     return `Build it now. ${draftWords(world, input.task, input.name)}${stepWords(world, input.task, makeSteps(world, input.task, input, by))}`
   if (tool === BRIEF)
     return 'Change the brief as they said, and put it on a new card: nothing is built before Build it.'
-  // a draft goes in first (turn-on.ts), which says what it switched on
-  if (card.answer === TURN_IT_ON && hasDraft(world, input.task)) return null
-  if (card.answer === TURN_IT_ON)
-    return `${turnOn(world, input.task, user, tried)} Say in a line what is on and when it first runs, and finish.`
+  // the draft goes in first (turn-on.ts), which says what it switched on
+  if (card.answer === TURN_IT_ON) return null
   return 'Change what they said, prove it again, and put Ready on a new card.'
 }

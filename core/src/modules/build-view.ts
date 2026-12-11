@@ -8,6 +8,8 @@ import type { WriteCtx } from '../world/shape/index.ts'
 import type { Task } from '../world/tasks/index.ts'
 import type { World } from '../world/world.ts'
 import type { Brief } from './brief.ts'
+import { mendOf } from './build-draft.ts'
+import { turnOnWords } from './build-ready.ts'
 import {
   agreedBrief,
   BRIEF,
@@ -18,7 +20,6 @@ import {
   READY,
   type Ready,
   turnedOn,
-  turnOnWords,
 } from './builds.ts'
 
 // what it looked at and looked up, as its steps' own words say it: the web, sites, the person's
@@ -53,22 +54,29 @@ export interface BuildParts {
   brief: (Brief & { card: Card }) | null
   ready: (Ready & { card: Card; turnOn: string }) | null
   made: { id: string; name: string }[]
+  mend: string | null // a fix under way once it is on: what was wrong
 }
 
 // A build as the flow draws it, from its cards: newest brief and Ready, the question waiting.
-export function buildParts(world: World, t: Task, tried: (id: string) => boolean): BuildParts {
+export function buildParts(world: World, t: Task): BuildParts {
   const briefCard = newest(cardsOf(world, t.id, BRIEF).filter((c) => c.state !== 'withdrawn'))
   const readyCard = newest(cardsOf(world, t.id, READY).filter((c) => c.state !== 'withdrawn'))
   const agreed = agreedBrief(world, t.id)
-  const stage: Stage = turnedOn(world, t.id)
-    ? 'on'
-    : readyCard
+  // a fix once it is on is built as a change is, and stands ready on its own card
+  const mend = mendOf(world, t.id)
+  const stage: Stage = mend
+    ? readyCard?.state === 'waiting'
       ? 'ready'
-      : agreed
-        ? 'build'
-        : briefCard?.state === 'waiting'
-          ? 'brief'
-          : 'understand'
+      : 'build'
+    : turnedOn(world, t.id)
+      ? 'on'
+      : readyCard
+        ? 'ready'
+        : agreed
+          ? 'build'
+          : briefCard?.state === 'waiting'
+            ? 'brief'
+            : 'understand'
   const waiting =
     all<{ id: string }>(
       world.db,
@@ -95,10 +103,11 @@ export function buildParts(world: World, t: Task, tried: (id: string) => boolean
       ? {
           ...(readyCard.call?.input as Ready),
           card: readyCard,
-          turnOn: turnOnWords(world, t.id, tried),
+          turnOn: turnOnWords(world, t.id),
         }
       : null,
     made: madeIn(world, t.id),
+    mend: mend?.wrong ?? null,
   }
 }
 
@@ -114,7 +123,8 @@ export function buildSpent(world: World, task: string): number | null {
 }
 
 // What its automations did when it was turned on: each run since the person's Turn it on, as
-// that run said it (turn-on.ts runs each once at once).
+// that run said it (turn-on.ts runs each once at once). A workflow's run says its steps in its own
+// words, so a step's run is no line of its own.
 export function firstRuns(
   world: World,
   task: string,
@@ -127,6 +137,7 @@ export function firstRuns(
     world.db,
     `SELECT a.name, r.state, r.words FROM runs r JOIN automations a ON a.id = r.automation_id
      WHERE r.automation_id IN (${ids.map(() => '?').join(', ')}) AND r.started_at >= ?
+       AND r.parent IS NULL
      ORDER BY r.started_at LIMIT 8`,
     ...ids,
     since,

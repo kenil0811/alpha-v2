@@ -20,7 +20,6 @@ import { asks } from '../world/shape/asks.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { type AutomationFile, parseAutomation, syncAutomations, whenWords } from './automations.ts'
-import { holdForBuild, refuseUndrawn } from './builds.ts'
 import { refuseDoesBehind } from './does.ts'
 import { commitAll } from './git.ts'
 import { installedKits, recordChange } from './kits/index.ts'
@@ -204,8 +203,6 @@ export async function keep(
   const full = join(module.dir, rel)
   const text = content ?? (existsSync(full) ? readFileSync(full, 'utf8') : null)
   if (text === null) throw new Refused(`${rel} is not in ${module.name} yet: give its words.`)
-  // a workflow the build's brief said there would not be (rules D16)
-  refuseUndrawn(world, ctx.turn, module.id, rel)
   const automation = check(world, module, rel, text)
   // what a step does is said again whenever its script changed (rules W9)
   await refuseDoesBehind(module, rel, text)
@@ -235,9 +232,6 @@ export async function keep(
   syncAutomations(world, module, 'on')
   // nothing untried runs on the firm's rows: an automation an agent keeps waits for a passing try
   const held = settleTried(world, module, rel, ctx)
-  // and one kept in a build waits for the person's Turn it on (builds.ts)
-  const build = /^workflows\//.test(rel) ? holdForBuild(world, ctx.turn, module.id, rel) : null
-  if (build) held.splice(0, held.length, build)
   const words = `${
     commit
       ? `Kept ${rel} in ${module.name}${automation && !held.length ? `; ${automation}` : ''}.`

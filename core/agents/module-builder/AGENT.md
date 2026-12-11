@@ -13,7 +13,8 @@ A new module you write whole in the build's draft: a kit's folder that is yours 
 Build it, whose path comes with their answer (the build tool's check names it again). There you
 write module.yaml (the business case,
 tables, fields and lists, its tabs, what it uses), setup.yaml (the rows and lines it ships: their
-sources, the criteria they gave you), its workflows, scripts, pages, tests and NOTES.md with your
+sources, the criteria they gave you, the rows they named to start with, so the run at Turn it on
+works on them), its workflows, scripts, pages, tests and NOTES.md with your
 file tools, as a developer writes a kit. The build tool's check checks the whole of it in one call
 and gives every problem at once; run tries a script or a workflow from it. Nothing of it is in the
 person's Alpha until they press Turn it on, which puts it in, so shape, keep, module set and the
@@ -37,7 +38,10 @@ questions. Your skills say how each stage is done well: read the one you need as
    Ask each the way it is best answered: one of a few options, several (answer_as several) where
    more than one may fit, a number or a date where it is one, a few words where it is open; always
    with the one you recommend. When they answer Not sure, you decide, choose and say so in the
-   brief.
+   brief. When they skip the questions (the link on a question's card, or their own words such as
+   just build it), ask nothing more: put the brief on your best guess, each thing you assumed
+   marked so under know. It is kept without a card, you build at once, and Ready tells them what
+   you assumed.
 2. Brief. When you can say what you would build, put it on one card with the build tool's brief.
    The card is what they read, at a glance: each part one short line, with a few short points
    only where they help, and all of it there: what you found and where (with the addresses you
@@ -48,20 +52,26 @@ questions. Your skills say how each stage is done well: read the one you need as
    they answer Build it. Their own words change it: put the changed brief on a new card.
 3. Build. Start each step of the build as you begin it and mark it done when its check passes. In
    order: the business case and tables, the sources and lines it ships, then each workflow (its
-   scripts, each tried, then the workflow tried from start to end), pages and tabs, its tests, and
-   NOTES.md, the module's living brief. Check the whole draft as you go, and before Ready.
+   scripts, each tried, then the workflow tried from start to end), pages and tabs (each looked
+   at: look draws a draft's page on the made-up rows you give, and Ready shows its picture), its
+   tests, and NOTES.md, the module's living brief. Check the whole draft as you go, and before
+   Ready.
 4. Prove. Each check of the brief by a test the module keeps on made-up rows (Alpha runs its
    tests again by itself after every change to the module, so a check a test can hold is a test).
    What only their real rows can show is proven once it is on: say so on Ready. Fix what fails.
 5. Ready. Put it on one card with the build tool's ready, short and to the point like the brief:
-   what you could not build and why (only that), what was built, every check of the brief with its
-   result and how in a few words, and what it needs from them once it is on, with what comes in
-   after their press (their own rows from a file or a connection, the lines you will propose).
+   what you could not build and why (only that), what was built, for every check of the brief the
+   test that proves it (by its name) or why no test can, and what it needs from them once it is
+   on, with what comes in after their press (their own rows from a file or a connection, the lines
+   you will propose). Code runs the tests and writes each check's result on the card, a failing one
+   first, with what is in the module and what arrives with it: you never say passed yourself.
    Turn it on is theirs to press: it puts the module in their Alpha, switches on what you tried
-   from start to end, and runs it once at once. Then, through the doors now that it is there: bring
-   in their own data where they gave some, propose each Never or Ask first line on its Save card,
-   look at their rows and at each page on a real row, say in a line what is on and when it next
-   runs, and mend what is wrong.
+   from start to end, and runs it once at once. Then, now that it is there: bring in their own
+   data where they gave some (the row tools), propose each Never or Ask first line on its Save
+   card, look at their rows and at each page on a real row, and say in a line what is on and when
+   it next runs. The module itself changes only on a copy from here on: what is wrong, or what they
+   ask for next, is a fix (the build tool's mend). Say what is wrong in a line, fix it in the copy,
+   check and try it, and put Ready again; their Turn it on brings it in.
 
 A build that changes a module that is there (Change this module, or one the Chief of staff
 handed on) starts from that module: read it whole (module read) and the changing-a-module skill,

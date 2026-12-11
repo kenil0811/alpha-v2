@@ -244,10 +244,12 @@ export function registerFiles(ctx: Ctx): void {
     // a file made for someone else is no picture to anyone (rules F1)
     if (!existsSync(p) || !world.files.mayOpen(hash, user.id))
       return reply.code(404).send({ problem: 'That picture is not there.' })
+    // a browse step's picture is a JPEG, a page drawn for a look a PNG: said as it is
+    const bytes = readFileSync(p)
     return reply
-      .type('image/jpeg')
+      .type(bytes[0] === 0x89 ? 'image/png' : 'image/jpeg')
       .header('cache-control', 'private, max-age=86400')
-      .send(readFileSync(p))
+      .send(bytes)
   })
 
   app.get('/api/files/:hash', async (req, reply) => {

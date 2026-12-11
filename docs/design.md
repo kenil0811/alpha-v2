@@ -552,6 +552,23 @@ has its key, and nothing deleted; a workflow it added is switched on, and only w
 changed runs once (D18). A managed module takes no change; a kit someone else keeps takes it on
 the person's one yes and its keeper is told (M4). A small change outside a build still goes
 through the doors.
+Ready by code (11 Dec, step 3, `modules/build-ready.ts`): the builder names, for each check of the
+brief, the test in its draft that proves it or why no test can; putting Ready runs the draft's
+check, and code writes each result from the tests as they ran, a failing one first, which does
+not stop Turn it on. Code adds what is in the module and what arrives with it, the newest picture
+of each page the builder looked at (`modules/draft-look.ts`: the page drawn in a world of its own
+on the rows the draft ships and the made-up rows given), and what was assumed where the person
+skipped the questions. Skip the questions, a link under a build's question card, has the brief
+kept without a card and the build go on its best guess. The walls on how the builder comes to
+its brief (look something up, ask, one question at a time) are its instructions now, and the
+walls of a build with no draft (a workflow held paused, the undrawn workflow) are gone: every
+build has a draft.
+A fix once it is on (11 Dec, `modules/build-mend.ts`, Kenil's B after his npm build): a build
+that is on changes its module only as a change does. What its look at the real rows finds wrong,
+or what the person asks for next in its thread, is a fix: the build tool's mend copies the module
+into the build's draft again, Ready says what changes ("A fix to … is ready"), and their Turn it on
+brings it in. Their own rows still come in through the row tools; the other doors and the
+module's folder are shut to that build (D18).
 Step 5 (2 Dec): Change this module, in a module's menu, opens a build for that module on New
 module (the build sits on it, and goes by its name): the builder reads it whole, asks only what
 the change needs, puts a short brief of the change, and its checks pass again before Ready. The

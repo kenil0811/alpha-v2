@@ -4,11 +4,10 @@
 // it here, in one call (modules/draft-check.ts).
 import { z } from 'zod'
 import { openBrief } from '../../modules/build-brief.ts'
-import { buildModules, draftOf, openReady } from '../../modules/builds.ts'
-import { doesBehind } from '../../modules/does.ts'
-import { changeBase } from '../../modules/draft-change.ts'
-import { checkDraft, draftFaults } from '../../modules/draft-check.ts'
-import { automationTried, workflowTried } from '../../modules/tried.ts'
+import { dropMend, startMend } from '../../modules/build-mend.ts'
+import { openReady } from '../../modules/build-ready.ts'
+import { draftOf } from '../../modules/builds.ts'
+import { checkDraft } from '../../modules/draft-check.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
@@ -101,26 +100,34 @@ const Ready = z.object({
     .string()
     .optional()
     .describe(
-      'Only what you could not build or fix, and why; never what Turn it on will do (code says that)',
+      'Only what you could not build or fix, and why (a test that still fails is one); never what Turn it on will do (code says that)',
     ),
   built: z.array(z.string()).describe('What was built, each as the person will meet it'),
   checks: z
     .array(
       z.object({
         check: z.string().describe('A check of the brief, as it said it'),
-        result: z
-          .enum(['passed', 'failed', 'cannot prove'])
+        test: z
+          .string()
+          .optional()
           .describe(
-            'passed: proven (a test on made-up rows proves what the module does); cannot prove: only the real rows show it, once it is on (Turn it on runs it once at once); failed: fix it first, and only when you cannot, say why in not_done',
+            'The test in the draft that proves it, by its name (tests/<name>.yaml): code runs it and writes passed or failed on the card',
           ),
-        how: z.string().describe('How it was proven, or why it could not be'),
+        cannot: z
+          .string()
+          .optional()
+          .describe(
+            'Only where no test on made-up rows can show it: why, and where they will see it once it is on',
+          ),
       }),
     )
-    .describe('Every check of the brief the person answered, each with its result'),
+    .describe('Every check of the brief the person answered, each with its test or why none can'),
   needs: z
     .string()
     .optional()
-    .describe('What it needs from them after it is on (never “press Turn it on”)'),
+    .describe(
+      'What it needs from them after it is on, and what comes in after their press (their own rows, the lines you will propose); never “press Turn it on”',
+    ),
 })
 
 export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
@@ -129,17 +136,28 @@ export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
       'build',
       [
         'A build on New module, in its own thread, is held by two cards. brief: before anything is built, what will be made, fitted to this module and read at a glance: always its name, the job in the person’s words, checks (how we’ll know it works, a few short lines) and steps (what will be built, as they will meet it); workflows (what it does by itself, each workflow as its steps in order, or [] when nothing runs by itself); keeps, see, needs, asks_first, found and chose only where this module has something to say in them, each one short line with at most a few short points. Nothing of the module is made until the person answers it Build it; their own words change it, and the changed brief goes on a new card.',
-        'ready: once it is built and proven, read at a glance, a short line each: what was not done and why, what was built, every check of the brief with its result (passed, failed or cannot prove) and how, and what it needs from them. Each workflow is tried from start to end first (run, naming the workflow). Its workflows stay paused until the person presses Turn it on.',
+        'ready: once it is built and the check finds nothing: what was built, what was not done and why, and for every check of the brief the test that proves it (test: its name) or why no test can (cannot). Code runs the draft’s tests and writes each result on the card, a failing one first, with what is in the module, what arrives with it and what Turn it on does. Each workflow is tried from start to end first (run, naming the workflow).',
+        'mend: once the build is on, its module changes only on a copy, as a change does: say in one line what is wrong (wrong), or what the person asked for next, and the module is copied into the build’s draft for you to fix there; check, try and Ready again, with every check of the brief, and their Turn it on brings it in. The module runs as it is until then. drop_mend: the fix is dropped on the person’s word, its copy with it.',
         'check: for a build in its draft, the whole draft at once, whenever you want: every problem the kit check finds (what `pnpm kit check` says of a kit) and what would clash with this Alpha, then its own tests (tests/<name>.yaml; test: one by name), each in a world of its own on its made-up rows, and which workflows no try has run from start to end yet. A draft with problems is not tested. Ready comes once the check finds no problem.',
       ].join('\n'),
       {
-        action: z.enum(['brief', 'ready', 'check']),
+        action: z.enum(['brief', 'ready', 'check', 'mend', 'drop_mend']),
         brief: Brief.optional(),
         ready: Ready.optional(),
         test: z.string().optional(),
+        wrong: z
+          .string()
+          .optional()
+          .describe(
+            'mend: what is wrong, or what they asked for next, in one line the person will read',
+          ),
       },
       async (a) => {
         const c = ctx()
+        const who = { actor: c.actor, user: here.current.user.id }
+        if (a.action === 'mend')
+          return guard(() => ok(startMend(world, c.turn, a.wrong ?? '', who)))
+        if (a.action === 'drop_mend') return guard(() => ok(dropMend(world, c.turn, who)))
         if (a.action === 'check')
           return guardAsync(async () => {
             const draft = draftOf(world, c.turn)
@@ -168,13 +186,10 @@ export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
               ...(out.untried.length ? { not_tried_from_start_to_end: out.untried } : {}),
             })
           })
-        // a step's words older than its script hold Ready (rules W9), read from the modules' history
-        const behind =
-          a.action === 'ready' ? await doesBehind(world, buildModules(world, c.turn)) : []
-        // a draft is put in a world of its own first, so Ready is never for one that cannot go in
+        // the draft checked just now: its problems, its tests as they ran, its untried workflows
         const drafted = a.action === 'ready' ? draftOf(world, c.turn) : null
-        const faults = drafted
-          ? await draftFaults(world, drafted.dir, changeBase(world, drafted.task)?.module)
+        const checked = drafted
+          ? await checkDraft(world, drafted.task, drafted.dir, hands?.runner.ask ?? null)
           : null
         return guard(() => {
           const by = { actor: c.actor, user: here.current.user.id }
@@ -183,18 +198,7 @@ export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
             return ok(openBrief(world, c.turn, a.brief, by))
           }
           if (!a.ready) throw new Refused('Give what Ready says.')
-          return ok(
-            openReady(
-              world,
-              c.turn,
-              a.ready,
-              by,
-              (id) => automationTried(world, id),
-              behind,
-              (id) => workflowTried(world, id),
-              faults,
-            ),
-          )
+          return ok(openReady(world, c.turn, a.ready, by, checked))
         })
       },
     ),

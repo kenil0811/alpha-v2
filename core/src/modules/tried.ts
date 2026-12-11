@@ -9,7 +9,6 @@ import { all, run } from '../world/db.ts'
 import type { Module, WriteCtx } from '../world/shape/index.ts'
 import type { World } from '../world/world.ts'
 import { type Automation, automations, stepScripts } from './automations.ts'
-import { heldForBuild } from './builds.ts'
 
 // The folder a script lives in (scripts/<name>/), and the hash of everything in it.
 export const scriptFolder = (path: string): string =>
@@ -182,8 +181,6 @@ export function releaseTried(world: World, module: Module, script: string): stri
       !scripts.every((s) => tried(world, module, s))
     )
       continue
-    // a build's automation waits for its Turn it on, tried or not (builds.ts)
-    if (heldForBuild(world, a.id)) continue
     run(world.db, "UPDATE automations SET state = 'on' WHERE id = ?", a.id)
     world.line({
       actor: { kind: 'alpha' },

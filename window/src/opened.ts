@@ -36,7 +36,8 @@ const PAGE: Record<Exclude<OpenedKind, 'rows' | 'ran' | 'step' | 'day'>, string>
 }
 // a link to each kind's page, and the screen where that kind opens itself
 const LINK = /^#\/(tasks|run|people|row|rule|file|module-setup|card)\/([\w-]+)$/
-const ROWS = /^#\/table\/([\w-]+)\?only=([\w,-]+)$/
+// a figure that counted none still opens: its rows, of which there are none (never the whole table)
+const ROWS = /^#\/table\/([\w-]+)\?only=([\w,-]*)$/
 // the rows a count of a step's run opens, read from that run (GET /api/runs/:id/rows)
 const RAN = /^#\/run\/([\w-]+)\?rows=([\w%.-]+(?::[\w%.-]+)?)$/
 // a workflow's step by its place in it, from 1: its panel
@@ -82,8 +83,7 @@ export const withBeside = (base: string, o: Opened | null): string =>
 // What a link opens beside the page it is on, if it opens beside at all.
 export function linkBeside(href: string, base: string): Opened | null {
   const rows = ROWS.exec(href)
-  if (rows?.[1] && rows[2])
-    return base === href ? null : { kind: 'rows', id: `${rows[1]}:${rows[2]}` }
+  if (rows?.[1]) return base === href ? null : { kind: 'rows', id: `${rows[1]}:${rows[2] ?? ''}` }
   const ran = RAN.exec(href)
   if (ran?.[1] && ran[2]) return { kind: 'ran', id: `${ran[1]}:${ran[2]}` }
   const step = STEP.exec(href)

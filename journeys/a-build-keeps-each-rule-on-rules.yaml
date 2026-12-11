@@ -1,0 +1,29 @@
+name: a-build-keeps-each-rule-on-rules
+title: "A person names the rules they want to change: each one is a line on the module's Rules"
+why: >
+  A build of 11 Dec: the person asked to change two rules themself, one a number and one about
+  which rows count, in a list it was to start with a few rows of. The number became a line on
+  Setup's Rules; the other became a choice on each row of that list, so Rules held one rule where
+  they had named two. A rule the person names is a line there, in
+  words they would use, whatever else serves it. The bakery and its cafes are made up.
+alpha_agents: true
+steps:
+  - build:
+      words: >-
+        We deliver bread to cafes. Keep a list of our cafes, starting with Rosa's, The Mill and Bean
+        There, and each day's deliveries, which I type in. Every
+        evening at 6, mark a delivery Late when it arrived after the cafe's promised time, and mark
+        a cafe At risk when it had more late deliveries this week than my limit. I want to be able
+        to change two rules myself: which cafes are key accounts, and how many late deliveries in a
+        week put a cafe at risk. Just build it: skip the questions.
+      until: '^Turn it on$'
+    checks:
+      - build: { ready: true, made: 0 }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - build: { made: 1 }
+      - rule_place: { matches: 'key' }
+      - text_line: { matches: 'late' }
+      - errors: 0

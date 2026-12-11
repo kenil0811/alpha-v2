@@ -37,7 +37,9 @@ export const isTurnOn = (c: Card): boolean => c.call?.tool === READY && c.answer
 // the build is not on.
 export async function putIn(world: World, card: Card, user: string): Promise<string> {
   const task = (card.call?.input as { task?: string } | undefined)?.task
-  if (!task || !hasDraft(world, task) || builtFrom(world, task)) return ''
+  // a draft there: a new module, a change, or a fix once it is on (build-mend.ts)
+  if (!task || !hasDraft(world, task)) return ''
+  const mending = !!builtFrom(world, task)
   const dir = draftDir(world, task)
   const tried = new Set(
     draftFlows(dir)
@@ -91,11 +93,14 @@ export async function putIn(world: World, card: Card, user: string): Promise<str
   }
   dropDraft(world, task)
   return [
-    changing
-      ? `The change is in ${module.name} now: from here on it changes through the doors (shape, keep, module), as any module does.`
-      : `${module.name} is in their Alpha now, a module made here: from here on it changes through the doors (shape, keep, module), as any module does.`,
+    mending
+      ? `The fix is in ${module.name} now.`
+      : changing
+        ? `The change is in ${module.name} now.`
+        : `${module.name} is in their Alpha now, a module made here.`,
+    `From here on this build changes it only on a copy: what is wrong, or what they ask for next, goes through the build tool's mend, then Ready and their Turn it on. Their own rows come in through the rows tool.`,
     stayed.length
-      ? `Left as the module had ${stayed.length === 1 ? 'it' : 'them'}, changed since the build began: ${stayed.join(', ')}. Tell the person, and make the change there through the doors if it is still wanted.`
+      ? `Left as the module had ${stayed.length === 1 ? 'it' : 'them'}, changed since the build began: ${stayed.join(', ')}. Tell the person; if it is still wanted, it is a fix on a copy (mend).`
       : '',
     on.length ? `Turned on ${on.join(', ')}.` : changing ? '' : 'Nothing in it runs by itself.',
     held.length ? `${held.join(', ')} stays paused: no try ran it from start to end.` : '',
@@ -133,7 +138,7 @@ export async function runOnceOn(
     ran.push(`${a.name} (${out.state}): ${out.words}`)
   }
   return ran.length
-    ? `Each ran once now, on the real rows: ${ran.join('; ')}. Look at the rows the brief's checks were about, and say in a line or two how they came out; mend what is wrong.`
+    ? `Each ran once now, on the real rows: ${ran.join('; ')}. Look at the rows the brief's checks were about, and say in a line or two how they came out. Where something is wrong, say so in a line and fix it on a copy (the build tool's mend): the module changes only at their Turn it on.`
     : ''
 }
 

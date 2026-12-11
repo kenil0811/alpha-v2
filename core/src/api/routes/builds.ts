@@ -12,6 +12,7 @@ import {
   lastAlong,
 } from '../../modules/build-view.ts'
 import { buildAutomations, draftWorkflows, TURN_IT_ON } from '../../modules/builds.ts'
+import { picturesOf } from '../../modules/draft-look.ts'
 import { deleteModule } from '../../modules/remove.ts'
 import { automationTried, workflowTried } from '../../modules/tried.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -31,7 +32,7 @@ export function registerBuilds(ctx: Ctx): void {
   app.get('/api/builds/:id', async (req): Promise<BuildView> => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const t = buildOf(id)
-    const p = buildParts(world, t, (a) => automationTried(world, a))
+    const p = buildParts(world, t)
     // at work too while its Turn it on puts the draft in and runs it once
     const working =
       engine.busy(user, t.owner.id ?? undefined, t.id) ||
@@ -77,27 +78,32 @@ export function registerBuilds(ctx: Ctx): void {
             needs: p.ready.needs?.trim() || null,
             changes: p.ready.changes ?? [],
             kept: p.ready.kept ?? [],
+            holds: p.ready.holds ?? [],
+            assumed: p.ready.assumed ?? [],
+            failing: p.ready.failing ?? [],
+            pictures: picturesOf(world, t.id),
             // a draft not in yet shows its workflows as its files say them
-            workflows:
-              hasDraft(world, t.id) && !builtFrom(world, t.id)
-                ? draftWorkflows(world, t.id).map((f) => ({
-                    name: f.name,
-                    starts: f.starts,
-                    steps: f.steps.map((name) => ({ name })),
-                    tried: f.tried,
-                  }))
-                : buildAutomations(world, t.id).map((a) => ({
-                    name: a.name,
-                    starts: whenWords(a.trigger),
-                    steps: a.steps.map((s) => ({ name: s.name })),
-                    // a draft's were tried before it went in: its Turn it on switched on those
-                    tried: builtFrom(world, t.id) ? a.state === 'on' : workflowTried(world, a.id),
-                  })),
+            // a fix once it is on, the same: its workflows as its copy says them
+            workflows: hasDraft(world, t.id)
+              ? draftWorkflows(world, t.id).map((f) => ({
+                  name: f.name,
+                  starts: f.starts,
+                  steps: f.steps.map((name) => ({ name })),
+                  tried: f.tried,
+                }))
+              : buildAutomations(world, t.id).map((a) => ({
+                  name: a.name,
+                  starts: whenWords(a.trigger),
+                  steps: a.steps.map((s) => ({ name: s.name })),
+                  // a draft's were tried before it went in: its Turn it on switched on those
+                  tried: builtFrom(world, t.id) ? a.state === 'on' : workflowTried(world, a.id),
+                })),
             turnOn: p.ready.turnOn,
           }
         : null,
       made: p.made,
-      draft: hasDraft(world, t.id) && !builtFrom(world, t.id),
+      draft: hasDraft(world, t.id),
+      mend: p.mend,
       firstRuns: p.stage === 'on' ? firstRuns(world, t.id, p.ready?.card.decidedAt ?? null) : [],
     }
   })
@@ -108,7 +114,7 @@ export function registerBuilds(ctx: Ctx): void {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     const { made } = z.object({ made: z.enum(['keep', 'delete']) }).parse(req.body)
     const t = buildOf(id)
-    const modules = buildParts(world, t, () => false).made
+    const modules = buildParts(world, t).made
     if (made === 'delete' && modules.length && user.role !== 'owner')
       throw new Refused('Only the owner can delete a module.')
     await engine.tasks.stop(user, id).catch(() => undefined)

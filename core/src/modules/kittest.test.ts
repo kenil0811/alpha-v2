@@ -32,6 +32,67 @@ describe('alpha kit test', () => {
     expect(report.failed[0]?.why).toMatch(/^Run 2: The run said .*0 new/)
   }, 90_000)
 
+  it('links a case’s rows by name: a relation is the name of a row it seeds', async () => {
+    const dir = join(home, 'kit')
+    cpSync(KIT, dir, { recursive: true })
+    writeFileSync(
+      join(dir, 'tests', 'linked.yaml'),
+      'automation: Counter\nrows:\n  Orders:\n    - { Item: Flour, Quantity: 2, Supplier: Mill Lane Flour }\n  Suppliers:\n    - { Name: Mill Lane Flour }\nexpect:\n  result: { orders: 1 }\n',
+    )
+    const report = await kitTest(dir, { only: 'linked' })
+    expect(report).toEqual({ passed: ['linked'], failed: [] })
+  }, 90_000)
+
+  it('a run adds a task on a row once, and a case proves it', async () => {
+    const dir = join(home, 'kit')
+    cpSync(KIT, dir, { recursive: true })
+    mkdirSync(join(dir, 'scripts', 'chase'), { recursive: true })
+    // a big order is a task for the person, on its supplier, due the day it was ordered for
+    writeFileSync(
+      join(dir, 'scripts', 'chase', 'run.js'),
+      [
+        'export default async (alpha) => {',
+        "  const suppliers = await alpha.rows.list('Suppliers')",
+        '  let added = 0',
+        "  for (const o of await alpha.rows.list('Orders')) {",
+        '    if (o.values.Quantity < 10) continue',
+        '    const s = suppliers.find((x) => x.id === o.values.Supplier)',
+        '    const t = await alpha.tasks.add({',
+        '      title: `Confirm ${o.values.Quantity} ${o.values.Item}`,',
+        "      due: '2026-12-14',",
+        "      priority: 'high',",
+        "      about: { table: 'Suppliers', row: s.id },",
+        '    })',
+        '    if (t.added) added++',
+        '  }',
+        '  return { words: `${added} added` }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    const rows =
+      'rows:\n  Suppliers:\n    - { Name: Mill Lane Flour }\n  Orders:\n    - { Item: Flour, Quantity: 12, Supplier: Mill Lane Flour }\n    - { Item: Salt, Quantity: 1, Supplier: Mill Lane Flour }\n'
+    writeFileSync(
+      join(dir, 'tests', 'chase.yaml'),
+      `script: scripts/chase/run.js\n${rows}expect:\n  words: '1 added'\n  tasks:\n    - { title: 'Confirm 12 Flour', due: '2026-12-14', priority: high, on: Mill Lane Flour }\nthen:\n  - expect:\n      words: '0 added'\n`,
+    )
+    writeFileSync(
+      join(dir, 'tests', 'chase-none.yaml'),
+      `script: scripts/chase/run.js\n${rows.replace('Quantity: 12', 'Quantity: 2')}expect:\n  tasks: []\n`,
+    )
+    writeFileSync(
+      join(dir, 'tests', 'chase-wrong.yaml'),
+      `script: scripts/chase/run.js\n${rows}expect:\n  tasks:\n    - { title: 'Confirm 12 Flour', on: Oat Mill }\n`,
+    )
+    const report = await kitTest(dir, { only: 'chase' })
+    expect(report).toEqual({ passed: ['chase'], failed: [] })
+    expect((await kitTest(dir, { only: 'chase-none' })).passed).toEqual(['chase-none'])
+    const wrong = await kitTest(dir, { only: 'chase-wrong' })
+    expect(wrong.failed[0]?.why).toMatch(
+      /No task on the list is titled \/Confirm 12 Flour\/, on Oat Mill; the list holds Confirm 12 Flour, due 2026-12-14, on Mill Lane Flour/,
+    )
+  }, 90_000)
+
   it('fails a case whose rows do not land, saying what the table holds', async () => {
     const dir = join(home, 'kit')
     cpSync(KIT, dir, { recursive: true })

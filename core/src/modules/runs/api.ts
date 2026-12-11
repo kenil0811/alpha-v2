@@ -12,6 +12,7 @@ import { actCalls } from './acts.ts'
 import { verdictOf } from './judge-lines.ts'
 import type { AutomationRunner } from './runner.ts'
 import { noteRead, tabCalls } from './tab-calls.ts'
+import { taskCalls } from './task-calls.ts'
 import type { RunFor, RunPlace } from './types.ts'
 import { connectorsOf, type Walls } from './walls.ts'
 
@@ -485,6 +486,8 @@ export function api(
       runner.notify()
       return null
     },
+    // a task on the person's list (task-calls.ts)
+    ...taskCalls({ runner, module, who, actor, looking, readable, tableOf }),
     // The journal's lines since a moment, for an automation that notices what was said (Watson).
     'journal.list': async (p: Record<string, unknown>) => {
       const w = runner.world
