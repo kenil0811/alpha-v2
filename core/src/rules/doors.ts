@@ -419,6 +419,10 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/story/apps/remove': 'an app left out of a person’s Apps you use, kept with them',
   'POST /api/connect/apps/restore':
     'an app left out brought back to a person’s list, kept with them',
+  'POST /api/syncs':
+    'what of a connection is kept in Alpha, switched on or off by its person; what lands comes through the connector’s own door (rules D22)',
+  'tool sync':
+    'what of a connection is kept in Alpha, only on the person’s own words (rules D22); what lands comes through the connector’s own door',
   'POST /api/connections/:id/disconnect':
     'a connection paused by its person and its sign-in forgotten; nothing it read is touched',
   'POST /api/accounts/:id/link': 'the owner making a new sign-in link',
@@ -439,7 +443,6 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/modules/:id/pages/:name/ask': 'a question about a page, answered in a conversation',
   'POST /api/modules/:id/pages/:name/pdf': 'a page printed',
   'POST /api/rules/:id/*': 'a boundary’s switch, or a noticed one approved, which the gates hold',
-  'POST /api/rules/:id/side': 'a boundary’s side, which the gates hold',
   'POST /api/rules/:id/words': 'the person’s words to the Chief of staff, whose Save card writes',
   'POST /api/rules/:id/remove': 'a line of the firm’s deleted, which the gates hold',
   'POST /api/rules/:id/back': 'a line of the firm’s brought back, which the gates hold',

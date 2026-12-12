@@ -33,6 +33,10 @@ export function whenWords(t: Trigger | Trigger[] | null): string {
   return triggersOf(t).map(oneWhen).join(', and ')
 }
 
+// Whether the clock starts it, every so often.
+export const onSchedule = (t: Trigger | Trigger[] | null): boolean =>
+  triggersOf(t).some((x) => 'every' in x || 'cron' in x)
+
 // One row of a table, in the table's own name: "Jobs" a job, "Companies" a company.
 export function oneRow(table: string): string {
   const t = table.toLowerCase()
@@ -209,6 +213,7 @@ export interface AutomationFile {
   budget: { minutes: number; runs: number }
   brief: string
   workflow: boolean // a module's workflow (workflows/), not an agent's routine
+  copies?: string | null // the connector whose data it only keeps in step (Kept in sync)
 }
 
 // A file's place says what it is: a module's workflow, or an agent's routine.
@@ -254,6 +259,7 @@ export function parseAutomation(text: string, file: string): AutomationFile {
       budget: w.budget,
       brief,
       workflow: true,
+      copies: w.copies ?? null,
     }
   }
   const front = AutomationFront.safeParse(raw)

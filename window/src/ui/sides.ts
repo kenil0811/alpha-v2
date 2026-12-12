@@ -1,13 +1,9 @@
 import type { RuleView } from '@alpha/core/api'
 
-// A boundary's side as the window says it, and the tone it is drawn in.
-export const SIDE_WORDS: Record<RuleView['side'], string> = {
-  never: 'Never',
-  ask: 'Ask first',
-  may: 'May',
-}
-export const SIDE_TONE: Record<RuleView['side'], string> = {
-  never: 'text-bad',
-  ask: 'text-warn',
-  may: 'text-good',
+// What Alpha does under a boundary, in words: its group's heading wherever boundaries are listed,
+// the line in its ⋮ that moves it there, and what its own page is called.
+export const SIDE_SAYS: Record<RuleView['side'], string> = {
+  never: 'Alpha never does this',
+  ask: 'Alpha asks you first',
+  may: 'Alpha does this without asking',
 }

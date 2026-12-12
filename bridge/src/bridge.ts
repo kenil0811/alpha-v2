@@ -59,14 +59,14 @@ export function linkOf(link: string): { alpha: string; code: string } {
   try {
     u = new URL(link.trim())
   } catch {
-    throw new Error('That is not a pairing link. Copy it whole from Your computers in Alpha.')
+    throw new Error('That is not a pairing link. Copy it whole from Connections in Alpha.')
   }
   const code = u.searchParams.get('pair')
   // an Alpha elsewhere is reached over https alone; plain http only for this computer's own (a PC
   // whose Alpha runs inside it), where nothing crosses a network
   const here = ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
   if (!code || !(u.protocol === 'https:' || (u.protocol === 'http:' && here)))
-    throw new Error('That is not a pairing link. Copy it whole from Your computers in Alpha.')
+    throw new Error('That is not a pairing link. Copy it whole from Connections in Alpha.')
   return { alpha: u.origin, code }
 }
 

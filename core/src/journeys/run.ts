@@ -267,7 +267,7 @@ export async function runOne(
       // the connector that takes a place on this Mac, whatever it is called
       const place = connectors.known().find((c) => c.manifest.auth === 'path')?.manifest.name
       if (!place) throw new Error('No loaded connector takes a folder.')
-      await engine.connect(user, place, dir, null)
+      await engine.connect(user, place, dir, null, true)
       await connectors.sync(world.connections.find(place, dir)?.id ?? '')
       await stillReading()
     } else if (step.drop) {
@@ -299,11 +299,10 @@ export async function runOne(
         what = `Dropped ${names.length} file${names.length === 1 ? '' : 's'} from ${d.from} on ${d.on.row} in ${d.on.table}`
       }
     } else if (step.connect) {
-      what = `Connected ${step.connect.connector} for ${step.connect.account}, on recorded answers`
-      await engine.connect(user, step.connect.connector, step.connect.account, 'recorded')
-      await connectors.sync(
-        world.connections.find(step.connect.connector, step.connect.account)?.id ?? '',
-      )
+      const { connector, account, kept } = step.connect
+      what = `Connected ${connector} for ${account}, on recorded answers${kept ? '' : ', nothing kept'}`
+      await engine.connect(user, connector, account, 'recorded', kept)
+      await connectors.sync(world.connections.find(connector, account)?.id ?? '')
     } else if (step.connector) {
       const c = step.connector
       const dir = filledCopy(
@@ -321,7 +320,7 @@ export async function runOne(
       const name = loaded[0]?.manifest.name ?? ''
       const account = c.account.replaceAll('{tmp}', tmp)
       what = `Added the made-up connector ${name} and connected it for ${account}`
-      const made = await engine.connect(user, name, account, null)
+      const made = await engine.connect(user, name, account, null, true)
       if (made.state === 'connected') await connectors.sync(made.id)
     } else if (step.customer_does) {
       writeFileSync(join(tmp, step.customer_does), 'done\n')

@@ -2,6 +2,7 @@ import { chromePath, siteOf } from '@alpha/connector-sdk'
 import { z } from 'zod'
 import { bridges } from '../../bridge/hub.ts'
 import { signInPlace } from '../../bridge/sites.ts'
+import { readSignedIn } from '../../connectors/computers.ts'
 import {
   applyShape,
   describeShape,
@@ -281,6 +282,7 @@ export function registerCards(ctx: Ctx): void {
     const done = async () => {
       world.cards.answer(id, 'Sign in', { kind: 'person', id: user.id })
       const automation = automations(world).find((a) => a.id === input.automation)
+      if (engine.connectors) void readSignedIn(engine.connectors, world, who, site).then(live, live)
       if (automation) await hands.runner.runAutomation(automation, { user: user.id, turn: null })
       engine.events.emit('event', { type: 'lines', user: user.id })
     }

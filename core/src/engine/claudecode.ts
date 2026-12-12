@@ -36,9 +36,19 @@ const OWN_TOOLS = [
   'WebSearch',
   'WebFetch',
   'Agent',
+  'TaskStop', // its own background work, stopped when the person says so
   'ToolSearch',
 ]
-const OUTRIGHT = ['Bash', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Agent', 'ToolSearch']
+const OUTRIGHT = [
+  'Bash',
+  'Glob',
+  'Grep',
+  'WebSearch',
+  'WebFetch',
+  'Agent',
+  'TaskStop',
+  'ToolSearch',
+]
 
 export interface ClaudeCodeOptions {
   query?: QueryFn // the SDK's, or a scripted one in tests

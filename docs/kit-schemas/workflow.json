@@ -469,6 +469,11 @@
         "type": "string"
       }
     },
+    "copies": {
+      "description": "The connector whose data it only keeps in step in its table (linkedin): Settings › Workflows then lists it under Kept in sync, with that table.",
+      "type": "string",
+      "minLength": 1
+    },
     "effects": {
       "description": "The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run.",
       "type": "array",

@@ -27,7 +27,7 @@ export function signInPlace(
   const pcs = world.computers.of(user)
   if (!pcs.length)
     return {
-      refused: `${site} refuses Alpha on a server, so you sign in to it on your own computer: add the computer under Your computers with Alpha Bridge, turn on Browser in its menu, then sign in again.`,
+      refused: `${site} refuses Alpha on a server, so you sign in to it on your own computer: connect the computer in Settings › Connections, turn on Browser in its menu, then sign in again.`,
     }
   const up = pcs.filter((p) => bridges.online(p.id) && !bridges.pausedOf(p.id))
   const first = pcs[0] as Computer

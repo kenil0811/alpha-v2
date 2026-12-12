@@ -51,8 +51,11 @@ export const Journey = z.object({
           on: z.object({ table: z.string(), row: z.string() }),
         })
         .optional(),
-      // an account connected on recorded answers (journeys/fixtures), never a real one
-      connect: z.object({ connector: z.string(), account: z.string() }).optional(),
+      // an account connected on recorded answers (journeys/fixtures), never a real one; kept: false
+      // connects it as Settings › Connections does, copying nothing (rules D22)
+      connect: z
+        .object({ connector: z.string(), account: z.string(), kept: z.boolean().default(true) })
+        .optional(),
       // a made-up site served on this Mac from the repository; later steps say it as {site}. Named
       // again with a state, it serves that state's pages at the same address (site.ts)
       site: z.object({ from: z.string(), state: z.string().optional() }).optional(),

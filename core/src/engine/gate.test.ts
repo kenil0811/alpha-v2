@@ -156,6 +156,7 @@ describe('the tool registry', () => {
       'calendar',
       'contacts',
       'gmail',
+      'google',
       'outlook',
       'quickbooks',
     ])

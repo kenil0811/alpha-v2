@@ -75,7 +75,7 @@ describe('a Gmail connection on recorded answers', () => {
         total: 2,
       },
     )
-    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1')
+    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1', true)
     await svc.sync(conn.id)
     expect(conn.secretRef).toBe('gmail:kenil@example.com')
     expect(await secrets.get('gmail:kenil@example.com')).toBe('app-pass')
@@ -150,7 +150,7 @@ describe('a Gmail connection on recorded answers', () => {
         },
       )
     page(null, 1, '<a@x>', 'Deal')
-    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1')
+    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1', true)
     await svc.sync(conn.id)
     const mail = world.shape.table('Mail') as { id: string }
     world.shape.rename({ table: mail.id }, 'Inbox', { actor: { kind: 'person', id: 'u_1' } })
@@ -179,7 +179,7 @@ describe('a Gmail connection on recorded answers', () => {
         },
       )
     page(null, 1, '<a@x>', 'Deal')
-    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1')
+    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1', true)
     await svc.sync(conn.id)
     const mail = world.shape.table('Mail') as { id: string }
     // as a newer version of the connector might; the person's own is refused (rules M1)
@@ -195,7 +195,7 @@ describe('a Gmail connection on recorded answers', () => {
   it('says when the account needs the person to sign in again', async () => {
     const svc = new ConnectorService(world, { secrets, fixtures, known })
     record('gmail', 'check', {}, '[Gmail]/All Mail')
-    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1')
+    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1', true)
     await secrets.delete('gmail:kenil@example.com')
     // no recorded sync: the replay refuses, as a dead service would
     await svc.sync(conn.id)
@@ -223,6 +223,7 @@ describe('a Gmail connection on recorded answers', () => {
       'calendar',
       'contacts',
       'gmail',
+      'google',
       'outlook',
       'quickbooks',
     ])
@@ -271,7 +272,7 @@ describe('a Gmail connection on recorded answers', () => {
   it('keeps a connection whose connector is not loaded, waiting, and reads it again once added', async () => {
     const svc = new ConnectorService(world, { secrets, fixtures, known: [gmail] })
     record('gmail', 'check', {}, '[Gmail]/All Mail')
-    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1')
+    const conn = await svc.connect('gmail', 'kenil@example.com', 'app-pass', 'u_1', true)
     const without = new ConnectorService(world, { secrets, fixtures })
     expect(without.find('gmail')).toBeUndefined()
     await expect(without.syncDue()).resolves.toBeUndefined()

@@ -61,6 +61,7 @@ const view = (
   waits: null,
   running: state === 'running',
   before: false,
+  copies: false,
   steps,
   shown: {
     id: 'r_1',

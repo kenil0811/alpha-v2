@@ -224,11 +224,18 @@ export class Engine {
   }
 
   // Connecting is the person's own act in Alpha's form: the sign-in gate is answered by doing it.
-  async connect(user: User, connector: string, account: string, secret: string | null) {
+  // Nothing of it is copied until asked, unless it is connected in Set up Alpha (keepAll).
+  async connect(
+    user: User,
+    connector: string,
+    account: string,
+    secret: string | null,
+    keepAll = false,
+  ) {
     const service = this.options.connectors
     if (!service) throw new Refused('Connections are not set up in this core.')
     try {
-      return await service.connect(connector, account, secret, user.id)
+      return await service.connect(connector, account, secret, user.id, keepAll)
     } finally {
       this.changed(user)
     }
@@ -457,7 +464,7 @@ export class Engine {
         else this.turningOn.delete(user.id)
         this.events.emit('event', { type: 'lines', user: user.id } satisfies EngineEvent)
       }
-      void turnItOn(this.world, runner, card, user.id).then(
+      void turnItOn(this.world, runner, card, user.id, this.options.connectors).then(
         (ran) => {
           settled()
           desk?.cardAnswered(card, `${more ?? ''} ${ran}`.trim() || undefined)

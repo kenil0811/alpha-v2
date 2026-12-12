@@ -6,6 +6,16 @@ export interface RuleView {
   id: string
   words: string
   parts: { text: string; bold: boolean }[] // what differs from line to line in bold
+  // what it is about alone, for a list whose heading says whether Alpha asks first: "Send email to
+  // sam@example.com"; and the places it names, by their names
+  act: { text: string; bold: boolean }[]
+  on: {
+    agent: string | null
+    automation: string | null
+    module: string | null
+    person: string | null // whose own it is ("you"), where Alpha has more than one person
+    onItsOwn: boolean // only what Alpha does on its own
+  }
   said: string | null // the words it was asked in
   side: 'never' | 'ask' | 'may'
   kind: 'approved' | 'inferred'

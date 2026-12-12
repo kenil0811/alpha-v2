@@ -12,6 +12,7 @@ import {
   automations,
   isWorkflowFile,
   nextRun,
+  onSchedule,
   readAutomation,
   type StepFile,
   type StepRow,
@@ -382,6 +383,7 @@ export function workflowView(
       ? { id: a.module, name: world.shape.module(a.module)?.name ?? 'A module' }
       : null,
     agent: a.agent ? { id: a.agent, name: agentName(world, a.agent) } : null,
+    copies: !!file?.copies && onSchedule(a.trigger),
     state: a.state,
     needs: file ? unmetNeeds(world, file).join(' and ') || null : null,
     when: whenWords(bySelf.length ? bySelf : list),

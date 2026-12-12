@@ -1,7 +1,7 @@
 // Set up Alpha's Connect: tiles that connect in place, without leaving the story (the redesign's
 // calls 8 to 14), one compact row each. Each says what it reads before anything is connected,
-// connects as Settings › Connections does (its own form, a provider's sign-in app set up on the
-// tile, Alpha Bridge paired from it), and then shows what is landing, counted by the core.
+// connects in its own form (a provider's sign-in app set up on the tile, Alpha Bridge paired from
+// it), and then shows what is landing, counted by the core.
 import type {
   ConnectorsView,
   ConnectScreen,
@@ -22,7 +22,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { AccountList, Excluded, useAccounts } from '../AccountLines.tsx'
 import { api } from '../api.ts'
-import { ConnectForm, ICONS } from '../Connections.tsx'
+import { ConnectForm, ICONS } from '../ConnectForm.tsx'
 import { askFor, giveBuilder } from '../NewModule.tsx'
 import { AppSetup, signInWith } from '../SignInApps.tsx'
 import { useSiteSignIn } from '../Sites.tsx'

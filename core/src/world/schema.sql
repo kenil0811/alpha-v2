@@ -801,6 +801,9 @@ CREATE TABLE connections (
   left_out INTEGER, -- what its last read left out as on the never-use list (N1), counted
   reads INTEGER NOT NULL DEFAULT 0, -- how many reads it had (What Alpha read)
   reads_failed INTEGER NOT NULL DEFAULT 0, -- and how many of them failed
+  -- what of it is kept in Alpha, the connector's own names as a JSON list (connectors/keeping.ts);
+  -- none said: everything, as connections made before 12 Dec 2026 do
+  keeps TEXT,
   UNIQUE (connector, account)
 );
 

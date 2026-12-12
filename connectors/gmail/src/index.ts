@@ -511,6 +511,8 @@ export const gmail: Connector = {
   manifest: {
     name: 'gmail',
     title: 'Gmail',
+    can: ['Your mail'],
+    asks: 'send anything',
     auth: 'secret',
     icon: 'mail',
     setup: { sub: 'So Alpha can read your mail and send what you say yes to' },

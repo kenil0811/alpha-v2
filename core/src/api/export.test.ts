@@ -130,6 +130,7 @@ it('brings a file in for the owner only, after a look that says what it is', asy
       there: null,
       same: false,
       refused: null,
+      keeps: [],
     })
     expect(other.shape.ownModule('Bakery')).toBeUndefined() // a look keeps nothing
     const done = await b.inject({

@@ -358,8 +358,8 @@ give) and How to work lines, each by a lasting key, checked by `pnpm kit check` 
 own tables and fields. Every line knows where it came from: the firm's, noticed by Alpha, or a
 kit's (its module and key, in the lines table). An install puts them in, switched on; an update
 replaces each by its key, puts a new one in and takes out one the kit no longer ships, never
-touching the firm's own, and one the firm switched off stays off. A kit's line is never deleted,
-rewritten or re-sided here, since the next update would undo it: switching it off is how the firm
+touching the firm's own, and one the firm switched off stays off. A kit's line is never deleted
+or rewritten here, since the next update would undo it: switching it off is how the firm
 drops it, and in a managed module it stays on (`world/kit-lines.ts`, `modules/kits/lines.ts`; rule
 K5). The core serves kit API 2, 3 and 4; a kit before 4 ships no lines.
 
@@ -383,8 +383,17 @@ cursors, a journal line per call, provenance on what it lands, and the human-pac
 never disguises itself; at a check page it waits and tries again, and one that does not clear by
 itself waits for the person.
 
+**What is kept of a connection** (Kenil, 12 Dec; rule D22). Connecting an app lets Alpha reach it, and
+its agents read it as it is now; nothing is copied. Each table a connector can fill is a ready-made
+sync, off until someone asks (`connectors/keeping.ts`): the person tells any agent to keep it, presses
+Keep my calendar here over the empty table, or turns on a module that reads it, whose Ready names what
+starts. What a person asks for that no connector has ready is a module's own workflow, which says
+`copies:` with the connector's name. Settings › Workflows lists all of it under Kept in sync, with the
+table each is in and its switch. Set up Alpha, where a person has Alpha read to get to know them, keeps
+from the start, as a connection made before 12 December does.
+
 The same browser is an agent's hands on a site that has no connector (`browse`): profiles are one
-person's, one per site, signed in by the person in Connections › Sites; a piece of work has a tab
+person's, one per site, signed in by the person in Settings › Connections, as any app is; a piece of work has a tab
 of its own; and what an agent puts into a site waits for the person's yes (rules L2, L3). The
 person can watch the page an agent works on as a live picture, take it over and hand it back; an
 agent that meets what only the person can do asks them onto the page on a card.
@@ -417,8 +426,8 @@ only on a computer.
 
 **The Bridge** (step 1 of its design, 16 Nov) is a small program in `bridge/`, a zip per computer
 (a Mac with an Apple chip, Windows on x64) with Node inside, signed with Kenil's key; Alpha hands
-out only a zip whose signature holds (`pnpm bridge pack`, then `pnpm server bridge`). Connections ›
-Your computers makes a one-time pairing link, good for 15 minutes, on any Alpha for now (Kenil,
+out only a zip whose signature holds (`pnpm bridge pack`, then `pnpm server bridge`). Settings ›
+Connections, Your Mac or PC, makes a one-time pairing link, good for 15 minutes, on any Alpha for now (Kenil,
 17 Nov): until every row has an owner, what a computer lends is read by everyone signed in. `alpha-bridge pair <link>` makes the computer's own key there,
 its private half in the Keychain or Windows' Credential Manager, and Alpha keeps the public half
 against the person. The Bridge connects outward to the Alpha's own address over one websocket
@@ -439,17 +448,17 @@ menu bar or Windows' tray, no terminal): a disk image for the Mac, signed ad hoc
 until the Apple account, and a per-person setup program for Windows, unsigned while testing and
 made on GitHub's Windows machine (`pnpm bridge mac`, `pnpm bridge windows`). The app runs the same
 Bridge as its child and tells it what to do in lines (`alpha-bridge serve`). An `alpha-bridge:`
-link from Your computers pairs it (pasting the link is the fallback); Lend a folder, in Alpha or the
+link from Connections pairs it (pasting the link is the fallback); Lend a folder, in Alpha or the
 menu, opens the computer's own picker, and only a pick lends. Pause, for an hour or until resumed,
 refuses every call there and says Paused on the tile; Sign out removes the computer. What it did
 is kept on the computer (`did.txt`). It starts at sign-in and updates itself from the Alpha it is
 paired with, which hands out an update only under Kenil's signature, and the app takes it only
 under its updater key's (a second key in his Keychain).
 
-Each computer is one short row under Connections › Your computers, opening its own page
-(`#/computer/<id>`, 17 Nov): how it stands, the Bridge it runs, what it lends (each as Connections
-shows a connection), Lend a folder, Delete, and its latest reads. Folders live on their computer's
-page, not on Connections; on a Mac's own Alpha that computer is This Mac, where a folder is added by
+Each computer is one connection on Settings › Connections (12 Dec), with a switch for each thing
+Alpha may reach there and its folders by name, which open its own page (`#/computer/<id>`, 17 Nov):
+how it stands, the Bridge it runs, what it lends, Lend a folder, Delete, and its latest reads. On a
+Mac's own Alpha that computer is This Mac, where a folder is added by
 its path. A computer that connects again is read at once, so "Waiting for" goes with it.
 
 Step 4 (17 Nov) puts the browser on the computer for the sites that refuse a server. On a hosted
@@ -465,6 +474,12 @@ the server, the gates deciding first. The Browser switch in Alpha Bridge's menu 
 person turns it on. A computer that is off, paused, or with Browser off answers a step at once,
 in words. Sites shows where each was signed in, and a computer's page lists its sites with Sign
 out.
+
+A connection read as its person (LinkedIn) is signed in to the same way (12 Dec): on a hosted Alpha
+its Sign in opens on their computer, and its reads go there, theirs alone (B1). LinkedIn's connector
+reads the person's connections for People, and for a module's workflow the job searches they made
+there and the postings it needs (`connectors-extra/linkedin/src/jobs.ts`): the connector holds a
+day's reading small (50 jobs a search, 100 postings), and one check page ends it for the day.
 
 Step 3 (16 Nov) lends a Mac's own Calendar and Contacts the same way: two ticks in Alpha Bridge's
 menu, each off until ticked, with Alpha's helper carried inside the app and run there, so macOS asks
@@ -671,7 +686,7 @@ carries the data over, and Kenil's small signed file (`pnpm server pc`, Update f
 menu) updates it by the servers' own update. Claude signs in through the window, its code pasted
 back. The app carries Alpha Bridge's code too, paired with the PC's own Alpha by itself (plain http
 only for this PC's own address), so the PC's folders and Chrome are lent from the Windows side, from
-Set up Alpha, Your computers or the menu by the clock, with no second app. A new PC's Alpha starts
+Set up Alpha, Settings › Connections or the menu by the clock, with no second app. A new PC's Alpha starts
 with the Interviewer on (Kenil, 27 Nov), so Set up Alpha offers what the Bridge reads there. Uninstalling saves the
 data in Documents and takes the Linux and the pairing with it.
 

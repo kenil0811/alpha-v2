@@ -33,15 +33,20 @@ import {
   addBreak,
   addStep,
   addText,
+  alongLine,
   answeredOf,
+  askedLine,
+  brokeLine,
   currentOf,
   failedOf,
   limitLine,
   liveOf,
   type Running,
+  STOP_WAIT_MS,
   servesOf,
   settleAsk,
   startTurn,
+  stoppedLine,
   textSoFar,
   turnAfterLimit,
 } from './desk-turn.ts'
@@ -294,14 +299,7 @@ export class Desk {
 
   // A teammate's request: its own turn here, once what is ahead of it is done.
   takeAsk(ask: AgentAsk, fromName: string): void {
-    this.world.line({
-      actor: ask.from === CHIEF ? { kind: 'alpha' } : { kind: 'alpha', id: ask.from },
-      kind: 'asked',
-      words: `${ask.brief.direct ? 'You asked' : `${fromName} asks`}: ${ask.brief.objective}`,
-      data: { ask: ask.id, from: ask.from, name: fromName, brief: ask.brief },
-      user: this.user.id,
-      agent: this.named,
-    })
+    this.world.line(askedLine(ask, fromName, this.user.id, this.named))
     const text = askText(ask, fromName)
     this.queue.push({
       turn: `a${ask.id}`,
@@ -356,9 +354,26 @@ export class Desk {
   }
 
   async stop(): Promise<void> {
-    if (!this.running || !this.session) return
+    const { running, session } = this
+    if (!running || !session) return
     this.stopping = true
-    await this.session.interrupt()
+    await session.interrupt()
+    // background work stopped on its own has no reply to end its turn: it ends here, and the next
+    // words start the session again, so a stop never leaves the desk waiting on nothing
+    setTimeout(() => {
+      if (this.running === running && this.session === session) this.endStopped(running)
+    }, STOP_WAIT_MS).unref()
+  }
+
+  private endStopped(running: Running): void {
+    this.close()
+    this.world.line(stoppedLine(this.actor, this.user.id, running.turn))
+    this.here.afterTurn = []
+    this.running = null
+    this.stopping = false
+    this.emit({ type: 'lines' })
+    this.emit({ type: 'idle', outcome: 'stopped' })
+    this.pump()
   }
 
   close(): void {
@@ -367,6 +382,8 @@ export class Desk {
   }
 
   private pump(): void {
+    // work in the background holds nobody up: what the person says goes in beside it
+    if (this.running?.behind && this.queue.length) this.running = null
     if (this.running) return
     // a follow-up to a request already answered has no one waiting for it
     this.queue = this.queue.filter((t) => {
@@ -466,15 +483,7 @@ export class Desk {
     try {
       for await (const e of session.events()) this.handle(e)
     } catch (err) {
-      this.world.line({
-        actor: { kind: 'system' },
-        kind: 'error',
-        words: 'The desk stopped unexpectedly; your next message starts it again.',
-        data: { error: err instanceof Error ? err.message : String(err) },
-        user: this.user.id,
-        agent: this.named,
-        turn: this.running?.turn ?? null,
-      })
+      this.world.line(brokeLine(err, this.user.id, this.named, this.running?.turn ?? null))
     }
     if (this.session === session) {
       this.session = null
@@ -519,9 +528,10 @@ export class Desk {
       return
     }
     if (!this.running && (e.type === 'assistant' || e.type === 'text' || e.type === 'break'))
-      this.startOwnTurn('Following up on background work.')
+      this.startOwnTurn('Following up on background work.', 'sub' in e && !!e.sub)
     const running = this.running
     if (!running) return
+    if ('sub' in e && !e.sub) running.behind = false // the agent itself is speaking now
     if (e.type === 'text') {
       if (e.sub) return
       addText(running, e.delta)
@@ -568,16 +578,10 @@ export class Desk {
   private keepText(): void {
     const words = this.running && textSoFar(this.running)
     if (!this.running || !words) return
-    this.world.line({
-      actor: this.actor,
-      kind: 'along',
-      words,
-      user: this.user.id,
-      turn: this.running.turn,
-    })
+    this.world.line(alongLine(this.actor, words, this.user.id, this.running.turn))
   }
 
-  private startOwnTurn(words: string): void {
+  private startOwnTurn(words: string, behind = false): void {
     const own = this.laneTurn()
     const line = this.world.line({
       actor: this.actor,
@@ -587,7 +591,7 @@ export class Desk {
       ...(own ? { turn: own } : {}),
     })
     const turn = own ?? `n${line.id}`
-    this.running = startTurn({ turn, text: '', said: null, message: null })
+    this.running = { ...startTurn({ turn, text: '', said: null, message: null }), behind }
     this.here.current = { user: this.user, turn, said: null, message: null, agent: this.named }
     this.emit({ type: 'busy', turn })
     this.emit({ type: 'lines' })

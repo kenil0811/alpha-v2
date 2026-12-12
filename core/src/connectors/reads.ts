@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { Refused } from '../world/kinds.ts'
 import { addRead } from '../world/read-totals.ts'
 import type { World } from '../world/world.ts'
-import { onlyItsPerson } from './computers.ts'
+import { onlyItsPerson, onlyItsPersonsSite } from './computers.ts'
 import { neverList } from './never.ts'
 import { type ConnectorService, mcpName } from './service.ts'
 
@@ -24,6 +24,7 @@ export async function readThrough(
   const conn = world.connections.get(id)
   if (!conn) throw new Refused('That connection is not there.')
   onlyItsPerson(world, conn, asker)
+  onlyItsPersonsSite(service, world, conn, asker)
   if (conn.state === 'paused') throw new Refused(`${conn.account}'s connection is paused.`)
   const c = service.connector(conn.connector)
   const spec = c.tools[read]

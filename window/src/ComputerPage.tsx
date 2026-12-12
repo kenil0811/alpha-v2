@@ -1,4 +1,4 @@
-// A computer's own page, opened from its row under Your computers: how it stands, what it lends
+// A computer's own page, opened from Folders on its line in Connections: how it stands, what it lends
 // (its folders, its Calendar and Contacts, each as Connections shows a connection), Lend a folder,
 // and its latest reads. This Mac, on the Mac app, holds the folders added by their path instead.
 import type { ComputerPageView, ConnectorsView, ConnectorView } from '@alpha/core/api'

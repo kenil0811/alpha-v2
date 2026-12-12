@@ -1,5 +1,5 @@
 // The alpha-bridge command, on a person's computer:
-//   alpha-bridge pair <link>      pair this computer with the Alpha whose link it is (Your computers)
+//   alpha-bridge pair <link>      pair this computer with the Alpha whose link it is (Settings › Connections)
 //   alpha-bridge lend <folder>    lend Alpha a folder here: what is put in it is read in Alpha
 //                                 (or calendar, contacts: a Mac's own, through Alpha's helper)
 //   alpha-bridge unlend <folder>  stop lending it
@@ -88,7 +88,7 @@ async function main(args: string[]): Promise<void> {
   say(
     [
       `Alpha Bridge ${VERSION}`,
-      '  alpha-bridge pair <link>      pair this computer (the link is in Alpha, Your computers)',
+      '  alpha-bridge pair <link>      pair this computer (the link is in Alpha, Settings › Connections)',
       '  alpha-bridge lend <folder>    lend Alpha a folder here',
       '  alpha-bridge unlend <folder>  stop lending it',
       '  alpha-bridge list             what this computer lends',

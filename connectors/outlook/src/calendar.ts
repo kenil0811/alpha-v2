@@ -60,9 +60,15 @@ const person = (p: Person | undefined) => ({
   email: p?.emailAddress?.address,
 })
 
-export async function events(get: Get, account: string, now = Date.now()): Promise<Item[]> {
-  const from = new Date(now - 90 * DAY).toISOString()
-  const to = new Date(now + 60 * DAY).toISOString()
+export async function events(
+  get: Get,
+  account: string,
+  now = Date.now(),
+  since = new Date(now - 90 * DAY),
+  until = new Date(now + 60 * DAY),
+): Promise<Item[]> {
+  const from = since.toISOString()
+  const to = until.toISOString()
   const list = await all<GraphEvent>(
     get,
     `/me/calendarView?startDateTime=${from}&endDateTime=${to}&$top=200&$select=id,subject,start,end,isAllDay,location,attendees,organizer`,

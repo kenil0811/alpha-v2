@@ -69,6 +69,24 @@ describe('a boundary', () => {
         covers: { does: ['remove'], tables: [deals.id] },
       }),
     ).toBe('Alpha never deletes rows in Deals in DealPilot.')
+    // a list's heading says the rest: what it is about alone, email said as email
+    const send = {
+      ...places,
+      side: 'may' as const,
+      user: person.user,
+      covers: {
+        does: ['send' as const],
+        through: ['gmail.send', 'outlook.send'],
+        to: { addresses: ['sam@example.com'] },
+      },
+    }
+    expect(world.rules.act(send)).toEqual([
+      { text: 'Send email to ', bold: false },
+      { text: 'sam@example.com', bold: true },
+    ])
+    expect(world.rules.describe(send)).toBe(
+      'Alpha may send email to sam@example.com for Kenil without asking.',
+    )
     // in parts for Permissions' list: what differs from rule to rule in bold, today's names
     world.shape.rename({ table: deals.id }, 'Listings', { actor: alpha })
     expect(
@@ -94,7 +112,7 @@ describe('a boundary', () => {
         agent: 'chief',
         covers: { does: ['send'], through: ['gmail'] },
       }),
-    ).toBe('Chief of staff may send anything through gmail without asking.')
+    ).toBe('Chief of staff may send anything through Gmail without asking.')
     expect(
       world.rules.describe({
         ...places,
@@ -102,7 +120,7 @@ describe('a boundary', () => {
         user: person.user,
         covers: { does: ['remove'], onItsOwn: true },
       }),
-    ).toBe('Alpha asks you before deleting on its own when it works for Kenil.')
+    ).toBe('Alpha asks you before deleting on its own for Kenil.')
     expect(() => world.rules.check({ ...outside(), covers: { does: [] } })).toThrow(
       /not a boundary; keep them in the module’s notes/,
     )
@@ -321,7 +339,7 @@ describe('an export', () => {
       person,
     )
     expect(world.rules.describe(never)).toBe(
-      'Alpha never exports files through ledger, anywhere in Alpha.',
+      'Alpha never exports files through Ledger, anywhere in Alpha.',
     )
     const exporting = (tool: string): GateInput => ({
       call: { tool, input: {} },

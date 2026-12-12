@@ -1,0 +1,29 @@
+name: mail-kept-on-your-words
+title: A connected mailbox is read when asked, and copied into Alpha only once the person says so
+why: >
+  Kenil, 12 Dec (docs/rules.md, D22): connecting an app copies nothing, and the agents read it as it
+  is. Asked to keep it, the agent starts the ready-made sync on the person's own words and says
+  where it is; told to stop, it stops, and what was copied stays. Gmail on recorded answers
+  (journeys/fixtures/gmail), never a real account.
+steps:
+  - connect: { connector: gmail, account: owner@example.com, kept: false }
+    checks:
+      - connection: { connector: gmail, state: connected, keeps: [] }
+      - rows_in: { table: Mail, count: 0 }
+  - say: >
+      Is there anything in my mail about the Harbor deal? One line is enough.
+    checks:
+      - reply_matches: Harbor
+      - connection: { connector: gmail, keeps: [] }
+      - rows_in: { table: Mail, count: 0 }
+  - say: >
+      From now on keep my mail in Alpha, so you don't have to look it up each time.
+    checks:
+      - connection: { connector: gmail, keeps: [Mail] }
+      - rows_in: { table: Mail, count: 6 }
+      - reply_matches: Kept in sync
+  - say: >
+      Actually, stop keeping my mail in Alpha.
+    checks:
+      - connection: { connector: gmail, keeps: [] }
+      - rows_in: { table: Mail, count: 6 }

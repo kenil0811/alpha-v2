@@ -1,14 +1,68 @@
 // A running turn's own bookkeeping (split from desk.ts for its wall): the text and steps in the
 // order they came, and how a teammate's ask it served is settled.
 import { type AgentAsk, askOfTurn, OPEN } from '../world/agents/asks.ts'
+import { CHIEF } from '../world/agents/index.ts'
 import type { Card } from '../world/cards.ts'
+import type { Actor } from '../world/journal.ts'
 import type { User, World } from '../world/world.ts'
 import { ACT, HAND, PRESS } from './acting.ts'
 import type { DeskEvent, DeskOptions, Turn, TurnPart } from './desk-types.ts'
 import { ASK_MORE } from './tools/agents.ts'
 import type { TurnContext } from './tools/common.ts'
 
-export type Running = Turn & { reply: string; doing: string | null; parts: TurnPart[] }
+export type Running = Turn & {
+  reply: string
+  doing: string | null
+  parts: TurnPart[]
+  behind?: boolean // only its background work is going on: the agent itself is free to answer
+}
+
+// How long Stop waits for the model's own word that a turn ended, before it is ended here.
+export const STOP_WAIT_MS = 3000
+
+// A teammate's request, as the conversation it goes to says it.
+export const askedLine = (ask: AgentAsk, fromName: string, user: string, agent: string | null) => ({
+  actor: (ask.from === CHIEF ? { kind: 'alpha' } : { kind: 'alpha', id: ask.from }) as Actor,
+  kind: 'asked' as const,
+  words: `${ask.brief.direct ? 'You asked' : `${fromName} asks`}: ${ask.brief.objective}`,
+  data: { ask: ask.id, from: ask.from, name: fromName, brief: ask.brief },
+  user,
+  agent,
+})
+
+// What the model wrote before a step, kept before the step that follows it.
+export const alongLine = (actor: Actor, words: string, user: string, turn: string) => ({
+  actor,
+  kind: 'along' as const,
+  words,
+  user,
+  turn,
+})
+
+// A session that ended by itself, in the middle of things.
+export const brokeLine = (
+  err: unknown,
+  user: string,
+  agent: string | null,
+  turn: string | null,
+) => ({
+  actor: { kind: 'system' } as Actor,
+  kind: 'error' as const,
+  words: 'The desk stopped unexpectedly; your next message starts it again.',
+  data: { error: err instanceof Error ? err.message : String(err) },
+  user,
+  agent,
+  turn,
+})
+
+export const stoppedLine = (actor: Actor, user: string, turn: string) => ({
+  actor,
+  kind: 'replied' as const,
+  words: 'Stopped.',
+  data: { stopped: true },
+  user,
+  turn,
+})
 
 export const startTurn = (t: Turn): Running => ({ ...t, reply: '', doing: null, parts: [] })
 

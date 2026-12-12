@@ -22,6 +22,7 @@ import {
 import { packLook } from '../../modules/pack-look.ts'
 import { installPack } from '../../modules/packs.ts'
 import { waitsOf } from '../../modules/runs/waits.ts'
+import { startKeeping } from '../../modules/starts-keeping.ts'
 import { FOLDERS } from '../../signing.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
@@ -85,6 +86,10 @@ export function registerKits(ctx: Ctx): void {
       actor: { kind: 'person', id: user.id },
       user: user.id,
     })
+    void startKeeping(engine.connectors, world, m, { actor: person, user: user.id }).then(
+      live,
+      live,
+    )
     engine.events.emit('event', { type: 'lines', user: user.id })
     return { module: m.id }
   })
@@ -110,7 +115,7 @@ export function registerKits(ctx: Ctx): void {
     '/api/kits/pack/look',
     async (req): Promise<PackLookView> =>
       withPack(req, async (file) => {
-        const look = packLook(world, file)
+        const look = packLook(world, file, engine.connectors)
         if (user.role !== 'owner' && !look.refused)
           return { ...look, refused: 'Only the owner can install a module.' }
         return look
@@ -135,6 +140,11 @@ export function registerKits(ctx: Ctx): void {
       const m = world.shape.module(done.module)
       const ran =
         m && done.changed ? await runChecks(world, m, { user: user.id, after: 'it came in' }) : null
+      if (m)
+        void startKeeping(engine.connectors, world, m, { actor: person, user: user.id }).then(
+          live,
+          live,
+        )
       live()
       const n = ran ? ran.passed.length + ran.failed.length : 0
       const checks =

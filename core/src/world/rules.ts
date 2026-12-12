@@ -111,6 +111,11 @@ export class Rules {
     return this.words.describe(s)
   }
 
+  // What it is about alone, in parts, for a list whose heading says the rest.
+  act(s: Place): Part[] {
+    return this.words.act(s)
+  }
+
   // The sentence in parts, with today's names: a renamed table or field says its new name.
   parts(s: Place): Part[] {
     return this.words.parts(s)

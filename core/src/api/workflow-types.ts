@@ -12,6 +12,8 @@ export interface WorkflowView {
   name: string
   description: string | null
   module: { id: string; name: string } | null // none: an agent's own routine
+  // it only keeps a connection's data in step, on a schedule: listed under Kept in sync instead
+  copies: boolean
   agent: { id: string; name: string } | null // the agent its waking step wakes
   state: 'on' | 'paused'
   needs: string | null // what it needs that is not there: "Gmail connected"

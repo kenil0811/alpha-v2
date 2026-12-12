@@ -13,6 +13,7 @@ import { Cross } from './yes-no.tsx'
 export function Dialog({
   open,
   title,
+  lead,
   onClose,
   children,
   actions,
@@ -21,6 +22,7 @@ export function Dialog({
 }: {
   open: boolean
   title: string
+  lead?: ReactNode // the picture of what it is about, before its title
   onClose: () => void
   children?: ReactNode
   actions?: ReactNode
@@ -31,7 +33,14 @@ export function Dialog({
   useEffect(() => {
     const d = box.current
     if (!d) return
-    if (open && !d.open) d.showModal()
+    if (open && !d.open) {
+      d.showModal()
+      // where it asks for something, the first thing to fill in has the focus, or the act it marks
+      // as its own (data-first); else its cross does
+      d.querySelector<HTMLElement>(
+        'input:not([type=file], [disabled]), textarea, [data-first]:not([disabled])',
+      )?.focus()
+    }
     if (!open && d.open) d.close()
   }, [open])
   return (
@@ -51,7 +60,8 @@ export function Dialog({
     >
       {open && (
         <div className="flex flex-col gap-3 p-4">
-          <div className="flex items-start gap-3">
+          <div className={cn('flex gap-3', lead ? 'items-center' : 'items-start')}>
+            {lead}
             <h2 className="min-w-0 flex-1 font-medium text-ink text-lg">{title}</h2>
             <Cross label={cross} onClick={onClose} />
           </div>

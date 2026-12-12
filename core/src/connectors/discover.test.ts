@@ -1,7 +1,15 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MemorySecrets, FIELD_KINDS as SDK_KINDS } from '@alpha/connector-sdk'
+import { type Connector, MemorySecrets, FIELD_KINDS as SDK_KINDS } from '@alpha/connector-sdk'
 import { FIELD_KINDS as KIT_KINDS } from '@alpha/kit-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { World } from '../world/world.ts'
@@ -10,6 +18,7 @@ import {
   checkFolder,
   loadConnector,
   loadSet,
+  offeredHere,
   pack,
   removeFolder,
   STANDARD_DIR,
@@ -86,7 +95,7 @@ describe('connectors found in their folders', () => {
 
   it('packs LinkedIn, unpacks it beside the kits with the SDK linked, and loads it', async () => {
     const file = await pack(join(EXTRA, 'linkedin'), dir)
-    expect(file.endsWith('/linkedin-1.2.0.alphaconnector')).toBe(true)
+    expect(file.endsWith('/linkedin-1.3.3.alphaconnector')).toBe(true)
     const home = join(dir, 'connectors')
     const { name, dir: unpacked } = unpack(file, home)
     expect(name).toBe('linkedin')
@@ -98,9 +107,17 @@ describe('connectors found in their folders', () => {
     expect(lstatSync(join(unpacked, 'node_modules', 'zod')).isSymbolicLink()).toBe(true)
     const [linkedin] = await loadConnector(unpacked)
     expect(linkedin?.manifest.name).toBe('linkedin')
-    expect(linkedin?.manifest.warning).toMatch(/asks that its pages not be read automatically/)
-    const { connectors } = await loadSet(home)
+    // added by an older Alpha, whose folder is gone since: it starts with this one's own SDK
+    const sdk = join(unpacked, 'node_modules', '@alpha', 'connector-sdk')
+    rmSync(sdk)
+    symlinkSync(join(dir, 'an-older-release', 'connector-sdk'), sdk)
+    const { connectors } = await loadSet(home, [], { developer: true })
     expect(connectors.map((c) => c.manifest.name)).toEqual(['linkedin'])
+    // a server offers it too: its person signs in, and it reads, on their own computer
+    const on = (c: Connector, hosted: boolean) => offeredHere(c, { plugins: [], hosted })
+    expect(connectors.every((c) => on(c, true))).toBe(true)
+    const mac = (await loadSet(STANDARD_DIR)).connectors.find((c) => c.manifest.auth === 'system')
+    expect(mac && on({ ...mac, manifest: { ...mac.manifest, runs: 'server' } }, true)).toBe(false)
     removeFolder(home, 'linkedin')
     expect(existsSync(unpacked)).toBe(false)
   }, 30_000) // it packs with the package manager, which takes a while on a busy Mac

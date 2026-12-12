@@ -91,6 +91,7 @@ export const calendar: Connector = {
   manifest: {
     name: 'calendar',
     title: 'Calendar',
+    can: ['Your calendar'],
     auth: 'system',
     icon: 'calendar',
     system: { pane: 'Calendars' },
@@ -153,6 +154,7 @@ export const contactsConnector: Connector = {
   manifest: {
     name: 'contacts',
     title: 'Contacts',
+    can: ['Your contacts'],
     auth: 'system',
     icon: 'people',
     system: { pane: 'Contacts' },

@@ -66,7 +66,7 @@ describe('the sites part', () => {
     expect(said).toContain('browse reaches these as them, for what no connection reads')
     expect(said).toContain('- google.com (on their computer Test Mac, while it is on)')
     expect(said.endsWith('- github.com')).toBe(true)
-    expect(sitesLayer(world, [])).toMatch(/None signed in yet.*Connections › Sites/)
+    expect(sitesLayer(world, [])).toMatch(/None signed in yet.*Settings › Connections/)
     expect(sitesLayer(world, null)).toBe('')
   })
 })
@@ -178,6 +178,7 @@ describe('a table on its first touch', () => {
       'run',
       'say',
       'stop_agent',
+      'sync',
       'tab',
     ])
     const guide = tools.find((x) => x.name === 'guide') as ToolEntry

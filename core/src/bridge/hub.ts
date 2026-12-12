@@ -24,7 +24,7 @@ export type FromComputer =
   | { t: 'unlend'; connector: string; account: string }
   | { t: 'paused'; until: string | null } // paused by its person, for an hour or until resumed
   | { t: 'resumed' }
-  | { t: 'signout' } // its person signed out of it: removed, as from Your computers
+  | { t: 'signout' } // its person signed out of it: removed, as by Disconnect in Connections
   | { t: 'browser'; on: boolean; chrome?: boolean } // its Browser switch, and Chrome there
   | { t: 'site'; id: string; done: boolean; why?: string } // a sign-in window there, closed
   | { t: 'cdp'; id: string; m: string } // a site's Chrome there, speaking
@@ -229,6 +229,7 @@ export class Hub {
           const older = this.connected.get(c.id)
           if (older) {
             for (const p of older.processes.values()) p.ended(awayWords(c.name))
+            for (const p of older.pipes.values()) p.closed(awayWords(c.name))
             older.socket.close(4409, 'This computer connected again.')
           }
           me = {
@@ -240,7 +241,9 @@ export class Hub {
             browser: m.browser === true,
             chrome: typeof m.chrome === 'boolean' ? m.chrome : null,
             pipes: new Map(),
-            signIns: new Map(),
+            // a person still signing in there, in a window that stays open through this, finishes
+            // on the new connection
+            signIns: older?.signIns ?? new Map(),
           }
           this.connected.set(c.id, me)
           this.world?.computers.seen(c.id)

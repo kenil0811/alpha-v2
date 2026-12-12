@@ -261,6 +261,53 @@ describe('the desk', () => {
     desk.close()
   })
 
+  // a background agent's own steps, as they come while the desk has answered and nobody is asking
+  const behind = msg({ type: 'assistant', parent_tool_use_id: 'toolu_bg', message: {} })
+
+  it('hears the person while work goes on in the background', async () => {
+    const { desk, idle, events } = deskWith(async (text) =>
+      text === 'bring them in'
+        ? [result('Started in the background.'), behind, behind]
+        : [result('They are still coming in.')],
+    )
+    let done = idle()
+    desk.say('bring them in')
+    await done
+    await new Promise((r) => setTimeout(r, 20))
+    expect(desk.busy).toBe(true) // its background work shows as under way
+    done = idle()
+    desk.say('what happened')
+    await done
+    expect(world.lines({ kinds: ['replied'] }).at(-1)?.words).toBe('They are still coming in.')
+    expect(events.filter((e) => e.type === 'busy')).toHaveLength(3)
+    desk.close()
+  })
+
+  it('ends at Stop when only background work was going on, and answers what is said next', async () => {
+    const { desk, idle } = deskWith(async (text) =>
+      text === 'bring them in'
+        ? [result('Started in the background.'), behind]
+        : [result('still here')],
+    )
+    let done = idle()
+    desk.say('bring them in')
+    await done
+    await new Promise((r) => setTimeout(r, 20))
+    done = idle()
+    await desk.stop() // the model says nothing of it: there was no reply under way to stop
+    await done
+    expect(desk.busy).toBe(false)
+    done = idle()
+    desk.say('hi')
+    await done
+    expect(world.lines({ kinds: ['replied'] }).map((l) => l.words)).toEqual([
+      'Started in the background.',
+      'Stopped.',
+      'still here',
+    ])
+    desk.close()
+  }, 15_000)
+
   it('says when Claude is not signed in, and where the owner fixes it, never Claude Code’s words', async () => {
     const { desk, idle } = deskWith(async () => [
       msg({

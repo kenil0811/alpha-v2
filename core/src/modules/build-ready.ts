@@ -135,6 +135,7 @@ export function openReady(
   r: ReadyGiven,
   by: { actor: Actor; user: string },
   checked: DraftCheck | null = null,
+  starts: string[] = [], // what Turn it on starts keeping of their connections, each in words
 ): string {
   const task = buildOf(world, turn)
   if (!task) throw new Refused('Ready is for a build on New module, in its own thread.')
@@ -220,7 +221,12 @@ export function openReady(
         .filter((k) => k.from === 'assumed')
         .map((k) => `${k.what}: ${k.answer}`)
     : []
-  const holds = change ? [] : holdsOf(draft)
+  const holds = [
+    ...(change ? [] : holdsOf(draft)),
+    ...(starts.length
+      ? [{ label: 'Starts keeping', line: `${starts.join('; ')}. Nothing else is copied.` }]
+      : []),
+  ]
   // named as the brief named it; the task's title is the person's first words
   const name = brief.name ?? (world.tasks.get(task)?.title ?? '').slice(BUILD_TITLE.length)
   const mark = { passed: '✓', failed: '✗', 'cannot prove': '–' } as const

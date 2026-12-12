@@ -267,6 +267,8 @@ const TABLE = {
 }
 
 rule('D16', 'in a build, nothing of the module is made before its brief is answered Build it', {
+  // tries in worlds of their own: seconds each when the whole check runs beside
+  timeout: 30_000,
   world: [['managed']],
   cases: {
     'a table and a row wait for Build it; a new module is then written in its draft': async (w) => {

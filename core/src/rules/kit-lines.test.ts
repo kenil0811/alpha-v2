@@ -1,12 +1,12 @@
 // A kit's own lines (docs/rules.md K5; rules build step 4, 28 Nov), on the made-up Leads kit in
 // journeys/fixtures/kits: 0.2.0 ships a Never on Interest and How to work lines for the module and
 // for its agent Scout; 0.3.0 rewords one and adds one. Tried through the ways a line changes: an
-// install, an update, the person's switch, Delete, a rewrite and a side picked on its line.
+// install, an update, the person's switch, Delete and a rewrite.
 import { join } from 'node:path'
 import { install, update } from '../modules/kits/index.ts'
 import { run } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
-import { removeLine, setSide } from '../world/rule-edits.ts'
+import { removeLine } from '../world/rule-edits.ts'
 import { rule } from './rule.ts'
 import type { RuleWorld } from './world.ts'
 
@@ -74,7 +74,7 @@ rule('K5', 'a kit’s own lines come in by their keys, and the firm’s are neve
           w.world.how.list({ module: m.id }).some((l) => l.id === own.id)
         )
       },
-    'a kit’s line is never deleted, rewritten or re-sided here, only switched': async (w) => {
+    'a kit’s line is never deleted or rewritten here, only switched': async (w) => {
       const { m, never } = await leads(w)
       const how = w.world.how.list({ module: m.id }).find((l) => l.kit)
       if (!never || !how) return false
@@ -83,10 +83,6 @@ rule('K5', 'a kit’s own lines come in by their keys, and the firm’s are neve
       return (
         refused(() => removeLine(w.world.db, never.id, person(w)), kit) &&
         refused(() => removeLine(w.world.db, how.id, person(w)), kit) &&
-        refused(
-          () => setSide(w.world.db, never, 'ask', (s) => w.world.rules.describe(s), person(w)),
-          kit,
-        ) &&
         refused(() => w.world.how.change(how.id, 'Say anything.', person(w)), kit) &&
         refused(() => w.world.rules.save(spec, person(w)), kit) &&
         !!w.world.rules.switch(never.id, false, person(w)).offAt &&

@@ -11,7 +11,10 @@ import {
   type Connector,
   defineTool,
   EVENTS,
+  eventsTool,
+  findTool,
   type ItemFile,
+  keeps,
   Problem,
 } from '@alpha/connector-sdk'
 import { z } from 'zod'
@@ -241,6 +244,8 @@ export const outlook: Connector = {
   manifest: {
     name: 'outlook',
     title: 'Outlook',
+    can: ['Your Outlook mail', 'Your calendar', 'Your contacts'],
+    asks: 'send anything',
     auth: 'oauth',
     oauth: {
       provider: 'microsoft',
@@ -300,6 +305,10 @@ export const outlook: Connector = {
     CONTACTS,
   ],
   tools: {
+    events: eventsTool('Outlook calendar', (c, from, to) =>
+      events(getter(c), c.host.account, Date.now(), from, to),
+    ),
+    find: findTool('Outlook contacts', (c) => contacts(getter(c))),
     search: defineTool({
       description:
         'Search the person’s Outlook mail with Microsoft’s search words (from:, to:, subject:, received>=2026-10-01, hasattachments:yes, a phrase). Returns the headers of the matches.',
@@ -448,66 +457,78 @@ export const outlook: Connector = {
       )
     },
   },
-  // Inbox and Sent Items: the first read 90 days back, then what changed since, by the places
-  // Graph said to ask next (kept as the cursor).
+  // what the person keeps in Alpha of its mail, calendar and contacts
   sync: async (c) => {
-    const cursor = c.host.cursor()
-    const out = await c.call('sync', { cursor }, async () => {
-      const seen = (() => {
-        try {
-          const v = JSON.parse(cursor ?? '{}') as Record<string, string>
-          return v.shape === SHAPE ? v : {}
-        } catch {
-          return {}
-        }
-      })()
-      const next: Record<string, string> = { shape: SHAPE }
-      const rows: ReturnType<typeof row>[] = []
-      const gone: string[] = []
-      let total = 0
-      for (const f of FOLDERS) {
-        const { messages, delta, removed } = await changed(c, f.id, seen[f.id])
-        gone.push(...removed)
-        const names = await fileNames(
-          c,
-          messages.filter((m) => m.hasAttachments).map((m) => m.id),
-        )
-        rows.push(...messages.map((m) => row(m, f.name, c.host.account, names.get(m.id) ?? [])))
-        if (delta) next[f.id] = delta
-        total +=
-          (
-            await graph<{ totalItemCount?: number }>(
-              c,
-              `/me/mailFolders/${f.id}?$select=totalItemCount`,
-            )
-          ).totalItemCount ?? 0
-      }
-      return { rows, next: JSON.stringify(next), total, gone }
-    })
-    const landed = await c.host.land('Mail', out.rows)
-    // a message deleted at Outlook is kept here, marked gone (rules D8)
-    if (out.gone.length) await c.host.gone?.('Mail', [...new Set(out.gone)], { by: 'Outlook ID' })
-    c.host.setCursor(out.next)
+    const mail = keeps(c, 'Mail') ? await syncMail(c) : { total: 0, added: 0 }
     // the calendar and contacts, when this sign-in may read them: one made before they were asked
     // for still reads mail, and says what it needs
-    const get: Get = (path, prefer) => graph(c, path, prefer ? { prefer } : {})
     let more = 0
+    let held = 0
     try {
       const read = await c.call('calendar', {}, async () => ({
-        events: await events(get, c.host.account),
-        contacts: await contacts(get),
+        events: keeps(c, 'Events') ? await events(getter(c), c.host.account) : [],
+        contacts: keeps(c, 'Contacts') ? await contacts(getter(c)) : [],
       }))
       const e = await c.host.land('Events', read.events)
       const p = await c.host.land('Contacts', read.contacts)
       more = e.added + p.added
+      held = read.events.length + read.contacts.length
     } catch (err) {
       if (!(err instanceof Problem) || (err.kind !== 'blocked' && err.kind !== 'sign_in')) throw err
       c.host.journal(
         'Outlook’s calendar and contacts were not read: sign in to Microsoft again to let Alpha read them.',
       )
     }
-    return { rows: out.total, sawNew: landed.added + more > 0 }
+    return { rows: mail.total || held, sawNew: mail.added + more > 0 }
   },
+}
+
+const getter =
+  (c: Call): Get =>
+  (path, prefer) =>
+    graph(c, path, prefer ? { prefer } : {})
+
+// Inbox and Sent Items: the first read 90 days back, then what changed since, by the places Graph
+// said to ask next (kept as the cursor).
+async function syncMail(c: Call): Promise<{ total: number; added: number }> {
+  const cursor = c.host.cursor()
+  const out = await c.call('sync', { cursor }, async () => {
+    const seen = (() => {
+      try {
+        const v = JSON.parse(cursor ?? '{}') as Record<string, string>
+        return v.shape === SHAPE ? v : {}
+      } catch {
+        return {}
+      }
+    })()
+    const next: Record<string, string> = { shape: SHAPE }
+    const rows: ReturnType<typeof row>[] = []
+    const gone: string[] = []
+    let total = 0
+    for (const f of FOLDERS) {
+      const { messages, delta, removed } = await changed(c, f.id, seen[f.id])
+      gone.push(...removed)
+      const names = await fileNames(
+        c,
+        messages.filter((m) => m.hasAttachments).map((m) => m.id),
+      )
+      rows.push(...messages.map((m) => row(m, f.name, c.host.account, names.get(m.id) ?? [])))
+      if (delta) next[f.id] = delta
+      total +=
+        (
+          await graph<{ totalItemCount?: number }>(
+            c,
+            `/me/mailFolders/${f.id}?$select=totalItemCount`,
+          )
+        ).totalItemCount ?? 0
+    }
+    return { rows, next: JSON.stringify(next), total, gone }
+  })
+  const landed = await c.host.land('Mail', out.rows)
+  // a message deleted at Outlook is kept here, marked gone (rules D8)
+  if (out.gone.length) await c.host.gone?.('Mail', [...new Set(out.gone)], { by: 'Outlook ID' })
+  c.host.setCursor(out.next)
+  return { total: out.total, added: landed.added }
 }
 
 export const connector = outlook

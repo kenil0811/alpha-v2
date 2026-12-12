@@ -96,6 +96,8 @@ export function stepWords(tool: string, input: Input): string {
     }
     case 'Agent':
       return `Started on it in the background: ${short(s(input.description))}`
+    case 'TaskStop':
+      return 'Stopped its work in the background'
     case 'ToolSearch':
       return 'Looked for the right connection'
     case 'network':
@@ -167,6 +169,10 @@ export function stepWords(tool: string, input: Input): string {
       return 'Said a line on the row'
     case 'connect':
       return `Connect ${s(input.connector)}`
+    case 'sync':
+      return input.action === 'list'
+        ? 'Looked at what is kept in sync'
+        : `${input.action === 'stop' ? 'Stop keeping' : 'Keep'} ${short(s(input.what), 40)} in sync`
     case 'export': {
       const files = Array.isArray(input.files) ? (input.files as { name?: unknown }[]) : []
       return `Made the file ${short(s(input.zip) || files.map((f) => s(f.name)).join(', '), 60)}`

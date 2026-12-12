@@ -1,65 +1,21 @@
-// Settings › Connections › Your computers: each computer of the person's own that lends Alpha
-// a folder through the Bridge, connected now or when it was last seen, with what it lends. Add
-// shows three plain steps for the computer being added, a new one-time pairing link each time it
-// is pressed (U5); the folder is lent on the computer itself, never named here.
-import type { BridgeDownload, ComputersView, ComputerView } from '@alpha/core/api'
-import { ChevronRight, Download, Laptop, Plus } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
-import { api, wordsOf } from './api.ts'
-import { Refusal, useAct } from './ui/act.tsx'
+// A computer of the person's own, connected through Alpha Bridge: the plain steps that install and
+// pair it on Set up Alpha's tile (a new one-time link each time, U5; Settings › Connections has its
+// own two, connect/ConnectApp.tsx), how it stands and what it lends, in a few words. A folder is lent on the computer itself, never
+// named here.
+import type { BridgeDownload, ComputerView } from '@alpha/core/api'
+import { Download } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from './ui/button.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Fold } from './ui/fold.tsx'
 import { Frame } from './ui/frame.tsx'
-import { List, Row, Tile } from './ui/list.tsx'
-import { Pill, type Tone } from './ui/pill.tsx'
-import { Section } from './ui/section.tsx'
-import { updatedWords } from './ui/update-now.tsx'
+import type { Tone } from './ui/pill.tsx'
 
 // The download for the computer this window is on, first.
 export const mine = (d: BridgeDownload) =>
   /Windows/.test(navigator.userAgent)
     ? d.platform.startsWith('win')
     : d.platform.startsWith('darwin')
-
-export function Computers({ version }: { version: number }) {
-  const [view, setView] = useState<ComputersView | null>(null)
-  const [made, setMade] = useState<{ link: string; open: string; until: string } | null>(null)
-  const [failed, setFailed] = useState<string | null>(null)
-  const load = () =>
-    void api.get<ComputersView>('/api/computers').then(setView, (e) => setFailed(wordsOf(e)))
-  const { busy, problem, act } = useAct(load)
-  // read again whenever the world changes (a computer coming or going)
-  useEffect(load, [version])
-  if (!view) return <Refusal words={failed} />
-  const downloads = [...view.downloads].sort((a, b) => Number(mine(b)) - Number(mine(a)))
-  const add = () =>
-    act(async () => {
-      setMade(await api.post<{ link: string; open: string; until: string }>('/api/computers/link'))
-    })
-  return (
-    <Section
-      title="Your computers"
-      about="A computer of your own lends Alpha a folder through Alpha Bridge, a small app you install there. Alpha reads it only while the computer is on and the app is not paused."
-      action={
-        <Button size="sm" busy={busy} disabled={busy} onClick={add}>
-          <Plus className="size-3.5" />
-          Add
-        </Button>
-      }
-    >
-      {view.computers.length > 0 && (
-        <List>
-          {view.computers.map((c) => (
-            <ComputerLine key={c.id} computer={c} />
-          ))}
-        </List>
-      )}
-      {made && <Install link={made.link} open={made.open} downloads={downloads} />}
-      <Refusal words={problem} />
-    </Section>
-  )
-}
 
 // The way to pair or lend by hand, folded under its plain step (U5): opened only by whoever needs it.
 function ByHand({ label, children }: { label: string; children: ReactNode }) {
@@ -163,32 +119,4 @@ export function lendsWords(c: ComputerView): string {
   if (!parts.length) return '' // an empty place says nothing (T5)
   const last = parts.pop()
   return parts.length ? `${parts.join(', ')} and ${last}` : (last ?? '')
-}
-
-// A computer as one short row: its name, what it lends, how it stands; a click opens its page.
-function ComputerLine({ computer: c }: { computer: ComputerView }) {
-  const [state, tone] = computerState(c)
-  const seen = !c.online && c.lastSeenAt ? ` · Last seen ${updatedWords(c.lastSeenAt)}` : ''
-  return (
-    <Row
-      className="relative hover:bg-canvas"
-      lead={
-        <Tile>
-          <Laptop className="size-4" />
-        </Tile>
-      }
-      title={
-        <a href={`#/computer/${c.id}`} className="after:absolute after:inset-0">
-          {c.name}
-        </a>
-      }
-      sub={`${lendsWords(c)}${seen}`}
-      actions={
-        <>
-          {!c.here && <Pill tone={tone}>{state}</Pill>}
-          <ChevronRight className="size-4 text-ink-3" />
-        </>
-      }
-    />
-  )
 }

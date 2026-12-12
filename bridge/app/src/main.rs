@@ -329,7 +329,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             if text.contains("pair=") {
                 tell(app, json!({ "t": "pair", "link": text.trim() }));
             } else {
-                problem(app, "Copy the pairing link from Alpha first: Connections, Your computers, Add this computer.");
+                problem(app, "Copy the pairing link from Alpha first: Connections, Your Mac or PC.");
             }
         }
         "add" => pick_folder(app),

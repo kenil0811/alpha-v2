@@ -71,6 +71,12 @@ export function unmarkChapter(db: Db, user: string, chapter: string): void {
   save(db, user, { chapters: rest, doneAt: null, declinedAt: null })
 }
 
+// Whether the person is going through Set up Alpha now: begun, neither finished nor put off.
+export function settingUp(db: Db, user: string): boolean {
+  const p = progressOf(db, user)
+  return Object.keys(p.chapters).length > 0 && !p.doneAt && !p.declinedAt
+}
+
 // The story finished: Home's row goes.
 export function finishStory(db: Db, user: string): void {
   save(db, user, { ...progressOf(db, user), doneAt: new Date().toISOString() })

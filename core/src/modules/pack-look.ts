@@ -6,14 +6,20 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PackLookView } from '../api/export-types.ts'
+import type { ConnectorService } from '../connectors/service.ts'
 import { Refused } from '../world/kinds.ts'
 import type { World } from '../world/world.ts'
 import { readKit } from './kits/index.ts'
 import { checked } from './kits/read.ts'
 import { packThere, unpack } from './packs.ts'
 import { refuseClashes } from './shipped.ts'
+import { keepsWords, wouldStart } from './starts-keeping.ts'
 
-export function packLook(world: World, file: string): PackLookView {
+export function packLook(
+  world: World,
+  file: string,
+  connectors?: ConnectorService | null,
+): PackLookView {
   const kits = mkdtempSync(join(tmpdir(), 'alpha-look-'))
   try {
     const { name, version, dir, signed } = unpack(file, kits, { developer: false })
@@ -38,6 +44,7 @@ export function packLook(world: World, file: string): PackLookView {
       there: there?.version ?? null,
       same: !!there?.same,
       refused,
+      keeps: wouldStart(connectors, world, manifest.uses).map(keepsWords),
     }
   } finally {
     rmSync(kits, { recursive: true, force: true })

@@ -26,7 +26,6 @@ import { Refusal } from './ui/act.tsx'
 import { cn } from './ui/cn.ts'
 import { Failed, Gone, useFailed } from './ui/failed.tsx'
 import { PageTitle } from './ui/rename.tsx'
-import { SIDE_TONE, SIDE_WORDS } from './ui/sides.ts'
 import { Waiting } from './ui/waiting.tsx'
 
 export interface RowPlace {
@@ -188,7 +187,7 @@ export function RowPage({
         ))}
         {near?.rules.map((r) => (
           <p key={r.id} className="border-hair border-b px-4 py-2.5 text-md text-ink-2">
-            <span className={SIDE_TONE[r.side]}>{SIDE_WORDS[r.side]}:</span> {r.words}{' '}
+            {r.words}{' '}
             <span className="text-ink-3">
               ({r.kind === 'inferred' ? 'Alpha noticed' : 'you said'}, {r.where})
             </span>

@@ -332,7 +332,7 @@ export function AgentPage({
         version={version}
         shows={(r) => r.agent === a.id}
         place={{ agent: a.id }}
-        about={`What ${a.name} never does, asks you before, or may do without asking, held in code on every call.`}
+        about={`What ${a.name} never does, asks you before, or does without asking, held in code on every call.`}
         forEveryone
       />
       {asking && (

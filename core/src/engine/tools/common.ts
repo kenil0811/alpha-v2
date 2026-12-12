@@ -179,6 +179,7 @@ export const EFFECTS: Record<string, (input: Record<string, unknown>) => Effect>
   say: () => 'write',
   tab: (i) => (i.action === 'list' || i.action === 'read' ? 'read' : 'write'),
   connect: () => 'sign_in',
+  sync: (i) => (i.action === 'list' ? 'read' : 'write'),
   look: () => 'read',
   browse: () => 'read',
   keep: () => 'write',

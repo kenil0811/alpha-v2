@@ -1,7 +1,7 @@
 // A boundary changed where it shows (the rules doc, call 13; step 2's plan, 28 Nov): its words
-// rewritten and saved over it, its side picked, deleted and brought back. Each is the person's
+// rewritten and saved over it, deleted and brought back. Each is the person's
 // own act, journaled with who made it; everyone signed in may do it for now (call 14).
-import type { Rule, RuleSpec, Side } from './boundary.ts'
+import type { Rule, RuleSpec } from './boundary.ts'
 import { type Db, json, now, one, run } from './db.ts'
 import { append } from './journal.ts'
 import { Refused } from './kinds.ts'
@@ -38,40 +38,6 @@ export function replaced(db: Db, was: Rule, s: RuleSpec, words: string, ctx: Wri
     module: s.module,
   })
   return { ...was, ...s, words, kind: 'approved' }
-}
-
-// Its side picked on its line: Never, Ask first or May, at once; Undo picks the old one again.
-export function setSide(
-  db: Db,
-  r: Rule,
-  side: Side,
-  describe: (s: RuleSpec) => string,
-  ctx: WriteCtx,
-): void {
-  person(ctx)
-  if (r.side === side) return
-  refuseKitLine(db, r.kit, 'rewrite')
-  if (side === 'ask' && r.covers.does.every((d) => d === 'read'))
-    throw new Refused('Ask first never holds up a plain read: this one only reads.')
-  const covers =
-    side === 'ask' ? { ...r.covers, does: r.covers.does.filter((d) => d !== 'read') } : r.covers
-  const words = describe({ ...r, side, covers })
-  run(
-    db,
-    'UPDATE rules SET side = ?, covers = ?, words = ? WHERE id = ?',
-    side,
-    json(covers),
-    words,
-    r.id,
-  )
-  append(db, {
-    actor: ctx.actor,
-    kind: 'rule_saved',
-    words: `Changed a boundary: “${r.words}” is now “${words}”`,
-    data: { rule: r.id, was: r.words, side: { was: r.side, now: side } },
-    user: ctx.user ?? null,
-    module: r.module,
-  })
 }
 
 // Deleted from its line: gone, the journal keeping the whole of it for Bring back.

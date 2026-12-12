@@ -20,7 +20,7 @@ import { Button } from './ui/button.tsx'
 import { Failed, Gone, useFailed, useLoad } from './ui/failed.tsx'
 import { FRAME } from './ui/frame.tsx'
 import { List, Row } from './ui/list.tsx'
-import { SIDE_WORDS } from './ui/sides.ts'
+import { SIDE_SAYS } from './ui/sides.ts'
 import { Waiting } from './ui/waiting.tsx'
 import { Controls, RunLine, States, Steps } from './Workflows.tsx'
 
@@ -270,7 +270,7 @@ function RulePage({ rule: r }: { rule: RuleView }) {
   const noticed = r.kind === 'inferred'
   const turn = (to: 'on' | 'off' | 'approve') => act(() => api.post(`/api/rules/${r.id}/${to}`))
   return (
-    <Page kind={noticed ? 'What Alpha noticed' : SIDE_WORDS[r.side]} title={r.words}>
+    <Page kind={noticed ? 'What Alpha noticed' : SIDE_SAYS[r.side]} title={r.words}>
       <Facts
         lines={[
           ['Applies', r.where],

@@ -179,7 +179,7 @@ export const microsoft: Provider = {
       return {
         kind: 'app',
         words:
-          'Microsoft does not know this sign-in app: check its Application ID and Directory ID in Sign-in apps.',
+          'Microsoft does not know this sign-in app: check its Application ID and Directory ID.',
       }
     if (has(50011, 500113))
       return {
@@ -253,13 +253,13 @@ export const intuit: Provider = {
       return {
         kind: 'app',
         words:
-          'Intuit does not take these keys: check the Client ID and Client Secret in Sign-in apps, and that they are the keys whose Redirect URIs hold Alpha’s address.',
+          'Intuit does not take these keys: check the Client ID and Client Secret, and that they are the keys whose Redirect URIs hold Alpha’s address.',
       }
     if (said.includes('redirect'))
       return {
         kind: 'app',
         words:
-          'Alpha’s address is not among the app’s Redirect URIs on the Intuit Developer site: add it exactly as Sign-in apps shows it.',
+          'Alpha’s address is not among the app’s Redirect URIs on the Intuit Developer site: add it exactly as its setup here shows it.',
       }
     if (e.error === 'access_denied')
       return { kind: 'sign_in', words: 'You said no on Intuit’s page, so Alpha is not connected.' }
@@ -333,14 +333,13 @@ export const google: Provider = {
     if (e.error === 'invalid_client' || e.error === 'unauthorized_client')
       return {
         kind: 'app',
-        words:
-          'Google does not take this app: check the Client ID and Client secret in Sign-in apps.',
+        words: 'Google does not take this app: check the Client ID and Client secret.',
       }
     if (said.includes('redirect_uri'))
       return {
         kind: 'app',
         words:
-          'Alpha’s address is not among the app’s Authorized redirect URIs in Google Cloud: add it exactly as Sign-in apps shows it.',
+          'Alpha’s address is not among the app’s Authorized redirect URIs in Google Cloud: add it exactly as its setup here shows it.',
       }
     if (e.error === 'access_denied')
       return { kind: 'sign_in', words: 'You said no on Google’s page, so Alpha is not connected.' }

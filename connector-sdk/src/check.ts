@@ -27,6 +27,9 @@ const ManifestSchema = z.object({
   system: z.object({ pane: z.string().min(1) }).optional(),
   setup: z.object({ sub: z.string().min(1) }).optional(),
   warning: z.string().min(1).optional(),
+  can: z.array(z.string().min(1)).optional(),
+  asks: z.string().min(1).optional(),
+  never: z.string().min(1).optional(),
   reaches: z
     .array(
       z.string().regex(/^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/i, 'a host, or host:port'),

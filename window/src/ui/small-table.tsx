@@ -38,7 +38,7 @@ export function SmallTable({
 }
 
 export function SmallRow({ children }: { children: ReactNode }) {
-  return <tr className="border-hair border-t">{children}</tr>
+  return <tr className="group/row border-hair border-t">{children}</tr>
 }
 
 export function SmallCell({

@@ -81,6 +81,9 @@ function PackDialog({
       {look && (
         <div className="flex flex-col gap-4">
           {look.about && <p className="text-ink-2">{look.about}</p>}
+          {look.keeps.length > 0 && (
+            <p className="text-ink-2">Starts keeping: {look.keeps.join('; ')}.</p>
+          )}
           <Refusal words={problem} />
         </div>
       )}

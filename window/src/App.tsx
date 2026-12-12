@@ -47,6 +47,7 @@ import { TaskWork } from './TaskThread.tsx'
 import { NextChip } from './Today.tsx'
 import { lookingIs } from './table/engine.ts'
 import { frameOf } from './table/frame.ts'
+import { KeepHere } from './table/KeepHere.tsx'
 import { titleOf } from './table/values.ts'
 import { useTableLoad } from './table-load.ts'
 import { applyTextSize, applyTheme } from './theme.ts'
@@ -482,18 +483,24 @@ export function App() {
                       version={version}
                       table={tableHere}
                       renderTable={(t, summary) => (
-                        <TableView
+                        <KeepHere
                           key={t.id}
-                          data={t}
-                          loading={rowsComing || (place.at === 'table' && table?.id !== place.id)}
-                          summary={summary}
-                          row={place.at === 'table' ? place.row : null}
-                          only={place.at === 'table' ? place.only : null}
-                          of={place.at === 'table' ? place.of : null}
-                          field={place.at === 'table' ? place.field : null}
-                          // one panel beside the page: a page opened beside takes the row's place
-                          quiet={(asking && !room) || !!opened}
-                        />
+                          from={`/api/tables/${t.id}/syncs`}
+                          empty={!t.rows.length && !rowsComing}
+                          version={version}
+                        >
+                          <TableView
+                            data={t}
+                            loading={rowsComing || (place.at === 'table' && table?.id !== place.id)}
+                            summary={summary}
+                            row={place.at === 'table' ? place.row : null}
+                            only={place.at === 'table' ? place.only : null}
+                            of={place.at === 'table' ? place.of : null}
+                            field={place.at === 'table' ? place.field : null}
+                            // one panel beside the page: a page opened beside takes the row's place
+                            quiet={(asking && !room) || !!opened}
+                          />
+                        </KeepHere>
                       )}
                     />
                   ) : (

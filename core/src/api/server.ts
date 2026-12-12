@@ -52,6 +52,7 @@ import { registerSites } from './routes/sites.ts'
 import { registerStory } from './routes/story.ts'
 import { registerStream } from './routes/stream.ts'
 import { registerSwitches } from './routes/switches.ts'
+import { registerSyncs } from './routes/syncs.ts'
 import { registerTables } from './routes/tables.ts'
 import { registerTasks } from './routes/tasks.ts'
 import { registerText } from './routes/text.ts'
@@ -254,6 +255,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerConnectors(ctx)
   registerConnect(ctx)
   registerReadNow(ctx)
+  registerSyncs(ctx)
   registerReadReport(ctx)
   registerSignIn(ctx)
   registerAgents(ctx)

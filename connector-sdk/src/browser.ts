@@ -64,12 +64,28 @@ export interface Extracted {
 const FRICTION =
   /captcha|verify (that )?you are (a )?human|are you a robot|unusual traffic|access denied|request blocked|too many requests|cf-chl|attention required/i
 
+// A page a site sends a signed-in person to when it doubts them, or when they are no longer signed
+// in, told by its address: its words differ by site and language (LinkedIn's /checkpoint/).
+function refuseTurnedAway(asked: string, at: string): void {
+  const path = (u: string) => (URL.canParse(u) ? new URL(u).pathname : '')
+  if (/\/(?:checkpoint|challenge)\b/i.test(path(at)) && path(at) !== path(asked))
+    throw new Problem(
+      `${hostOf(asked)} asked whether a person is reading (a check page); Alpha stopped there.`,
+      'blocked',
+    )
+  if (/\/authwall\b/i.test(path(at)))
+    throw new Problem(`${hostOf(asked)} wants you to sign in before it shows this page.`, 'sign_in')
+}
+
 // A site: an address's registrable name (google.com for drive.google.com and docs.google.com, by the
 // public suffix list), or the host itself where there is none (an address on this machine).
 export function siteOf(host: string): string {
   const name = host.split(':')[0] as string
   return getDomain(name, { allowPrivateDomains: true }) ?? host
 }
+
+// An address that signs in for another site (Sign in with Google), by what it is asked to hand back.
+const SIGNS_IN_FOR = /[?&](?:client_id|redirect_uri|SAMLRequest)=/i
 
 // Whose profiles a browser opens: a person's (their id), the firm's, or nobody's for reading the
 // open web.
@@ -275,6 +291,8 @@ export class BrowserEngine {
   private pace: Pace
   private contexts = new Map<string, BrowserContext>()
   private tabs = new Map<string, Page>() // each piece of work's own tab, by person and work
+  // the site whose profile a tab is in: a page that goes on to another site is still in the first's
+  private profiled = new WeakMap<Page, string>()
   private used = new Map<string, number>() // when each was last worked in: an idle one closes
   private watchers = new Map<string, Set<LiveTab>>() // the live pictures of a work's tab
   // the tabs the person has taken over: since when, and whether the agent's step waited on it
@@ -490,11 +508,10 @@ export class BrowserEngine {
     const host = hostOf(url)
     if (this.only && !this.only.includes(new URL(url).hostname))
       throw new Problem(`${host} is not one of the sites this browser may read.`)
-    const on =
-      page && !page.isClosed() ? hostOf(page.url().startsWith('http') ? page.url() : url) : ''
-    if (!page || page.isClosed() || siteOf(on) !== siteOf(host)) {
+    if (!page || page.isClosed() || this.profiled.get(page) !== siteOf(host)) {
       await page?.close().catch(() => undefined)
       page = await (await this.context(host)).newPage()
+      this.profiled.set(page, siteOf(host))
       this.tabs.set(key, page)
     }
     const signed = this.signedIn(url)
@@ -502,8 +519,22 @@ export class BrowserEngine {
     await this.waitTurn(host)
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await this.settle(page, host)
+    // an address may go on to another site (notion.so to notion.com): that one's sign-in is in its
+    // own profile, maybe on the person's computer, so it is opened there by its own address, never
+    // worked on here as nobody. Another site's sign-in page standing in for this one's is this one's.
+    const at = page.url()
+    const went =
+      at.startsWith('http') && siteOf(hostOf(at)) !== siteOf(host) && !SIGNS_IN_FOR.test(at)
+    if (went && this.signedIn(at))
+      throw new Problem(
+        `${host} goes on to ${hostOf(at)}, where the person is signed in already: open ${at} itself, to work on it as them.`,
+      )
     if (!signed && (await atSignIn(page)))
-      throw new Problem(`${host} wants you to sign in before Alpha works on it as you.`, 'sign_in')
+      throw new Problem(
+        `${went ? hostOf(at) : host} wants you to sign in before Alpha works on it as you.`,
+        'sign_in',
+        { at: went ? at : url },
+      )
     return page
   }
 
@@ -593,6 +624,9 @@ export class BrowserEngine {
     const key = `${this.who}/${work}`
     const old = this.tabs.get(key)
     this.tabs.set(key, page)
+    // it opened in the same profile
+    const site = old && this.profiled.get(old)
+    if (site) this.profiled.set(page, site)
     // whoever watches the work goes with it
     for (const w of this.watchers.get(key) ?? []) await w.show(page).catch(() => undefined)
     if (old && old !== page) await old.close().catch(() => undefined)
@@ -785,6 +819,13 @@ export class BrowserEngine {
     const res = await page.goto(url, { waitUntil: 'domcontentloaded' })
     await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
     const status = res?.status() ?? 0
+    if (options.asPerson)
+      try {
+        refuseTurnedAway(url, page.url())
+      } catch (err) {
+        await page.close()
+        throw err
+      }
     const text = await page
       .locator('body')
       .innerText()
@@ -995,6 +1036,7 @@ export class BrowserEngine {
     rounds: number
     ended: 'end' | 'known' | 'rounds'
     links: { href: string; text: string; card: string }[]
+    words?: string // what the page says, when it held no such link
   }> {
     const host = hostOf(url)
     const known = new Set(options.known ?? [])
@@ -1003,6 +1045,7 @@ export class BrowserEngine {
     let rounds = 0
     let still = 0
     let ended: 'end' | 'known' | 'rounds' = 'rounds'
+    let words = ''
     try {
       for (; rounds < (options.rounds ?? 400); rounds++) {
         const now = await page.$$eval(
@@ -1075,6 +1118,8 @@ export class BrowserEngine {
             `${host} asked whether a person is reading; Alpha stopped there.`,
             'blocked',
           )
+        if (options.asPerson) refuseTurnedAway(url, page.url())
+        words = text.slice(0, 4000)
         await this.waitTurn(host)
         const more = page.getByRole('button', { name: /show more|load more|see more/i }).last()
         if (await more.isVisible().catch(() => false)) await more.click().catch(() => undefined)
@@ -1098,7 +1143,7 @@ export class BrowserEngine {
     } finally {
       await page.close()
     }
-    return { url, rounds, ended, links: [...found.values()] }
+    return { url, rounds, ended, links: [...found.values()], ...(found.size ? {} : { words }) }
   }
 
   // What a CSS selector finds on a page: how many, and the first few as HTML, so a reader's

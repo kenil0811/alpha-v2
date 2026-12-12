@@ -1,7 +1,8 @@
 // Tasks, runs, people and rows open beside the page, kept in the address.
 import { describe, expect, it } from 'vitest'
+import { connectionHref } from './connect/apps.ts'
 import { linkBeside, pageOf, ranHref, splitBeside, withBeside } from './opened.ts'
-import { placeOf } from './place.ts'
+import { forward, placeOf } from './place.ts'
 import { stepHref } from './WorkflowDid.tsx'
 
 describe('what is open beside the page', () => {
@@ -31,6 +32,20 @@ describe('what is open beside the page', () => {
     expect(linkBeside('#/card/c_1', '#/')).toEqual({ kind: 'card', id: 'c_1' }) // Needs you's card
     expect(linkBeside('#/people/p_1', '#/people')).toBeNull()
     expect(linkBeside('#/module/m_1', '#/')).toBeNull() // a screen is a place, not beside
+  })
+
+  it('opens something connected beside Connections, which has no page of its own', () => {
+    const href = connectionHref({ key: 'google:sam+x@example.com' })
+    const at = linkBeside(href, '#/settings/connections')
+    expect(at).toEqual({ kind: 'connection', id: 'google:sam%2Bx%40example.com' })
+    const hash = withBeside('#/settings/connections', at)
+    expect(splitBeside(hash)).toEqual({ base: '#/settings/connections', opened: at })
+    expect(decodeURIComponent(at?.id ?? '')).toBe('google:sam+x@example.com')
+    expect(pageOf({ kind: 'connection', id: 'k_1' })).toBeUndefined()
+    // its address alone is Connections with it open
+    expect(forward(connectionHref({ key: 'site:example.com' }))).toBe(
+      '#/settings/connections?beside=connection/site:example.com',
+    )
   })
 
   it('has its own page', () => {

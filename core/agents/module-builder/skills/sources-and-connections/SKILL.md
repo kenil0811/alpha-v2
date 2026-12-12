@@ -12,6 +12,12 @@ Read the guide topic sources before you name one.
   module.yaml, naming that module as a kit by its name; the module tool's set uses in one that is
   there). Never copy their rows.
 - A system the firm already runs, through its connector: read only, and named in what it reads.
+- What Alpha can keep of a connection (their mail's headers, Events, Contacts): name its table in
+  uses like any other. It is copied only once someone asks, so it may be empty while you build: try
+  on made-up rows. Turn it on starts keeping what the module reads, and Ready says so by itself.
+- A connection's other data: a workflow's script reads it and keeps only the rows the module needs,
+  in the module's own table. One that does nothing but that has copies: <connector> at its head, so
+  the person finds it, with its table and its switch, under Kept in sync in Settings › Workflows.
 - A site: read as the person's site rules allow; one that needs a sign-in asks them to sign in
   once, in their own browser.
 - A file they bring in: imported once, each value keeping its cell as its source. In a new

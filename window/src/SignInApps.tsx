@@ -10,64 +10,15 @@ import { Button } from './ui/button.tsx'
 import { CodeLine } from './ui/code-line.tsx'
 import { Field, SecretField } from './ui/field.tsx'
 import { Foot } from './ui/foot.tsx'
-import { Section } from './ui/section.tsx'
-import { STATE_CARDS, StateCard } from './ui/state-card.tsx'
 
 // A connection's sign-in: the provider's page opens in the person's browser (the core opens it on
-// this Mac; else the window does).
-export async function signInWith(connection: string): Promise<void> {
-  const out = await api.post<{ url: string; opened: boolean }>(
+// this Mac; else the window does), or a site in its own window of Chrome, on their computer (on).
+export async function signInWith(connection: string): Promise<{ on: string | null }> {
+  const out = await api.post<{ url?: string; opened: boolean; on?: string }>(
     `/api/connections/${connection}/sign-in`,
   )
   if (!out.opened) window.open(out.url, '_blank', 'noreferrer')
-}
-
-export function SignInApps({ apps, onChange }: { apps: SignInAppView[]; onChange: () => void }) {
-  if (!apps.length) return null
-  return (
-    <Section
-      title="Sign-in apps"
-      about="Your organization’s own app for signing in: set up once, then each person signs in with their own account, and Alpha reaches only what they can."
-    >
-      <div className={STATE_CARDS}>
-        {apps.map((a) => (
-          <AppTile key={a.provider} app={a} onChange={onChange} />
-        ))}
-      </div>
-    </Section>
-  )
-}
-
-// One sign-in app as a small card: green Ready, grey Not ready; Add or Change on its line. Setup
-// names only a module's Setup tab (W8).
-function AppTile({ app: a, onChange }: { app: SignInAppView; onChange: () => void }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <StateCard
-      state={a.set ? 'good' : 'off'}
-      says={a.set ? 'Ready' : 'Not ready'}
-      title={a.title}
-      act={
-        !open && (
-          <Button size="sm" variant={a.set ? 'ghost' : 'default'} onClick={() => setOpen(true)}>
-            {a.set ? 'Change' : 'Add'}
-          </Button>
-        )
-      }
-      wide={open}
-    >
-      {open && (
-        <AppSetup
-          app={a}
-          onSaved={() => {
-            setOpen(false)
-            onChange()
-          }}
-          onCancel={() => setOpen(false)}
-        />
-      )}
-    </StateCard>
-  )
+  return { on: out.on ?? null }
 }
 
 // A sign-in app's setup sheet and the boxes for what the provider gives back: in Settings, and in
@@ -79,7 +30,7 @@ export function AppSetup({
 }: {
   app: SignInAppView
   onSaved: () => void
-  onCancel: () => void
+  onCancel?: (() => void) | undefined // none where what holds it closes it
 }) {
   const [id, setId] = useState(a.set?.app ?? '')
   const [directory, setDirectory] = useState(a.set?.directory ?? '')
@@ -115,7 +66,7 @@ export function AppSetup({
             <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-ink-2">{s.words}</span>
               {s.copy && (
-                <span className="flex flex-col items-start gap-1.5">
+                <span className="flex flex-wrap items-start gap-1.5">
                   {s.copy.map((v) => (
                     <CodeLine key={v} text={v} />
                   ))}

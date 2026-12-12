@@ -140,6 +140,8 @@ export const quickbooks: Connector = {
   manifest: {
     name: 'quickbooks',
     title: 'QuickBooks',
+    can: ['Your accounts, invoices, bills and reports'],
+    never: 'It changes nothing in your books.',
     auth: 'oauth',
     oauth: { provider: 'intuit', scopes: ['com.intuit.quickbooks.accounting'] },
     icon: 'plug',

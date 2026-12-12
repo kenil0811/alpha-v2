@@ -49,7 +49,7 @@ export function ModuleSetup({ m }: { m: ModuleView }) {
               version={version}
               shows={(r) => r.module === m.id}
               place={{ module: m.id }}
-              about={`What Alpha never does, asks you before, or may do without asking in ${m.name}, held in code on every call; one about its rows holds wherever it is asked from.`}
+              about={`What Alpha never does, asks you before, or does without asking in ${m.name}, held in code on every call; one about its rows holds wherever it is asked from.`}
               forEveryone
             />
             <HowToWork version={version} module={{ id: m.id, name: m.name }} />

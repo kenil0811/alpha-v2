@@ -72,7 +72,13 @@ function ask(req: number, method: string, params: unknown): Promise<unknown> {
 const tell = (req: number, method: string, params: unknown) =>
   send({ t: 'tell', id: req, method, params })
 
-function hostFor(req: number, account: string, place: string | null, cursor: string | null): Host {
+function hostFor(
+  req: number,
+  account: string,
+  place: string | null,
+  cursor: string | null,
+  keeping: string[] | null,
+): Host {
   let now = cursor
   // the human-pace browser stays with the core: each of its methods is asked of it
   const browser = new Proxy(
@@ -88,6 +94,7 @@ function hostFor(req: number, account: string, place: string | null, cursor: str
     account,
     place,
     secret: () => ask(req, 'secret', null) as Promise<string | null>,
+    keeping,
     cursor: () => now,
     setCursor: (c) => {
       now = c
@@ -117,6 +124,7 @@ interface Request {
   account?: string
   place?: string | null
   cursor?: string | null
+  keeping?: string[] | null
   options?: CallOptions
 }
 
@@ -164,7 +172,7 @@ async function main() {
     }
     const call: Call = makeCall(
       c.manifest,
-      hostFor(r.id, r.account ?? '', r.place ?? null, r.cursor ?? null),
+      hostFor(r.id, r.account ?? '', r.place ?? null, r.cursor ?? null, r.keeping ?? null),
       r.options as CallOptions,
     )
     if (r.op === 'check') return c.check?.(call) ?? null

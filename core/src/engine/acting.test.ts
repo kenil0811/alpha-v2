@@ -220,7 +220,11 @@ describe('Always, after three yeses for an agent on a site', () => {
       'Always: Chief of staff may act on drive.example.com as you without asking',
     )
     answered(world, world.cards.answer(fourth?.id ?? '', 'Let it act', me()), true, user)
-    expect((await type(turn('t5'))).allow).toBe(true)
+    // and what it put there is told to the record, in the words of something done
+    expect(await type(turn('t5'))).toEqual({
+      allow: true,
+      did: { site: 'drive.example.com', words: 'Typed “From Alpha” where the cursor is' },
+    })
     expect(waiting()).toHaveLength(0)
     // another agent has no Always of its own
     expect((await type(turn('t5', 'ag_researcher'))).allow).toBe(false)

@@ -1,5 +1,5 @@
-// Every account a person reads, one line each, and one Add for as many as they wish: in Set up
-// Alpha's Your accounts and in Settings › Connections alike. A line is a dot and its address, then
+// Every account a person reads, one line each, and one Add for as many as they wish, in Set up
+// Alpha's Your accounts (Settings › Connections shows an account as any other app, connect/). A line is a dot and its address, then
 // "Reading now…" while its first read runs, then what landed; the rest is in its ⓘ. Under the
 // pointer (always, on a touch screen) Disconnect and Delete, or Connect again and Delete for one
 // that is off or asks something. Apps left out of what Alpha Bridge found wait under Excluded, at
@@ -8,7 +8,7 @@ import type { AccountLine, AccountsView, ConnectorsView, ConnectorView } from '@
 import { Check, ExternalLink, Plus } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
-import { ConnectForm } from './Connections.tsx'
+import { ConnectForm } from './ConnectForm.tsx'
 import { AppSetup, signInWith } from './SignInApps.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Button } from './ui/button.tsx'

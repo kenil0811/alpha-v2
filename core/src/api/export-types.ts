@@ -19,4 +19,5 @@ export interface PackLookView {
   there: string | null // the version here now, when this updates it
   same: boolean // that version is already here: Import changes nothing
   refused: string | null // what Import would say instead
+  keeps: string[] // what it starts keeping of the connections it reads, each in words (rules D22)
 }

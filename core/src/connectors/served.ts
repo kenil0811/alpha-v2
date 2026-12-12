@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { entry, type ToolEntry } from '../engine/registry.ts'
 import { Refused } from '../world/kinds.ts'
 import type { World } from '../world/world.ts'
+import { called, keptOf, offersOf } from './keeping.ts'
 import { type ConnectorService, mcpName } from './service.ts'
 
 // Every connector's tools as entries of the tool registry, each under its connector's server: the
@@ -54,7 +55,15 @@ export function describeConnections(service: ConnectorService, world: World): st
           : k.state === 'needs_sign_in'
             ? 'needs the person to sign in again'
             : k.state
-      return `### ${c.manifest.title}: ${k.account} (${state}${k.health ? `; ${k.health}` : ''})\n${c.guide.replace(/^# .*\n+/, '').trim()}`
+      // what of it is copied into Alpha now: its tables hold nothing else, so the rest is read live
+      const kept = keptOf(c, k).map(called)
+      const not = offersOf(c)
+        .map(called)
+        .filter((x) => !kept.includes(x))
+      const copies = !offersOf(c).length
+        ? ''
+        : `\nKept in Alpha now: ${kept.join(', ') || 'nothing'}.${not.length ? ` Not kept, so its table has no rows from here; read it live, or offer to keep it (the sync tool): ${not.join(', ')}.` : ''}`
+      return `### ${c.manifest.title}: ${k.account} (${state}${k.health ? `; ${k.health}` : ''})${copies}\n${c.guide.replace(/^# .*\n+/, '').trim()}`
     })
     .join('\n\n')
 }

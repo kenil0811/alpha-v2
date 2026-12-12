@@ -35,9 +35,8 @@ export function useSetup(): [SetupView | null, () => void, string | null] {
   return [view, load, failed]
 }
 
-// What this computer gives Alpha, as cards among Connections (they were under
-// Permissions): the browser and the PDF reader with Download, Chrome, and keeping the Mac awake.
-// Claude's sign-in is the LLM's; each connector is its own card.
+// What the computer Alpha runs on gives it, in Settings › Alpha: the browser and the PDF reader with
+// Download, Chrome, and keeping the Mac awake.
 export function ThisComputer() {
   const [view, reload, failed] = useSetup()
   const preparing = useAct(reload)
@@ -104,7 +103,7 @@ export function ThisComputer() {
                   if (!on)
                     notify({
                       words: 'This Mac may sleep while plugged in. Turn it on again in',
-                      where: { label: 'Connections', href: '#/settings/connections' },
+                      where: { label: 'Alpha', href: '#/settings/alpha' },
                     })
                 }, reload)
               }

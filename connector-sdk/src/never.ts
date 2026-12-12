@@ -79,6 +79,9 @@ export function withNever(host: Host, list: NeverList): Host {
     get place() {
       return host.place ?? null
     },
+    get keeping() {
+      return host.keeping ?? null
+    },
     land: (table, items, options) => {
       const kept = items.filter((i) => !itemOnList(i, list))
       if (kept.length < items.length) host.leftOut?.(table, items.length - kept.length)

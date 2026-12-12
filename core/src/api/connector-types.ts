@@ -1,5 +1,6 @@
 // The window's contract for Settings › Connections, beside types.ts, which re-exports it: the
 // connectors loaded, the person's connections and what each may reach.
+import type { RuleView } from './line-types.ts'
 
 // A connector as it describes itself (its manifest): the window draws every one the same way.
 export interface ConnectorView {
@@ -12,6 +13,12 @@ export interface ConnectorView {
   system?: { pane: string } // the System Settings pane that turns Alpha on after a no
   setup?: { sub: string } // its step on the first open, when it asks for one
   warning?: string // what the person reads before connecting it
+  can: string[] // what Alpha can reach once it is connected: "Your mail"
+  asks?: string // what it does there only with the person's yes: "send anything"
+  never?: string // what it never does there, in a sentence
+  site?: string // the site its person signs in to in Chrome (linkedin.com)
+  // that sign-in opens on the person's own computer, through Alpha Bridge: one comes first
+  needsComputer?: boolean
   signsInWith?: { provider: string; title: string } // oauth: whose sign-in
   onComputer?: boolean // runs only on a person's own computer here: lent from the Bridge there
 }
@@ -152,4 +159,34 @@ export interface AccountsView {
   appPassword: { words: string; url: string | null }[] // Gmail's app password, step by step
   owner: boolean // setting up a provider's sign-in app is the owner's
   ownerName: string
+}
+
+// What the panel of something connected says besides how it stands.
+export interface ConnectionAboutView {
+  since: string | null // connected
+  usedBy: { id: string; name: string; lastRunAt: string | null }[] // the modules that read it
+  boundaries: RuleView[] // those about it and what was set to Always there, switched off ones last
+  letsGo: boolean // one of them lets something go there that would ask
+  // its access history: what Alpha did there lately, newest first: its own reads, and the person's agents' (by)
+  did: { id: number; at: string; words: string; by: string | null; failed: boolean }[]
+}
+
+// Something kept in sync (Settings › Workflows): a ready-made sync of a connection, or a module's
+// workflow that only copies from one.
+export interface SyncView {
+  id: string
+  connection: string | null // a ready-made one: its connection, and what of it
+  keeps: string | null
+  workflow: string | null // a module's own: its workflow
+  name: string // Calendar
+  app: string // Google
+  connector: string
+  account: string
+  often: string // Every 15 minutes
+  on: boolean
+  lastAt: string | null
+  problem: string | null
+  // where its rows are, and whether the rail lists it: null where that is not its own to say (the
+  // Network's people, a module's table)
+  table: { id: string; name: string; rows: number; sidebar: boolean | null } | null
 }

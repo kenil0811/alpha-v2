@@ -6,7 +6,7 @@ import { dateWords } from '../time.ts'
 import { Button } from './button.tsx'
 import { cn } from './cn.ts'
 
-const full = (d: Date) => dateWords(d, 'day-clock')
+export const full = (d: Date) => dateWords(d, 'day-clock')
 
 // "just now", "12 min ago" within the hour, the time today, else the day and time.
 export function updatedWords(at: string, now = Date.now()): string {

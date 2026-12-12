@@ -1,16 +1,18 @@
 // Boundaries: the firm's lines that code holds on every call (the rules doc, call 13; step 2's
-// plan, 28 Nov), one part drawn the same in Settings › Boundaries, a module's Setup and an agent's
-// page. A line starts with its side word in its colour (a click picks Never, Ask first or May),
-// then its sentence with its names in bold (a double-click rewrites it: the words go to the Chief
-// of staff, which writes the boundary on a Save card for this line); under it what holds it, where
-// it came from and how often it was used; its switch at the right, and ⋮ for Details and Delete.
-// Lines switched off sit at the foot, greyed. One waiting for Save, or noticed by Alpha, shows
-// the tick and the cross instead of the switch. A kit's own line says so in its light line and has
-// only its switch, on for good in a managed module (L44). Every change says so at the foot, with
-// Undo.
+// plan, 28 Nov), drawn the same in Settings › Boundaries, a module's Setup, an agent's page and the
+// panel of something connected. They stand in three groups by what Alpha does, each said once, in
+// words, as its heading (Kenil, 12 Dec: a Never, Ask first or May in front of each was confusing):
+// never, asks first, or goes without asking. A line is then what it is about alone ("Send email to
+// sam@example.com") with its switch, and in light words under it only a place it is held to. A
+// double-click rewrites it (the words go to the Chief of staff, which writes the boundary on a Save
+// card for this line), and so does asking it in a chat, which is how one moves to another group; ⋮
+// has Details (who made it, how often it was used) and Delete. Lines switched off sit at their group's foot, greyed. One waiting for Save, or
+// noticed by Alpha, comes first as its whole sentence, with the tick and the cross. A kit's own line
+// says so and has only its switch, on for good in a managed module (L44). Every change says so at
+// the foot, with Undo.
 import type { RuleView, WaitingRuleView } from '@alpha/core/api'
 import { Plus } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { openLink } from './opened.ts'
 import { dayWords } from './time.ts'
@@ -19,29 +21,21 @@ import { Button } from './ui/button.tsx'
 import { cn } from './ui/cn.ts'
 import { Confirm } from './ui/dialog.tsx'
 import { Failed, useFailed } from './ui/failed.tsx'
-import { List, Row } from './ui/list.tsx'
+import { Group, Item } from './ui/group.tsx'
+import { List } from './ui/list.tsx'
 import { More } from './ui/more.tsx'
 import { NewLine } from './ui/new-line.tsx'
 import { notify } from './ui/notice.tsx'
 import { Part } from './ui/part.tsx'
-import { DeleteItem, MenuItem, Popover } from './ui/popover.tsx'
+import { DeleteItem, MenuItem } from './ui/popover.tsx'
 import { Renamable } from './ui/rename.tsx'
 import { Segmented } from './ui/segmented.tsx'
-import { SIDE_TONE, SIDE_WORDS } from './ui/sides.ts'
+import { SIDE_SAYS } from './ui/sides.ts'
 import { Switch } from './ui/switch.tsx'
 import { tipNow } from './ui/tooltip.tsx'
 import { YesNo } from './ui/yes-no.tsx'
 
 type Side = RuleView['side']
-const SIDES: Side[] = ['never', 'ask', 'may']
-
-// What holds each side, as the line says it (the rules doc, call 2).
-const HOLDS: Record<Side, string> = {
-  never: 'Alpha can’t do this',
-  ask: 'Alpha asks you first',
-  may: 'Alpha does this without asking',
-}
-
 // Where a line holds, for the pills of Settings › Boundaries.
 export type Where = 'all' | 'everyone' | 'module' | 'agent' | 'mine'
 const whereOf = (r: Pick<RuleView, 'module' | 'agent' | 'user' | 'automation'>): Where =>
@@ -86,9 +80,8 @@ export function Boundaries({
   }
   if (!lines) return failed ? <Failed words={failed} onRetry={load} /> : null
   const here = lines.filter(shows).filter((r) => where === 'all' || whereOf(r) === where)
-  const on = here.filter((r) => !r.offAt)
-  const off = here.filter((r) => r.offAt)
   const asked = waiting.filter(shows).filter((w) => where === 'all' || whereOf(w) === where)
+  const noticed = here.filter((r) => r.kind === 'inferred' && !r.offAt)
   const everyone = lines.filter((r) => whereOf(r) === 'everyone' && !r.offAt).length
   const kinds = new Set(lines.filter(shows).map(whereOf))
   return (
@@ -112,23 +105,36 @@ export function Boundaries({
             .map((w) => ({ value: w, label: PILL[w] }))}
         />
       )}
-      {(asked.length > 0 || on.length > 0 || off.length > 0 || adding) && (
+      {adding && (
         <List>
-          {adding && (
-            <NewLine
-              label="A new boundary, in your words"
-              onKeep={keep}
-              onClose={() => setAdding(false)}
-            />
-          )}
+          <NewLine
+            label="A new boundary, in your words"
+            onKeep={keep}
+            onClose={() => setAdding(false)}
+          />
+        </List>
+      )}
+      {asked.length > 0 && (
+        <Group title="Waiting for you to save">
           {asked.map((w) => (
             <Asked key={w.card} w={w} lines={lines} onChange={load} />
           ))}
-          {[...on, ...off].map((r) => (
-            <Line key={r.id} r={r} onChange={load} />
-          ))}
-        </List>
+        </Group>
       )}
+      {noticed.length > 0 && (
+        <Group title="Alpha noticed you keep to this">
+          {noticed.map((r) => (
+            <BoundaryLine key={r.id} r={r} onChange={load} />
+          ))}
+        </Group>
+      )}
+      {sided(here).map(([side, rs]) => (
+        <Group key={side} title={SIDE_SAYS[side]}>
+          {rs.map((r) => (
+            <BoundaryLine key={r.id} r={r} here={place} onChange={load} />
+          ))}
+        </Group>
+      ))}
       {forEveryone && everyone > 0 && (
         <a href="#/settings/boundaries" className="text-ink-2 text-md hover:underline">
           and {everyone} for everyone ›
@@ -160,52 +166,44 @@ const Sentence = ({ parts }: { parts: RuleView['parts'] }): ReactNode =>
     ),
   )
 
-// The side word, in its colour; a click picks another, at once, with Undo at the foot.
-function SideWord({ r, onChange }: { r: RuleView; onChange: () => void }) {
-  const anchor = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  const { act } = useAct(onChange)
-  const pick = (side: Side) =>
-    act(async () => {
-      await api.post(`/api/rules/${r.id}/side`, { side })
-      notify({
-        words: `Now ${SIDE_WORDS[side]}.`,
-        undo: () => void api.post(`/api/rules/${r.id}/side`, { side: r.side }).then(onChange),
-      })
-    })
-  const tone = r.offAt || r.kind === 'inferred' ? 'text-ink-3' : SIDE_TONE[r.side]
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        data-tip="Pick Never, Ask first or May"
-        disabled={r.kind === 'inferred' || r.always || !!r.kit}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={cn('shrink-0 font-medium hover:underline disabled:no-underline', tone)}
-      >
-        {SIDE_WORDS[r.side]}
-      </button>
-      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)}>
-        {SIDES.map((s) => (
-          <MenuItem
-            key={s}
-            checked={s === r.side}
-            onClick={() => {
-              setOpen(false)
-              if (s !== r.side) pick(s)
-            }}
-          >
-            {SIDE_WORDS[s]}
-          </MenuItem>
-        ))}
-      </Popover>
-    </>
-  )
+// The groups that have lines, the most careful first, those switched off at each one's foot. What
+// Alpha noticed stands apart until it is approved.
+export function sided(rs: RuleView[]): [Side, RuleView[]][] {
+  return (['never', 'ask', 'may'] as Side[]).flatMap((side) => {
+    const of = rs.filter((r) => r.side === side && (r.kind !== 'inferred' || r.offAt))
+    const here = [...of.filter((r) => !r.offAt), ...of.filter((r) => r.offAt)]
+    return here.length ? [[side, here] as [Side, RuleView[]]] : []
+  })
 }
 
-function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
+// What a line says in light words: the places it is held to but the one it is listed on, a kit it
+// came with, and when it was switched off.
+function lightWords(r: RuleView, here: { module?: string; agent?: string }): string {
+  const { on } = r
+  return [
+    r.agent && r.agent === here.agent ? null : on.agent,
+    on.automation,
+    r.module && r.module === here.module ? null : on.module,
+    on.onItsOwn && 'Only what Alpha does on its own',
+    on.person && `Only for ${on.person}`,
+    r.kit && `From ${r.kit}`,
+    r.offAt && `${r.kind === 'inferred' ? 'Dismissed' : 'Switched off'} ${dayWords(r.offAt)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function BoundaryLine({
+  r,
+  here = {},
+  className,
+  onChange,
+}: {
+  r: RuleView
+  here?: { module?: string; agent?: string } // the place it is listed on, which it need not say
+  className?: string
+  onChange: () => void
+}) {
   const { busy, problem, act } = useAct(onChange)
   const [deleting, setDeleting] = useState(false)
   const noticed = r.kind === 'inferred'
@@ -222,87 +220,49 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
     await api.post(`/api/rules/${r.id}/words`, { words })
     notify({ words: 'Sent to the Chief of staff: the new boundary waits here for your Save.' })
   }
-  const by = r.madeBy === 'You' ? 'you' : r.madeBy
-  const from = r.kit
-    ? `from ${r.kit}`
-    : noticed
-      ? 'noticed by Alpha'
-      : r.always
-        ? 'given with Always'
-        : `made by ${by}`
   // a kit's own line changes only with its kit: its next update would undo a change made here
   const fixed = r.kit
     ? `This line is ${r.kit}’s own: its next update would undo a change. Switch it off and write your own.`
     : null
   const stays = !!r.managed && !r.offAt
-  const used = r.uses ? `used ${r.uses === 1 ? 'once' : `${r.uses} times`}` : 'not used yet'
+  const says = <Sentence parts={noticed && !r.offAt ? r.parts : r.act} />
   return (
-    <Row
-      wrap
-      className={cn(r.offAt && 'opacity-60')}
+    <Item
+      className={cn(r.offAt && 'opacity-60', className)}
       title={
-        <span className="flex items-baseline gap-1.5 font-normal">
-          <SideWord r={r} onChange={onChange} />
-          <Renamable name={r.words} rename={noticed || r.always || fixed ? null : rewrite}>
-            {(start) =>
-              start ? (
-                <button
-                  type="button"
-                  className="rounded-sm text-left"
-                  onDoubleClick={start}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === 'F2') start()
-                  }}
-                  data-tip="Double-click to rewrite"
-                >
-                  <Sentence parts={r.parts} />
-                </button>
-              ) : (
-                <span
-                  {...(fixed
-                    ? {
-                        onDoubleClick: (e: { currentTarget: Element }) =>
-                          tipNow(e.currentTarget, fixed),
-                      }
-                    : {})}
-                >
-                  <Sentence parts={r.parts} />
-                </span>
-              )
-            }
-          </Renamable>
-        </span>
+        <Renamable name={r.words} rename={noticed || r.always || fixed ? null : rewrite}>
+          {(start) =>
+            start ? (
+              <button
+                type="button"
+                className="rounded-sm text-left"
+                onDoubleClick={start}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'F2') start()
+                }}
+                data-tip="Double-click to rewrite"
+              >
+                {says}
+              </button>
+            ) : (
+              <span
+                {...(fixed
+                  ? {
+                      onDoubleClick: (e: { currentTarget: Element }) =>
+                        tipNow(e.currentTarget, fixed),
+                    }
+                  : {})}
+              >
+                {says}
+              </span>
+            )
+          }
+        </Renamable>
       }
-      sub={[
-        noticed ? 'Alpha noticed you keep to this' : HOLDS[r.side],
-        from,
-        r.offAt
-          ? `${noticed ? 'dismissed' : 'switched off'} ${dayWords(r.offAt)}`
-          : `${used}, ${r.where.toLowerCase() === 'everyone' ? 'for everyone' : r.where}`,
-      ].join(' · ')}
+      sub={lightWords(r, here) || undefined}
       actions={
         <>
           <Refusal words={problem} />
-          {noticed && !r.offAt ? (
-            <YesNo
-              value={null}
-              disabled={busy}
-              yes="Make it a boundary"
-              no="Dismiss"
-              onChange={(a) =>
-                a === 'yes' ? act(() => api.post(`/api/rules/${r.id}/approve`)) : turn(false)
-              }
-            />
-          ) : (
-            <Switch
-              checked={!r.offAt}
-              disabled={busy || stays}
-              label={r.words}
-              named
-              tip={stays ? `${r.kit} is managed by ${r.managed}: its own lines stay on` : undefined}
-              onChange={turn}
-            />
-          )}
           <More label={`More for “${r.words}”`}>
             {(close) => (
               <>
@@ -325,6 +285,26 @@ function Line({ r, onChange }: { r: RuleView; onChange: () => void }) {
               </>
             )}
           </More>
+          {noticed && !r.offAt ? (
+            <YesNo
+              value={null}
+              disabled={busy}
+              yes="Make it a boundary"
+              no="Dismiss"
+              onChange={(a) =>
+                a === 'yes' ? act(() => api.post(`/api/rules/${r.id}/approve`)) : turn(false)
+              }
+            />
+          ) : (
+            <Switch
+              checked={!r.offAt}
+              disabled={busy || stays}
+              label={r.words}
+              named
+              tip={stays ? `${r.kit} is managed by ${r.managed}: its own lines stay on` : undefined}
+              onChange={turn}
+            />
+          )}
           <Confirm
             open={deleting}
             title="Delete this boundary?"
@@ -364,18 +344,9 @@ function Asked({
   const { busy, problem, act } = useAct(onChange)
   const was = w.replaces ? lines.find((r) => r.id === w.replaces) : undefined
   return (
-    <Row
-      wrap
-      className="bg-canvas"
-      title={
-        <span className="flex items-baseline gap-1.5 font-normal">
-          <span className={cn('shrink-0 font-medium', SIDE_TONE[w.side])}>
-            {SIDE_WORDS[w.side]}
-          </span>
-          <span>{w.words}</span>
-        </span>
-      }
-      sub={`Waits for your Save · ${was ? `in place of “${was.words}”` : `asked ${dayWords(w.askedAt)}`}`}
+    <Item
+      title={w.words}
+      sub={was ? `In place of “${was.words}”` : `Asked ${dayWords(w.askedAt)}`}
       actions={
         <>
           <Refusal words={problem} />

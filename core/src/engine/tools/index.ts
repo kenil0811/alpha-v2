@@ -15,6 +15,7 @@ import { moduleTools } from './module.ts'
 import { rowTools } from './rows.ts'
 import { runTools } from './run.ts'
 import { shapeTools } from './shape.ts'
+import { syncTools } from './sync.ts'
 import { tabTools } from './tab.ts'
 import { taskTools } from './task.ts'
 
@@ -67,6 +68,7 @@ export function worldTools(
     ...runTools(t),
     ...browseTools(t),
     ...exportTools(t),
+    ...syncTools(t),
     // a plugin's, for the agent this desk is
     ...(here.current.agent ? (hands?.plugins?.(here.current.agent, here) ?? []) : []),
   ].filter((x): x is ToolEntry => !!x)

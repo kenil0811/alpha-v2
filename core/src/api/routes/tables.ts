@@ -139,6 +139,7 @@ export function registerTables(ctx: Ctx): void {
       actor: { kind: 'person', id: user.id },
       user: user.id,
     })
+    live()
     return { id: t.id, hidden: t.hidden }
   })
 

@@ -16,6 +16,7 @@ import { type Block, RecordPage } from './RecordPage.tsx'
 import { TableView } from './TableView.tsx'
 import { FieldsAdded, FieldsAt } from './table/AddFieldForm.tsx'
 import { FieldList } from './table/FieldList.tsx'
+import { KeepHere } from './table/KeepHere.tsx'
 import { Refusal, useAct } from './ui/act.tsx'
 import { Avatar } from './ui/avatar.tsx'
 import { Button } from './ui/button.tsx'
@@ -90,7 +91,6 @@ function PeopleList({
   useEffect(() => {
     if (version >= 0) load()
   }, [load, version])
-  const none = data && data.rows.length === 0 && kind === 'person'
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Tabs
@@ -104,20 +104,26 @@ function PeopleList({
       />
       <div className="min-h-0 flex-1">
         {data ? (
-          <FieldsAdded.Provider value={load}>
-            <FieldsAt.Provider
-              value={`/api/kept/${kind === 'company' ? 'organizations' : 'people'}/fields`}
-            >
-              <TableView
-                key={kind}
-                data={data}
-                kept={{
-                  // a person opens beside the list, by the one opener (L14)
-                  open: (id) => openLink(`#/people/${id}`),
-                }}
-              />
-            </FieldsAt.Provider>
-          </FieldsAdded.Provider>
+          <KeepHere
+            from="/api/kept/people/syncs"
+            empty={kind === 'person' && !data.rows.length}
+            version={version}
+          >
+            <FieldsAdded.Provider value={load}>
+              <FieldsAt.Provider
+                value={`/api/kept/${kind === 'company' ? 'organizations' : 'people'}/fields`}
+              >
+                <TableView
+                  key={kind}
+                  data={data}
+                  kept={{
+                    // a person opens beside the list, by the one opener (L14)
+                    open: (id) => openLink(`#/people/${id}`),
+                  }}
+                />
+              </FieldsAt.Provider>
+            </FieldsAdded.Provider>
+          </KeepHere>
         ) : failed ? (
           <Failed className="p-7" words={failed} onRetry={load} />
         ) : (

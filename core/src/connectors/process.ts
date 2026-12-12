@@ -398,6 +398,7 @@ function callFields(call: Call): Record<string, unknown> {
     account: call.host.account,
     place: call.host.place ?? null,
     cursor: call.host.cursor(),
+    keeping: call.host.keeping ?? null,
     options: (call as Call & { options?: CallOptions }).options,
   }
 }

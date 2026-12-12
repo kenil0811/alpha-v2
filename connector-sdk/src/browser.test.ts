@@ -70,6 +70,12 @@ const PAGES: Record<string, [number, string]> = {
     '<html><body><form><input type="email"><input type="password"></form></body></html>',
   ],
   '/busy': [429, '<html><body>Slow down</body></html>'],
+  // a signed-in site that doubts its reader sends them elsewhere, in words of its own
+  '/doubted': [
+    200,
+    '<html><body><script>location.replace("/checkpoint/lg/1")</script></body></html>',
+  ],
+  '/checkpoint/lg/1': [200, '<html><body>Un momento: prueba que eres tú</body></html>'],
   '/with-header-login': [
     200,
     '<html><body><form style="display:none"><input type="password"></form><h1>Firms for sale</h1></body></html>',
@@ -198,6 +204,24 @@ describe('the browser engine', () => {
     await expect(e.open(`${base}/people`, { asPerson: true })).rejects.toMatchObject({
       kind: 'sign_in',
     })
+    await e.close()
+  }, 60_000)
+
+  it('stops where a signed-in site sends its reader to a check page, whatever its words', async () => {
+    const e = engine().as('u_ann')
+    e.markSignedIn(`${base}/doubted`)
+    await expect(e.open(`${base}/doubted`, { asPerson: true })).rejects.toMatchObject({
+      kind: 'blocked',
+    })
+    await expect(
+      e.scrollLinks(`${base}/doubted`, { pattern: '^/in/', asPerson: true }),
+    ).rejects.toMatchObject({ kind: 'blocked' })
+    // a page with none of the links asked for says its words, so its reader can tell why
+    const none = await e.scrollLinks(`${base}/with-header-login`, {
+      pattern: '^/in/',
+      asPerson: true,
+    })
+    expect(none).toMatchObject({ links: [], words: expect.stringContaining('Firms for sale') })
     await e.close()
   }, 60_000)
 

@@ -168,7 +168,7 @@ export class SignIn {
     const p = this.providerOf(c)
     if (!this.app(p.name))
       throw new Refused(
-        `${p.title}'s sign-in app is not set up yet: set it up in Settings › Connections › Sign-in apps, with your IT if you are not its admin.`,
+        `${p.title}'s sign-in app is not set up yet: connect ${p.title} in Settings › Connections, which sets it up first, with your IT if you are not its admin.`,
       )
   }
 
@@ -337,7 +337,7 @@ export class SignIn {
     const app = this.app(p.name)
     if (!app)
       throw new Problem(
-        `${p.title}'s sign-in app is not set up: Settings › Connections › Sign-in apps.`,
+        `${p.title}'s sign-in app is not set up: connecting ${p.title} in Settings › Connections sets it up first.`,
       )
     const kept = conn.secretRef ? await this.options.secrets.get(conn.secretRef) : null
     if (!kept) throw new Problem(`Sign in with ${p.title} to finish connecting.`, 'sign_in')
@@ -382,7 +382,7 @@ export class SignIn {
       const secret = await this.options.secrets.get(SECRET(p.name))
       if (!secret)
         throw new Problem(
-          `${p.title}'s sign-in app has no ${p.fields.secret?.label ?? 'secret'} kept: set it again in Sign-in apps.`,
+          `${p.title}'s sign-in app has no ${p.fields.secret?.label ?? 'secret'} kept: set it again with Change the firm’s sign-in, on its line in Settings › Connections.`,
         )
       keepOut(secret)
       basic = Buffer.from(`${app.app}:${secret}`).toString('base64')

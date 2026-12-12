@@ -11,7 +11,7 @@ import { computerSites } from './bridge/sites.ts'
 import { config } from './config.ts'
 import { fetchFiles, fileSources } from './connectors/carried.ts'
 import { handsFor } from './connectors/computers.ts'
-import { loadSet, STANDARD_DIR } from './connectors/discover.ts'
+import { loadSet, offeredHere, STANDARD_DIR } from './connectors/discover.ts'
 import { ConnectorService } from './connectors/service.ts'
 import { SignIn } from './connectors/signin.ts'
 import { takeRestartNote } from './data.ts'
@@ -165,14 +165,11 @@ const connectors = new ConnectorService(world, {
   browser: () => browserEngine(),
   // on a server, nothing that reads this computer's own apps or folders: there are none to read;
   // one that runs on a person's computer is lent from there (the Bridge)
-  known: [...standard.connectors, ...added.connectors].filter(
-    (c) =>
-      // one that comes with a plugin, only where that plugin is on (rules P1)
-      (!c.manifest.plugin || install.plugins.includes(c.manifest.plugin)) &&
-      // a PC's Linux reads the PC's own things through the Bridge, as a server does
-      (!['linux', 'pc'].includes(platform.name) ||
-        (c.manifest.runs ?? 'server') !== 'server' ||
-        !['system', 'path', 'browser'].includes(c.manifest.auth)),
+  known: [...standard.connectors, ...added.connectors].filter((c) =>
+    offeredHere(c, {
+      plugins: install.plugins,
+      hosted: ['linux', 'pc'].includes(platform.name),
+    }),
   ),
   server: platform.name === 'linux' || platform.name === 'pc',
   // signing in as the person: the provider sends them back to this core

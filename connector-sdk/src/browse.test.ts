@@ -38,6 +38,20 @@ beforeAll(async () => {
   await ensureBrowser(BROWSERS)
   server = createServer((req, res) => {
     if (req.url === '/open-line') return // never answered
+    // an old address that goes on to another site, by its other name (localhost)
+    const goes = /^\/old(\/.*)$/.exec(req.url ?? '')
+    if (goes)
+      return res
+        .writeHead(302, { location: `${base.replace('127.0.0.1', 'localhost')}${goes[1]}` })
+        .end()
+    // a page that knows its person by their cookie, and asks anyone else to sign in
+    if (req.url?.startsWith('/home')) {
+      const who = /who=(\w+)/.exec(req.headers.cookie ?? '')?.[1]
+      const body = who
+        ? `<title>Home</title><h1>Hello ${who}</h1>`
+        : '<title>Log in</title><h1>Log in</h1><form><input type="password"></form>'
+      return res.writeHead(200, { 'content-type': 'text/html' }).end(body)
+    }
     const body = PAGES[req.url ?? '']
     const type = req.url?.endsWith('.txt')
       ? 'text/plain; charset=utf-8'
@@ -104,6 +118,36 @@ describe('browsing a site', () => {
       expect((await see(await me.tab('work-1'), 250)).elements).toMatch(/\$49 a month/)
       await me.closeTab('work-1')
       await expect(me.tab('work-1')).rejects.toThrow(/open one first/)
+    } finally {
+      await engine.close()
+    }
+  }, 60_000)
+
+  it('works on a site in that site’s own sign-in, whatever address led to it', async () => {
+    const engine = new BrowserEngine({ browsers: BROWSERS, profiles, pace: { minMs: 0, maxMs: 0 } })
+    const me = engine.as('u_bea')
+    const there = base.replace('127.0.0.1', 'localhost')
+    try {
+      // not signed in to either: the sign-in it met is the site's it went on to, not the address's
+      const met = await me.tab('work-5', `${base}/old/home`).catch((e) => e)
+      expect(met).toMatchObject({ kind: 'sign_in', at: `${there}/home` })
+      expect(met.message).toMatch(/^localhost:\d+ wants you to sign in/)
+      // signed in there: another site's address that goes on to it says to open it itself, and it
+      // opens as them, never in the first address's own browser, where nobody is
+      me.markSignedIn(there)
+      const first = await me.tab('work-6', `${there}/plans`)
+      await first.context().addCookies([{ name: 'who', value: 'Bea', url: there }])
+      await me.closeTab('work-6')
+      await expect(me.tab('work-5', `${base}/old/home`)).rejects.toThrow(
+        /goes on to localhost:\d+, where the person is signed in already: open http:\/\/localhost:\d+\/home itself/,
+      )
+      const page = await me.tab('work-5', `${there}/home`)
+      expect(await page.locator('h1').innerText()).toBe('Hello Bea')
+      // a sign-in page standing in for another site (Sign in with…) is that site's, not its own
+      const sso = await me
+        .tab('work-7', `${base}/old/home?client_id=1&redirect_uri=x`)
+        .catch((e) => e)
+      expect(sso.message).toMatch(/^127\.0\.0\.1:\d+ wants you to sign in/)
     } finally {
       await engine.close()
     }

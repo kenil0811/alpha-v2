@@ -110,7 +110,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
             // Turn it on puts a draft in, then runs what it switched on once, on the real rows
             // (turn-on.ts)
             const ran = isTurnOn(done)
-              ? await turnItOn(world, hands?.runner ?? null, done, here_.user.id)
+              ? await turnItOn(world, hands?.runner ?? null, done, here_.user.id, connectors)
               : ''
             return ok([`The card is answered: ${done.state}.`, more, ran].filter(Boolean).join(' '))
           }

@@ -427,4 +427,12 @@ CREATE TABLE IF NOT EXISTS for_you (
 );
 CREATE INDEX IF NOT EXISTS for_you_user ON for_you (user_id, seen_at, at);`)
   },
+  // 25, 12 Dec 2026: what of a connection is kept in Alpha, nothing for one made from now on; the
+  // ones there keep what they kept. A world made from schema.sql has it
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('connections')").all() as { name: string }[]
+    ).map((c) => c.name)
+    if (!cols.includes('keeps')) db.exec('ALTER TABLE connections ADD COLUMN keeps TEXT')
+  },
 ]

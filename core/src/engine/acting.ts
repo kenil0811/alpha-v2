@@ -149,6 +149,18 @@ export const coveredBy = (agent: string, site: string, user: string): Covered =>
 export const sentence = (world: World, agent: string, site: string) =>
   `${agentName(world, agent)} may act on ${site} as you without asking`
 
+// What an acting step did, as the record says it once done: "Typed “Hello” into …", "Pressed Post".
+export interface Did {
+  site: string
+  words: string
+}
+const didOf = (step: { host: string; words: string }): Did => ({
+  site: step.host,
+  words: step.words.replace(/^(?:Type|Choose|Press)\b/, (w) =>
+    w === 'Type' ? 'Typed' : w === 'Choose' ? 'Chose' : 'Pressed',
+  ),
+})
+
 // A browse step put to the person: free steps pass; a Never on the site refuses; an Always or
 // a yes that holds for this agent, site and work lets acting through; otherwise a card, with the
 // page's picture and the step.
@@ -161,7 +173,7 @@ export async function judgeStep(
   input: Record<string, unknown>,
   // where the step stands for the boundaries: its modules, its automation, whether on its own
   standing: Partial<Pick<CallFacts, 'modules' | 'automation' | 'onItsOwn'>> = {},
-): Promise<{ allow: true; card?: Card } | { allow: false; reason: string }> {
+): Promise<{ allow: true; card?: Card; did?: Did } | { allow: false; reason: string }> {
   const tab = tabOf(cur)
   // the person has taken the page over: nothing of the agent's reaches it until they hand it back
   if (input.action !== 'read' && browser.as(user.id).holding(tab, true))
@@ -202,11 +214,11 @@ export async function judgeStep(
     const always = world.rules.covering(coveredBy(agent, step.host, user.id))
     if (always) {
       world.rules.used(always, `Allowed by your rule: ${step.words} on ${step.host}`, ctx)
-      return { allow: true }
+      return { allow: true, did: didOf(step) }
     }
   }
   const yes = world.cards.yesFor(tool, parts, hours, each)
-  if (yes) return { allow: true, card: yes }
+  if (yes) return { allow: true, card: yes, did: didOf(step) }
   if (world.cards.waitingFor(tool, parts)) return { allow: false, reason: WAITS }
   const page = await browser.as(user.id).tab(tab)
   const picture = world.files.keepPicture(await outlined(page, step.n, step.at))

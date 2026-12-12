@@ -18,7 +18,7 @@ import type { Actor } from '../world/journal.ts'
 import { callFacts } from '../world/rules.ts'
 import type { Table } from '../world/shape/index.ts'
 import type { User, World } from '../world/world.ts'
-import { judgeStep } from './acting.ts'
+import { type Did, judgeStep } from './acting.ts'
 import { automationOf, changeWords, fieldsOf, rowsTo, sameCall } from './call-facts.ts'
 import { hostOf, ShownLinks } from './links.ts'
 import type { Decision } from './provider.ts'
@@ -50,7 +50,8 @@ export class Gatekeeper {
   readonly links = new ShownLinks()
   private web = new Map<string, { url: string; how: string | null }>()
   private outside = new Map<string, string | undefined>()
-  private browsing = new Set<string>() // browse steps under way, whose line keeps the step's picture
+  // browse steps under way, whose line keeps the step's picture and what it put into the site
+  private browsing = new Map<string, Did | null>()
   private onYes = new Map<string, string>()
   private worldYes = new Map<string, string>() // a world tool's call let through on a yes
   // each connector call under way, for the line that says it was done (what it is, once done)
@@ -118,7 +119,7 @@ export class Gatekeeper {
       name === 'browse'
     )
       this.outside.set(call.callId, url)
-    if (name === 'browse') this.browsing.add(call.callId)
+    if (name === 'browse') this.browsing.set(call.callId, null)
     else if (this.connectors?.isTool(toolName)) this.outside.set(call.callId, undefined)
     if (this.connectors?.isTool(toolName)) {
       // a connection on a person's computer acts only as that person (docs/rules.md, B1)
@@ -160,6 +161,7 @@ export class Gatekeeper {
         return d
       }
       if (d.card) this.onYes.set(call.callId, d.card.id)
+      if (d.did) this.browsing.set(call.callId, d.did)
     }
     return this.worldTool(name, input, words, call)
   }
@@ -470,6 +472,7 @@ export class Gatekeeper {
       this.links.add(textOf(call.result), this.outside.get(call.callId))
     this.outside.delete(call.callId)
     // a browse step's picture, kept by its hash: the record shows what the page was after it
+    const did = this.browsing.get(call.callId)
     const picture = this.browsing.delete(call.callId) ? this.here.picture : undefined
     if (picture) delete this.here.picture
     const result = resultOf(call.result)
@@ -489,6 +492,7 @@ export class Gatekeeper {
         ...(this.onYes.has(call.callId) ? { card: this.onYes.get(call.callId) } : {}),
         ...(web?.how ? { how: web.how } : {}),
         ...(picture ? { picture } : {}),
+        ...(did ? { did } : {}),
         ...(undo && made
           ? { undo: { kind: undo.kind, did: made.words, words: undo.words ?? null, result } }
           : {}),

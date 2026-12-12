@@ -1,0 +1,28 @@
+name: a-module-starts-keeping-what-it-reads
+title: "A module built on mail that is not kept in Alpha says on Ready that it starts keeping it, and does at Turn it on"
+why: >
+  Kenil, 12 Dec (docs/rules.md, D22): connecting a mailbox copies nothing, so a module that reads
+  the Mail table would have nothing to read. The builder tries it on rows of its own; Ready names
+  what starts being kept; Turn it on starts it and copies before the module's first run. Gmail on
+  recorded answers (journeys/fixtures/gmail), never a real account.
+alpha_agents: true
+steps:
+  - connect: { connector: gmail, account: owner@example.com, kept: false }
+  - build:
+      words: >-
+        Keep a list of every email I get from Harbor Capital (harborcapital.example): who sent it,
+        the subject and the day it came. Add each new one as it comes in.
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: '^Turn it on$'
+    checks:
+      - build: { ready: true, ready_says: ['Starts keeping', 'Mail from Gmail'], made: 0 }
+      - connection: { connector: gmail, keeps: [] }
+      - rows_in: { table: Mail, count: 0 }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - build: { made: 1 }
+      - connection: { connector: gmail, keeps: [Mail] }
+      - rows_in: { table: Mail, count: 6 }
+      - errors: 0

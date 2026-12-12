@@ -1,4 +1,4 @@
-// A person's computers (the Bridge): Connections › Your computers lists them with what each lends,
+// A person's computers (the Bridge): Settings › Connections lists them with what each lends,
 // makes a one-time pairing link with the download for the Bridge, and removes one. The Bridge
 // pairs with its link and connects at the door (server.ts); both are reached without a session,
 // the link's code and then the computer's own key being the proof. A computer acts only as its

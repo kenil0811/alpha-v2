@@ -133,6 +133,11 @@ export const WorkflowFront = part(
         'Its steps, in the order they run: at least one. A workflow of one step lists that one.',
       ),
       touches: Touches,
+      copies: key(
+        z.string().min(1).optional(),
+        'The connector whose data it only keeps in step in its table (linkedin): Settings › Workflows then lists it under Kept in sync, with that table.',
+        'all it does is copy from a connection that has no ready-made sync for it; never a workflow that also ranks, files or acts on what it reads.',
+      ),
       effects: Effects,
       needs: Needs,
       input: Settings,

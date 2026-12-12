@@ -23,11 +23,13 @@ export type {
   ComputerPageView,
   ComputersView,
   ComputerView,
+  ConnectionAboutView,
   ConnectionView,
   ConnectorsView,
   ConnectorView,
   ReadByView,
   SignInAppView,
+  SyncView,
 } from './connector-types.ts'
 export type { DayEventView, DayTaskView, DayView } from './day-types.ts'
 export type { SayView } from './discussion-types.ts'

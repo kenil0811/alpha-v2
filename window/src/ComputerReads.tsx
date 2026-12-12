@@ -1,6 +1,6 @@
 // What else Alpha Bridge reads on a computer of the person's own (a Mac's Calendar and Contacts, a
-// plugin's readers, its Browser), each turned on from here by its person: the Bridge does it and
-// says so there, and keeps its switch to turn it off (docs/rules.md, B2). A folder is never turned
+// plugin's readers, its Browser), each turned on from here by its person, and off again where it is a
+// switch (Settings › Connections): the Bridge does it and says so there (docs/rules.md, B2). A folder is never turned
 // on here: Lend a folder opens its picker on the computer. The Browser needs Google Chrome there:
 // where its Bridge says Chrome is not, the line says so and offers Chrome's own download page.
 import type { ComputerView } from '@alpha/core/api'
@@ -12,20 +12,35 @@ import { Button } from './ui/button.tsx'
 import { cutTip } from './ui/cut-tip.ts'
 import { List, Row } from './ui/list.tsx'
 import { Pill } from './ui/pill.tsx'
+import { Switch } from './ui/switch.tsx'
+
+// Where each is a switch, it goes by what it is to the person, not by its reader's name.
+const PLAINLY: Record<string, [string, string]> = {
+  browsing: ['Sites you visit', 'From its browsers’ history.'],
+  apps: ['Apps you use', 'Which, and how often.'],
+  'ai-work': ['Work with AI tools', 'What you ask them, and your chats’ titles.'],
+  browser: ['Sites you sign in to', 'For Alpha to read and work on as you.'],
+}
 
 export function ComputerReads({
   computer: c,
-  reads = c.reads,
+  reads: given = c.reads,
   plain = false,
+  switches = false,
   onChange,
 }: {
   computer: ComputerView
   reads?: ComputerView['reads'] // only some of them (the computer's page: those still off)
   plain?: boolean // on a tile: one line each, as the apps found there are, never a box in a box
+  switches?: boolean // a switch each, on and off
   onChange: () => void
 }) {
   const { busy, problem, act } = useAct(onChange)
   const [triedBrowser, setTriedBrowser] = useState(false)
+  const reads = given.map((r) => {
+    const [title, about] = (switches && PLAINLY[r.connector]) || [r.title, r.about]
+    return { ...r, title, about }
+  })
   if (!reads.length) return null
   const why = !c.online
     ? `Open Alpha Bridge on ${c.name} to turn these on from here.`
@@ -46,8 +61,23 @@ export function ComputerReads({
       : c.chrome === false
         ? `Google Chrome isn’t on ${c.name}. Get it there, then turn this on.`
         : `The Browser stayed off on ${c.name}. It needs Google Chrome there: get it, then turn this on again.`
+  const set = (r: ComputerView['reads'][number], on: boolean) =>
+    void act(async () => {
+      await api.post(`/api/computers/${c.id}/reader`, { connector: r.connector, on })
+      // the Bridge does it, then tells Alpha: read again once it has
+      await new Promise((done) => setTimeout(done, 1500))
+      if (r.connector === 'browser') setTriedBrowser(on)
+    })
   const act1 = (r: ComputerView['reads'][number]) =>
-    noChrome(r) ? (
+    switches && !noChrome(r) ? (
+      <Switch
+        checked={r.on}
+        disabled={busy || !!why}
+        label={r.title}
+        named
+        onChange={(on) => set(r, on)}
+      />
+    ) : noChrome(r) ? (
       <span className="flex shrink-0 items-center gap-1.5">
         <Button size="sm" variant="ghost" onClick={() => window.open(CHROME, '_blank', 'noopener')}>
           Get Chrome
@@ -64,18 +94,7 @@ export function ComputerReads({
     )
   function turnOn(r: ComputerView['reads'][number]) {
     return (
-      <Button
-        size="sm"
-        disabled={busy || !!why}
-        onClick={() =>
-          void act(async () => {
-            await api.post(`/api/computers/${c.id}/reader`, { connector: r.connector, on: true })
-            // the Bridge turns it on, then tells Alpha: read again once it has
-            await new Promise((done) => setTimeout(done, 1500))
-            if (r.connector === 'browser') setTriedBrowser(true)
-          })
-        }
-      >
+      <Button size="sm" disabled={busy || !!why} onClick={() => set(r, true)}>
         Turn on
       </Button>
     )

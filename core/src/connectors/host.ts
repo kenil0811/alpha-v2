@@ -7,6 +7,7 @@ import { Problem } from '@alpha/connector-sdk'
 import { takeIn } from '../files/documents.ts'
 import { type Connection, ownerOf } from '../world/connections.ts'
 import type { World } from '../world/world.ts'
+import { keptOf } from './keeping.ts'
 import { tableOf } from './places.ts'
 import type { SignIn } from './signin.ts'
 import type { Count } from './tally.ts'
@@ -41,7 +42,15 @@ export function hostFor(d: HostDeps, c: Connector, conn: Connection): Host {
     },
     cursor: () => d.world.connections.get(conn.id)?.cursor ?? null,
     setCursor: (cursor) => d.world.connections.setCursor(conn.id, cursor),
+    // what the person keeps of it in Alpha, as it is now; a table they do not keep takes nothing,
+    // whatever the connector reads
+    get keeping() {
+      const now = world.connections.get(conn.id)
+      return now ? keptOf(c, now) : []
+    },
     land: (tableName, items, options) => {
+      if (!keptOf(c, world.connections.get(conn.id) ?? conn).includes(tableName))
+        return { added: 0, changed: 0, same: 0 }
       const t = tableOf(d.world, c, tableName)
       if (!t) throw new Problem(`The table ${tableName} is not there.`)
       const out = d.world.records.land(

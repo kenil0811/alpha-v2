@@ -164,6 +164,8 @@ export const forward = (hash: string): string =>
   hash
     .replace(/^#\/intelligence(?=$|[/?])/, '#/settings')
     .replace(/^#\/settings\/agents$/, '#/conversation/setup')
+    // something connected has no page of its own: it opens beside Connections
+    .replace(/^#\/connection\/([\w:%.-]+)$/, '#/settings/connections?beside=connection/$1')
 
 export const inAgents = (p: Place): boolean => p.at === 'conversation' || p.at === 'agent'
 

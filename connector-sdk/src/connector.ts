@@ -47,8 +47,14 @@ export interface Manifest {
   system?: { pane: string }
   // Its step on the first open, when it has one: why the person would connect it.
   setup?: { sub: string }
-  // What the person reads before connecting it, when there is something to weigh (a site that
-  // asks not to be read automatically).
+  // What Alpha can reach once it is connected, as the person reads it before they say yes ("Your
+  // mail"); what it does there only with their yes ("send anything"); and in a sentence what it
+  // never does. One they sign in to in Chrome needs none of them: agents work on that site as them,
+  // so the window says it is the whole site.
+  can?: string[]
+  asks?: string
+  never?: string
+  // In one paragraph, for a form with no list (Set up Alpha's tile), where the plain one is wrong.
   warning?: string
   // The hosts it reaches (host, or host:port): its process may reach these and the hosts the
   // person approved on a connection, nothing else. A library that dials
@@ -157,6 +163,9 @@ export interface Host {
   secret(): Promise<string | null>
   cursor(): string | null
   setCursor(cursor: string | null): void
+  // What of its tables the person keeps in Alpha, by the connector's own names: a sync reads only
+  // these. None said: all of them.
+  keeping?: string[] | null
   // existing: change only rows already kept (a mark on an older message is not a new row).
   land(table: string, items: Item[], options?: { existing?: boolean }): Landed | Promise<Landed>
   // Items the source deleted, by their own ids, or by a field holding the source's id for them
@@ -180,6 +189,10 @@ export interface Host {
   // never which.
   leftOut?: (table: string, count: number) => void
 }
+
+// Whether a sync is to read what this table holds: the person keeps it in Alpha.
+export const keeps = (c: Call, table: string): boolean =>
+  !c.host.keeping || c.host.keeping.includes(table)
 
 // A connection's calls go through the SDK: paced, retried, journaled, recorded or replayed.
 export interface Call {
@@ -253,9 +266,15 @@ export type ProblemKind = 'sign_in' | 'blocked' | 'gone' | 'busy' | 'waiting' | 
 export class Problem extends Error {
   readonly kind: ProblemKind
   readonly retryAfterMs: number | undefined
-  constructor(words: string, kind: ProblemKind = 'other', options: { retryAfterMs?: number } = {}) {
+  readonly at: string | undefined // the address it met it at, when not the one asked for
+  constructor(
+    words: string,
+    kind: ProblemKind = 'other',
+    options: { retryAfterMs?: number; at?: string } = {},
+  ) {
     super(words)
     this.kind = kind
     this.retryAfterMs = options.retryAfterMs
+    this.at = options.at
   }
 }

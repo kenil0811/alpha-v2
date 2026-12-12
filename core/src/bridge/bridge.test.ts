@@ -12,12 +12,21 @@ import { Bridge, pair } from '@alpha/bridge'
 import type { Config } from '@alpha/bridge/config'
 import { inMemory, newKey } from '@alpha/bridge/keys'
 import { serve } from '@alpha/bridge/serve'
-import { BrowserEngine, browserPath, ensureBrowser, MemorySecrets } from '@alpha/connector-sdk'
+import {
+  BrowserEngine,
+  browserPath,
+  type Call,
+  type Connector,
+  ensureBrowser,
+  MemorySecrets,
+  Problem,
+} from '@alpha/connector-sdk'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildServer } from '../api/server.ts'
 import { handsFor } from '../connectors/computers.ts'
 import { loadSet, STANDARD_DIR } from '../connectors/discover.ts'
+import { keep } from '../connectors/keeping.ts'
 import { ConnectorService } from '../connectors/service.ts'
 import { Engine } from '../engine/engine.ts'
 import type { User } from '../world/world.ts'
@@ -392,8 +401,15 @@ describe('a Mac’s Calendar and Contacts', { timeout: 30_000 }, () => {
     })
     bridge.run()
     const events = () => world.shape.table('Events')
-    await until(() => !!events() && world.records.count(events()?.id ?? '') === 1)
+    await until(() => world.connections.find('calendar', 'Test Mac')?.state === 'connected')
+    await until(() => asked.length > 0)
     expect(asked[0]?.[0]).toBe('calendar')
+    // lent, so it can be read there when asked; nothing of it is copied until its person asks
+    expect(world.records.count(events()?.id ?? '')).toBe(0)
+    const conn = world.connections.find('calendar', 'Test Mac')
+    const by = { actor: { kind: 'person' as const, id: owner.id }, user: owner.id }
+    keep(service, world, { connection: conn?.id ?? '', keeps: 'Calendar', on: true }, by)
+    await until(() => world.records.count(events()?.id ?? '') === 1)
     expect(world.connections.find('calendar', 'Test Mac')?.computer).toBe(paired.computer)
   })
 })
@@ -472,10 +488,48 @@ describe('a site signed in to on a computer', { timeout: 90_000 }, () => {
       pace: { minMs: 0, maxMs: 0 },
     })
     browser.useComputers(computerSites(world))
+    // a connection read as its person (LinkedIn's kind), waiting for them to sign in to that site
+    const shelf = {
+      manifest: {
+        name: 'shelf',
+        title: 'Shelf',
+        auth: 'browser',
+        account: { label: 'Your shelf' },
+        pace: { perMinute: 60 },
+        signIn: url,
+      },
+      guide: 'A made-up site read as its person.',
+      module: 'Shelf',
+      tables: [],
+      tools: {
+        page: {
+          description: 'Its page',
+          input: {},
+          effect: 'read',
+          run: async (c: Call) => (await c.host.browser?.().open(url, { asPerson: true }))?.text,
+        },
+      },
+      check: async (c: Call) => {
+        if (!(await c.host.browser?.().signedIn(url)))
+          throw new Problem('Sign in first.', 'sign_in')
+      },
+      sync: async (c: Call) => {
+        await c.host.browser?.().open(url, { asPerson: true })
+        return { rows: 1, sawNew: true }
+      },
+    } as unknown as Connector
+    const reads = new ConnectorService(world, {
+      secrets: new MemorySecrets(),
+      known: [shelf],
+      server: true,
+      browser: () => browser,
+    })
+    const conn = await reads.connect('shelf', 'shelf', null, owner.id, true)
+    expect(conn.state).toBe('needs_sign_in')
     bridges.use(
       world,
       handsFor(
-        service,
+        reads,
         world,
         () => undefined,
         () => browser,
@@ -521,6 +575,15 @@ describe('a site signed in to on a computer', { timeout: 90_000 }, () => {
     expect(await page.locator('h1').innerText()).toBe('Signed in as Ann')
     // only its own person's: another's browser has no such sign-in (rules B1)
     expect(browser.as('u_someone').signedIn(url)).toBe(false)
+    // the connection that waited on that sign-in is read by itself, with nothing more to press
+    await until(() => world.connections.get(conn.id)?.state === 'connected')
+    // and it reads that site there, for a workflow run by the clock and for its person, and for
+    // nobody else (rules B1)
+    expect(await reads.readThrough(conn.id, 'page', {}, null)).toBe('Signed in as Ann')
+    expect(await reads.readThrough(conn.id, 'page', {}, owner.id)).toBe('Signed in as Ann')
+    await expect(reads.readThrough(conn.id, 'page', {}, 'u_someone')).rejects.toThrow(
+      /runs on Test Mac, which acts only for its own person/,
+    )
     // and only what its person signed in to there: any other site is refused there (rules B2)
     const refused = await new Promise<string | null>((ok) =>
       bridges.pipe(config.computer, 'example.com', () => undefined, ok),
@@ -530,6 +593,12 @@ describe('a site signed in to on a computer', { timeout: 90_000 }, () => {
     bridge.stop()
     await until(() => !bridges.online(config.computer))
     await expect(ann.tab('w2', url)).rejects.toThrow(/Test Mac is off now/)
+    await expect(reads.readThrough(conn.id, 'page', {}, null)).rejects.toThrow(/Test Mac is off/)
+    // its own read waits for the computer, and goes by itself once it is back
+    await reads.sync(conn.id)
+    expect(world.connections.get(conn.id)?.health).toMatch(/Waiting for its computer/)
+    bridge.run()
+    await until(() => world.connections.get(conn.id)?.health === null)
     await browser.close()
     site.close()
   })

@@ -17,7 +17,7 @@ import { when } from './Modules.tsx'
 import { modelHelp } from './model-help.ts'
 import { ReadReport } from './ReadReport.tsx'
 import { AskSites } from './Rules.tsx'
-import { useSetup } from './SetupPanel.tsx'
+import { ThisComputer, useSetup } from './SetupPanel.tsx'
 import { InBar } from './Shell.tsx'
 import { SetUpPart } from './story/StoryCard.tsx'
 import { TokenForm } from './TokenForm.tsx'
@@ -127,14 +127,12 @@ export function Settings({
     appearance: <Appearance view={view} onChange={load} />,
     people: <AccountsSection owner={!member} />,
     setup: <SetUpPart />,
-    alpha: <AlphaPart me={me} />,
+    alpha: <AlphaPart me={me} owner={!member} />,
     usage: <UsageSection />,
     memory: <MemoryPage version={version} />,
     model: <ModelSection />,
     workflows: <AllWorkflows version={version} />,
-    connections: (
-      <Connections view={view} open={open} version={version} owner={!member} onChange={load} />
-    ),
+    connections: <Connections open={open} version={version} />,
     boundaries: <BoundariesPart version={version} owner={!member} />,
     logs: <Logs version={version} workflow={open} />,
     read: <ReadReport version={version} />,
@@ -180,43 +178,53 @@ export function Settings({
   )
 }
 
-// Alpha itself: the version running and, where people sign in, who is with Sign out. No Check for
-// updates until an install has a feed to ask.
-function AlphaPart({ me }: { me: Me | null }) {
+// Alpha itself: the version running and, where people sign in, who is with Sign out; then, for the
+// owner, what the computer it runs on gives it. No Check for updates until an install has a feed to
+// ask.
+function AlphaPart({ me, owner }: { me: Me | null; owner: boolean }) {
   const leaving = useAct()
   const [health, setHealth] = useState<Health | null>(null)
   useEffect(() => {
     api.get<Health>('/api/health').then(setHealth, () => undefined)
   }, [])
   return (
-    <Section title="Alpha">
-      <List>
-        <Row
-          title={health ? `Alpha ${health.version}` : 'Alpha'}
-          sub={health?.build ? `Version ${health.build}` : undefined}
-        />
-        {me?.signIn && (
+    <>
+      <Section title="Alpha">
+        <List>
           <Row
-            title={`Signed in as ${me.user.name}`}
-            actions={
-              <Button
-                size="sm"
-                variant="ghost"
-                busy={leaving.busy}
-                disabled={leaving.busy}
-                onClick={() =>
-                  void leaving
-                    .act(() => api.post('/api/session/out'))
-                    .then(() => window.location.replace('/'))
-                }
-              >
-                Sign out
-              </Button>
-            }
+            title={health ? `Alpha ${health.version}` : 'Alpha'}
+            sub={health?.build ? `Version ${health.build}` : undefined}
           />
-        )}
-      </List>
-    </Section>
+          {me?.signIn && (
+            <Row
+              title={`Signed in as ${me.user.name}`}
+              actions={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  busy={leaving.busy}
+                  disabled={leaving.busy}
+                  onClick={() =>
+                    void leaving
+                      .act(() => api.post('/api/session/out'))
+                      .then(() => window.location.replace('/'))
+                  }
+                >
+                  Sign out
+                </Button>
+              }
+            />
+          )}
+        </List>
+      </Section>
+      {owner && (
+        <Section title="This computer" about="What Alpha uses on the computer it runs on.">
+          <div className={STATE_CARDS}>
+            <ThisComputer />
+          </div>
+        </Section>
+      )}
+    </>
   )
 }
 
@@ -231,7 +239,7 @@ function BoundariesPart({ version, owner }: { version: number; owner: boolean })
         version={version}
         shows={() => true}
         place={{}}
-        about="What Alpha never does, asks you before, or may do without asking, held in code on every call: yours, and what Alpha noticed. The most careful line wins wherever each is set."
+        about="What Alpha never does, asks you before, or does without asking, held in code on every call: yours, and what Alpha noticed. The most careful line wins wherever each is set."
         pills
       />
       <HowToWork version={version} />

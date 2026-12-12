@@ -89,10 +89,62 @@ rule('B1', 'a computer acts only as its person', {
 
 rule('B2', 'what a computer lends is said on the computer', {
   cases: {
+    'a person signing in there while the computer connects again is still heard when they finish':
+      async (w) => {
+        const key = newKey()
+        const pc = w.world.computers.pair(w.world.computers.link(w.user.id).code, {
+          publicKey: key.publicPem,
+          name: 'Kenil’s Mac',
+          platform: 'darwin',
+        })
+        const hub = new Hub()
+        hub.use(w.world, {
+          notify: () => undefined,
+          lend: async () => undefined,
+          unlend: () => undefined,
+          signedOut: () => undefined,
+          back: () => undefined,
+          sitesOn: () => [],
+          offers: () => [],
+        })
+        const connect = () => {
+          const sent: Record<string, unknown>[] = []
+          const door = hub.open({ send: (t) => sent.push(JSON.parse(t)), close: () => undefined })
+          const signature = sign(
+            null,
+            Buffer.from(String(sent[0]?.challenge)),
+            createPrivateKey(key.privatePem),
+          )
+          door.heard(
+            JSON.stringify({
+              t: 'hello',
+              computer: pc.id,
+              signature: signature.toString('base64'),
+              version: 'test',
+            }),
+          )
+          return { sent, door }
+        }
+        const first = connect()
+        const finished = hub.signInSite(pc.id, 'shelf.example', 'https://shelf.example/')
+        const asked = first.sent.find((m) => m.t === 'site-sign-in')
+        const second = connect()
+        first.door.closed()
+        second.door.heard(JSON.stringify({ t: 'site', id: asked?.id, done: true }))
+        return Promise.race([
+          finished.then(
+            () => true,
+            () => false,
+          ),
+          new Promise<boolean>((r) => setTimeout(() => r(false), 2000)),
+        ])
+      },
     'Alpha’s own form never names a folder on a person’s computer': async (w) => {
       const { service } = await lent(w)
       const said = await refusal(() => service.connect('desk', '/etc', null, w.user.id))
-      return /lend it from the Bridge/.test(said ?? '') && !w.world.connections.find('desk', '/etc')
+      return (
+        /runs on your own computer/.test(said ?? '') && !w.world.connections.find('desk', '/etc')
+      )
     },
     'Lend a folder in Alpha only asks the computer: nothing is lent until its person picks there':
       async (w) => {

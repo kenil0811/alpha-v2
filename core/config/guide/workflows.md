@@ -7,6 +7,7 @@ A workflow: A module's standing work: workflows/<name>.md, its front matter sayi
 - trigger (On a clock, or On a pattern, or When a row changes, or When a row becomes a state, or When a document is filed, or a row's button, or a list of them): When it starts: one of the starts below, or a list of them.
 - steps (a list of steps): Its steps, in the order they run: at least one. A workflow of one step lists that one.
 - touches (a list of words, optional): The tables it may write, a wall; left out, its own module's tables. Use it when it writes a table of another module, or must be held to fewer than its own.
+- copies (words, optional): The connector whose data it only keeps in step in its table (linkedin): Settings › Workflows then lists it under Kept in sync, with that table. Use it when all it does is copy from a connection that has no ready-made sync for it; never a workflow that also ranks, files or acts on what it reads.
 - effects (a list of words, optional): The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run. Always, for a run that reads the web or a connection, acts through a connection, removes a row, or drafts mail.
 - needs (the keys below): What it depends on, checked at install and shown when missing. Use it when it cannot run without a connection or another module's table.
 - needs.connectors (a list of words): Connectors it needs connected.

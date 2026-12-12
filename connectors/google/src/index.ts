@@ -7,8 +7,11 @@ import {
   CONTACTS,
   type Connector,
   EVENTS,
+  eventsTool,
+  findTool,
   GOOGLE_SCOPES,
   type Item,
+  keeps,
   Problem,
   who,
 } from '@alpha/connector-sdk'
@@ -83,9 +86,14 @@ const when = (t: { dateTime?: string; date?: string } | undefined) =>
   new Date(t?.dateTime ?? t?.date ?? Date.now()).toISOString()
 const person = (w: Who | undefined) => ({ name: w?.displayName, email: w?.email })
 
-export async function events(c: Call, now = Date.now()): Promise<Item[]> {
-  const from = new Date(now - 90 * DAY).toISOString()
-  const to = new Date(now + 60 * DAY).toISOString()
+export async function events(
+  c: Call,
+  now = Date.now(),
+  since = new Date(now - 90 * DAY),
+  until = new Date(now + 60 * DAY),
+): Promise<Item[]> {
+  const from = since.toISOString()
+  const to = until.toISOString()
   const calendars = await pages<{ id: string; summary?: string }>(
     c,
     `${CALENDAR}/users/me/calendarList?maxResults=250`,
@@ -153,6 +161,8 @@ export const google: Connector = {
   manifest: {
     name: 'google',
     title: 'Google',
+    can: ['Your calendar', 'Your contacts'],
+    never: 'It changes nothing in your Google account.',
     auth: 'oauth',
     oauth: { provider: 'google', scopes: ['openid', 'email', ...GOOGLE_SCOPES] },
     icon: 'calendar',
@@ -164,7 +174,10 @@ export const google: Connector = {
   guide: readFileSync(new URL('../GUIDE.md', import.meta.url), 'utf8'),
   module: 'Calendar',
   tables: [EVENTS, CONTACTS],
-  tools: {},
+  tools: {
+    events: eventsTool('Google Calendar', (c, from, to) => events(c, Date.now(), from, to)),
+    find: findTool('Google Contacts', contacts),
+  },
   // who they signed in as: the account this connection is for, or sign in again as that one
   check: async (c) => {
     const me = await c.call('me', {}, () =>
@@ -176,11 +189,12 @@ export const google: Connector = {
         'sign_in',
       )
   },
-  // the events 90 days back and 60 ahead from every calendar they see, and their contacts
+  // what the person keeps in Alpha of the two: the events 90 days back and 60 ahead from every
+  // calendar they see, and their contacts
   sync: async (c) => {
     const read = await c.call('sync', {}, async () => ({
-      events: await events(c),
-      contacts: await contacts(c),
+      events: keeps(c, 'Events') ? await events(c) : [],
+      contacts: keeps(c, 'Contacts') ? await contacts(c) : [],
     }))
     const e = await c.host.land('Events', read.events)
     const p = await c.host.land('Contacts', read.contacts)

@@ -94,8 +94,9 @@ export function browseTools(t: Tooling): ToolEntry[] {
             }
             if (action === 'open') {
               if (!url) throw new Refused('open needs the address.')
-              await browser.tab(work, url).catch((err: { kind?: string; message?: string }) => {
-                if (err.kind === 'sign_in') signInCard(url, cur.user.id, cur.turn)
+              await browser.tab(work, url).catch((err: { kind?: string; at?: string }) => {
+                // the sign-in it met, which may be at another site than the address asked for
+                if (err.kind === 'sign_in') signInCard(err.at ?? url, cur.user.id, cur.turn)
                 throw err
               })
             }

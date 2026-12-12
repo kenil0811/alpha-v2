@@ -1,5 +1,5 @@
 // A task, a run, a person, a row or a card open beside the page, and a rule, the rows a
-// figure counted, a workflow's step and the day: its own page, narrow, in the side panel, with Open page to the page itself at
+// figure counted, a workflow's step, something connected and the day: its own page, narrow, in the side panel, with Open page to the page itself at
 // the panel's foot. A link to one of them opens it here, over the centre of the window (never over
 // the assistant); a ⌘-click or Open page goes to the page. A link inside the
 // panel replaces what it shows; what was clicked to open it stays in sight to its left.
@@ -7,6 +7,7 @@ import type { ModuleView, RunRowsView, TableView as TableData } from '@alpha/cor
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { CardPage } from './CardPage.tsx'
+import { ConnectionBeside } from './connect/ConnectionBeside.tsx'
 import { FileView } from './FileView.tsx'
 import { ItemPage } from './Items.tsx'
 import { ModuleSetup } from './ModuleSetup.tsx'
@@ -89,6 +90,13 @@ export function OpenedPanel({
       <StepBeside id={opened.id} version={version} onName={setName} />
     ) : opened.kind === 'day' ? (
       <DayBeside version={version} onName={setName} onPage={setFull} />
+    ) : opened.kind === 'connection' ? (
+      <ConnectionBeside
+        id={decodeURIComponent(opened.id)}
+        version={version}
+        onName={setName}
+        onPage={setFull}
+      />
     ) : opened.kind === 'card' ? (
       <CardPage id={opened.id} version={version} onName={setName} />
     ) : opened.kind === 'setup' ? (

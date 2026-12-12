@@ -100,7 +100,9 @@ export class Computers {
       )
       if (!l || l.used_at) throw new Refused('That pairing link was used already, or is not one.')
       if (l.until < now())
-        throw new Refused('That pairing link is too old. Make a new one in Your computers.')
+        throw new Refused(
+          'That pairing link is too old. Make a new one in Settings › Connections: press Your Mac or PC.',
+        )
       run(this.db, 'UPDATE computer_links SET used_at = ? WHERE code_hash = ?', now(), digest(code))
       const id = newId('pc')
       const name = computer.name.trim().slice(0, 80) || 'A computer'

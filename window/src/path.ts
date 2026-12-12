@@ -43,7 +43,7 @@ function parentOf(h: Here): Crumb | null {
     // an agent's page is one of Agents'
     case 'agent':
       return { label: 'Agents', href: '#/conversation' }
-    // a computer's page is one of Connections › Your computers
+    // a computer's page is a line of Connections
     case 'computer':
       return { label: 'Connections', href: '#/settings/connections' }
     // a kept file is one of Settings › Files

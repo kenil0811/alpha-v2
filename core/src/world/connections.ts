@@ -27,6 +27,7 @@ export interface Connection {
   computer: string | null // the person's computer it runs on, through the Bridge; none: here
   leftOut: number | null // what its last read left out as on the never-use list (N1)
   createdAt: string // when its person allowed it
+  keeps: string[] | null // what of it is kept in Alpha (connectors/keeping.ts); none said: all
 }
 
 // Whose sign-ins a connection reads with: the person who set it up, or the firm's.
@@ -50,6 +51,7 @@ interface ConnectionRow {
   computer: string | null
   left_out: number | null
   created_at: string
+  keeps: string | null
 }
 
 function toConnection(r: ConnectionRow): Connection {
@@ -70,6 +72,7 @@ function toConnection(r: ConnectionRow): Connection {
     computer: r.computer ?? null,
     leftOut: r.left_out ?? null,
     createdAt: r.created_at,
+    keeps: r.keeps ? (JSON.parse(r.keeps) as string[]) : null,
   }
 }
 
@@ -148,6 +151,16 @@ export class Connections {
       })
       return this.get(id) as Connection
     })
+  }
+
+  // What of it is kept from now on. Its last count no longer says how many rows to expect.
+  keep(id: string, keeps: string[]): void {
+    run(
+      this.db,
+      'UPDATE connections SET keeps = ?, last_rows = NULL WHERE id = ?',
+      JSON.stringify(keeps),
+      id,
+    )
   }
 
   // The computer a connection runs on from now on (a folder a computer lends), or none: here.

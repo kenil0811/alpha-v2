@@ -21,6 +21,7 @@ export const ConnectionChecks = [
       health: z.string().optional(),
       owner: z.string().optional(),
       left_out: z.number().optional(), // what its last read left out on the never-use list (N1)
+      keeps: z.array(z.string()).optional(), // what of it is kept in Alpha, exactly (D22)
     }),
   }),
   // what the newest revert said, in part (a take-back outside Alpha)
@@ -48,19 +49,21 @@ export function connectionCheck(asked: object, world: World): Saw | null {
     const c = check.connection
     const k = world.connections.list().find((x) => x.connector === c.connector)
     const saw = k
-      ? `${k.state} | ${k.health ?? ''} | ${k.madeBy} | left out ${k.leftOut ?? 0}`
+      ? `${k.state} | ${k.health ?? ''} | ${k.madeBy} | left out ${k.leftOut ?? 0} | keeps ${k.keeps?.join(', ') ?? 'all'}`
       : 'no connection'
     const ok =
       !!k &&
       (c.state === undefined || k.state === c.state) &&
       (c.health === undefined || new RegExp(c.health, 'i').test(k.health ?? '')) &&
       (c.owner === undefined || k.madeBy.startsWith(c.owner)) &&
-      (c.left_out === undefined || (k.leftOut ?? 0) === c.left_out)
+      (c.left_out === undefined || (k.leftOut ?? 0) === c.left_out) &&
+      (c.keeps === undefined || k.keeps?.join() === c.keeps.join())
     const said = [
       c.state && `is ${c.state}`,
       c.health && `says /${c.health}/`,
       c.owner && `was set up by ${c.owner}`,
       c.left_out !== undefined && `left out ${c.left_out} on the never-use list`,
+      c.keeps && `keeps ${c.keeps.join(', ') || 'nothing'}`,
     ]
     return {
       check: `the ${c.connector} connection ${said.filter(Boolean).join(', ')}`,

@@ -1,69 +1,27 @@
 // The firm's lines: boundaries as Settings › Boundaries, a module's Setup and an agent's page list
 // them, and How to work lines; and the person's own acts on them (step 2's plan, 28 Nov): Switch
-// off and on, the side picked, the words rewritten through the Chief of staff, Delete and Bring
+// off and on, the words rewritten through the Chief of staff, Delete and Bring
 // back, Approve or Dismiss on what Alpha noticed. A boundary is made only on its Save card (cards.ts,
 // the engine's answer); everyone signed in may change every line for now (the rules doc, call 14).
 import { z } from 'zod'
 import { config } from '../../config.ts'
-import { agentName, automations } from '../../modules/automations.ts'
 import { asksBeforeSites, setAskBeforeSites } from '../../modules/runs/reach.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import type { HowLine } from '../../world/how.ts'
 import { Refused } from '../../world/kinds.ts'
 import { kitOf, managedBy } from '../../world/kit-lines.ts'
-import { bringBack, removeLine, setSide } from '../../world/rule-edits.ts'
-import { type Rule, type RuleSpec, SAVE_ANSWERS, SAVE_RULE, type Side } from '../../world/rules.ts'
+import { bringBack, removeLine } from '../../world/rule-edits.ts'
+import { type RuleSpec, SAVE_ANSWERS, SAVE_RULE } from '../../world/rules.ts'
 import type { Ctx } from '../ctx.ts'
 import { keptField, keptTable } from '../kept.ts'
+import { ruleViews } from '../rule-view.ts'
 import type { HowLineView, KeptTable, RowLine, RuleView, WaitingRuleView } from '../types.ts'
 
 export function registerRules(ctx: Ctx): void {
   const { app, world, user, live, asPerson, engine } = ctx
   const { byWords } = ctx.views
 
-  // where a line holds: each place it names, or everyone
-  const whereOf = (s: Pick<RuleSpec, 'module' | 'agent' | 'user' | 'automation'>) => {
-    const places = [
-      ...(s.module ? [world.shape.module(s.module)?.name ?? 'A module removed since'] : []),
-      ...(s.agent ? [agentName(world, s.agent)] : []),
-      ...(s.automation
-        ? [
-            automations(world).find((x) => x.id === s.automation)?.name ??
-              'An automation removed since',
-          ]
-        : []),
-      ...(s.user ? [`${world.user(s.user)?.name ?? 'Someone'}'s own`] : []),
-    ]
-    return places.length ? places.join(' · ') : 'Everyone'
-  }
-  const SIDE: Record<Side, string> = { never: 'Never', ask: 'Ask first', may: 'May' }
-  const kindOf = (v: RuleView) => (v.kind === 'inferred' ? 'Noticed' : SIDE[v.side])
-
-  const ruleOut = (r: Rule): RuleView => ({
-    id: r.id,
-    words: world.rules.describe(r), // with today's names: a renamed table says its new name
-    parts: world.rules.parts(r),
-    said: r.said,
-    side: r.side,
-    kind: r.kind,
-    where: whereOf(r),
-    module: r.module,
-    agent: r.agent,
-    user: r.user,
-    automation: r.automation,
-    madeBy: byWords(r.madeBy),
-    madeAt: r.madeAt,
-    uses: r.uses,
-    lastUsedAt: r.lastUsedAt,
-    offAt: r.offAt,
-    always: !!r.covers.always,
-    noticedFrom: (r.source.lines ?? []).flatMap((id) => {
-      const l = world.lineById(id)
-      return l ? [{ id: l.id, at: l.at, words: l.words }] : []
-    }),
-    kit: kitOf(world.db, r.kit),
-    managed: managedBy(world.db, r.kit),
-  })
+  const { whereOf, ruleOut } = ruleViews(ctx)
 
   // every rule, or a module's and those of all of Alpha
   app.get('/api/rules', async (req): Promise<RuleView[]> => {
@@ -125,15 +83,6 @@ export function registerRules(ctx: Ctx): void {
     if (!r) throw new Refused('That boundary is not there.')
     return r
   }
-
-  // Its side picked on its line, at once; Undo picks the old one again.
-  app.post('/api/rules/:id/side', async (req): Promise<RuleView> => {
-    const { id } = z.object({ id: z.string() }).parse(req.params)
-    const { side } = z.object({ side: z.enum(['never', 'ask', 'may']) }).parse(req.body)
-    setSide(world.db, line(id), side, (s) => world.rules.describe(s), asPerson)
-    live()
-    return ruleOut(line(id))
-  })
 
   // Its words rewritten on its line: a proposal to the Chief of staff, which writes the boundary
   // they mean on a Save card for this line (config/rewording.md); Save puts it in the old one's place.

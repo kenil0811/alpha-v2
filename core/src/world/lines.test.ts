@@ -1,11 +1,11 @@
 // The firm's lines changed where they show (step 2's plan, 28 Nov): a boundary rewritten and saved
-// over the old one, its side picked, deleted and brought back; How to work's two files read in once.
+// over the old one, deleted and brought back; How to work's two files read in once.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Refused } from './kinds.ts'
-import { bringBack, removeLine, setSide } from './rule-edits.ts'
+import { bringBack, removeLine } from './rule-edits.ts'
 import type { RuleSpec } from './rules.ts'
 import { World } from './world.ts'
 
@@ -46,24 +46,6 @@ describe('a boundary changed on its line', () => {
       `Changed a boundary: “${r.words}” is now “${now?.words}”`,
     )
     expect(() => world.rules.save({ ...outside, replaces: 'rule_gone' }, person)).toThrow(Refused)
-  })
-
-  it('has its side picked at once, and Ask first never on a plain read', () => {
-    const r = world.rules.save(outside, person)
-    setSide(world.db, r, 'may', (s) => world.rules.describe(s), person)
-    expect(world.rules.get(r.id)?.words).toBe(
-      'Alpha may send to an address outside example.com, anywhere in Alpha without asking.',
-    )
-    const read = world.rules.save(
-      { ...places, side: 'never', covers: { does: ['read'] }, said: null },
-      person,
-    )
-    expect(() => setSide(world.db, read, 'ask', (s) => world.rules.describe(s), person)).toThrow(
-      /never holds up a plain read/,
-    )
-    expect(() =>
-      setSide(world.db, r, 'never', (s) => world.rules.describe(s), { actor: { kind: 'alpha' } }),
-    ).toThrow(Refused)
   })
 
   it('deleted, is gone from the gates and comes back as it was', () => {

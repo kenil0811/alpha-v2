@@ -27,6 +27,7 @@ import { addRead } from '../world/read-totals.ts'
 import type { World } from '../world/world.ts'
 import { waits } from './computers.ts'
 import { hostFor } from './host.ts'
+import { addKeeping, keptOf } from './keeping.ts'
 import { neverList } from './never.ts'
 import { landIn, tableOf } from './places.ts'
 import { type CallSays, isRemote, undoSaid } from './process.ts'
@@ -81,11 +82,11 @@ export class ConnectorService {
     if (isRemote(c)) c.remote.process.govern(rulesFor(this.world, (n) => this.find(n)))
   }
 
-  // A connector leaves the loaded set, when nothing is connected through it.
-  drop(name: string): Connector {
+  // A connector leaves the loaded set: with nothing connected through it, or a newer one in its place.
+  drop(name: string, replaced = false): Connector {
     const at = this.set.findIndex((k) => k.manifest.name === name)
     if (at < 0) throw new Refused(`Alpha has no connector called ${name}.`)
-    if (this.world.connections.list().some((k) => k.connector === name))
+    if (!replaced && this.world.connections.list().some((k) => k.connector === name))
       throw new Refused(`${this.set[at]?.manifest.title} is connected: disconnect it first.`)
     const c = this.set.splice(at, 1)[0] as Connector
     // its process ends with the last connector it held
@@ -138,14 +139,13 @@ export class ConnectorService {
       : undefined
   }
 
-  // The connections that fill a table: those whose loaded connector reads into it, found by its
+  // The connections that fill a table: those that keep it in Alpha, the table found by its
   // lasting key, so a renamed table still knows what fills it.
   filling(tableId: string): { conn: Connection; c: Connector }[] {
     return this.world.connections.list().flatMap((conn) => {
       const c = this.find(conn.connector)
-      return c?.tables.some((spec) => tableOf(this.world, c, spec.name)?.id === tableId)
-        ? [{ conn, c }]
-        : []
+      const of = c ? keptOf(c, conn).filter((n) => tableOf(this.world, c, n)?.id === tableId) : []
+      return c && of.length ? [{ conn, c }] : []
     })
   }
 
@@ -236,21 +236,19 @@ export class ConnectorService {
     account: string,
     secret: string | null,
     user: string,
+    keepAll = false, // Set up Alpha's, where the person chose to have it read
   ): Promise<Connection> {
     const c = this.connector(name)
     if (this.onComputer(c))
       throw new Refused(
-        `${c.manifest.title} runs on your own computer: lend it from the Bridge there (Connections › Your computers).`,
+        `${c.manifest.title} runs on your own computer: switch it on under that computer in Settings › Connections.`,
       )
     if (c.manifest.auth === 'secret' && !secret?.trim())
       throw new Refused(`${c.manifest.title} needs its ${c.manifest.secret?.label ?? 'password'}.`)
     const ref = refOf(c, account)
     if (ref && secret && c.manifest.auth === 'secret')
       await this.options.secrets.set(ref, secret.trim())
-    const conn = this.world.connections.add(name, account, ref, c.manifest.title, {
-      actor: { kind: 'person', id: user },
-      user,
-    })
+    const conn = addKeeping(this.world, c, account, ref, { user, keepAll })
     // signed in as the person: connected once they sign in, in their own browser
     if (c.manifest.auth === 'oauth') {
       this.signIn?.forget(conn.id)
@@ -388,6 +386,11 @@ export class ConnectorService {
     if (!conn || conn.state === 'paused') return
     const c = this.find(conn.connector)
     if (!c?.sync) return
+    // nothing of it is kept in Alpha: only whether it works is looked at, when it did not
+    if (!keptOf(c, conn).length) {
+      if (conn.state !== 'connected') await this.checkNow(id)
+      return
+    }
     // on a person's computer that is not connected now: it waits, said once on its tile, and the
     // first read after the computer is back takes everything since (its cursor keeps the rest)
     if (conn.computer && (!bridges.online(conn.computer) || bridges.pausedOf(conn.computer)))
@@ -470,6 +473,7 @@ export class ConnectorService {
     for (const conn of this.world.connections.list()) {
       const every = this.find(conn.connector)?.manifest.syncEveryMinutes
       if (!every || ['paused', 'needs_sign_in', 'waiting'].includes(conn.state)) continue
+      if (!keptOf(this.connector(conn.connector), conn).length) continue
       const last = conn.lastSyncAt ? Date.parse(conn.lastSyncAt) : 0
       const tried = this.tried.get(conn.id) ?? 0
       const again = Math.min(every, 30) * 60_000
@@ -584,8 +588,6 @@ export class ConnectorService {
     return describeConnections(this, this.world)
   }
 }
-
-// The same bytes are the same file.
 
 // What a disconnected connection says: connecting it again is its person's.
 export const SIGNED_OUT = 'Disconnected: connect it again to read it.'

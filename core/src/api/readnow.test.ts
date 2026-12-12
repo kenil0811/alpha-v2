@@ -12,7 +12,7 @@ import { ConnectorService } from '../connectors/service.ts'
 import { Engine } from '../engine/engine.ts'
 import { World } from '../world/world.ts'
 import { buildServer } from './server.ts'
-import type { TableView } from './types.ts'
+import type { ConnectionAboutView, SyncView, TableView } from './types.ts'
 
 const token = 'secret-token'
 const ok = { host: '127.0.0.1:4700', 'x-alpha-token': token }
@@ -74,7 +74,7 @@ beforeEach(async () => {
 
 // connected, and its first read done
 const connected = async (account: string) => {
-  const k = await svc.connect('gmail', account, 'pass', 'u_1')
+  const k = await svc.connect('gmail', account, 'pass', 'u_1', true)
   await svc.sync(k.id)
   return k
 }
@@ -145,6 +145,131 @@ describe('Read now on a table', () => {
     expect(view.readBy).toEqual([])
     const res = await a.inject({ method: 'POST', url: `/api/tables/${beds.id}/read`, headers: ok })
     expect(res.json().problem).toBe('Nothing reads into Beds: it is kept by hand.')
+    await a.close()
+  })
+})
+
+describe('Something connected', () => {
+  it('says since when, what was read and what the person’s own agents did there, newest first', async () => {
+    const owner = world.owner('Kenil')
+    const k = await svc.connect('gmail', 'work@example.com', 'pass', owner.id, true)
+    await svc.sync(k.id)
+    const used = (words: string, tool: string, user: string, input = {}) =>
+      world.line({ actor: { kind: 'alpha' }, kind: 'call', words, data: { tool, input }, user })
+    used('Searched Gmail for “Harbor”', 'mcp__gmail__search', owner.id)
+    used('Searched Gmail for “Harbor”', 'mcp__gmail__search', owner.id)
+    used('Searched Gmail for “pay”', 'mcp__gmail__search', 'u_someone')
+    const open = (url: string) => used(`Opened ${new URL(url).host}`, 'browse', owner.id, { url })
+    open('https://app.example.com/inbox')
+    open('https://www.example.org/')
+    const a = app()
+    const about = async (query: string) =>
+      (
+        await a.inject({ url: `/api/connections/about?${query}`, headers: ok })
+      ).json() as ConnectionAboutView
+    const seen = await about(`ids=${k.id}`)
+    expect(seen.since).toBe(world.connections.get(k.id)?.createdAt)
+    // said once though done twice; another person's is not shown
+    expect(seen.did.map((d) => [d.words, d.by])).toEqual([
+      ['Searched Gmail for “Harbor”', 'Chief of staff'],
+      ['1 new in Mail', null],
+    ])
+    // a website: what was opened on it, by any of its names, and nothing of another site
+    expect((await about('site=example.com')).did.map((d) => d.words)).toEqual([
+      'Opened app.example.com',
+    ])
+    await a.close()
+  })
+
+  it('says what the person let go without asking there, theirs alone, and what was typed there', async () => {
+    const owner = world.owner('Kenil')
+    const asOwner = { actor: { kind: 'person' as const, id: owner.id }, user: owner.id }
+    const always = (site: string, user: string) => {
+      const covered = {
+        action: 'act_on_site',
+        automation: null,
+        module: null,
+        place: { agent: 'chief', site, user },
+      }
+      for (let i = 0; i < 3; i++)
+        world.rules.decided(covered, { yes: true, changed: false }, asOwner)
+      const words = `Chief of staff may act on ${site} as you without asking`
+      return world.rules.grant(covered, words, asOwner)
+    }
+    const mine = always('www.example.com', owner.id)
+    always('www.example.com', 'u_someone')
+    always('www.example.org', owner.id)
+    // a step that typed there, done on the Always; and one that did not work
+    const step = (call: string, good: boolean) => {
+      const at = { user: owner.id }
+      const tool = { tool: 'browse', input: { action: 'type', text: 'Hello' }, call }
+      world.line({
+        actor: { kind: 'alpha' },
+        kind: 'call',
+        words: 'Typed “Hello”',
+        data: tool,
+        ...at,
+      })
+      const did = { site: 'www.example.com', words: 'Typed “Hello” into textbox “Note”' }
+      const data = { call, ok: good, did }
+      world.line({ actor: { kind: 'alpha' }, kind: 'called', words: 'Done.', data, ...at })
+    }
+    step('c1', true)
+    step('c2', false)
+    const a = app()
+    const about = async (query: string) =>
+      (
+        await a.inject({ url: `/api/connections/about?${query}`, headers: ok })
+      ).json() as ConnectionAboutView
+    const site = await about('site=example.com')
+    expect(site.boundaries.map((r) => [r.id, r.side, r.where])).toEqual([
+      [mine.id, 'may', "Kenil's own"],
+    ])
+    expect(site.letsGo).toBe(true)
+    // in the words it was given in, its names bold
+    expect(site.boundaries[0]?.parts).toEqual([
+      { text: 'Chief of staff', bold: true },
+      { text: ' may act on ', bold: false },
+      { text: 'www.example.com', bold: true },
+      { text: ' as you without asking', bold: false },
+    ])
+    // and in a list, what it lets go alone, with whose agent does it
+    expect(site.boundaries[0]?.act.map((x) => x.text).join('')).toBe('Type and post on example.com')
+    expect(site.boundaries[0]?.on).toMatchObject({ agent: 'Chief of staff', person: null })
+    expect(site.did.map((d) => d.words)).toEqual(['Typed “Hello” into textbox “Note”'])
+    // switched off there, it is said as off
+    await a.inject({ method: 'POST', url: `/api/rules/${mine.id}/off`, headers: ok })
+    const off = await about('site=example.com')
+    expect([!!off.boundaries[0]?.offAt, off.letsGo]).toEqual([true, false])
+    // mail: a module's drafts let go are about what sends mail, never about a site
+    const k = await svc.connect('gmail', 'work@example.com', 'pass', owner.id, true)
+    await svc.sync(k.id)
+    const send = {
+      action: 'send_email',
+      automation: 'Reminders',
+      module: null,
+      place: { kind: 'x' },
+    }
+    for (let i = 0; i < 3; i++) world.rules.decided(send, { yes: true, changed: false }, asOwner)
+    const sends = world.rules.grant(send, 'Always send reminders', asOwner)
+    expect((await about(`ids=${k.id}`)).boundaries.map((r) => r.id)).toEqual([sends.id])
+    expect((await about('site=example.org')).boundaries).toHaveLength(1)
+    await a.close()
+  })
+
+  it('is listed under Kept in sync while it is copied, its table in the sidebar or out of it', async () => {
+    const owner = world.owner('Kenil')
+    const k = await svc.connect('gmail', 'work@example.com', 'pass', owner.id, true)
+    await svc.sync(k.id)
+    const a = app()
+    const list = async () =>
+      (await a.inject({ url: '/api/syncs', headers: ok })).json() as SyncView[]
+    const [mail] = await list()
+    expect(mail).toMatchObject({ name: 'Mail', app: 'Gmail', on: true, table: { rows: 1 } })
+    const was = mail?.table?.sidebar
+    const url = `/api/tables/${mail?.table?.id}/sidebar`
+    await a.inject({ method: 'POST', url, headers: ok, payload: { shown: !was } })
+    expect((await list())[0]?.table?.sidebar).toBe(!was)
     await a.close()
   })
 })

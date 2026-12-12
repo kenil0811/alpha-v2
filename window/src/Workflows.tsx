@@ -7,7 +7,7 @@
 // next run are on its own page (Items.tsx), its earlier runs in Logs; Settings › Workflows lists
 // every one (AllWorkflows.tsx).
 import type { ModuleView, WorkflowView } from '@alpha/core/api'
-import { Play, Plus } from 'lucide-react'
+import { History, Pencil, Play, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { openLink } from './opened.ts'
@@ -234,33 +234,65 @@ export function Controls({
           act(() => api.post(`/api/automations/${w.id}`, { state: on ? 'on' : 'paused' }))
         }
       />
-      <More label={`More for ${w.name}`} shown={!reveal}>
-        {(close) => (
-          <>
-            {w.module && (
-              <MenuItem
-                onClick={() => {
-                  close()
-                  openLink(`#/new/change/${w.module?.id}?workflow=${w.id}`)
-                }}
-              >
-                Change this workflow
-              </MenuItem>
-            )}
-            {logs && (
-              <MenuItem
-                onClick={() => {
-                  close()
-                  openLink(`#/settings/logs?workflow=${w.id}`)
-                }}
-              >
-                Its runs in Logs
-              </MenuItem>
-            )}
-          </>
-        )}
-      </More>
+      <WorkflowMenu w={w} shown={!reveal} logs={logs} />
     </div>
+  )
+}
+
+// A workflow's ⋮: Run now where no button of its own says it (`run`), Change this workflow, and its
+// runs in Logs.
+export function WorkflowMenu({
+  w,
+  shown,
+  logs = true,
+  run,
+}: {
+  w: WorkflowView
+  shown: boolean
+  logs?: boolean
+  run?: (() => void) | undefined
+}) {
+  return (
+    <More label={`More for ${w.name}`} shown={shown}>
+      {(close) => (
+        <>
+          {run && (
+            <MenuItem
+              disabled={w.running}
+              onClick={() => {
+                close()
+                run()
+              }}
+            >
+              <Play className="size-3.5" />
+              Run now
+            </MenuItem>
+          )}
+          {w.module && (
+            <MenuItem
+              onClick={() => {
+                close()
+                openLink(`#/new/change/${w.module?.id}?workflow=${w.id}`)
+              }}
+            >
+              <Pencil className="size-3.5" />
+              Change this workflow
+            </MenuItem>
+          )}
+          {logs && (
+            <MenuItem
+              onClick={() => {
+                close()
+                openLink(`#/settings/logs?workflow=${w.id}`)
+              }}
+            >
+              <History className="size-3.5" />
+              Its runs in Logs
+            </MenuItem>
+          )}
+        </>
+      )}
+    </More>
   )
 }
 

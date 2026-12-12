@@ -1,12 +1,14 @@
 // A person's computers as the connector service holds them (the Bridge): what a computer lends
 // becomes a connection that runs there and is theirs; a call or a read through it acts only as its
 // person (docs/rules.md, B1); one whose computer is away or paused waits, said on its tile.
-import type { BrowserEngine, Connector } from '@alpha/connector-sdk'
+import { type BrowserEngine, type Connector, siteOf } from '@alpha/connector-sdk'
 import { bridges, type Hands } from '../bridge/hub.ts'
 import type { Computer } from '../world/computers.ts'
-import type { Connection } from '../world/connections.ts'
+import { type Connection, ownerOf } from '../world/connections.ts'
 import { Refused } from '../world/kinds.ts'
+import { settingUp } from '../world/story.ts'
 import type { World } from '../world/world.ts'
+import { addKeeping } from './keeping.ts'
 import { landIn } from './places.ts'
 import type { ConnectorService } from './service.ts'
 
@@ -36,9 +38,10 @@ export async function lend(
       throw new Refused(`This Alpha has ${account} from somewhere else already.`)
     world.connections.runOn(known.id, pc.id)
   }
-  const conn = world.connections.add(name, account, null, c.manifest.title, {
-    actor: { kind: 'person', id: pc.user },
+  // set up as part of Set up Alpha, what it lends is read for that; else it copies nothing yet
+  const conn = addKeeping(world, c, account, null, {
     user: pc.user,
+    keepAll: settingUp(world.db, pc.user),
   })
   world.connections.runOn(conn.id, pc.id)
   landIn(world, c)
@@ -81,6 +84,37 @@ export function onlyItsPerson(world: World, conn: Connection, asker: string | nu
     throw new Refused(`That connection runs on ${pc.name}, which acts only for its own person.`)
 }
 
+// The computer a connection works on: the one it was lent from; or, for a site read as its person
+// (LinkedIn), the one they signed in to that site on, whose Chrome the core's browser then drives.
+export function computerOn(
+  service: ConnectorService,
+  world: World,
+  conn: Connection,
+): Computer | null {
+  if (conn.computer) return world.computers.get(conn.computer) ?? null
+  const c = service.find(conn.connector)
+  if (c?.manifest.auth !== 'browser' || !c.manifest.signIn) return null
+  const at = service
+    .call(c, conn, 'read')
+    .host.browser?.()
+    .computerOf(new URL(c.manifest.signIn).host)
+  return at ? (world.computers.get(at) ?? null) : null
+}
+
+// A script's read of a site signed in to on a computer is its person's alone (rules B1). One run
+// by the clock is the Alpha's owner's, as a script's own page reads are.
+export function onlyItsPersonsSite(
+  service: ConnectorService,
+  world: World,
+  conn: Connection,
+  asker: string | null,
+): void {
+  if (conn.computer) return // lent from it: onlyItsPerson holds it
+  const pc = computerOn(service, world, conn)
+  if (pc && pc.user !== (asker ?? world.owner().id))
+    throw new Refused(`That connection runs on ${pc.name}, which acts only for its own person.`)
+}
+
 // The person's computer a connector tool's call would run on, by the connection it picks; none
 // when it runs here, or when no connection fits (the call itself says so).
 export function computerFor(
@@ -94,10 +128,28 @@ export function computerFor(
   try {
     const account = typeof input.account === 'string' ? input.account : undefined
     const conn = service.connectionFor(t.c, account)
-    return conn.computer ? (world.computers.get(conn.computer) ?? null) : null
+    return computerOn(service, world, conn)
   } catch {
     return null
   }
+}
+
+// A site its person has just signed in to, wherever they pressed it (the connection itself, Sites,
+// a run's card): their connection read as them that was waiting for it is read now.
+export function readSignedIn(
+  service: ConnectorService,
+  world: World,
+  user: string,
+  site: string,
+): Promise<void[]> {
+  const waiting = world.connections.list().filter((k) => {
+    const c = service.find(k.connector)
+    const at = c?.manifest.auth === 'browser' ? c.manifest.signIn : undefined
+    return (
+      at && siteOf(new URL(at).host) === site && k.state === 'needs_sign_in' && ownerOf(k) === user
+    )
+  })
+  return Promise.all(waiting.map((k) => service.sync(k.id)))
 }
 
 // The hub's hands in a core: a computer's lend, unlend and sign out made through the world and
@@ -112,8 +164,10 @@ export function handsFor(
   const site = (pc: Computer, account: string, on: boolean) => {
     const mine = browser?.().as(pc.user)
     if (!mine) throw new Refused('This Alpha has no browser to work on sites with.')
-    if (on) mine.markOnComputer(account, pc.id)
-    else void mine.offComputer(account, pc.id)
+    if (on) {
+      mine.markOnComputer(account, pc.id)
+      void readSignedIn(service, world, pc.user, account).then(notify, notify)
+    } else void mine.offComputer(account, pc.id)
     notify()
   }
   return {
@@ -135,7 +189,7 @@ export function handsFor(
       (browser?.().as(pc.user).sites() ?? [])
         .filter((s) => s.computer === pc.id)
         .map((s) => s.site),
-    // signed out on the computer: removed, as from Your computers, and what it lent paused
+    // signed out on the computer: removed, as by Disconnect on its line in Connections, and what it lent paused
     signedOut: (pc) => {
       if (world.computers.get(pc.id)?.removedAt) return
       world.computers.remove(pc.id, { actor: { kind: 'person', id: pc.user }, user: pc.user })
@@ -143,10 +197,15 @@ export function handsFor(
         unlend(world, pc, k, `${pc.name} signed out, so this is not read any more.`)
       notify()
     },
-    // back again: each of its connections still saying it waits is read now, so its words go
+    // back again: each connection it holds, or whose site its person signed in to there, that still
+    // says it waits is read now, so its words go; a sign-in that ran out waits for the person
     back: (pc) => {
-      for (const k of world.connections.on(pc.id))
-        if (k.state !== 'paused' && k.health) void service.sync(k.id).then(notify, notify)
+      for (const k of world.connections.list()) {
+        if (k.state === 'paused' || !k.health) continue
+        if (!k.computer && k.state === 'needs_sign_in' && k.lastSyncAt) continue
+        if (computerOn(service, world, k)?.id === pc.id)
+          void service.sync(k.id).then(notify, notify)
+      }
     },
   }
 }

@@ -372,6 +372,7 @@ describe('Export a module', () => {
         there: null,
         same: false,
         refused: null,
+        keeps: [],
       })
       await installPack(other, out.path, join(home, 'other-kits'), ctx, { developer: false })
       expect(packLook(other, out.path)).toMatchObject({ there: '0.1.0', same: true })

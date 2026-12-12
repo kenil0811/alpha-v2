@@ -1,10 +1,22 @@
 // LinkedIn, read as the person: they sign in themselves in Google Chrome, in a
 // profile of its own, and their connections are read from their own connections page the way they
-// would scroll it, at a person's pace, newest first. LinkedIn's robots rules ask crawlers not to
-// read it; this is the person reading their own page, by their choice, and any check page stops
-// it. Nothing is ever written to LinkedIn.
+// would scroll it, at a person's pace, newest first; a module's workflow reads the job searches
+// they made there, and the postings it needs (jobs.ts). LinkedIn's robots rules ask crawlers not to
+// read it; this is the person reading their own pages, by their choice, and any check page stops
+// it for the day. Nothing is ever written to LinkedIn.
 import { readFileSync } from 'node:fs'
-import { type Call, type Connector, type Item, Problem } from '@alpha/connector-sdk'
+import { type Call, type Connector, defineTool, type Item, Problem } from '@alpha/connector-sdk'
+import { z } from 'zod'
+import {
+  dayOf,
+  JOBS_A_SEARCH,
+  keepDay,
+  listJobs,
+  POSTINGS_A_DAY,
+  reading,
+  readPosting,
+  refuseStopped,
+} from './jobs.ts'
 
 const SITE = 'https://www.linkedin.com'
 export const CONNECTIONS = `${SITE}/mynetwork/invite-connect/connections/`
@@ -64,8 +76,6 @@ export const linkedin: Connector = {
     auth: 'browser',
     icon: 'network',
     account: { label: 'Your LinkedIn', placeholder: 'linkedin.com' },
-    warning:
-      'LinkedIn opens in its own window of Google Chrome: sign in there yourself, then quit that Chrome. Alpha then reads your connections the way you would, slowly, once a day, and stops at any check page. It never writes to LinkedIn. LinkedIn asks that its pages not be read automatically; reading them is your choice.',
     pace: { perMinute: 6 },
     syncEveryMinutes: 24 * 60,
     signIn: `${SITE}/login`,
@@ -94,7 +104,22 @@ export const linkedin: Connector = {
       },
     },
   ],
-  tools: {},
+  tools: {
+    jobs: defineTool({
+      description: `The jobs one of the person's own LinkedIn searches shows, the newest first: search is the address of a search they made on LinkedIn's Jobs with their own filters; known, the addresses (or ids) of the jobs already kept, where the read stops. Gives { jobs: [{ id, address, title, company, place, pay, posted, promoted, easy_apply }], seen, ended }, only the jobs not known; a part LinkedIn does not say is null. At most ${JOBS_A_SEARCH} jobs of a search in a day. It is for a module's daily read: never call it again and again.`,
+      input: { search: z.string(), known: z.array(z.string()).optional() },
+      effect: 'read',
+      words: () => 'Read a job search on LinkedIn',
+      run: (c, { search, known }) => listJobs(c, browser(c), search, known ?? []),
+    }),
+    posting: defineTool({
+      description: `One LinkedIn job's own page: job is its address (or id). Gives { id, address, title, company, place, posted, pay, workplace, open, description }, or { later } with why once ${POSTINGS_A_DAY} were opened in a day. Open only the jobs whose title and place already fit: each is a page read as the person.`,
+      input: { job: z.string() },
+      effect: 'read',
+      words: () => 'Read a job on LinkedIn',
+      run: (c, { job }) => readPosting(c, browser(c), job),
+    }),
+  },
   check: async (c) => {
     if (!(await browser(c).signedIn(CONNECTIONS)))
       throw new Problem('Sign in to LinkedIn in Google Chrome first.', 'sign_in')
@@ -103,12 +128,15 @@ export const linkedin: Connector = {
   // already kept ends the next.
   sync: async (c) => {
     const kept = (await c.host.keys?.('LinkedIn connections')) ?? []
-    const whole = c.host.cursor()?.startsWith('whole:') ?? false
-    const known = whole ? kept : []
+    const day = dayOf(c.host.cursor())
+    refuseStopped(day)
+    const known = day.whole ? kept : []
     const read = await c.call('connections', { known: known.length }, () =>
-      browser(c).scrollLinks(CONNECTIONS, { pattern: PROFILE, known, asPerson: true }),
+      reading(c, day, () =>
+        browser(c).scrollLinks(CONNECTIONS, { pattern: PROFILE, known, asPerson: true }),
+      ),
     )
-    if (read.ended === 'end') c.host.setCursor(`whole:${new Date().toISOString().slice(0, 10)}`)
+    if (read.ended === 'end') keepDay(c, { ...day, ...(day.day ? { whole: day.day } : {}) })
     const items = read.links
       .map(connectionOf)
       .filter((i): i is Item => !!i)

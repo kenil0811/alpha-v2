@@ -150,6 +150,8 @@ export async function loadSet(dir: string, taken: string[] = [], trust?: Trust):
     folder,
     s: (async () => {
       vouched(folder, trust)
+      // an added one runs with the SDK of the Alpha that starts it, whatever version added it
+      if (trust) linkShared(folder)
       return startConnector(folder)
     })(),
   }))
@@ -175,6 +177,17 @@ export async function loadSet(dir: string, taken: string[] = [], trust?: Trust):
   }
   return out
 }
+
+// Whether this Alpha offers a connector: one that comes with a plugin, only where that plugin is on
+// (rules P1); and on a server, or a PC's Linux, none that reads the machine's own apps or folders,
+// since there are none there to read: those are lent from a person's computer (the Bridge). One
+// read as its person in Chrome (LinkedIn) is offered there too: its sign-in and its reads go to
+// their computer.
+export const offeredHere = (c: Connector, here: { plugins: string[]; hosted: boolean }): boolean =>
+  (!c.manifest.plugin || here.plugins.includes(c.manifest.plugin)) &&
+  (!here.hosted ||
+    (c.manifest.runs ?? 'server') !== 'server' ||
+    !['system', 'path'].includes(c.manifest.auth))
 
 // What is wrong with a folder, for `pnpm connector check`: none means it loads.
 export async function checkFolder(dir: string): Promise<string[]> {
@@ -294,8 +307,14 @@ export function peek(file: string): { name: string; title: string; version: stri
 }
 
 // A pack opened and checked into Alpha's connectors/<name>: every file there with the hash it
-// was packed with, nothing more; then the shared packages linked to the core's own copies.
-export function unpack(file: string, connectorsDir: string): { name: string; dir: string } {
+// was packed with, nothing more; then the shared packages linked to the core's own copies. One of
+// that name there already is kept aside (was), for whoever loads the new one to bring back or drop.
+export interface Added {
+  name: string
+  dir: string
+  was: string | null
+}
+export function unpack(file: string, connectorsDir: string): Added {
   // unpacked beside where it goes: a server's temporary folder is a disk of its own
   mkdirSync(connectorsDir, { recursive: true })
   const stage = mkdtempSync(join(connectorsDir, '.unpack-'))
@@ -320,14 +339,17 @@ export function unpack(file: string, connectorsDir: string): { name: string; dir
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(m.name)) throw new Refused('That pack names no connector.')
     // signed or not, it goes in (Kenil, 8 Dec); it loads from then on only as it came
     const dir = join(connectorsDir, m.name)
-    rmSync(dir, { recursive: true, force: true })
+    const aside = join(connectorsDir, `.was-${m.name}`)
+    rmSync(aside, { recursive: true, force: true })
+    const was = existsSync(dir) ? aside : null
+    if (was) renameSync(dir, was)
     renameSync(folder, dir)
     // what it came with, kept beside it: each start checks it is still as it came
     mkdirSync(join(dir, KEPT))
     for (const f of ['PACK.json', SIGNATURE])
       if (existsSync(join(stage, f))) copyFileSync(join(stage, f), join(dir, KEPT, f))
     linkShared(dir)
-    return { name: m.name, dir }
+    return { name: m.name, dir, was }
   } finally {
     rmSync(stage, { recursive: true, force: true })
   }
@@ -335,10 +357,7 @@ export function unpack(file: string, connectorsDir: string): { name: string; dir
 
 // A folder added from Settings travels the same way: packed, then unpacked into Alpha's
 // connectors/, so what is loaded is always a copy Alpha keeps.
-export async function addFolder(
-  dir: string,
-  connectorsDir: string,
-): Promise<{ name: string; dir: string }> {
+export async function addFolder(dir: string, connectorsDir: string): Promise<Added> {
   const stage = mkdtempSync(join(tmpdir(), 'alpha-cadd-'))
   try {
     // a folder is the developer's own: the switch is asked for before this

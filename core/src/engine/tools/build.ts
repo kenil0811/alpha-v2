@@ -4,10 +4,12 @@
 // it here, in one call (modules/draft-check.ts).
 import { z } from 'zod'
 import { openBrief } from '../../modules/build-brief.ts'
+import { draftManifest } from '../../modules/build-draft.ts'
 import { dropMend, startMend } from '../../modules/build-mend.ts'
 import { openReady } from '../../modules/build-ready.ts'
 import { draftOf } from '../../modules/builds.ts'
 import { checkDraft } from '../../modules/draft-check.ts'
+import { keepsWords, wouldStart } from '../../modules/starts-keeping.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
@@ -130,7 +132,7 @@ const Ready = z.object({
     ),
 })
 
-export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
+export function buildTools({ world, here, hands, connectors, ctx }: Tooling): ToolEntry[] {
   return [
     tool(
       'build',
@@ -198,7 +200,10 @@ export function buildTools({ world, here, hands, ctx }: Tooling): ToolEntry[] {
             return ok(openBrief(world, c.turn, a.brief, by))
           }
           if (!a.ready) throw new Refused('Give what Ready says.')
-          return ok(openReady(world, c.turn, a.ready, by, checked))
+          const m = drafted ? draftManifest(drafted.dir) : null
+          const uses = m && typeof m !== 'string' ? m.uses : []
+          const starts = wouldStart(connectors, world, uses).map(keepsWords)
+          return ok(openReady(world, c.turn, a.ready, by, checked, starts))
         })
       },
     ),

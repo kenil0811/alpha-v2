@@ -7,6 +7,7 @@
 // theirs; the builder then hears how each run went, to look at the real rows the brief's checks
 // were about.
 import { triggersOf } from '@alpha/kit-sdk'
+import type { ConnectorService } from '../connectors/service.ts'
 import type { Card } from '../world/cards.ts'
 import { run } from '../world/db.ts'
 import type { World } from '../world/world.ts'
@@ -22,6 +23,7 @@ import {
 } from './build-draft.ts'
 import { buildAutomations, READY, TURN_IT_ON } from './builds.ts'
 import { applyChange, changeBase } from './draft-change.ts'
+import { startKeeping } from './starts-keeping.ts'
 
 interface Runs {
   runAutomation(
@@ -148,8 +150,20 @@ export async function turnItOn(
   runner: Runs | null,
   card: Card,
   user: string,
+  connectors?: ConnectorService | null,
 ): Promise<string> {
   const put = await putIn(world, card, user)
+  // what it reads of a connection is kept in Alpha from now on, and copied before its first run
+  const task = (card.call?.input as { task?: string } | undefined)?.task
+  const built = task ? builtFrom(world, task) : null
+  const module = built ? world.shape.module(built) : undefined
+  const kept = module
+    ? await startKeeping(connectors, world, module, {
+        actor: { kind: 'person', id: user },
+        user,
+        turn: card.turn ?? null,
+      })
+    : ''
   const ran = runner ? await runOnceOn(world, runner, card, user) : ''
-  return `${put} ${ran}`.trim()
+  return [put, kept, ran].filter(Boolean).join(' ')
 }

@@ -1,6 +1,6 @@
 // What is open beside the page: a task, a run, a person, a row, a file, a rule, the rows a
 // figure counted, the rows a count of a workflow's step opens (`ran`), a workflow's step (its
-// panel, StepPanel.tsx), the day (Home's Next), a
+// panel, StepPanel.tsx), something connected (Settings › Connections), the day (Home's Next), a
 // module's Setup (an app card's, on Home) or a card (Needs you's), opened from a link to it, kept in the address as beside=<kind>/<id> after the page's own,
 // so a reload keeps it. A link inside the panel replaces what it shows. Its own page is one click
 // away (Open page). A task opens beside on Tasks too (Kenil, 30 Nov); a person on People opens there.
@@ -19,12 +19,13 @@ export type OpenedKind =
   | 'day'
   | 'setup'
   | 'card'
+  | 'connection'
 export interface Opened {
   kind: OpenedKind
   id: string // rows: <table>:<row>,<row>; ran: <run>:<of>[:<table, outcome or line>]; step: <workflow>:<n>
 }
 
-const PAGE: Record<Exclude<OpenedKind, 'rows' | 'ran' | 'step' | 'day'>, string> = {
+const PAGE: Record<Exclude<OpenedKind, 'rows' | 'ran' | 'step' | 'day' | 'connection'>, string> = {
   task: '#/tasks/',
   run: '#/run/',
   person: '#/people/',
@@ -42,6 +43,8 @@ const ROWS = /^#\/table\/([\w-]+)\?only=([\w,-]*)$/
 const RAN = /^#\/run\/([\w-]+)\?rows=([\w%.-]+(?::[\w%.-]+)?)$/
 // a workflow's step by its place in it, from 1: its panel
 const STEP = /^#\/automation\/([\w-]+)\?step=(\d+)$/
+// something connected, by its key on Settings › Connections (connect/apps.ts connectionHref)
+const CONNECTION = /^#\/connection\/([\w:%.-]+)$/
 const KIND: Record<string, OpenedKind> = {
   tasks: 'task',
   run: 'run',
@@ -53,7 +56,8 @@ const KIND: Record<string, OpenedKind> = {
   card: 'card',
 }
 const OWN: Partial<Record<OpenedKind, RegExp>> = { person: /^#\/people\b/ }
-const ONE = /^(task|run|person|row|rule|file|rows|ran|step|day|setup|card)\/([\w,:%.-]+)$/
+const ONE =
+  /^(task|run|person|row|rule|file|rows|ran|step|day|setup|card|connection)\/([\w,:%.-]+)$/
 
 // the day's own page is the Calendar, which the panel learns from the day itself
 export const pageOf = (o: Opened): string | undefined => {
@@ -62,6 +66,8 @@ export const pageOf = (o: Opened): string | undefined => {
   if (o.kind === 'ran') return `#/run/${o.id.split(':')[0]}`
   // a step's panel names its workflow, which opens the workflow's page: no Open page as well
   if (o.kind === 'step') return undefined
+  // a connection is its panel; a computer's page is learned from it (ConnectionBeside)
+  if (o.kind === 'connection') return undefined
   if (o.kind !== 'rows') return `${PAGE[o.kind]}${o.id}`
   const [table, rows] = o.id.split(':')
   return `#/table/${table}?only=${rows}`
@@ -88,6 +94,8 @@ export function linkBeside(href: string, base: string): Opened | null {
   if (ran?.[1] && ran[2]) return { kind: 'ran', id: `${ran[1]}:${ran[2]}` }
   const step = STEP.exec(href)
   if (step?.[1] && step[2]) return { kind: 'step', id: `${step[1]}:${step[2]}` }
+  const conn = CONNECTION.exec(href)
+  if (conn?.[1]) return { kind: 'connection', id: conn[1] }
   const m = LINK.exec(href)
   if (!m?.[1] || !m[2]) return null
   const kind = KIND[m[1]] as OpenedKind
