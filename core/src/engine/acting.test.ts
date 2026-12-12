@@ -77,6 +77,21 @@ describe('what a browse step is', () => {
     expect(kind('textbox "Folder name"')).toBe('free')
     expect(kind('button "Share"')).toBe('act')
     expect(kind('button "Post"')).toBe('act')
+    // what others see, or what binds the person (12 Dec), by whole words; never a site's cookies
+    for (const name of [
+      'Follow Acme',
+      'React Like',
+      'Connect',
+      'Invite Ann Lee to connect',
+      'Accept Ann Lee’s invitation',
+      'Accept all invitations',
+      'Remove connection',
+    ])
+      expect(kind(`button "${name}"`)).toBe('act')
+    for (const name of ['Following', 'Connections', '12 likes', 'Accept all cookies', 'Accept all'])
+      expect(kind(`button "${name}"`)).toBe('free')
+    expect(kind('button "Accept"', 'This site uses cookies')).toBe('free')
+    expect(kind('button "Post"', 'This site uses cookies')).toBe('act')
     expect(kind('menuitem "Delete forever"')).toBe('each')
     expect(kind('button "Place order"')).toBe('each')
     expect(kind('button "Send"')).toBe('each')
@@ -94,6 +109,7 @@ describe('what a browse step is', () => {
     expect(kind('Escape')).toBe('free')
     expect(kind('Enter')).toBe('free')
     expect(kind('Enter', { editable: true, words: '', dialog: '' })).toBe('act')
+    expect(kind('Enter', { editable: false, words: 'Follow Acme', dialog: '' })).toBe('act')
     expect(kind('a')).toBe('act')
     expect(kind('ControlOrMeta+v')).toBe('act')
     expect(kind('Backspace')).toBe('act')

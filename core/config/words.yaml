@@ -19,13 +19,26 @@ removal:
 
 # A browse step whose button or menu item says one of these, as whole words, sends something to other
 # people: it is acting, asked once per agent, site and piece of work, as typing is.
-# The lists grow from journeys: a miss becomes a journey, then a word here.
+# The lists grow from journeys: a miss becomes a journey, then a word here. Following, liking,
+# connecting with, accepting and removing someone are seen by them, or bind the person (Kenil, 12 Dec).
 browse_acts:
   - share
   - publish
   - post
   - submit
   - invite
+  - follow
+  - like
+  - connect
+  - accept
+  - remove connection
+
+# What a button that takes a site's cookies, or the notice it is in, says: its accept puts nothing
+# into the site, so it asks nothing, as any other click. A button that says only Accept all is one.
+browse_cookies:
+  - cookie
+  - cookies
+  - consent
 
 # A browse step whose button, menu item or dialog says one of these, as whole words, cannot be taken
 # back: it asks every time, even under a yes or an Always ("sign" leaves out sign in, up and out).

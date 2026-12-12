@@ -1,7 +1,7 @@
 // Acting in the browser (docs/rules.md L2): which of an agent's browse steps put something into a
 // site, and what the person is asked. Reading, moving around and clicking ask nothing. Typing,
 // choosing, keys that type, Enter in a form and a button that sends to other people (Share, Post)
-// are acting: asked once per agent, site and piece of work, and the yes holds for that work, within
+// are acting, and so are Follow, Like, Connect and Accept: asked once per agent, site and piece of work, and the yes holds for that work, within
 // its hours. A button or dialog that cannot be taken back (Pay, Delete forever) asks every time.
 // Code decides which a step is before it runs, from the action and the element in the page's last
 // view; the lists of words are core/config/words.yaml.
@@ -51,6 +51,15 @@ export function says(list: string[], words: string): boolean {
   return new RegExp(`\\b(?:${any.join('|')})\\b`, 'i').test(text)
 }
 
+// Whether a button sends something to other people, or accepts for the person: cookies aside.
+function acts(name: string, dialog: string): boolean {
+  const words = config.words()
+  const cookies =
+    /^accept all$/i.test(name.trim()) || says(words.browse_cookies, `${name} ${dialog}`)
+  const own = cookies ? name.replace(/\baccept\b/gi, '') : name
+  return says(words.browse_acts, own)
+}
+
 const nameOf = (what: string) => /"([^"]*)"/.exec(what)?.[1] ?? what
 const short = (v: string, n = 120) => (v.length > n ? `${v.slice(0, n - 1)}…` : v)
 // Keys that only move: around the page, between its boxes, out of a menu.
@@ -67,7 +76,7 @@ export function clickStep(host: string, what: string, dialog: string, n?: Ref): 
     return { kind: 'each', host, button: name, words: `Press ${name}`, ...at }
   if (dialog && says(words.browse_each_time, dialog))
     return { kind: 'each', host, button: `${name} in “${dialog}”`, words: `Press ${name}`, ...at }
-  if (says(words.browse_acts, name)) return { kind: 'act', host, words: `Press ${name}`, ...at }
+  if (acts(name, dialog)) return { kind: 'act', host, words: `Press ${name}`, ...at }
   return { kind: 'free' }
 }
 
@@ -88,7 +97,7 @@ export function keyStep(
       button: on.words || `${keys} in “${on.dialog}”`,
       words: `Press ${keys}`,
     }
-  return on.editable || says(words.browse_acts, on.words)
+  return on.editable || acts(on.words, on.dialog)
     ? { kind: 'act', host, words: `Press ${keys}` }
     : { kind: 'free' }
 }

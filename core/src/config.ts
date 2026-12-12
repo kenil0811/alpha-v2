@@ -80,6 +80,7 @@ const Pattern = z.string().refine((s) => {
 const Words = z.object({
   removal: z.array(z.string().min(1)).min(1),
   browse_acts: z.array(z.string().min(1)).min(1),
+  browse_cookies: z.array(z.string().min(1)).min(1),
   browse_each_time: z.array(z.string().min(1)).min(1),
   periods: z.object({
     words: z.array(z.string().min(1)).min(1),

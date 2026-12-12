@@ -321,11 +321,14 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   if (options.windowDir && existsSync(options.windowDir))
     void app.register(fastifyStatic, { root: options.windowDir, prefix: '/' })
 
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     if (err instanceof z.ZodError)
       return reply.code(400).send({ problem: 'That request is not right.' })
     if (err instanceof Refused)
       return reply.code(409).send({ problem: err.message, ...(err.code ? { code: err.code } : {}) })
+    // the person reads only that; what it was is in the core's log, without what the address held
+    const what = err instanceof Error ? (err.stack ?? err.message) : String(err)
+    console.error(`${req.method} ${req.url.split('?')[0]} did not go through: ${what}`)
     reply.code(500).send({ problem: 'Something went wrong in the core.' })
   })
 

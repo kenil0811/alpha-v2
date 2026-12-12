@@ -51,7 +51,7 @@ interface RowResult {
   error?: string
 }
 interface RunData {
-  rows?: RowResult[]
+  rows?: unknown
   task?: string
   from?: { run: string; step: number }
   wrote?: Wrote // kept as a step's run ends
@@ -59,6 +59,11 @@ interface RunData {
 
 const ref = (t: Table): TableRef => ({ id: t.id, name: t.name })
 const dataOf = (r: RunRowDb) => parse<RunData>(r.data, {})
+
+// The rows a run's list step worked. A script may give back a result of its own called rows (a
+// count, say), which is no list: read as one, it took every page the workflow is on down with it.
+export const rowsWorked = (d: { rows?: unknown }): RowResult[] | null =>
+  Array.isArray(d.rows) ? (d.rows as RowResult[]) : null
 
 // The workflow's file as it is now, or its steps as the world last read them.
 export function fileOfWorkflow(world: World, a: Automation): AutomationFile | null {
@@ -148,7 +153,7 @@ function stepRunView(
   again: boolean,
 ): StepRunView {
   const d = dataOf(r)
-  const results = d.rows ?? null
+  const results = rowsWorked(d)
   const wrote = wroteOf(world, r.id, d.task ?? null, step)
   const linesTable = step.lines ? tableNamed(world, a, step.lines.table) : undefined
   const keys = linesTable ? lineKeys(world, linesTable) : new Map<string, string>()
@@ -311,7 +316,7 @@ function earlierRun(world: World, steps: StepFile[], r: RunRowDb, took: boolean)
     const sr = ran.get(step.name)
     if (!sr || (sr.id !== r.id && sr.parent !== r.id)) continue
     const d = dataOf(sr)
-    did.failed += (d.rows ?? []).filter((x) => x.ok === false).length
+    did.failed += (rowsWorked(d) ?? []).filter((x) => x.ok === false).length
     const wrote = wroteOf(world, sr.id, d.task ?? null, step)
     for (const t of Object.values(wrote.tables)) did.added += t.added
     for (const o of step.outcomes) {
@@ -329,7 +334,7 @@ function earlierRun(world: World, steps: StepFile[], r: RunRowDb, took: boolean)
     stoppedAt: at !== undefined ? (steps[at]?.name ?? null) : null,
     did,
     took: first
-      ? (dataOf(first).rows ?? []).map((x) => ({
+      ? (rowsWorked(dataOf(first)) ?? []).map((x) => ({
           id: x.id,
           name: x.name,
           ok: x.ok,

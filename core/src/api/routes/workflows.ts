@@ -12,7 +12,7 @@ import { one, parse } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
 import type { RunRowsView, WorkflowView } from '../workflow-types.ts'
-import { fileOfWorkflow, stepsOf, workflowView } from '../workflow-view.ts'
+import { fileOfWorkflow, rowsWorked, stepsOf, workflowView } from '../workflow-view.ts'
 
 const Of = z.object({
   of: z.enum(['added', 'changed', 'done', 'failed', 'left', 'outcome', 'caught']),
@@ -59,10 +59,7 @@ export function registerWorkflows(ctx: Ctx): void {
     if (!r || !a) throw new Refused('That run is not there.', 'gone')
     const steps = stepsOf(a, fileOfWorkflow(world, a))
     const step = steps.find((s) => s.name === r.step) ?? (steps.length === 1 ? steps[0] : undefined)
-    const d = parse<{
-      rows?: { id: string; ok: boolean | null; error?: string }[]
-      task?: string
-    }>(r.data, {})
+    const d = parse<{ rows?: unknown; task?: string }>(r.data, {})
     const named = (name: string | null | undefined) => (name ? tableNamed(world, a, name) : null)
     // the rows, in the table the first of them is in, or the one the step names
     const out = (
@@ -82,7 +79,7 @@ export function registerWorkflows(ctx: Ctx): void {
     }
     if (q.of === 'done' || q.of === 'failed' || q.of === 'left') {
       const ok = { done: true, failed: false, left: null }[q.of]
-      const rows = (d.rows ?? []).filter((x) => x.ok === ok)
+      const rows = (rowsWorked(d) ?? []).filter((x) => x.ok === ok)
       const why = Object.fromEntries(rows.flatMap((x) => (x.error ? [[x.id, x.error]] : [])))
       return out(
         rows.map((x) => x.id),

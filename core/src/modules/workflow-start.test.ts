@@ -75,4 +75,23 @@ describe("a workflow's start, changed where it shows", () => {
     )
     expect(await next()).toBeNull()
   })
+
+  it('is shown whatever its script gave back, a count called rows too', async () => {
+    const { a } = findJobs()
+    run(
+      w.world.db,
+      `INSERT INTO runs (id, automation_id, module_id, started_at, ended_at, state, words, data)
+       VALUES ('n_count', ?, ?, ?, ?, 'ok', 'Made 1.', '{"rows":1,"made":1}')`,
+      a.id,
+      a.module,
+      new Date().toISOString(),
+      new Date().toISOString(),
+    )
+    const view = await w.get(`/api/workflows/${a.id}`)
+    expect(view.status).toBe(200)
+    const steps = (view.body as unknown as WorkflowView).steps
+    expect(steps.every((s) => !s.last?.list)).toBe(true)
+    for (const path of ['/api/workflows', '/api/syncs'])
+      expect((await w.get(path)).status).toBe(200)
+  })
 })
