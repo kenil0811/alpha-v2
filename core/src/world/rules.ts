@@ -30,6 +30,7 @@ import {
   type RuleSpec,
   SIDES,
   type Side,
+  sameThing,
   VERB,
 } from './boundary.ts'
 import { all, type Db, json, newId, now, one, parse, run, tx } from './db.ts'
@@ -210,6 +211,20 @@ export class Rules {
     ).map(toRule)
   }
 
+  // The line a proposed boundary changes, so it takes that one's place and never stands beside it: the
+  // one named, by its id or by its words as Alpha reads them; else the firm's own line about the same
+  // thing. A kit's own line is not replaced: the firm's stands beside it.
+  changes(s: RuleSpec, named?: string | null): Rule | undefined {
+    const bare = (w: string) => w.trim().replace(/\.$/, '').toLowerCase()
+    const held = this.list()
+    if (named) {
+      const is = (r: Rule) =>
+        [r.words, r.covers.always ? r.words : this.describe(r)].some((w) => bare(w) === bare(named))
+      return held.find((r) => r.id === named) ?? held.find((r) => !r.offAt && is(r))
+    }
+    return held.find((r) => r.kind === 'approved' && !r.kit && !r.offAt && sameThing(r, s))
+  }
+
   // The switched-on lines covering a call, wherever each is set: the person's Never, Ask first and
   // May, and what Alpha noticed. The gates let the most careful win (gates.ts, rules K1).
   judge(f: CallFacts): { never?: Rule; ask?: Rule; may?: Rule; noticed?: Rule } {
@@ -233,6 +248,7 @@ export class Rules {
     modules: { module: string; lines: string[] }[]
     agents: { agent: string; lines: string[] }[]
     mine: string[]
+    always: string[] // what was let go with Always, this person's own and everyone's
   } {
     const lines = this.on().filter(
       (r) =>
@@ -253,8 +269,10 @@ export class Rules {
         if (name) add(modules, name, words)
       } else out.everyone.push(words)
     }
+    const own = (r: Rule) => r.covers.always?.place.user ?? where.user
     return {
       ...out,
+      always: this.on().flatMap((r) => (r.covers.always && own(r) === where.user ? [r.words] : [])),
       modules: [...modules].map(([module, l]) => ({ module, lines: l })),
       agents: [...agents].map(([agent, l]) => ({ agent, lines: l })),
     }

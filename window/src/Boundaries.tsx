@@ -153,7 +153,7 @@ const PILL: Record<Where, string> = {
 }
 
 // The sentence, its names in bold.
-const Sentence = ({ parts }: { parts: RuleView['parts'] }): ReactNode =>
+export const Sentence = ({ parts }: { parts: RuleView['parts'] }): ReactNode =>
   parts.map((p, i) =>
     p.bold ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one sentence, in order
@@ -204,18 +204,7 @@ export function BoundaryLine({
   className?: string
   onChange: () => void
 }) {
-  const { busy, problem, act } = useAct(onChange)
-  const [deleting, setDeleting] = useState(false)
   const noticed = r.kind === 'inferred'
-  const turn = (on: boolean) =>
-    act(async () => {
-      await api.post(`/api/rules/${r.id}/${on ? 'on' : 'off'}`)
-      if (!on)
-        notify({
-          words: noticed ? 'Dismissed.' : 'Switched off.',
-          undo: () => void api.post(`/api/rules/${r.id}/on`).then(onChange),
-        })
-    })
   const rewrite = async (words: string) => {
     await api.post(`/api/rules/${r.id}/words`, { words })
     notify({ words: 'Sent to the Chief of staff: the new boundary waits here for your Save.' })
@@ -224,7 +213,6 @@ export function BoundaryLine({
   const fixed = r.kit
     ? `This line is ${r.kit}’s own: its next update would undo a change. Switch it off and write your own.`
     : null
-  const stays = !!r.managed && !r.offAt
   const says = <Sentence parts={noticed && !r.offAt ? r.parts : r.act} />
   return (
     <Item
@@ -260,73 +248,102 @@ export function BoundaryLine({
         </Renamable>
       }
       sub={lightWords(r, here) || undefined}
-      actions={
-        <>
-          <Refusal words={problem} />
-          <More label={`More for “${r.words}”`}>
-            {(close) => (
-              <>
-                <MenuItem
-                  onClick={() => {
-                    close()
-                    openLink(`#/rule/${r.id}`)
-                  }}
-                >
-                  Details
-                </MenuItem>
-                {!r.kit && (
-                  <DeleteItem
-                    onClick={() => {
-                      close()
-                      setDeleting(true)
-                    }}
-                  />
-                )}
-              </>
-            )}
-          </More>
-          {noticed && !r.offAt ? (
-            <YesNo
-              value={null}
-              disabled={busy}
-              yes="Make it a boundary"
-              no="Dismiss"
-              onChange={(a) =>
-                a === 'yes' ? act(() => api.post(`/api/rules/${r.id}/approve`)) : turn(false)
-              }
-            />
-          ) : (
-            <Switch
-              checked={!r.offAt}
-              disabled={busy || stays}
-              label={r.words}
-              named
-              tip={stays ? `${r.kit} is managed by ${r.managed}: its own lines stay on` : undefined}
-              onChange={turn}
-            />
-          )}
-          <Confirm
-            open={deleting}
-            title="Delete this boundary?"
-            yes="Delete"
-            busy={busy}
-            onClose={() => setDeleting(false)}
-            done={{
-              words: 'Deleted.',
-              undo: () => void api.post(`/api/rules/${r.id}/back`).then(onChange),
-            }}
-            onYes={() =>
-              act(() => api.post(`/api/rules/${r.id}/remove`)).then((ok) => {
-                setDeleting(false)
-                return ok
-              })
-            }
-          >
-            “{r.words}” stops holding. Undo at the foot brings it back.
-          </Confirm>
-        </>
-      }
+      actions={<BoundaryActs r={r} onChange={onChange} details />}
     />
+  )
+}
+
+// What a person does with a boundary, at the right of its line and of its Details: ⋮ and its switch,
+// or the tick and the cross on one Alpha noticed. Asking the Chief of staff changes what it says.
+export function BoundaryActs({
+  r,
+  onChange,
+  details,
+}: {
+  r: RuleView
+  onChange?: (() => void) | undefined
+  details?: boolean // its line, whose ⋮ opens its Details
+}) {
+  const { busy, problem, act } = useAct(onChange)
+  const [deleting, setDeleting] = useState(false)
+  const noticed = r.kind === 'inferred'
+  const turn = (on: boolean) =>
+    act(async () => {
+      await api.post(`/api/rules/${r.id}/${on ? 'on' : 'off'}`)
+      if (!on)
+        notify({
+          words: noticed ? 'Dismissed.' : 'Switched off.',
+          undo: () => void api.post(`/api/rules/${r.id}/on`).then(() => onChange?.()),
+        })
+    })
+  const stays = !!r.managed && !r.offAt
+  return (
+    <>
+      <Refusal words={problem} />
+      <More label={`More for “${r.words}”`} shown={!details} disabled={!details && !!r.kit}>
+        {(close) => (
+          <>
+            {details && (
+              <MenuItem
+                onClick={() => {
+                  close()
+                  openLink(`#/rule/${r.id}`)
+                }}
+              >
+                Details
+              </MenuItem>
+            )}
+            {!r.kit && (
+              <DeleteItem
+                onClick={() => {
+                  close()
+                  setDeleting(true)
+                }}
+              />
+            )}
+          </>
+        )}
+      </More>
+      {noticed && !r.offAt ? (
+        <YesNo
+          value={null}
+          disabled={busy}
+          yes="Make it a boundary"
+          no="Dismiss"
+          onChange={(a) =>
+            a === 'yes' ? act(() => api.post(`/api/rules/${r.id}/approve`)) : turn(false)
+          }
+        />
+      ) : (
+        <Switch
+          checked={!r.offAt}
+          disabled={busy || stays}
+          label={r.words}
+          named
+          tip={stays ? `${r.kit} is managed by ${r.managed}: its own lines stay on` : undefined}
+          onChange={turn}
+        />
+      )}
+      <Confirm
+        open={deleting}
+        title="Delete this boundary?"
+        yes="Delete"
+        busy={busy}
+        onClose={() => setDeleting(false)}
+        done={{
+          words: 'Deleted.',
+          undo: () => void api.post(`/api/rules/${r.id}/back`).then(() => onChange?.()),
+        }}
+        onYes={() =>
+          act(() => api.post(`/api/rules/${r.id}/remove`)).then((ok) => {
+            setDeleting(false)
+            return ok
+          })
+        }
+      >
+        “{r.words}” stops holding. Undo at the foot brings it back.
+      </Confirm>
+    </>
   )
 }
 

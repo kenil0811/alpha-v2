@@ -103,3 +103,20 @@ Agreed on a drawing (13:56).
   asks first ("Send anything else"), so nothing has to say "except as below".
 - The sentence a Save card shows is plainer too: email is said as email and an app by its name, never
   by the tools it goes through.
+
+All of the above was pushed the same evening (97fee667) on his "looks good otherwise".
+
+## A boundary changed by asking, and its Details (17:51)
+
+- **Asked in a chat, the Chief of staff changes the boundary that is there.** With the choice gone
+  from ⋮, asking is the way, and it did not work: told to ask first about an address it could email
+  freely, it wrote a second boundary beside the first (the journey `a-boundary-changed-by-asking`,
+  failed at 17:53). It sees boundaries only by their words, so it now names one by them, and code
+  finds one about the same thing when it names none (`Rules.changes`, `sameThing`); the Save card
+  says which it takes the place of. What was let go with Always is listed to it too, so asking takes
+  that back as well, and an Ask first on a site now holds over an Always there (rule K1).
+- **A boundary's Details** is a panel in the same parts as a connection's: what it is about, its
+  switch and ⋮, what he said, then where it holds, who made it and how often it was used. It was a
+  large serif sentence over a box his own words ran out of.
+
+Pushed the same evening on his "ok looks good" (18:16).

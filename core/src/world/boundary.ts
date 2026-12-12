@@ -173,6 +173,24 @@ export function covers(r: Place, f: CallFacts): boolean {
   return true
 }
 
+// Whether two boundaries are about the same thing, whatever each says of it: what is done, to whom,
+// where and on what, in the same places. Two that name different tools are not; one that names none
+// is about the other's. One person's own and everyone's are about the same thing.
+export function sameThing(a: Place, b: Place): boolean {
+  const set = (xs: string[] | undefined) => [...(xs ?? [])].sort().join('\n')
+  const about = (p: Place) =>
+    JSON.stringify([
+      [p.module, p.agent, p.automation, !!p.covers.onItsOwn],
+      [p.covers.does, p.covers.sites, p.covers.tables, p.covers.fields].map(set),
+      [p.covers.to?.inside, p.covers.to?.outside, p.covers.to?.addresses].map(set),
+    ])
+  const [x, y] = [set(a.covers.through), set(b.covers.through)]
+  const person = !a.user || !b.user || a.user === b.user
+  return (
+    !a.covers.always && !b.covers.always && person && (!x || !y || x === y) && about(a) === about(b)
+  )
+}
+
 // Each verb as each side says it: never sends, asks you before sending, may send.
 export const VERB: Record<Does, { base: string; s: string; ing: string }> = {
   read: { base: 'read', s: 'reads', ing: 'reading' },

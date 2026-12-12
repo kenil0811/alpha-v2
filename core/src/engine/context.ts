@@ -87,6 +87,9 @@ export function startLayer(
     ...lines.modules.map((m) => `In ${m.module}:\n${bullets(m.lines)}`),
     ...lines.agents.map((a) => `${a.agent}'s own:\n${bullets(a.lines)}`),
     ...(lines.mine.length ? [`This person's own:\n${bullets(lines.mine)}`] : []),
+    ...(lines.always.length
+      ? [`Let go with Always, so it asks for no card:\n${bullets(lines.always)}`]
+      : []),
   ]
   if (groups.length)
     parts.push(

@@ -173,7 +173,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
         'What the person says from now on, filed by its kind. kind boundary (the default): what Alpha may or may not do (“never email anyone outside the firm”, “in Leads, never change Interest on its own”, “ask me before closing a month”, “Watson may send follow-ups”), as code will hold it on every call; or one you noticed they keep to without saying it; anything about sending, changing, removing, reading, opening a site or signing in is a boundary. kind how_to_work: how they want things done (a tone, a format, a habit: “write dates as 3 Dec”, “key insights are three bullets”), kept at once in their words, which you then follow; for_me for this person’s own, module for one module’s, agent for one agent’s own (what the firm wants of a kit’s agent, whose instructions are its kit’s), none for everyone.',
         'After it, say in one line what it became and where it is kept (Settings › Boundaries, or the module’s Setup).',
         'For a boundary, side: never (refused before it runs), ask (a card asks the person first, even where nothing else would; never for a plain read) or may (no card where one would ask). does: what Alpha does that it covers (read, change, remove, send, reach a site, sign_in, export: a file made for a person from their conversation). Then only what narrows it: through (tools or connectors: gmail, gmail.send, change); for a send, to_inside (domains: the addresses at them, as in “anyone at example.com”), to_outside (domains: every address not at them, as in “anyone outside the firm”) or to (whole addresses); sites (hosts) for reach; tables (by name); fields (by name: a change that writes one of them; with tables or module when a name is in more than one table); on_its_own: true for only what Alpha does by itself, in an automation’s run or the task it woke, never what the person asks in their chat.',
-        'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), automation (that automation, by name); none: everyone. words: the person’s own words asking for it.',
+        'Where it holds, each one narrowing it: module (that module, and what is about its rows wherever it is asked from), agent (that agent, by name), for_me (only on calls made for this person: their chat, their routines, the tasks they gave), automation (that automation, by name); none: everyone. words: the person’s own words asking for it. replaces: one already listed under Boundaries that this changes, in its words there (what went without asking now asks first, or the other way; or it covers more or less): change that one, never add a second about the same thing. That is also how what they said Always to is taken back.',
         'It opens a card showing the boundary in code’s own words, for the person to Save: only their Save makes it hold. With noticed (the journal line ids it comes from) it is kept as noticed instead, never approved, for them to approve or dismiss in Settings › Boundaries.',
         'kind module_rule: a rule of a module about its rows (“a bid fits only when its region is Ohio or Texas”, “deals over $1M don’t fit”), a line of one of its rules written as text: module, table (when it has more than one), under (one of its headings), words (the line, short and in the person’s terms) and replaces (a line’s key, to change it). It opens a card showing how the line reads and its effect on the rows; only the person’s Keep keeps it. A boundary never names a row’s values: that is a module_rule. Words that say none of these (be polite to brokers) are not a rule: say so, and offer the module’s notes.',
       ].join('\n'),
@@ -227,8 +227,6 @@ export function deskTools(t: Tooling): ToolEntry[] {
           }
           if (!a.side || !a.does?.length)
             throw new Refused('A boundary needs its side (never, ask or may) and what it does.')
-          const replaces = a.replaces ? world.rules.get(a.replaces) : undefined
-          if (a.replaces && !replaces) throw new Refused('The boundary it rewrites is not there.')
           const agent = a.agent ? agentByName(world, a.agent) : null
           const automation = a.automation ? automationByName(world, a.automation, module?.id) : null
           const tables = (a.tables ?? []).map((x) => tableOf(world, x))
@@ -259,6 +257,11 @@ export function deskTools(t: Tooling): ToolEntry[] {
             },
             said: a.words?.trim() || null,
           } satisfies RuleSpec)
+          // one that is there already, named or about the same thing, is changed, never doubled
+          const replaces = a.noticed?.length ? undefined : world.rules.changes(spec, a.replaces)
+          if (a.replaces && !replaces) throw new Refused('The boundary it rewrites is not there.')
+          if (replaces && world.rules.describe(spec) === world.rules.describe(replaces))
+            throw new Refused(`That boundary holds already: “${world.rules.describe(spec)}”`)
           const saving: RuleSpec = replaces ? { ...spec, replaces: replaces.id } : spec
           if (a.noticed?.length) {
             const r = world.rules.infer(spec, a.noticed, ctx())
@@ -274,7 +277,7 @@ export function deskTools(t: Tooling): ToolEntry[] {
           const card = world.cards.open({
             kind: 'question',
             words: replaces
-              ? `Save this boundary in place of “${replaces.words}”? ${words}`
+              ? `Save this boundary in place of “${replaces.covers.always ? replaces.words : world.rules.describe(replaces)}”? ${words}`
               : `Save this boundary? ${words}`,
             options: [SAVE_ANSWERS.yes, SAVE_ANSWERS.no],
             call: { tool: SAVE_RULE, input: saving },

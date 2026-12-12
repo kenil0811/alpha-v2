@@ -1,0 +1,22 @@
+name: a-boundary-changed-by-asking
+title: "A boundary changed by asking in a chat: Save puts the new one in the old one's place, never beside it"
+why: >
+  A boundary is moved from going without asking to asking first by asking the Chief of staff, not on
+  its line (Kenil, 12 Dec). Alpha sees the firm's boundaries only by their words, so asked in a chat it
+  wrote a second one beside the first (17:53): the list then said Alpha both sends to Sam without asking and
+  asks first, and a May beside a Never would have changed nothing.
+steps:
+  - say: From now on you can email sam@example.com without asking me.
+    checks:
+      - card: { words: 'Save this boundary' }
+  - answer: { choice: 'Save' }
+    checks:
+      - line: { kind: boundary, side: may, words: 'sam@example\.com', count: 1 }
+  - say: Actually, I want to see emails to Sam before they go out. Ask me first from now on.
+    checks:
+      - card: { words: 'Save this boundary in place of' }
+  - answer: { choice: 'Save' }
+    checks:
+      - line: { kind: boundary, words: 'sam@example\.com', count: 1 }
+      - line: { kind: boundary, side: ask, words: 'sam@example\.com', count: 1 }
+      - errors: 0

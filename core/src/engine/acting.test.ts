@@ -226,6 +226,22 @@ describe('Always, after three yeses for an agent on a site', () => {
       did: { site: 'drive.example.com', words: 'Typed “From Alpha” where the cursor is' },
     })
     expect(waiting()).toHaveLength(0)
+    // an Ask first on the site holds over it, until it is switched off
+    const ask = world.rules.save(
+      {
+        side: 'ask',
+        module: null,
+        agent: null,
+        user: null,
+        automation: null,
+        covers: { does: ['reach'], sites: ['example.com'] },
+        said: null,
+      },
+      { actor: me(), user: user.id },
+    )
+    expect((await type(turn('t6'))).allow).toBe(false)
+    world.rules.switch(ask.id, false, { actor: me(), user: user.id })
+    expect((await type(turn('t7'))).allow).toBe(true)
     // another agent has no Always of its own
     expect((await type(turn('t5', 'ag_researcher'))).allow).toBe(false)
     focus = { editable: false, words: 'Pay now', dialog: '' }

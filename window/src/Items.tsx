@@ -12,15 +12,13 @@ import type {
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { AgentAutomationPage } from './AgentAutomations.tsx'
 import { api, isGone } from './api.ts'
+import { BoundaryPage } from './BoundaryPage.tsx'
 import { RunRow } from './Logs.tsx'
 import { Record } from './Record.tsx'
 import { dayWords } from './time.ts'
-import { Refusal, useAct } from './ui/act.tsx'
-import { Button } from './ui/button.tsx'
 import { Failed, Gone, useFailed, useLoad } from './ui/failed.tsx'
 import { FRAME } from './ui/frame.tsx'
-import { List, Row } from './ui/list.tsx'
-import { SIDE_SAYS } from './ui/sides.ts'
+import { List } from './ui/list.tsx'
 import { Waiting } from './ui/waiting.tsx'
 import { Controls, RunLine, States, Steps } from './Workflows.tsx'
 
@@ -117,7 +115,7 @@ function RunOrRule({
   // what the page is about, found before anything is drawn, so its name reaches the bar
   const run = kind === 'run' ? runs?.find((r) => r.id === id) : undefined
   const rule = kind === 'rule' ? rules?.find((r) => r.id === id) : undefined
-  const name = run?.name ?? (rule ? 'A rule' : undefined)
+  const name = run?.name ?? (rule ? 'Boundary' : undefined)
   useEffect(() => {
     onName(name ?? '')
   }, [name, onName])
@@ -134,10 +132,10 @@ function RunOrRule({
       : null
     return <RunPage run={run} automation={by?.automation ?? null} />
   }
-  if (rule) return <RulePage rule={rule} />
+  if (rule) return <BoundaryPage rule={rule} />
   return (
     <Gone
-      what={{ run: 'This run', rule: 'This rule' }[kind]}
+      what={{ run: 'This run', rule: 'This boundary' }[kind]}
       back={
         {
           run: { label: 'Logs', href: '#/settings/logs' },
@@ -252,106 +250,6 @@ function RunPage({ run, automation }: { run: RunView; automation: AutomationView
           onStop={() => void api.post(`/api/runs/${run.id}/stop`)}
         />
       </List>
-    </Page>
-  )
-}
-
-// A boundary: its words as code holds them, where it holds, where it came from and how often it
-// was used. Switch off stops one of yours holding, kept to switch on again; what Alpha noticed is
-// approved or dismissed.
-const OFF: Record<RuleView['side'], string> = {
-  never: 'Alpha may do this again.',
-  ask: 'Alpha does this without asking you first, unless something else asks.',
-  may: 'Alpha asks you again each time.',
-}
-
-function RulePage({ rule: r }: { rule: RuleView }) {
-  const { busy, problem, act } = useAct()
-  const noticed = r.kind === 'inferred'
-  const turn = (to: 'on' | 'off' | 'approve') => act(() => api.post(`/api/rules/${r.id}/${to}`))
-  return (
-    <Page kind={noticed ? 'What Alpha noticed' : SIDE_SAYS[r.side]} title={r.words}>
-      <Facts
-        lines={[
-          ['Applies', r.where],
-          [
-            noticed ? 'Noticed' : r.always ? 'Given when you pressed Always' : 'Made by',
-            `${r.madeBy}, ${dayWords(r.madeAt)}`,
-          ],
-          ...(r.said ? ([['Asked in', `“${r.said}”`]] as [string, ReactNode][]) : []),
-          ...(r.noticedFrom.length
-            ? ([
-                [
-                  'From',
-                  <span key="from" className="flex flex-col">
-                    {r.noticedFrom.map((l) => (
-                      <span key={l.id}>
-                        {dayWords(l.at)}: {l.words}
-                      </span>
-                    ))}
-                  </span>,
-                ],
-              ] as [string, ReactNode][])
-            : []),
-          ['Used', r.uses === 1 ? 'once' : r.uses ? `${r.uses} times` : 'not yet'],
-          ['Last used', r.lastUsedAt ? dayWords(r.lastUsedAt) : 'not yet'],
-          ...(r.offAt
-            ? ([[noticed ? 'Dismissed' : 'Switched off', dayWords(r.offAt)]] as [
-                string,
-                ReactNode,
-              ][])
-            : []),
-        ]}
-      />
-      {!r.offAt && noticed && (
-        <List>
-          <Row
-            title="Make it your boundary"
-            about="Alpha keeps to it from now on, as if you had said it."
-            actions={
-              <Button size="sm" disabled={busy} onClick={() => turn('approve')}>
-                Approve
-              </Button>
-            }
-          />
-          <Row
-            title="Dismiss it"
-            about="Alpha stops following it; it stays listed."
-            actions={
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => turn('off')}>
-                Dismiss
-              </Button>
-            }
-          />
-        </List>
-      )}
-      {!r.offAt && !noticed && (
-        <List>
-          <Row
-            title="Switch it off"
-            about={`${OFF[r.side]} It stays listed, to switch on again.`}
-            actions={
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => turn('off')}>
-                Switch off
-              </Button>
-            }
-          />
-        </List>
-      )}
-      {r.offAt && (
-        <List>
-          <Row
-            title="Switch it on"
-            about="It holds again from now on."
-            actions={
-              <Button size="sm" disabled={busy} onClick={() => turn('on')}>
-                Switch on
-              </Button>
-            }
-          />
-        </List>
-      )}
-      <Refusal words={problem} />
     </Page>
   )
 }

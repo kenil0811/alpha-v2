@@ -184,7 +184,7 @@ export async function judgeStep(
   const name = agentName(world, agent)
   const work = workOf(cur)
   const ctx = { actor, user: user.id, turn: cur.turn }
-  const deny = world.rules.judge(
+  const held = world.rules.judge(
     callFacts({
       effect: 'outward',
       tool: 'browse',
@@ -194,7 +194,8 @@ export async function judgeStep(
       modules: cur.from ? [cur.from.id] : [],
       ...standing,
     }),
-  ).never
+  )
+  const deny = held.never
   if (deny) {
     world.rules.used(
       deny,
@@ -210,7 +211,8 @@ export async function judgeStep(
   const parts: Record<string, string> = each
     ? { agent, site: step.host, work, button: step.button }
     : { agent, site: step.host, work }
-  if (!each) {
+  // the most careful line wins (K1): an Ask first on the site holds over an Always
+  if (!each && !held.ask) {
     const always = world.rules.covering(coveredBy(agent, step.host, user.id))
     if (always) {
       world.rules.used(always, `Allowed by your rule: ${step.words} on ${step.host}`, ctx)

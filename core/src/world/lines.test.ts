@@ -48,6 +48,37 @@ describe('a boundary changed on its line', () => {
     expect(() => world.rules.save({ ...outside, replaces: 'rule_gone' }, person)).toThrow(Refused)
   })
 
+  it('a new one about the same thing changes it, named or not, and never stands beside it', () => {
+    const r = world.rules.save({ ...outside, side: 'may' }, person)
+    const asks = { ...outside, side: 'ask' as const }
+    // the same thing whoever it is for, and whichever of them names a tool
+    const mailed = { ...asks, covers: { ...asks.covers, through: ['gmail.send'] } }
+    expect(world.rules.changes(asks)?.id).toBe(r.id)
+    expect(world.rules.changes(mailed)?.id).toBe(r.id)
+    // another address, or one agent's, is another boundary
+    const other = { ...asks, covers: { does: ['send' as const], to: { outside: ['example.org'] } } }
+    expect(world.rules.changes(other)).toBeUndefined()
+    expect(world.rules.changes({ ...asks, agent: 'chief' })).toBeUndefined()
+    // named in the words Alpha reads, it is that one whatever the new one covers
+    expect(world.rules.changes(other, r.words.replace(/\.$/, ''))?.id).toBe(r.id)
+    expect(world.rules.changes(other, 'Alpha never sleeps.')).toBeUndefined()
+    // what was let go with Always is taken back in its words, which Alpha reads with the rest
+    const let_go = {
+      action: 'act_on_site',
+      automation: null,
+      module: null,
+      place: { agent: 'chief', site: 'example.com', user: person.user },
+    }
+    for (let i = 0; i < 3; i++) world.rules.decided(let_go, { yes: true, changed: false }, person)
+    const always = world.rules.grant(let_go, 'Chief of staff may act on example.com', person)
+    expect(world.rules.inForce({ user: person.user }).always).toEqual([always.words])
+    expect(world.rules.inForce({ user: 'u_other' }).always).toEqual([])
+    const back = { ...asks, covers: { does: ['reach' as const], sites: ['example.com'] } }
+    expect(world.rules.changes(back, always.words)?.id).toBe(always.id)
+    world.rules.save({ ...back, replaces: always.id }, person)
+    expect(world.rules.covering(let_go)).toBeUndefined()
+  })
+
   it('deleted, is gone from the gates and comes back as it was', () => {
     const r = world.rules.save(outside, person)
     removeLine(world.db, r.id, person)
