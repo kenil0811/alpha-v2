@@ -1,20 +1,26 @@
 import { type ExtractSpec, FIRM } from '@alpha/connector-sdk'
-import { type Ask, inReadingOrder, type ReadSpec, readInto } from '../../files/reading.ts'
+import type { Ask } from '../../files/reading.ts'
 import { decide, factsOf, type GateInput } from '../../gates/gates.ts'
 import { dayOf, dayOfWhen } from '../../world/day.ts'
 import { all } from '../../world/db.ts'
+import { doubtsOn } from '../../world/doubts.ts'
 import { Refused } from '../../world/kinds.ts'
+import type { LandInput } from '../../world/records/index.ts'
+import { movesOn } from '../../world/records/theirs.ts'
 import { type Field, findField, type Table } from '../../world/shape/index.ts'
 import { matching } from '../../world/tabs/reads.ts'
 import { automations, nextRun, shownAutomations } from '../automations.ts'
 import { type JudgeSpec, judge } from '../judging.ts'
 import { actCalls } from './acts.ts'
+import { documentCalls } from './document-calls.ts'
+import { fitForScript } from './fit.ts'
 import { verdictOf } from './judge-lines.ts'
+import { landRead, stays } from './look-over.ts'
 import type { AutomationRunner } from './runner.ts'
 import { noteRead, tabCalls } from './tab-calls.ts'
 import { taskCalls } from './task-calls.ts'
 import type { RunFor, RunPlace } from './types.ts'
-import { connectorsOf, type Walls } from './walls.ts'
+import { connectorsOf, usedTable, type Walls } from './walls.ts'
 
 // Whose sign-ins a run reads with: the person it runs for, else the module's owner, else the firm's.
 const readerFor = (runner: AutomationRunner, who: RunFor) => who.user ?? runner.owner ?? FIRM
@@ -40,16 +46,18 @@ export function api(
       )
       return out
     }
-  const ctx = { actor, run: runId }
+  const ctx = { actor, run: runId, ...(walls?.moves ? { moves: walls.moves } : {}) }
   const within = (): string[] => (module.id ? runner.world.shape.within(module.id) : [])
   // a kit's tables and fields as its code names them: by their lasting keys, the names the kit gave
-  // them, whatever the person calls them now; its module's first, then any (rules M5)
+  // them, whatever the person calls them now; its module's first, then those of a module it names in
+  // its uses, then any (rules M5)
   const tableOf = (name: unknown): Table => {
     const n = String(name)
     const mine = new Set(within())
     const all = runner.world.shape.tables()
     const t =
       all.find((x) => x.key === n && mine.has(x.module.id)) ??
+      usedTable(runner.world, module.dir, n) ??
       all.find((x) => x.key === n) ??
       runner.world.shape.table(n)
     if (!t) throw new Refused(`There is no table called ${n}.`)
@@ -164,7 +172,9 @@ export function api(
         match: p.match && typeof p.match === 'object' ? (p.match as Record<string, unknown>) : {},
       }
       noteRead(runner, runId, read)
-      return matching(runner.world, read).map((r) => ({
+      const rows = matching(runner.world, read)
+      const doubts = doubtsOn(runner.world.db, t, rows)
+      return rows.map((r) => ({
         id: r.id,
         table: t.key ?? t.name, // for a tab's sources (alpha.source.row, .sum)
         key: keys.get(r.id) ?? null,
@@ -178,28 +188,20 @@ export function api(
             .filter(([, pv]) => pv.kind === 'computed' && pv.source.note)
             .map(([k, pv]) => [names.get(k) ?? k, pv.source.note]),
         ),
+        // a value that looks wrong, by field, with why (rules D23): the row stays where it is
+        ...(doubts.has(r.id)
+          ? {
+              doubts: Object.fromEntries(
+                (doubts.get(r.id) ?? []).map((d) => [named(d.field), d.why]),
+              ),
+            }
+          : {}),
       }))
     },
     ...tabCalls({ runner, runId, tableOf, readable, named, spending, looking }),
     'rows.land': async (p: Record<string, unknown>) => {
       const t = writable(tableOf(p.table))
-      const items = (Array.isArray(p.items) ? p.items : []) as {
-        key: string
-        row?: string // a row already there, by its id
-        values: Record<string, unknown>
-        url?: string
-        places?: Record<
-          string,
-          {
-            file: string
-            sheet?: string
-            cell?: string
-            page?: number
-            line?: number
-            box?: [number, number, number, number]
-          }
-        >
-      }[]
+      const items = (Array.isArray(p.items) ? p.items : []) as LandInput[]
       for (const i of items)
         if (i.url !== undefined && !/^https?:\/\//.test(String(i.url)))
           throw new Refused(
@@ -209,69 +211,13 @@ export function api(
         t,
         items.flatMap((i) => Object.keys(i.values ?? {})),
       )
-      return runner.world.records.land(
-        t.id,
-        items,
-        { connector: `automation:${label}`, account: module.name },
-        ctx,
-      )
+      // read off pages, looked over as it lands (rules D23)
+      return landRead(runner.world, runId, t, items, module.name, label, ctx)
     },
-    // the documents filed in the world, each with the rows it sits on, and one's cells or
-    // lines with their places
-    'documents.list': async () =>
-      runner.world.files.documents().map((d) => ({
-        file: d.fileHash,
-        name: runner.world.files.file(d.fileHash)?.name ?? d.title,
-        title: d.title,
-        kind: d.kind,
-        pieces: d.chunks,
-        rows: runner.world.rowsOfFile(d.fileHash).map((r) => ({
-          table: runner.world.shape.table(r.table)?.name ?? r.table,
-          row: r.record,
-          kind: r.kind,
-        })),
-      })),
-    // a filed document put on a row of the module's own tables (the deal it is about)
-    'documents.place': async (p: Record<string, unknown>) => {
-      const t = writable(tableOf(p.table))
-      if (!within().includes(t.module.id))
-        throw new Refused(`${t.name} is not one of ${module.name}'s tables.`)
-      const rec = runner.world.records.get(String(p.row))
-      if (rec?.table.id !== t.id) throw new Refused(`${t.name} has no row ${String(p.row)}.`)
-      const placed = runner.world.placeFile(
-        String(p.file),
-        rec.record.id,
-        p.kind ? String(p.kind) : null,
-        ctx,
-      )
-      runner.notify()
-      return { file: placed.file.hash, row: placed.record, kind: placed.kind }
-    },
-    // the model reads a document into the values the script names, each with the place it
-    // was read from; what is not found where it is cited comes back as not given
-    'documents.extract': async (p: Record<string, unknown>) => {
-      looking('ask the model to read a document')
-      const d = runner.world.files.document(String(p.file))
-      if (!d) throw new Refused('That document is not filed, or not read yet.')
-      const chunks = runner.world.files.chunks(d.id)
-      const pieces = d.kind === 'pdf' ? inReadingOrder(chunks) : chunks
-      const name = runner.world.files.file(d.fileHash)?.name ?? d.title
-      const out = await readInto(p.spec as ReadSpec, pieces, spending(runner.ask))
-      runner.tokens.set(runId, (runner.tokens.get(runId) ?? 0) + out.tokens)
-      const found =
-        Object.values(out.values).filter(Boolean).length +
-        Object.values(out.lists).reduce((n, l) => n + l.length, 0)
-      runner.world.line({
-        actor,
-        kind: 'run_step',
-        words: `Read ${name}: ${found} found${out.dropped.length ? `; ${out.dropped.length} left out, not found where cited` : ''}.`,
-        data: { file: d.fileHash, dropped: out.dropped, tokens: out.tokens },
-        run: runId,
-        module: module.id,
-      })
-      runner.notify()
-      return { values: out.values, lists: out.lists, dropped: out.dropped }
-    },
+    ...documentCalls({
+      ...{ runner, module, runId, actor, ctx, looking, spending },
+      ...{ writable, tableOf, within },
+    }),
     // the person's people (or companies), each with how to reach them, where they work, the
     // plain numbers of their contact, and the rows of the person's modules that name them
     'people.list': async (p: Record<string, unknown>) => {
@@ -354,22 +300,42 @@ export function api(
       runner.notify()
       return out
     },
-    'documents.read': async (p: Record<string, unknown>) => {
-      const d = runner.world.files.document(String(p.file))
-      if (!d) throw new Refused('That document is not filed, or not read yet.')
-      return runner.world.files.chunks(d.id).map((c) => ({ ...c.position, words: c.words }))
-    },
     // what Alpha judged of a row against a line it judges on its own (judge-lines.ts)
     'rows.judged': async (p: Record<string, unknown>) =>
       verdictOf(runner.world, String(p.line), String(p.row)),
+    // how a row fits the lines that rank its table (fit.ts)
+    'rows.fit': async (p: Record<string, unknown>) => fitForScript(runner.world, String(p.row)),
     'rows.compute': async (p: Record<string, unknown>) => {
       const t = writable(tableOf(p.table))
       // what the person said stands: a script computes only the rest
       const got = runner.world.records.get(String(p.id))
       const said = got && got.table.id === t.id ? got.record.provenance : {}
-      const stated = new Set(t.fields.filter((f) => said[f.slug]?.kind === 'stated').map(named))
+      // ...but a state its step's outcome sets, moved on only forward (rules W16)
+      const was = got && got.table.id === t.id ? got.record.values : {}
+      const stated = new Set(
+        t.fields
+          .filter(
+            (f) =>
+              said[f.slug]?.kind === 'stated' &&
+              !movesOn(
+                t,
+                f.id,
+                was[f.slug],
+                (p.values as Record<string, unknown>)?.[named(f)],
+                walls?.moves,
+              ),
+          )
+          .map(named),
+      )
       const given = (p.values ?? {}) as Record<string, unknown>
-      const values = Object.fromEntries(Object.entries(given).filter(([k]) => !stated.has(k)))
+      // a row in doubt keeps its state (rules D23)
+      const values = stays(
+        runner.world,
+        runId,
+        t,
+        String(p.id),
+        Object.fromEntries(Object.entries(given).filter(([k]) => !stated.has(k))),
+      )
       const formula = (p.formula ?? {}) as Record<string, string>
       const notes = (p.notes ?? {}) as Record<string, string>
       // what the script works out for a value the person typed over is kept beside theirs
@@ -512,6 +478,8 @@ export function api(
           turn: l.turn ?? null,
         }))
     },
+    // The person's own day, so no script works one out in a zone it guessed.
+    today: async () => dayOf(),
     // What the person's Home shows today, for an automation that speaks for Alpha (Morning).
     'home.today': async () => {
       const w = runner.world

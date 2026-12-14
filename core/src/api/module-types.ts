@@ -27,3 +27,11 @@ export interface InsideModuleView extends ModuleSummary {
   needs: number // cards waiting on the person
   tasks: number // open
 }
+
+// A module's page: the file's name, its title, and whether the module opens on it.
+export interface PageSummary {
+  name: string
+  title: string
+  front: boolean
+  record: string | null // the table whose every record's page shows it, drawn for that record
+}

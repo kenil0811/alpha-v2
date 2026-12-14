@@ -1,8 +1,9 @@
 import type { TaskLineView } from '@alpha/core/api'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { askFor, broughtIn } from './Attach.tsx'
 import { NO_LAYOUT } from './layout.ts'
-import { askFor, NewModule, underWay } from './NewModule.tsx'
+import { NewModule, underWay } from './NewModule.tsx'
 import { forward, placeOf } from './place.ts'
 import { Rail } from './Shell.tsx'
 import { ancestors, flat, inside } from './tree.ts'
@@ -200,6 +201,16 @@ describe('the window', () => {
     ).toBe(
       'A deal tracker\n\nFiles I brought in (open each by its id): invoice.pdf, id ab12; invoice.pdf, id cd34',
     )
+    // and the window shows them by their names, the words as they were written
+    const files = [
+      { name: 'Spec; v2, id.docx', hash: 'ab12' },
+      { name: 'sketch.png', hash: 'cd34' },
+    ]
+    expect(broughtIn(askFor('A deal tracker\nwith stages', files))).toEqual({
+      words: 'A deal tracker\nwith stages',
+      files,
+    })
+    expect(broughtIn('Just words')).toEqual({ words: 'Just words', files: [] })
     // the builds still under way, each one click from its work
     const line = (id: string, title: string, state: TaskLineView['state'], build?: string) =>
       ({
@@ -233,7 +244,8 @@ describe('the window', () => {
     )
     expect(page).toContain('What are you planning to build today?')
     expect(page).toContain('Send')
-    expect(page).toContain('Import')
+    expect(page).toContain('Attach files')
+    expect(page).toContain('Import a module')
   })
 
   it('folds a module’s modules away, and the rail to a strip of icons', () => {

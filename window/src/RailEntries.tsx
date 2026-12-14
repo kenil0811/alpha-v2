@@ -1,7 +1,7 @@
 // The rail's rows: Home, Agents and Tasks and each module as one list, a row's link, a pinned
 // item's tile above Home, and Home, Agents or Tasks as a row with the same menu as a module's. Out
 // of Shell.tsx, which holds the rail itself.
-import type { ModuleSummary } from '@alpha/core/api'
+import type { Layout, ModuleSummary } from '@alpha/core/api'
 import { House, ListChecks, MessageSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { api } from './api.ts'
@@ -70,6 +70,7 @@ export function entriesOf(
   tasksDue: number,
   hidden: string[],
   pinned: string[],
+  tabs: Layout['tabs'] = {}, // the person's own tabs of each module: it opens on the first
 ): Entry[] {
   const all: Entry[] = [
     {
@@ -101,7 +102,7 @@ export function entriesOf(
     ...shownTops(modules, hidden).map((m) => ({
       id: m.id,
       label: m.name,
-      href: landingOf(modules, m),
+      href: landingOf(modules, m, tabs[m.id]),
       icon: <ModuleIcon name={m.name} className="size-4" />,
       m,
     })),

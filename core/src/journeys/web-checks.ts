@@ -9,6 +9,8 @@ export const SiteRequests = z.object({
   count: z.number(),
   at_least: z.boolean().optional(),
 })
+// one request to that path whose address holds every one of these patterns: a form sent as said
+export const SiteGot = z.object({ path: z.string(), holds: z.array(z.string()) })
 // browser steps (browse) kept with a picture of the page, at least so many
 export const StepPictures = z.number()
 // web calls (WebFetch, look) that ran, their address matching
@@ -23,6 +25,15 @@ export function webCheck(check: object, site: Site | null, world: World): Saw | 
     return {
       check: `${at_least ? 'at least ' : ''}${count} requests to the made-up site at ${path}`,
       ok: at_least ? got.length >= count : got.length === count,
+      saw: got.join(', ') || 'none',
+    }
+  }
+  if ('site_got' in check) {
+    const { path, holds } = check.site_got as z.infer<typeof SiteGot>
+    const got = (site?.requests ?? []).filter((r) => r.split('?')[0] === path)
+    return {
+      check: `a request to ${path} with ${holds.join(', ')}`,
+      ok: got.some((r) => holds.every((h) => new RegExp(h, 'i').test(r))),
       saw: got.join(', ') || 'none',
     }
   }

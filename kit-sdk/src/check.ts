@@ -239,6 +239,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
           : [`components/${f}: a component is a .js file.`]),
       )
   problems.push(...tabProblems(dir, m))
+  problems.push(...rowProblems(m))
   const gated = new Set(CALLS.filter((c) => c.effect).map((c) => c.name))
   // a skill is a how-to the model follows, never code: that is a script (the definitions, 27 Nov)
   for (const f of codeIn(join(dir, 'skills'), 'skills'))
@@ -247,16 +248,26 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     for (const a of readdirSync(join(dir, 'agents')))
       for (const f of codeIn(join(dir, 'agents', a, 'skills'), `agents/${a}/skills`))
         problems.push(`${f} is code in a skill: an agent's skills are how-tos only.`)
+  for (const f of codeIn(join(dir, 'scripts'), 'scripts')) {
+    const zone = ZONE.exec(readFileSync(join(dir, f), 'utf8'))?.[1]
+    if (zone)
+      problems.push(
+        `${f} takes a time zone of its own (${zone}): today is alpha.today(), the person's own day, wherever the rows are about.`,
+      )
+  }
   const shapes: ShapeTable[] = m.tables.map((t) => ({
     name: t.name,
     setup: !!t.setup,
     headings: t.text ? Object.keys(t.text.headings) : null,
+    documents: t.documents ?? [],
+    partOf: t.fields.find((f) => f.part_of)?.relates_to ?? null,
     fields: t.fields.map((f) => ({ name: f.name, kind: f.kind, choices: f.choices ?? [] })),
   }))
   const workflowsDir = join(dir, 'workflows')
   const workflowFiles = existsSync(workflowsDir)
     ? readdirSync(workflowsDir).filter((f) => f.endsWith('.md'))
     : []
+  const workflowNames = new Map<string, string[]>()
   const readByRow = new Set<string>()
   const copySteps: CopyStep[] = []
   for (const f of workflowFiles) {
@@ -273,6 +284,10 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
     }
     const w = front.data
     const name = w.name ?? f.replace(/\.md$/, '')
+    workflowNames.set(
+      name,
+      w.steps.map((s) => s.name),
+    )
     for (const step of w.steps) {
       const at = `${name}'s step ${step.name}`
       if (step.reads) readByRow.add(step.reads.toLowerCase())
@@ -331,6 +346,7 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
             )
     if (!(fm[2] as string).trim()) problems.push(`${name} has no brief under its front matter.`)
   }
+  problems.push(...storyProblems(m, workflowNames, usedTables))
   // a list written out as steps, a copy each (rule W15)
   problems.push(...copyProblems(copySteps))
   // a row starts switched off only where a workflow reads its table row by row (rule W14)
@@ -342,12 +358,60 @@ export function checkKit(dir: string, options: CheckOptions = {}): string[] {
   return problems
 }
 
+// A place's time zone written into code (Asia/Kolkata): a script's day is the person's, which Alpha
+// knows. UTC, to word a date that has no hour, is none.
+const ZONE = /timeZone:\s*['"`]([A-Z][A-Za-z]+\/[A-Za-z_/]+)['"`]/
+
 // The code files under a folder, by their path from the kit.
 function codeIn(root: string, at: string): string[] {
   if (!existsSync(root)) return []
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.(m?js|cjs|ts)$/i.test(f))
     .map((f) => `${at}/${f}`)
+}
+
+// The rows picked out by choice field name fields and choices that are there.
+function whereProblems(
+  at: string,
+  where: Record<string, string[]>,
+  t: KitManifest['tables'][number],
+): string[] {
+  return Object.entries(where).flatMap(([name, any]) => {
+    const f = t.fields.find((x) => (x.key ?? x.name) === name || x.name === name)
+    if (f?.kind !== 'choice')
+      return [`${at} picks rows by ${name}, which is no choice of ${t.name}.`]
+    const off = any.filter((c) => !(f.choices ?? []).includes(c))
+    return off.length ? [`${at}: ${t.name}'s ${name} has no choice ${off.join(' or ')}.`] : []
+  })
+}
+
+// A workflow's step, as a story names it: Find jobs: Filter.
+const stepNamed = (does: string, workflows: Map<string, string[]>): boolean =>
+  [...workflows].some(([w, steps]) => steps.some((s) => does === `${w}: ${s}`))
+
+// The story names the module's own workflows and tables.
+function storyProblems(
+  m: KitManifest,
+  workflows: Map<string, string[]>,
+  used: Set<string>,
+): string[] {
+  return (m.story?.steps ?? []).flatMap((s) => {
+    const at = `The story's ${s.name}`
+    const now = s.now ? m.tables.find((t) => t.name === s.now?.table) : undefined
+    return [
+      ...s.does
+        .filter((d) => !workflows.has(d) && !stepNamed(d, workflows))
+        .map((d) => `${at} is done by ${d}, which is none of the kit's workflows or their steps.`),
+      ...s.change
+        .filter((t) => !m.tables.some((x) => x.name === t) && !used.has(t))
+        .map((t) => `${at} is changed by ${t}, which the kit has no table called.`),
+      ...(s.now && !now
+        ? [`${at} counts rows of ${s.now.table}, which the kit has no table called.`]
+        : []),
+      ...(s.now && now ? whereProblems(at, s.now.where, now) : []),
+      ...(s.now && !s.now.says.includes('{n}') ? [`${at} says its number with no {n} in it.`] : []),
+    ]
+  })
 }
 
 // A table written as text names what is there: its fields, the choices its headings set, the
@@ -398,8 +462,48 @@ function textProblems(m: KitManifest, t: KitManifest['tables'][number]): string[
     }
     if (x.leads && measured && !field(x.leads, measured))
       out.push(`${x.measures} has no field ${x.leads} for an effect to lead with.`)
+    if (x.ranks && measured) {
+      for (const h of [x.ranks.drops, x.ranks.prefers])
+        if (!(h in x.headings))
+          out.push(`${t.name} ranks by the heading ${h}, which it does not have.`)
+      const match = field(x.ranks.match, measured)
+      if (match?.kind !== 'choice' || match.choices?.length !== 3)
+        out.push(`${x.measures}'s ${x.ranks.match} is not a choice of three, the best fit first.`)
+      if (field(x.ranks.order, measured)?.kind !== 'number')
+        out.push(`${x.measures}'s ${x.ranks.order} is not a number field to sort by fit.`)
+      out.push(...whereProblems(`${t.name}'s ranks`, x.ranks.open, measured))
+    }
   }
   return out
+}
+
+// What a table says of its rows that names fields: the head of their page, and their moves.
+function rowProblems(m: KitManifest): string[] {
+  return m.tables.flatMap((t) => {
+    const field = (n: string) => t.fields.find((f) => f.name === n || f.key === n)
+    const out = (t.head ?? [])
+      .filter((n) => !field(n))
+      .map((n) => `${t.name}'s head names ${n}, which it has no field called.`)
+    for (const f of t.fields)
+      if (f.auto && f.kind !== 'choice')
+        out.push(
+          `${t.name}'s ${f.name} is set by its workflows alone (auto), which only a choice can be.`,
+        )
+    for (const v of t.moves ?? []) {
+      const ranks = v.why && m.tables.find((x) => x.name === v.why?.lines)?.text
+      if (v.why && !(ranks?.ranks && ranks.measures === t.name))
+        out.push(
+          `${t.name}'s ${v.name} asks why for ${v.why.lines}, whose lines do not rank ${t.name}.`,
+        )
+      for (const [n, any] of [
+        ...Object.entries(v.sets).map(([k, x]) => [k, [x]] as const),
+        ...Object.entries(v.when ?? {}),
+      ])
+        if (!any.every((x) => field(n)?.choices?.includes(x)))
+          out.push(`${t.name}'s ${v.name} names ${n} ${any.join(' or ')}, which it does not offer.`)
+    }
+    return out
+  })
 }
 
 // Tabs on a table's rows (kit API 6): each key once, on a table the kit has or names in uses, drawn
@@ -417,7 +521,28 @@ function tabProblems(dir: string, m: KitManifest): string[] {
     const at = `The tab ${tab.key}`
     if (seen.has(tab.key)) problems.push(`Two tabs are keyed ${tab.key}.`)
     seen.add(tab.key)
-    if (!existsSync(join(dir, 'pages', `${tab.page}.html`)))
+    if (tab.draws) {
+      const d = tab.draws
+      const t = tableOf(tab.table ?? '')
+      const part = d.part ? tableOf(d.part) : undefined
+      if (d.document && !t?.documents?.includes(d.document))
+        problems.push(`${at} draws ${d.document}, a kind of document ${tab.table} does not take.`)
+      for (const f of d.beside)
+        if (t && !has(t, f))
+          problems.push(`${at} says ${f} beside it, which ${t.name} has no field called.`)
+      if (d.part && !part?.fields.some((f) => f.part_of && f.relates_to === tab.table))
+        problems.push(`${at} draws ${d.part}, whose rows are not part of ${tab.table}'s.`)
+      for (const f of Object.values(d.says ?? {}))
+        if (f && part && !has(part, f))
+          problems.push(`${at} reads ${part.name}'s ${f}, which it has no field called.`)
+      for (const [f, any] of Object.entries(d.over)) {
+        const field = t?.fields.find((x) => x.name === f || x.key === f)
+        if (t && !any.every((v) => field?.choices?.includes(v)))
+          problems.push(
+            `${at} is over at ${f} ${any.join(' or ')}, which ${t.name} does not offer.`,
+          )
+      }
+    } else if (!existsSync(join(dir, 'pages', `${tab.page}.html`)))
       problems.push(`${at} is drawn by pages/${tab.page}.html, which the kit does not have.`)
     // a maker is a script, or a folder whose run.js it is
     const maker = tab.maker ? join(dir, 'scripts', tab.maker) : ''

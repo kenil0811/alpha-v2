@@ -3,12 +3,15 @@
 // its cases against a fixture world and recorded answers, without the model;
 // `pnpm kit pack <folder> [out]` packs a kit's folder into one file (out defaults to the
 // current folder), ready to send or to drop in a Mac's kits/inbox.
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { checkKit, kitNotes } from '@alpha/kit-sdk'
+import { keepEngineIn } from './files/latex.ts'
 import { kitTest } from './modules/kittest.ts'
 import { pack } from './modules/packs.ts'
 
 const [verb, folder, out] = process.argv.slice(2)
+// the engine that makes a PDF from LaTeX, fetched once for every test
+keepEngineIn(join(import.meta.dirname, '..', '..', '.data', 'envs'))
 const at = (p: string) => resolve(process.env.INIT_CWD ?? process.cwd(), p)
 if (verb === 'check' && folder) {
   const problems = checkKit(at(folder))

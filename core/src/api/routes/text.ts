@@ -106,6 +106,7 @@ export function registerText(ctx: Ctx): void {
           name: t.name,
           about: t.about ?? null,
           judge: !!s.judge,
+          ranks: !!s.ranks,
           headings: heads.map((under) => ({
             under,
             lines: lines.filter((l) => l.under === under).map((l) => lineOut(t, l)),

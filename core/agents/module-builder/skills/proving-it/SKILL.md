@@ -29,6 +29,26 @@ and runs again after every change.
   could not be proven yet, and why, then look when it is on. In a module that is there, such a run
   happens only when they ask for it now in their own words. Ready is honest about it.
 
+## On real data, before Ready and after Turn it on
+
+- Before Ready, read a few real items of each source the module reads outside Alpha (each site in
+  its network, each connection in its uses): open them (WebFetch, browse, or the connection's own
+  tool), run your reading on what they hold, and compare what it made of each with the page itself.
+  A company, a title, a pay or a place your reader took from a menu, an advert or a notice is the
+  usual fault: fix the reader, not the rows. Ready says, for each source, what you compared (real:
+  compared) or why you could not open it here (real: cannot, such as a sign-in only the person
+  has); code takes compared only where this build's own calls reached it, and the card says which
+  were not checked on real data.
+- After Turn it on, a few of the rows its first runs read off pages are put to you, each with its
+  page, and the build does not end until you have opened each page and said with the build tool's
+  compared what does not match, or why a page could not be opened. A value read wrong is fixed on a
+  copy (mend), never by hand on the row. Where its first run read nothing (a sign-in missing, a
+  source that failed), say in a line what it waits on: you are woken to compare once rows come in.
+- From then on Alpha looks over what every run reads off pages itself: a value that does not look
+  like what its field holds is marked on its row, with why, and the row stays where it is until the
+  person settles it. Write a reader that gives each field only what it holds, and leaves a field
+  empty sooner than fill it with whatever is nearby.
+
 ## A look
 
 A check about what they will see ("each supplier shows what it is owed") is proven by looking at

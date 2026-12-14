@@ -1,0 +1,2 @@
+Jobs:
+  - { key: quillstone, values: { Title: Backend Developer, Company: Quillstone, Form: '{site}/jobs/backend.html', Known: "Full name: Sam Arden\nEmail: sam@arden.example\nNotice period: 1 month\nExpected pay: Open, in line with the role and the market", Stage: New } }

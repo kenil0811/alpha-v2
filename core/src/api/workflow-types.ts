@@ -41,7 +41,9 @@ export interface WorkflowView {
 export interface StepView {
   name: string
   does: string[]
-  kind: 'runs' | 'wakes' | 'makes'
+  kind: 'runs' | 'wakes' | 'makes' | 'asks'
+  // a step that asks the person: the cards that wait for them now, each by its row (rules W17)
+  asks: { waiting: { card: string; name: string }[] } | null
   makes: string | null // the tab a making step makes, by key
   reads: (TableRef & { on: number; off: number }) | null // the setup table it works row by row
   works: TableRef | null // the table whose rows it works on

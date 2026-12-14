@@ -30,6 +30,7 @@ const Limits = z.object({
   asks_per_request: z.number().int().positive(),
   hops_in_a_chain: z.number().int().positive(),
   tasks_at_once: z.number().int().positive(),
+  rows_at_once: z.number().int().positive(),
   repeat_starts_at: z.string().regex(/^\d{2}:\d{2}$/),
   essential_memory_bytes: z.number().int().positive(),
   handover_characters: z.number().int().positive(),
@@ -38,8 +39,13 @@ const Limits = z.object({
   hint_lines: z.number().int().positive(),
   memory_hint_lines: z.number().int().min(0),
   judging_tokens: z.number().int().positive(), // the most row text one call of Alpha's judging takes
+  fit_try_rows: z.number().int().positive(), // the rows a change of what fits is tried on
+  fit_try_rows_a_call: z.number().int().positive(),
+  look_over_characters: z.number().int().positive(), // of each value, for the look over what came in
   changed_lines: z.number().int().positive(),
   document_page_chunks: z.number().int().positive(),
+  document_wait_ms: z.number().int().positive(),
+  picture_look_bytes: z.number().int().positive(),
   journey_step_minutes: z.number().positive(),
   try_pages_minutes: z.number().nonnegative(),
   connector_retries: z.number().int().min(0),
@@ -49,6 +55,7 @@ const Limits = z.object({
   browser_pace_max_ms: z.number().int().min(0),
   browse_step_ms: z.number().int().min(0),
   browse_elements: z.number().int().min(1),
+  form_sent_ms: z.number().int().min(500),
   browse_tab_idle_minutes: z.number().int().min(1),
   browse_settle_ms: z.number().int().min(500),
   browse_read_chars: z.number().int().min(1000),
@@ -82,10 +89,15 @@ const Words = z.object({
   browse_acts: z.array(z.string().min(1)).min(1),
   browse_cookies: z.array(z.string().min(1)).min(1),
   browse_each_time: z.array(z.string().min(1)).min(1),
+  browse_sends_form: z.array(z.string().min(1)).min(1),
+  browse_ends_form: z.array(z.string().min(1)).min(1),
+  browse_goes_on: z.array(z.string().min(1)).min(1),
   periods: z.object({
     words: z.array(z.string().min(1)).min(1),
     patterns: z.array(z.string().min(1)),
   }),
+  // a page's own words around what was wanted (rules D23)
+  page_words: z.array(Pattern).min(1),
   // the walls on an agent's memory (memory step 2)
   memory: z.object({
     dates: z.object({ words: z.array(z.string().min(1)).min(1), patterns: z.array(Pattern) }),
@@ -236,6 +248,20 @@ export const config = {
   fitting: (dir?: string) => load('fitting.md', (t) => t.trim(), dir),
   // how the model judges rows against the lines Alpha judges on its own (29 Nov)
   judgingLines: (dir?: string) => load('judging-lines.md', (t) => t.trim(), dir),
+  // how the model turns why a row was wrong for the person into a line of what fits
+  fittingWhy: (
+    a: { module: string; table: string; row: string; why: string; lines: string; heads: string },
+    dir?: string,
+  ) =>
+    load('fitting-why.md', (t) => t.trim(), dir)
+      .replaceAll('{module}', a.module)
+      .replaceAll('{table}', a.table)
+      .replaceAll('{heads}', a.heads)
+      .replaceAll('{lines}', a.lines)
+      .replaceAll('{why}', a.why)
+      .replaceAll('{row}', a.row),
+  // how the model looks over what a run read off pages, for a value that is not what its field holds
+  lookingOver: (dir?: string) => load('looking-over.md', (t) => t.trim(), dir),
   // how the model fits a line that sets one of a module's terms (29 Nov: terms are rules lines)
   fittingTerms: (dir?: string) => load('fitting-terms.md', (t) => t.trim(), dir),
   // what the Chief of staff reads when a person rewrites a boundary on its line: the boundary

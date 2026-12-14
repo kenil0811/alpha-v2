@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import type { buildServer } from '../api/server.ts'
 import { automations } from '../modules/automations.ts'
+import { askedOf } from '../modules/runs/asks.ts'
 import { RUN_AGAIN } from '../modules/runs/index.ts'
 import { one } from '../world/db.ts'
 import type { World } from '../world/world.ts'
@@ -15,7 +16,13 @@ export const RunWorkflow = z.object({ name: z.string() })
 // a row of a table a workflow reads row by row, switched off or on from its menu, by its name
 export const SwitchRow = z.object({ table: z.string(), row: z.string(), on: z.boolean() })
 // the waiting card whose words fit, answered on its own page with this choice
-export const CardAnswer = z.object({ words: z.string(), choice: z.string() })
+// asks: the card of a row a workflow's step asks about (rules W17), whatever the row's name; its
+// choice `yes` is that card's own yes, in the words its workflow gave it
+export const CardAnswer = z.object({
+  words: z.string(),
+  choice: z.string(),
+  asks: z.boolean().optional(),
+})
 
 export interface WorkflowStep {
   run_workflow?: z.infer<typeof RunWorkflow> | undefined
@@ -37,9 +44,22 @@ async function runEnds(world: World, automation: string, since: string) {
       automation,
       since,
     )
-  const until = Date.now() + 5 * 60_000
-  while (!ended() && Date.now() < until) await new Promise((done) => setTimeout(done, 300))
+  // a run waiting on its agent's task goes on at the scheduler's next tick, the journey's next step
+  const agentDone = () => {
+    const r = one<{ task: string | null }>(
+      world.db,
+      "SELECT json_extract(data, '$.workflow.waiting.task') AS task FROM runs WHERE automation_id = ? AND parent IS NULL AND started_at >= ? AND state = 'running' LIMIT 1",
+      automation,
+      since,
+    )
+    const t = r?.task ? world.tasks.get(r.task) : undefined
+    return !!t && t.state !== 'todo' && t.state !== 'doing'
+  }
+  const until = Date.now() + 10 * 60_000
+  while (!ended() && !agentDone() && Date.now() < until)
+    await new Promise((done) => setTimeout(done, 300))
   const run = ended()
+  if (!run && agentDone()) return 'its agent is done'
   return run ? `${run.state}, ${run.words ?? ''}` : 'still running'
 }
 
@@ -71,16 +91,20 @@ export async function workflowStep(app: App, world: World, step: WorkflowStep): 
       : { ok: false, what: `**${what}: the window answered ${r.statusCode}:** ${r.body}` }
   }
   const c = step.card as z.infer<typeof CardAnswer>
-  const card = world.cards.waiting().find((x) => new RegExp(c.words, 'i').test(x.words))
+  const card = world.cards
+    .waiting()
+    .find((x) => new RegExp(c.words, 'i').test(x.words) && (!c.asks || askedOf(x)))
   if (!card) return { ok: false, what: `**No waiting card reads /${c.words}/.**` }
+  const choice = c.asks && c.choice === 'yes' ? (card.options[0] ?? 'Approve') : c.choice
   const since = new Date().toISOString()
-  const r = await post(`/api/cards/${card.id}`, { answer: c.choice })
-  const what = `Answered “${card.words}” with ${c.choice}, on its own page`
+  const r = await post(`/api/cards/${card.id}`, { answer: choice })
+  const what = `Answered “${card.words}” with ${choice}, on its own page`
   if (r.statusCode !== 200)
     return { ok: false, what: `**${what}: the window answered ${r.statusCode}:** ${r.body}` }
   // a yes that runs a workflow again ends when that run does
   const automation =
-    card.call?.tool === RUN_AGAIN ? (card.call.input as { automation?: string }).automation : null
+    askedOf(card)?.automation ??
+    (card.call?.tool === RUN_AGAIN ? (card.call.input as { automation?: string }).automation : null)
   return {
     ok: true,
     what: automation ? `${what}: ${await runEnds(world, automation, since)}` : what,

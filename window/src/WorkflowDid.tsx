@@ -59,15 +59,20 @@ export function changeWords(w: WorkflowView, s: StepView): string | undefined {
     else if (c.fields.length) parts.push(`sets ${listWords(c.fields)}`)
     return parts
   })
-  const words = said.length
-    ? said.join(', ')
-    : marks.length
-      ? `marks ${listWords(marks, true)}`
-      : s.reads
-        ? `reads ${rowsOf(s.reads.on + s.reads.off, s.reads.name)}`
-        : s.kind === 'wakes' && w.agent
-          ? `done by ${w.agent.name}`
-          : ''
+  const waiting = s.asks?.waiting.length ?? 0
+  const words = s.asks
+    ? waiting
+      ? `${waiting} ${waiting === 1 ? 'waits' : 'wait'} for you`
+      : 'asks you'
+    : said.length
+      ? said.join(', ')
+      : marks.length
+        ? `marks ${listWords(marks, true)}`
+        : s.reads
+          ? `reads ${rowsOf(s.reads.on + s.reads.off, s.reads.name)}`
+          : s.kind === 'wakes' && w.agent
+            ? `done by ${w.agent.name}`
+            : ''
   return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}` : undefined
 }
 

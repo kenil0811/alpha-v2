@@ -10,7 +10,8 @@ import { all } from '../world/db.ts'
 import { Refused } from '../world/kinds.ts'
 import { World } from '../world/world.ts'
 import { builtFrom, draftDir, draftManifest, hasDraft, landShipped } from './build-draft.ts'
-import { buildTogether, seed, stageDraft } from './trial.ts'
+import { seed } from './seed.ts'
+import { buildTogether, stageDraft } from './trial.ts'
 
 type Rows = Record<string, Record<string, unknown>[]>
 

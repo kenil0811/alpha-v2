@@ -1,5 +1,6 @@
 // Where the window is: its address read as a place (a screen, and what is open on it). Out of
 // App.tsx and Shell.tsx, so those only shrink (the window file wall).
+import type { AskPlace } from './AskScreen.tsx'
 import type { FilePlace } from './FileView.tsx'
 import { splitBeside } from './opened.ts'
 
@@ -35,6 +36,7 @@ export type Place =
       id: string
       tab: 'overview' | 'setup' | 'details' | null
       page: string | null
+      ask?: AskPlace // a workflow's step that asks the person
     }
   | { at: 'settings'; section: string | null; open: string | null }
   | { at: 'file'; place: FilePlace }
@@ -146,6 +148,15 @@ export function placeOf(address: string): Place {
   const it = /^#\/(automation|run|rule)\/([\w-]+)(?:\?(?:rows=[\w%.:-]+|step=\d+))?$/.exec(hash)
   if (it?.[1] && it[2])
     return { at: 'item', kind: it[1] as 'automation' | 'run' | 'rule', id: it[2] }
+  const ask = /^#\/module\/([^/]+)\/ask\/([\w-]+)\/([^/?]+)(?:\?row=([\w-]+))?$/.exec(hash)
+  if (ask?.[1] && ask[2] && ask[3])
+    return {
+      at: 'module',
+      id: ask[1],
+      tab: null,
+      page: null,
+      ask: { automation: ask[2], step: decodeURIComponent(ask[3]), row: ask[4] ?? null },
+    }
   const mod = /^#\/module\/([^/]+)(?:\/(overview|setup|details|page\/([\w-]+)))?$/.exec(hash)
   if (mod?.[1])
     return {

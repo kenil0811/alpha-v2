@@ -5,6 +5,7 @@ import { type KeyboardEvent, type MouseEvent, useState } from 'react'
 import { NO_RECORD, useLayout } from '../layout.ts'
 import { AddCell, HiddenToggle } from '../RecordFields.tsx'
 import { cn } from '../ui/cn.ts'
+import { Dot } from '../ui/dot.tsx'
 import { Choice } from '../ui/pill.tsx'
 import { Popover } from '../ui/popover.tsx'
 import { CellHistory } from './CellHistory.tsx'
@@ -55,6 +56,7 @@ export function FieldList({
           .filter((f) => f.kind !== 'notes' && (unhidden || !hidden.includes(f)))
           .map((f) => {
             const source = row.sources[f.slug]
+            const doubt = row.doubts?.[f.slug]
             const text = show(f, row.values[f.slug], names)
             const out = hrefOf(f, row.values[f.slug])
             const editable = !!onEdit && canEdit(f)
@@ -171,6 +173,8 @@ export function FieldList({
                       {MARK[source.kind]}
                     </span>
                   )}
+                  {/* a value that looked wrong as it came in (rules D23): why, on hover */}
+                  {doubt && <Dot s="yes" tip={doubt} className="ml-1.5 align-middle" />}
                 </dd>
               </>
             )

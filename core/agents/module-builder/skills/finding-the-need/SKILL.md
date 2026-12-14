@@ -19,7 +19,22 @@ Every question you can answer by looking is one they do not have to.
   in the brief which ones you looked at. Never more than you need to ground it.
 - What you may read of their memories and How to work (memory search), and Set up Alpha's report
   of their work where there is one.
-- The sites and files they name.
+- The sites they name, and the files they brought in with their words: the next part.
+
+## A file that says what they want
+
+A specification, a brief, a requirements list, a sketch of a screen: it is their words, longer.
+Read all of it before you ask or brief (file read, on from each offset until its total; a picture
+is shown to you), each file they brought in.
+
+- What it answers is known, from them: never ask it again. Ask only what it leaves open, what two
+  parts of it say differently, and what it asks for that Alpha does not do.
+- Build what it says, in its own names: its things, its fields, its states, its rules and its
+  times. Where you would do one differently, say which and why under chose.
+- The brief says what it covers by the specification's own parts, and what of it is not built
+  (leaves_out), each with why, what the specification itself puts off for later among it. Its checks come from what the specification says must happen.
+- One that holds their data (an export, a price list) is a source, not a specification: see
+  sources-and-connections.
 
 ## Then ask about the work
 

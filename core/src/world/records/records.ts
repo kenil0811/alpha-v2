@@ -177,7 +177,7 @@ export class Records {
         checkTurnedDown(this.db, table, row.id, vals, prov)
         checkStated(this.db, table, vals, prov, ctx)
         const named = { id: row.id, name: this.describeStored(table, was.vals) }
-        mustBeTheirs(this.db, table, named, was.prov, vals, prov, ctx)
+        mustBeTheirs(this.db, table, named, was, vals, prov, ctx)
         typedOver(was, prov, ctx)
         this.keepVersion(row, was, at, actorName(ctx.actor))
         versions.push([row.id, row.version, { vals, prov }])
@@ -306,7 +306,7 @@ export class Records {
         // What the person said stands: a connection or a reader never writes over it, and what
         // it read is kept beside it (D3). Nor over a figure a script worked out (a deal's staff
         // counted from its census): what the documents give stands over what a page says.
-        landBeside(this, r.id, was, vals, prov)
+        landBeside(this, table, r.id, was, vals, prov, ctx.moves)
         met.push(r.id)
         const merged = { ...was.vals, ...vals }
         if (JSON.stringify(sortKeys(present(merged))) === JSON.stringify(sortKeys(was.vals))) {

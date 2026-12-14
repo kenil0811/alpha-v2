@@ -23,6 +23,7 @@ import type { BaseCtx, Ctx } from './ctx.ts'
 import { liveSignIn } from './live.ts'
 import { registerActivity } from './routes/activity.ts'
 import { registerAgents } from './routes/agents.ts'
+import { registerAsks } from './routes/asks.ts'
 import { registerAutomations } from './routes/automations.ts'
 import { registerBuilds } from './routes/builds.ts'
 import { registerCards } from './routes/cards.ts'
@@ -33,6 +34,7 @@ import { registerDay } from './routes/day.ts'
 import { registerDiscussion } from './routes/discussion.ts'
 import { registerFields } from './routes/fields.ts'
 import { registerFiles } from './routes/files.ts'
+import { registerFit } from './routes/fit.ts'
 import { registerForYou } from './routes/for-you.ts'
 import { registerHome } from './routes/home.ts'
 import { registerKits } from './routes/kits.ts'
@@ -40,9 +42,11 @@ import { registerMade } from './routes/made.ts'
 import { registerMe } from './routes/me.ts'
 import { registerMemories } from './routes/memories.ts'
 import { registerModules } from './routes/modules.ts'
+import { registerMoves } from './routes/moves.ts'
 import { registerPeople } from './routes/people.ts'
 import { registerReadReport } from './routes/read-report.ts'
 import { registerReadNow } from './routes/readnow.ts'
+import { registerRowDraws } from './routes/row-draws.ts'
 import { registerRows } from './routes/rows.ts'
 import { registerRules } from './routes/rules.ts'
 import { cookieIn, cookieOf, registerSession, SESSION_PATHS } from './routes/session.ts'
@@ -241,6 +245,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerBuilds(ctx)
   registerRules(ctx)
   registerText(ctx)
+  registerFit(ctx)
   registerSites(ctx)
   registerPeople(ctx)
   registerTasks(ctx)
@@ -260,6 +265,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   registerSignIn(ctx)
   registerAgents(ctx)
   registerMemories(ctx)
+  registerAsks(ctx)
+  registerMoves(ctx)
+  registerRowDraws(ctx)
   registerAutomations(ctx)
   registerWorkflows(ctx)
   registerKits(ctx)

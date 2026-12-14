@@ -13,6 +13,40 @@ export function readersOf(world: World, t: { name: string; module: { id: string 
     .map((a) => a.name)
 }
 
+// What each row of a list read one by one gave the last time it was read (the job search plan, 13
+// Dec: run results are never columns of the list): when, and its words or why it failed, from the
+// runs of the steps that read it, kept on each step's run. A row no run reached has none.
+export function lastReads(
+  world: World,
+  t: { id: string; name: string; module: { id: string } },
+): Record<string, { at: string; ok: boolean; words: string }> {
+  const out: Record<string, { at: string; ok: boolean; words: string }> = {}
+  const rows = new Set(world.records.ids(t.id))
+  for (const r of all<{ started_at: string; data: string }>(
+    world.db,
+    `SELECT r.started_at, r.data FROM runs r JOIN automations a ON a.id = r.automation_id
+     WHERE a.module_id = ? AND json_extract(r.data, '$.rows') IS NOT NULL
+     ORDER BY r.started_at DESC LIMIT 50`,
+    t.module.id,
+  )) {
+    const got =
+      (
+        JSON.parse(r.data) as {
+          rows?: { id: string; ok: boolean | null; words?: string | null; error?: string }[]
+        }
+      ).rows ?? []
+    for (const x of got) {
+      if (!rows.has(x.id) || out[x.id] || x.ok === null) continue
+      out[x.id] = {
+        at: r.started_at,
+        ok: x.ok,
+        words: (x.ok ? x.words : x.error)?.trim() || (x.ok ? 'Read.' : 'It failed.'),
+      }
+    }
+  }
+  return out
+}
+
 // The rows of a table switched off.
 export function switchedOff(world: World, tableId: string): string[] {
   return all<{ record_id: string }>(

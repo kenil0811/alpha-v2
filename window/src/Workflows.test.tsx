@@ -16,6 +16,7 @@ const step = (name: string, more: Partial<StepView>): StepView => ({
   name,
   does: [`${name} does its work.`],
   kind: 'runs',
+  asks: null,
   makes: null,
   reads: null,
   works: null,
@@ -303,6 +304,7 @@ const RULES: TextTableView = {
   name: 'Search rules',
   about: null,
   judge: true,
+  ranks: false,
   headings: [
     {
       under: 'Must have',

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes a Linux machine into an Alpha server, or adds a named Alpha beside the first one. Run as
-# root, from a folder holding this script, alpha, alpha.service, verify.mjs, signing-key.pub and
-# .nvmrc. Safe to run again.
+# root, from a folder holding this script, room.sh, alpha, alpha.service, verify.mjs, signing-key.pub
+# and .nvmrc. Safe to run again.
 #   setup.sh <the owner's name> <the https address people reach it at, or none yet> [<name>]
 # A named Alpha (avilo) is its own system user (alpha-avilo), data, sealed secrets, service and
 # port, and shares nothing with the others but the machine, Node and the releases' code.
@@ -123,6 +123,9 @@ sed -e "s|^Description=Alpha$|Description=Alpha${ALPHA:+ ($ALPHA)}|" \
 chmod 644 "/etc/systemd/system/$UNIT.service"
 systemctl daemon-reload
 systemctl enable -q "$UNIT"
+# a limit on the memory each Alpha here may take, the ones already here too; a PC's, alone in its own
+# small Linux, is set up without it (release/windows/image.sh)
+[ ! -f "$HERE/room.sh" ] || sh "$HERE/room.sh"
 # a named Alpha starts on the release the first one runs, until it is sent its own
 if [ -n "$ALPHA" ] && [ ! -L "$CURRENT" ] && [ -L /opt/alpha/current ]; then
   ln -sfn "$(readlink /opt/alpha/current)" "$CURRENT"

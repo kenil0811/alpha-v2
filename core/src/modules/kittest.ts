@@ -27,7 +27,7 @@ import { World } from '../world/world.ts'
 import { automations } from './automations.ts'
 import { install } from './kits/index.ts'
 import { AutomationRunner } from './runs/index.ts'
-import { seed } from './trial.ts'
+import { seed } from './seed.ts'
 
 // a case, with its words, is the kit format's (kit-sdk/src/tests.ts)
 const Case = KitTestCase
@@ -75,6 +75,12 @@ export async function kitTest(
     }
   }
   return report
+}
+
+// A test stands in for the agent a step wakes and the person one asks, as a try does: nobody is woken
+// or asked, and the steps after go on, the rows asked about as if approved.
+class TestRunner extends AutomationRunner {
+  override readonly wakesNobody = true
 }
 
 async function runCase(
@@ -141,7 +147,7 @@ async function runCase(
       return out
     }
     // every model call a case makes, its judged lines' too, is answered from what it recorded
-    const runner = new AutomationRunner(world, () => engine, {
+    const runner = new TestRunner(world, () => engine, {
       owner: null,
       ask,
       judge: ask,
@@ -285,7 +291,8 @@ const said = (values: Record<string, unknown>): string =>
     .join(', ')
 
 // The kits a kit uses, each from the folder beside it whose module.yaml names it, and the ones
-// those use, first. One that is not beside it is left for the install to say.
+// those use, first. One that is not beside it is left for the install to say. A connection's own
+// tables, made in Alpha by its connector, come from a stand-in beside it named as the connector is.
 function usedKits(dir: string, seen = new Set<string>()): string[] {
   const read = (d: string) => {
     const file = join(d, 'module.yaml')
@@ -299,7 +306,11 @@ function usedKits(dir: string, seen = new Set<string>()): string[] {
   }
   const out: string[] = []
   for (const u of read(dir)?.uses ?? []) {
-    const at = u.kit ? named.get(u.kit) : undefined
+    const at = u.kit
+      ? named.get(u.kit)
+      : [...named].find(
+          ([n]) => u.tables.length && n.toLowerCase() === u.connector?.toLowerCase(),
+        )?.[1]
     if (!at || seen.has(at) || at === resolve(dir)) continue
     seen.add(at)
     out.push(...usedKits(at, seen), at)

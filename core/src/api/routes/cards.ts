@@ -15,6 +15,7 @@ import { DRAFT } from '../../modules/drafts.ts'
 import { keep } from '../../modules/keep.ts'
 import { installedKits, recordChange } from '../../modules/kits/index.ts'
 import { type Part, setPart } from '../../modules/parts.ts'
+import { againOn } from '../../modules/runs/alone.ts'
 import { RUN_AGAIN } from '../../modules/runs/index.ts'
 import { JOB_FAILED } from '../../scheduler/scheduler.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -22,6 +23,7 @@ import { READ_BY_SHAPE } from '../../world/reads.ts'
 import { type Redo, redo } from '../../world/shape/index.ts'
 import { TAB_NEEDS } from '../../world/tabs/needs.ts'
 import type { Ctx } from '../ctx.ts'
+import { whyNot } from '../drawn-answers.ts'
 import type { CardView } from '../types.ts'
 
 export function registerCards(ctx: Ctx): void {
@@ -36,6 +38,21 @@ export function registerCards(ctx: Ctx): void {
     const c = world.cards.get((req.params as { id: string }).id)
     if (c?.user && c.user !== user.id)
       return reply.code(404).send({ problem: 'That card is not there.' })
+  })
+
+  // Cleared off the person's Home, or put back (its Undo): nothing is answered, and what waits still
+  // waits where it is answered.
+  app.post('/api/cards/clear', async (req) => {
+    const { ids, on } = z
+      .object({ ids: z.array(z.string()).min(1).max(500), on: z.boolean().default(true) })
+      .parse(req.body)
+    const mine = ids.filter((id) => {
+      const c = world.cards.get(id)
+      return c?.state === 'waiting' && (!c.user || c.user === user.id) && cardOut(c).home
+    })
+    world.cards.clear(mine, on)
+    live()
+    return { cleared: mine.length }
   })
 
   app.get('/api/cards/:id', async (req, reply): Promise<CardView | undefined> => {
@@ -135,6 +152,9 @@ export function registerCards(ctx: Ctx): void {
       .parse(req.body)
     try {
       const c = world.cards.get(id)
+      // a form's answers: their yes waits until each is one the form takes (rules W18)
+      const not = c?.state === 'waiting' ? whyNot(world, c, answer) : null
+      if (not) throw new Refused(not)
       if (c?.call?.tool === DRAFT) return cardOut(await engine.answerDraft(user, id, answer))
       // a background job that stopped working: said, and read; it closes by itself when it works
       if (c?.call?.tool === JOB_FAILED) {
@@ -145,10 +165,20 @@ export function registerCards(ctx: Ctx): void {
       // an automation that did not finish: one more run now, or left as if it had run
       if (c?.call?.tool === RUN_AGAIN && engine.hands?.runner) {
         const runner = engine.hands.runner
-        const input = c.call.input as { automation: string; cursor: string | null }
+        const input = c.call.input as {
+          automation: string
+          cursor: string | null
+          row?: string
+          run?: string
+        }
+        const { row, run } = input
         if (answer === c.options[0])
-          void runner.retry(input.automation, { user: user.id, turn: null }).catch(() => undefined)
-        else runner.leave(input.automation, input.cursor)
+          void (
+            row && run
+              ? againOn(runner, input.automation, row, run, { user: user.id, turn: null })
+              : runner.retry(input.automation, { user: user.id, turn: null })
+          ).catch(() => undefined)
+        else if (!row) runner.leave(input.automation, input.cursor)
         const out = world.cards.answer(id, answer, person)
         live()
         return cardOut(out)

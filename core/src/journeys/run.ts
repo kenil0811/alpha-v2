@@ -20,6 +20,7 @@ import { config } from '../config.ts'
 import { linkShared, loadConnector, loadSet, STANDARD_DIR } from '../connectors/discover.ts'
 import { ConnectorService } from '../connectors/service.ts'
 import { revertAll } from '../connectors/takeback.ts'
+import { askModel } from '../engine/ask.ts'
 import { ClaudeCodeProvider } from '../engine/claudecode.ts'
 import { Engine } from '../engine/engine.ts'
 import { tokenRoute, unsetRoute } from '../engine/route.ts'
@@ -45,7 +46,7 @@ import { judge } from './checks.ts'
 import { exportCheck } from './export-checks.ts'
 import { fillSite, fixturesFor } from './fixtures.ts'
 import { AS_WINDOW, pagesFor } from './headers.ts'
-import { idleOf, rewrite, rulesText, runNow, switchLine } from './idle.ts'
+import { idleOf, rewrite, rulesText, runNow, stillRunning, switchLine } from './idle.ts'
 import { interviewCheck } from './interview-checks.ts'
 import { Journey } from './journey.ts'
 import { kitStep } from './kit-step.ts'
@@ -100,21 +101,22 @@ export async function runOne(
   const answers = join(ROOT, '.data', 'journey-answers', `${stamp}-${name}-${prompt}`)
   const world = await World.open(join(home, 'tenants', 't_journey'))
   const user = world.owner('Kenil')
-  const connectors = new ConnectorService(world, {
-    secrets: new MemorySecrets(),
-    fixtures: fixturesFor(join(ROOT, 'journeys', 'fixtures'), journey.fixtures, answers),
-    known: (await loadSet(STANDARD_DIR)).connectors,
-  })
   // The browser Alpha reads with, kept with the repository's test data so it is set up once.
   const limits = config.limits()
   const browser = new BrowserEngine({
     browsers: join(ROOT, '.data', 'browsers'),
     profiles: join(home, 'browser-profiles'),
     pace: { minMs: limits.browser_pace_min_ms, maxMs: limits.browser_pace_max_ms },
-    // journeys never read a real site: only the made-up ones served on this Mac
-    only: ['127.0.0.1', 'localhost'],
+    only: ['127.0.0.1', 'localhost'], // never a real site: the made-up ones served on this Mac
   })
-  const runner = new AutomationRunner(world, () => browser, { owner: user.id })
+  const connectors = new ConnectorService(world, {
+    secrets: new MemorySecrets(),
+    browser: () => browser,
+    fixtures: fixturesFor(join(ROOT, 'journeys', 'fixtures'), journey.fixtures, answers),
+    known: (await loadSet(STANDARD_DIR)).connectors,
+  })
+  const lookOver = askModel(world.paths.dir, 'lookingOver')
+  const runner = new AutomationRunner(world, () => browser, { owner: user.id, lookOver })
   const drafts = new Drafts(
     world,
     { send: (connector, message) => connectors.runTool(connector, 'send', { ...message }) },
@@ -499,12 +501,9 @@ export async function runOne(
     // agents asking each other go on after the first turn ends
     for (let w = 0; w < 3000 && engine.working(user); w++)
       await new Promise((ok) => setTimeout(ok, 200))
-    // a run the step started (on a task, Turn it on) ends before the world is judged, in its minutes
-    for (
-      let w = 0;
-      w < limit / 200 && world.db.prepare("SELECT 1 FROM runs WHERE state = 'running'").get();
-      w++
-    )
+    // a run the step started (on a task, Turn it on) ends before the world is judged, in its minutes;
+    // one waiting on its agent's task goes on at a later step's tick
+    for (let w = 0; w < limit / 200 && stillRunning(world); w++)
       await new Promise((ok) => setTimeout(ok, 200))
     const reply = world.lines({ user: speaker.id, kinds: ['replied', 'error'] }).at(-1)
     const steps = world

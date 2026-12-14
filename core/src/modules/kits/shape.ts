@@ -126,6 +126,14 @@ export function shapeTables(
         })
         world.shape.setChoices(t.id, was.name, merged, ctx)
       }
+      // a field that follows the work is the kit's alone: a choice it dropped goes, but one a row
+      // still holds
+      const own = f.auto ? byKey(world.shape.table(t.id) as Table, f.key ?? f.name) : undefined
+      if (own?.choices.some((c) => !kit.includes(c))) {
+        const held = new Set(world.records.list(t.id).map((r) => String(r.values[own.slug] ?? '')))
+        const left = [...kit, ...own.choices.filter((c) => !kit.includes(c) && held.has(c))]
+        if (left.length < own.choices.length) world.shape.setChoices(t.id, own.name, left, ctx)
+      }
       // a choice's colours come with the kit's version of it, unless someone else set them since:
       // those are theirs, and stand
       if (was && f.tones && !world.shape.tonesSetByOthers(was.id))
@@ -182,8 +190,16 @@ export function shapeTables(
       world.shape.setTab(t.id, true, ctx)
     // the word that lets Alpha add a row, as the kit's version says it now
     world.shape.setAddedOn(t.id, spec.added_on ?? null)
-    // how it is written, as text (step 3; its terms too, 29 Nov)
-    world.shape.setWritten(t.id, spec.text ? { text: spec.text } : null)
+    // how it is written, as text (step 3; its terms too, 29 Nov), and its rows' one-press moves
+    const { text, moves, head, yours, flow } = spec
+    const opens = spec.opens === 'page' ? spec.opens : undefined
+    const auto = spec.fields.filter((f) => f.auto).map((f) => f.key ?? f.name)
+    world.shape.setWritten(
+      t.id,
+      text || moves || opens || head || yours || flow || auto.length
+        ? { text, moves, opens, head, yours, flow, ...(auto.length ? { auto } : {}) }
+        : null,
+    )
     // what each means, as the kit says it; a sentence the person wrote stands (describe says so)
     if (spec.about) world.shape.describe({ table: t.id }, spec.about, 'kit', ctx)
     for (const f of spec.fields) {
@@ -219,13 +235,15 @@ export function shapeTables(
 
 // A kit's views: made when the table has none by that name; on update, replaced while nobody has
 // changed the kit's version (its hash is still there), else left as theirs. A view the kit made and
-// no longer names goes on update while nobody has changed it; one a person changed stays theirs.
+// no longer names goes on update while nobody has changed it; one a person changed stays theirs. One
+// the kit says it renamed keeps its place among the person's lists.
 export function shapeViews(
   world: World,
   module: Module,
   manifest: KitManifest,
   ctx: WriteCtx,
 ): void {
+  const lower = (s: string) => s.toLowerCase()
   for (const spec of manifest.tables) {
     const t = world.shape.ownTable(module.id, spec.name)
     if (!t) continue
@@ -237,7 +255,13 @@ export function shapeViews(
     for (const { name, default: isDefault, about, ...given } of spec.views) {
       const config = resolveConfig(t, given)
       const hash = hashOf(config)
-      const was = world.views.list(t.id).find((v) => v.name.toLowerCase() === name.toLowerCase())
+      const listed = (n: string | undefined) =>
+        world.views.list(t.id).find((v) => lower(v.name) === lower(n ?? ''))
+      const before = manifest.history?.lists.find(
+        (r) => lower(r.table) === lower(spec.name) && lower(r.to) === lower(name),
+      )?.from
+      const old = listed(before)
+      const was = listed(name) ?? (old?.kitHash ? old : undefined)
       if (!was && world.shape.tombstoned(t.module.id, 'view', `${t.key ?? t.name}:${name}`))
         continue
       const said = about ? { about } : {}
@@ -254,7 +278,10 @@ export function shapeViews(
           },
           ctx,
         )
-      else if (was.kitHash && (was.kitHash !== hash || (about && was.about !== about)))
+      else if (
+        was.kitHash &&
+        (was.kitHash !== hash || was.name !== name || (about && was.about !== about))
+      )
         world.views.save({ table: t.id, id: was.id, name, config, kitHash: hash, ...said }, ctx)
     }
     const named = new Set(spec.views.map((v) => v.name.toLowerCase()))

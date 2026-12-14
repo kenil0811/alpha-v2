@@ -175,6 +175,23 @@ export async function typeInto(
   if (enter) await page.keyboard.press('Enter')
 }
 
+// Gives a page a file: to the box that takes it, or at the button that asks for one, whose window the
+// page would open is answered here and never shown.
+export async function giveFile(
+  page: Page,
+  n: Ref,
+  file: { name: string; mimeType: string; buffer: Buffer },
+): Promise<void> {
+  const el = element(page, n)
+  if (await el.evaluate((x) => x instanceof HTMLInputElement && x.type === 'file'))
+    return el.setInputFiles(file, { timeout: 30_000 })
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 10_000 }),
+    el.click({ timeout: 10_000 }),
+  ])
+  await chooser.setFiles(file, { timeout: 30_000 })
+}
+
 // A click, and the new tab it opened (a file opened from a list), for the work to go on in.
 async function clicking(
   page: Page,
@@ -211,6 +228,56 @@ export function pressAt(
 ): Promise<Page | null> {
   return clicking(page, wait, () =>
     twice ? page.mouse.dblclick(at.x, at.y) : page.mouse.click(at.x, at.y),
+  )
+}
+
+// What an element is to the form around it: the words on the button it is in ('' when it is in
+// none), whether the page has it send that form, and how many boxes the form (or the dialog, or
+// with neither the page) has to fill in.
+export interface InForm {
+  words: string
+  submits: boolean
+  within: 'form' | 'page'
+  boxes: number
+}
+export async function inForm(page: Page, n?: Ref): Promise<InForm> {
+  const look = (el: Element | null): InForm => {
+    let at = el ?? document.activeElement
+    while (!el && at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
+    const b = at?.closest('button,[role=button],input[type=submit],input[type=image],a') as
+      | (HTMLElement & { form?: HTMLFormElement | null; type?: string; value?: string })
+      | null
+    const box = at?.closest('form,[role=dialog],[role=alertdialog],dialog')
+    const boxes = [
+      ...(box ?? document).querySelectorAll('input,textarea,select,[contenteditable=true]'),
+    ].filter(
+      (x) =>
+        !/^(?:hidden|submit|button|image|reset|search)$/.test((x as HTMLInputElement).type ?? '') &&
+        x.getAttribute('role') !== 'searchbox' &&
+        (x as HTMLElement).getClientRects().length > 0,
+    ).length
+    return {
+      words: (b?.innerText || b?.getAttribute('aria-label') || b?.value || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 80),
+      submits: !!b?.form && /^(?:submit|image)$/.test(b.type ?? ''),
+      within: box ? 'form' : 'page',
+      boxes,
+    }
+  }
+  return n === undefined
+    ? page.evaluate(look as (el: null) => InForm, null)
+    : element(page, n).evaluate(look)
+}
+
+// Whether a button that sends has gone from the page, waited for a little: a form that came back
+// with what is missing still has it.
+export async function wentFrom(page: Page, words: string, wait: number): Promise<boolean> {
+  const b = page.getByRole('button', { name: words, exact: true }).first()
+  return b.waitFor({ state: 'hidden', timeout: wait }).then(
+    () => true,
+    () => false,
   )
 }
 

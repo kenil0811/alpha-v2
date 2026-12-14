@@ -11,6 +11,9 @@ const VIEW = '^/jobs/view/(?:[^/]*-)?\\d+/?$'
 export const JOBS_A_SEARCH = 50 // a day, for each search (his call 9)
 export const POSTINGS_A_DAY = 100 // across all searches (his call 10)
 const A_PAGE = 25 // what one page of a search lists
+// LinkedIn's newer results page (seen 13 Dec 2026): each job a card that is no link, its id in an
+// attribute; the one link to a posting is the job open beside the list
+const CARDS = { attribute: 'componentkey', pattern: '^job-card-component-ref-(\\d+)$' }
 
 // What the day has read so far, and how far the connections read has come, as the cursor keeps it.
 export interface Day {
@@ -68,7 +71,20 @@ export const jobIdOf = (href: string): string | null =>
 
 export const jobAt = (id: string) => `${SITE}/jobs/view/${id}/`
 
-// A search's address as it is read: the person's own filters, the newest first, from its start.
+// The place a search's address asks for in words (location), where it names none by LinkedIn's own id
+// for it: what LinkedIn's newer page passes over, searching its own country instead.
+export function placeAsked(address: string): string | null {
+  const u = new URL(address.trim())
+  return u.searchParams.get('geoId') ? null : u.searchParams.get('location')?.trim() || null
+}
+
+// The place the page says it searched, under its count of results, when it says one.
+export const placeSaid = (words: string): string | null =>
+  /\bresults?\s*\n\s*([^\n]{2,80}?)\s*(?:\n|$)/i.exec(words)?.[1]?.trim() ?? null
+
+// A search's address as it is read: the person's own filters, the newest first, from its start. A
+// place asked for in words goes into the words searched, which LinkedIn reads ("AI developer in
+// India").
 export function searchOf(address: string): string {
   const no = () =>
     new Problem(
@@ -91,6 +107,10 @@ export function searchOf(address: string): string {
         k,
       ),
   )
+  const place = placeAsked(u.href)
+  const said = kept.find(([k]) => k === 'keywords')
+  if (place && said && !said[1].toLowerCase().includes(place.toLowerCase()))
+    said[1] = `${said[1]} in ${place}`
   kept.sort(([a], [b]) => a.localeCompare(b))
   const out = new URL(`${SITE}${u.pathname.replace(/\/?$/, '/')}`)
   for (const [k, v] of kept) out.searchParams.set(k, v)
@@ -110,7 +130,9 @@ export interface ListedJob {
   easy_apply: boolean
 }
 
-const PAY = /[$£€₹]\s?\d|\b(?:USD|GBP|EUR|INR|AUD|CAD|SGD|AED)\s?\d|\b\d[\d,.]*\s?(?:LPA|lakhs?)\b/i
+// an amount of something: LinkedIn's own “Try Premium for £0” on every posting is no pay
+const PAY =
+  /[$£€₹]\s?[1-9]|\b(?:USD|GBP|EUR|INR|AUD|CAD|SGD|AED)\s?[1-9]|\b\d[\d,.]*\s?(?:LPA|lakhs?)\b/i
 const AGO = /\b(?:\d+|an?)\s+(?:minute|hour|day|week|month)s?\s+ago\b|\bjust now\b/i
 const CHIP =
   /^(?:promoted(?: by hirer)?|easy apply|apply|save|saved|dismiss\b.*|viewed|applied\b.*|actively (?:reviewing|recruiting).*|be an early applicant|early applicant|with verification|verified job|\d+ (?:school |company )?(?:alum\w*|connections?)\b.*|.* works? here|your profile matches.*|new|·)$/i
@@ -123,7 +145,8 @@ export function listedJob(link: { href: string; text: string; card: string }): L
   const clean = (s: string) =>
     s
       .replace(/\s+/g, ' ')
-      .replace(/\s+with verification$/i, '')
+      .replace(/^selected,\s+/i, '')
+      .replace(/\s+(?:with verification|\(verified job\))$/i, '')
       .trim()
   const lines = link.card.split('\n').map(clean).filter(Boolean)
   const title = clean(link.text.split('\n').find((l) => l.trim()) ?? '') || lines[0] || ''
@@ -143,7 +166,19 @@ export function listedJob(link: { href: string; text: string; card: string }): L
   }
 }
 
-const NONE = /no matching jobs|no results found|couldn.t find (?:a match|any)|0 results/i
+const NONE = /no matching jobs|no results found|couldn.t find (?:a match|any)|(?<![\d,.])0 results/i
+
+// How many jobs the page says the search has ("1,240 results"), when it says.
+export function resultsIn(words: string): number | null {
+  const n = /(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d+)\+?\s+results\b/i.exec(words)?.[1]
+  return n ? Number(n.replaceAll(',', '')) : null
+}
+
+// Whether two ways of saying a place may be one: either holds the other's first part.
+const near = (a: string, b: string): boolean => {
+  const first = (s: string) => s.split(',')[0]?.trim().toLowerCase() ?? ''
+  return a.toLowerCase().includes(first(b)) || b.toLowerCase().includes(first(a))
+}
 
 export interface Listed {
   jobs: ListedJob[] // the new ones, the newest first
@@ -172,7 +207,7 @@ export async function listJobs(
     if (start) at.searchParams.set('start', String(start))
     const page = await c.call('jobs', { search, start }, () =>
       reading(c, d, () =>
-        browser.scrollLinks(at.href, { pattern: VIEW, asPerson: true, rounds: 20 }),
+        browser.scrollLinks(at.href, { pattern: VIEW, cards: CARDS, asPerson: true, rounds: 20 }),
       ),
     )
     const jobs = page.links.flatMap((l) => listedJob(l) ?? [])
@@ -182,8 +217,23 @@ export async function listJobs(
       throw new Problem(
         'LinkedIn showed that search, but no job on it that Alpha could read: its pages may have changed.',
       )
+    // nor a few of many as if they were all: a page shows 25 where the search has as many
+    const says = resultsIn(page.words ?? '')
+    if (!start && says !== null && jobs.length < Math.min(says, A_PAGE) / 2)
+      throw new Problem(
+        `LinkedIn says that search has ${says.toLocaleString('en-US')} jobs, and Alpha could read only ${jobs.length} of the first page: its pages may have changed.`,
+      )
+    // another place's jobs are not what was asked for
+    const asked = placeAsked(address)
+    const searched = placeSaid(page.words ?? '')
+    if (!start && asked && searched && !near(asked, searched))
+      throw new Problem(
+        `LinkedIn searched ${searched}, and that search asks for ${asked}. Make the search on LinkedIn’s Jobs with the place picked from its list, then copy its address.`,
+      )
     for (const j of fresh) found.set(j.id, j)
-    if (jobs.some((j) => known.has(j.id) && !j.promoted)) {
+    // the newer page lists by fit, whatever order is asked, so one known there ends nothing
+    const byFit = page.links.some((l) => /^\d+$/.test(l.href))
+    if (!byFit && jobs.some((j) => known.has(j.id) && !j.promoted)) {
       ended = 'known'
       break
     }

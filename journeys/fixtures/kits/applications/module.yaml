@@ -1,0 +1,21 @@
+# A made-up kit for the journey that sends an application on one yes (rules W17, W18): one job with
+# its form on the made-up site, answers drafted for it, the person's look, and an agent that fills
+# the form in and sends it. Never a client's.
+name: Applications
+version: 0.1.0
+api: 7
+business_case:
+  for: A person applying for jobs.
+  keeps: Each job they apply for, its form, the answers drafted for it and the resume that goes with it.
+  decides: Which applications go out, and as they are.
+tables:
+  - name: Jobs
+    setup: true
+    about: One job to apply for.
+    documents: [Resume]
+    fields:
+      - { name: Title, kind: text, about: The job's title. }
+      - { name: Company, kind: text, about: Who is hiring. }
+      - { name: Form, kind: link, about: The page its application form is on. }
+      - { name: Answers, kind: text, about: "What goes in the form, a line each: the question, then the answer." }
+      - { name: Status, kind: choice, choices: [New, Shortlisted, Not for me, Applied], about: Where the application stands. }

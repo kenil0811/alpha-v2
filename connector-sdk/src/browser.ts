@@ -285,6 +285,27 @@ function chromeRunning(): boolean {
   }
 }
 
+// A list read as it is scrolled (scrollLinks), and what it gave.
+export interface ScrollSpec {
+  pattern: string // what a link's path must match
+  known?: string[]
+  asPerson?: boolean
+  rounds?: number
+  // a list whose items are no links: each element whose attribute matches, the pattern's first
+  // group its own id, given as its href. Where the page has any, its links are not the list
+  cards?: { attribute: string; pattern: string }
+}
+export interface Scrolled {
+  url: string
+  rounds: number
+  ended: 'end' | 'known' | 'rounds'
+  links: { href: string; text: string; card: string }[]
+  words?: string // what the page says, so its reader can tell whether it read all there was
+}
+
+// The most words a card in a list holds, in characters: past it, it is the page around the list.
+const CARD_MOST = 1500
+
 export class BrowserEngine {
   private who = PUBLIC // whose profiles this view opens (as)
   private profiles: string
@@ -315,8 +336,10 @@ export class BrowserEngine {
     only?: string[] // the only hosts it may read (a journey's made-up sites on this Mac)
     tabIdleMs?: number // a work's tab nobody worked in for this long closes
     settleMs?: number // the longest a step waits for its page to come to rest
+    silentMs?: number // the longest a read waits for a page that says nothing
   }) {
     this.settleMs = options.settleMs ?? 8_000
+    this.silentMs = options.silentMs ?? 120_000
     this.tabIdleMs = options.tabIdleMs ?? 30 * 60_000
     this.browsers = options.browsers
     this.profiles = options.profiles
@@ -745,6 +768,7 @@ export class BrowserEngine {
   }
 
   private async waitTurn(host: string): Promise<void> {
+    for (const a of this.reading.get(host) ?? []) a()
     const last = this.lastLoad.get(host)
     if (last !== undefined) {
       const gap = this.pace.minMs + Math.random() * (this.pace.maxMs - this.pace.minMs)
@@ -851,7 +875,48 @@ export class BrowserEngine {
     return { page, status }
   }
 
-  async open(url: string, options: { asPerson?: boolean } = {}): Promise<Snapshot> {
+  // A read that its page must keep answering: each page it loads and each turn of a list it takes is
+  // a sign of life, and a silence longer than silentMs ends it, with that site's window let go, so
+  // the next read opens it afresh. A page that stopped answering (its tab crashed, the computer it
+  // is on lost hold of it) once held a run for as long as its minutes lasted (13 Dec).
+  private silentMs: number
+  private reading = new Map<string, Set<() => void>>()
+  private async answered<T>(url: string, read: () => Promise<T>): Promise<T> {
+    const host = hostOf(url)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let alive = () => undefined as void
+    const silence = new Promise<never>((_, reject) => {
+      alive = () => {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          const key = `${this.who}/${siteOf(host)}`
+          const held = this.contexts.get(key)
+          this.contexts.delete(key)
+          void held?.close().catch(() => undefined)
+          reject(
+            new Problem(
+              `${host} stopped answering, so Alpha left the page. It is read again next time.`,
+            ),
+          )
+        }, this.silentMs)
+      }
+    })
+    const here = this.reading.get(host) ?? new Set()
+    this.reading.set(host, here.add(alive))
+    alive()
+    try {
+      return await Promise.race([read(), silence])
+    } finally {
+      clearTimeout(timer)
+      here.delete(alive)
+    }
+  }
+
+  open(url: string, options: { asPerson?: boolean } = {}): Promise<Snapshot> {
+    return this.answered(url, () => this.opened(url, options))
+  }
+
+  private async opened(url: string, options: { asPerson?: boolean }): Promise<Snapshot> {
     const { page, status } = await this.load(url, options)
     try {
       const links = await page.$$eval('a[href]', (as) =>
@@ -874,7 +939,11 @@ export class BrowserEngine {
   }
 
   // Every page of a list, by its next link or button, until there is none (or a page repeats).
-  async extract(url: string, spec: ExtractSpec): Promise<Extracted> {
+  extract(url: string, spec: ExtractSpec): Promise<Extracted> {
+    return this.answered(url, () => this.extracted(url, spec))
+  }
+
+  private async extracted(url: string, spec: ExtractSpec): Promise<Extracted> {
     const items: Extracted['items'] = []
     const host = hostOf(url)
     const seen = new Set<string>([url])
@@ -1025,19 +1094,15 @@ export class BrowserEngine {
 
   // A list that grows as it is scrolled (a site's connections, say), read as the person: each
   // link whose path matches, with its own words and the words of its card (the largest part of the
-  // page around it that holds no other such link). Scrolled at a person's pace by bringing the last
-  // link into view (a list may scroll inside the page), pressing a "show more" button when there is
-  // one, until it stops growing, or a round finds only links already known (the newest first).
-  async scrollLinks(
-    url: string,
-    options: { pattern: string; known?: string[]; asPerson?: boolean; rounds?: number },
-  ): Promise<{
-    url: string
-    rounds: number
-    ended: 'end' | 'known' | 'rounds'
-    links: { href: string; text: string; card: string }[]
-    words?: string // what the page says, when it held no such link
-  }> {
+  // page around it that holds no other such link, and no more words than a card has). Scrolled at a
+  // person's pace by bringing the last link into view (a list may scroll inside the page), pressing
+  // a "show more" button when there is one, until it stops growing, or a round finds only links
+  // already known (the newest first).
+  scrollLinks(url: string, options: ScrollSpec): Promise<Scrolled> {
+    return this.answered(url, () => this.scrolled(url, options))
+  }
+
+  private async scrolled(url: string, options: ScrollSpec): Promise<Scrolled> {
     const host = hostOf(url)
     const known = new Set(options.known ?? [])
     const found = new Map<string, { href: string; text: string; card: string }>()
@@ -1046,11 +1111,12 @@ export class BrowserEngine {
     let still = 0
     let ended: 'end' | 'known' | 'rounds' = 'rounds'
     let words = ''
+    let listed = false
     try {
       for (; rounds < (options.rounds ?? 400); rounds++) {
         const now = await page.$$eval(
           'a[href]',
-          (as, [pattern, seen]) => {
+          (as, [pattern, seen, most]) => {
             const re = new RegExp(pattern)
             const done = new Set(seen)
             const pathOf = (a: Element) => {
@@ -1071,7 +1137,12 @@ export class BrowserEngine {
               // a link already read with its card is not read again
               if (!href || done.has(href)) return []
               let card: Element = a
-              while (card.parentElement && !others(card.parentElement, href))
+              // a page's one such link would have the whole page for its card
+              while (
+                card.parentElement &&
+                !others(card.parentElement, href) &&
+                (card.parentElement.innerText ?? '').length <= most
+              )
                 card = card.parentElement
               return [
                 {
@@ -1082,11 +1153,35 @@ export class BrowserEngine {
               ]
             })
           },
-          [options.pattern, [...found.values()].filter((f) => f.card).map((f) => f.href)] as const,
+          [
+            options.pattern,
+            [...found.values()].filter((f) => f.card).map((f) => f.href),
+            CARD_MOST,
+          ] as const,
         )
+        const items = options.cards
+          ? await page.$$eval(
+              `[${options.cards.attribute}]`,
+              (els, [attribute, pattern]) => {
+                const re = new RegExp(pattern)
+                return els.flatMap((el) => {
+                  const id = re.exec(el.getAttribute(attribute) ?? '')?.[1]
+                  if (!id) return []
+                  const card = ((el as HTMLElement).innerText ?? '').trim()
+                  return card ? [{ href: id, text: card.split('\n')[0]?.trim() ?? '', card }] : []
+                })
+              },
+              [options.cards.attribute, options.cards.pattern] as const,
+            )
+          : []
+        // a link met before the list came (the item open beside it) is none of the list
+        if (items.length && !listed) {
+          listed = true
+          found.clear()
+        }
         let fresh = 0
         let unknown = 0
-        for (const l of now) {
+        for (const l of listed ? items : now) {
           const was = found.get(l.href)
           if (!was) {
             fresh++
@@ -1122,28 +1217,42 @@ export class BrowserEngine {
         words = text.slice(0, 4000)
         await this.waitTurn(host)
         const more = page.getByRole('button', { name: /show more|load more|see more/i }).last()
-        if (await more.isVisible().catch(() => false)) await more.click().catch(() => undefined)
+        // (a list of cards is scrolled only: such a button there is the open item's, beside it)
+        if (!listed && (await more.isVisible().catch(() => false)))
+          await more.click().catch(() => undefined)
         // the last link brought into view scrolls whatever holds the list; the page too
         await page
-          .evaluate((pattern) => {
-            const re = new RegExp(pattern)
-            const links = [...document.querySelectorAll('a[href]')].filter((a) => {
-              try {
-                return re.test(new URL((a as HTMLAnchorElement).href).pathname)
-              } catch {
-                return false
-              }
-            })
-            links.at(-1)?.scrollIntoView({ block: 'end' })
-            window.scrollTo(0, document.body.scrollHeight)
-          }, options.pattern)
+          .evaluate(
+            ([pattern, attribute, card]) => {
+              const items = attribute
+                ? [...document.querySelectorAll(`[${attribute}]`)].filter((x) =>
+                    new RegExp(card).test(x.getAttribute(attribute) ?? ''),
+                  )
+                : []
+              const re = new RegExp(pattern)
+              const links = [...document.querySelectorAll('a[href]')].filter((a) => {
+                try {
+                  return re.test(new URL((a as HTMLAnchorElement).href).pathname)
+                } catch {
+                  return false
+                }
+              })
+              ;(items.at(-1) ?? links.at(-1))?.scrollIntoView({ block: 'end' })
+              window.scrollTo(0, document.body.scrollHeight)
+            },
+            [
+              options.pattern,
+              options.cards?.attribute ?? '',
+              options.cards?.pattern ?? '',
+            ] as const,
+          )
           .catch(() => undefined)
         await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined)
       }
     } finally {
       await page.close()
     }
-    return { url, rounds, ended, links: [...found.values()], ...(found.size ? {} : { words }) }
+    return { url, rounds, ended, links: [...found.values()], words }
   }
 
   // What a CSS selector finds on a page: how many, and the first few as HTML, so a reader's

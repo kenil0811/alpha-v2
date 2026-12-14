@@ -7,6 +7,7 @@ import { append } from '../journal.ts'
 import { isPersonsOwn, type Provenance, Refused } from '../kinds.ts'
 import type { Table, WriteCtx } from '../shape/index.ts'
 import type { Records } from './records.ts'
+import { movesOn } from './theirs.ts'
 import type { LandSource, RecordCtx, Snapshot } from './types.ts'
 
 type Beside = NonNullable<Provenance['beside']>
@@ -17,14 +18,18 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 // when the page agrees with them again), and a script's figure stands as before.
 export function landBeside(
   records: Records,
+  table: Table,
   rowId: string,
   was: Snapshot,
   vals: Record<string, unknown>,
   prov: Record<string, Provenance>,
+  moves?: Record<string, string[]>,
 ): void {
   for (const k of Object.keys(vals)) {
     const p = was.prov[k]
     if (p?.kind !== 'stated' && p?.kind !== 'computed') continue
+    // a workflow's outcome moves the person's state on, only forward (rules W16)
+    if (p.kind === 'stated' && movesOn(table, k, was.vals[k], vals[k], moves)) continue
     const read = prov[k]
     if (p.kind === 'stated' && read) {
       const agrees = same(vals[k], was.vals[k])

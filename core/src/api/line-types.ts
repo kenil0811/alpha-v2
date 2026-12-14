@@ -94,6 +94,7 @@ export interface TextTableView {
   name: string
   about: string | null
   judge: boolean // a line code can't hold may be judged from a row's own words instead
+  ranks: boolean // its lines rank rows: changed on their own page, where the effect shows first
   // each heading with the steps that decide by it: a heading a step decides by shows in that step's
   // panel, and only there (the workflows design: a line has one home)
   headings: { under: string; lines: TextLineView[]; steps: StepRef[] }[]

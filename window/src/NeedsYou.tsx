@@ -17,6 +17,7 @@ import { Button } from './ui/button.tsx'
 import { Fold } from './ui/fold.tsx'
 import { Group } from './ui/groups.tsx'
 import { useLeaving } from './ui/motion.ts'
+import { notify } from './ui/notice.tsx'
 import { Pill, type Tone } from './ui/pill.tsx'
 import { isYesNo, YesNo } from './ui/yes-no.tsx'
 
@@ -96,8 +97,10 @@ export function NeedsYou({ from }: { from: From[] }) {
     (c) => c.id,
   )
   const signIns = from.flatMap((f) => f.signIns)
+  const { lone, steps } = bySteps(cards)
   const rows: ReactNode[] = [
-    ...cards.map((c) => <CardRow key={c.id} card={c} />),
+    ...lone.map((c) => <CardRow key={c.id} card={c} />),
+    ...steps.map((cs) => <StepRow key={cs[0]?.home?.key} cards={cs} />),
     ...signIns.map((a) => <SignInRow key={a.connection} a={a} />),
   ]
   if (!rows.length) return null
@@ -116,6 +119,76 @@ export function NeedsYou({ from }: { from: From[] }) {
 // One row's frame: what it says, its tag, its answers; what opens under it after.
 const ROW = 'flex items-center gap-2.5 px-4 py-2'
 const LINE = 'border-hair border-t first:border-t-0'
+
+// The cards of a module's step that asks (a row ready to check, a question of its form) go together,
+// one line for all that wait for the same thing; those they cleared are not among them.
+export function bySteps(cards: CardView[]): { lone: CardView[]; steps: CardView[][] } {
+  const steps = new Map<string, CardView[]>()
+  for (const c of cards)
+    if (c.home && !c.cleared) steps.set(c.home.key, [...(steps.get(c.home.key) ?? []), c])
+  return { lone: cards.filter((c) => !c.home), steps: [...steps.values()] }
+}
+
+// How many things wait on Home: a kind of wait once, however many rows wait for it.
+export const waitingOnHome = (cards: CardView[]): number => {
+  const { lone, steps } = bySteps(cards)
+  return lone.length + steps.length
+}
+
+// What waits at one step: what it is and needs, the module it is from, the way there, and Clear, which
+// takes it off Home while it waits on where it is answered.
+function StepRow({ cards }: { cards: CardView[] }) {
+  const { busy, problem, act } = useAct()
+  const home = cards[0]?.home
+  if (!home) return null
+  const one = cards.length === 1
+  const words = one ? home.one : home.many.replaceAll('{n}', String(cards.length))
+  const href = one ? home.href : home.all
+  const ids = cards.map((c) => c.id)
+  const clear = (on: boolean) => api.post('/api/cards/clear', { ids, on })
+  return (
+    <div className={LINE}>
+      <div className={ROW}>
+        <a
+          href={href}
+          data-tip={one ? undefined : cards.map((c) => c.words).join('\n')}
+          className="min-w-0 flex-1 truncate text-ink text-md hover:underline"
+        >
+          {words}
+        </a>
+        <Pill>{home.module}</Pill>
+        <span className="flex shrink-0 items-center gap-1">
+          <Button size="sm" onClick={() => openLink(href)}>
+            Open
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            busy={busy}
+            data-tip={`Off Home for now. It waits in ${home.module}`}
+            onClick={() =>
+              void act(() => clear(true)).then(
+                (ok) =>
+                  ok &&
+                  notify({
+                    words: `Cleared. ${one ? 'It waits' : 'They wait'} in ${home.module}.`,
+                    undo: () => void clear(false),
+                  }),
+              )
+            }
+          >
+            Clear
+          </Button>
+        </span>
+      </div>
+      {problem && (
+        <div className="px-4 pb-2">
+          <Refusal words={problem} />
+        </div>
+      )}
+    </div>
+  )
+}
 
 function CardRow({ card }: { card: CardView }) {
   const [open, setOpen] = useState(false)

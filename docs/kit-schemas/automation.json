@@ -136,6 +136,11 @@
                   "minLength": 1,
                   "maxLength": 40,
                   "description": "Its words, as the button says them: Add next month."
+                },
+                "words": {
+                  "description": "What its box asks, when the person says what they want as they press it: the run is handed their words as alpha.input.words. Such a button shows where a tab draws its box, not in the menu.",
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -274,6 +279,11 @@
                     "minLength": 1,
                     "maxLength": 40,
                     "description": "Its words, as the button says them: Add next month."
+                  },
+                  "words": {
+                    "description": "What its box asks, when the person says what they want as they press it: the run is handed their words as alpha.input.words. Such a button shows where a tab draws its box, not in the menu.",
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -372,6 +382,7 @@
     "needs": {
       "default": {
         "connectors": [],
+        "some_rows": [],
         "tables": []
       },
       "description": "What it depends on, checked at install and shown when missing.",
@@ -379,7 +390,15 @@
       "properties": {
         "connectors": {
           "default": [],
-          "description": "Connectors it needs connected.",
+          "description": "Connectors none of it works without: a run does not start until each is connected.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "some_rows": {
+          "default": [],
+          "description": "Connectors only some rows of the list its first step reads need (a LinkedIn search among other sites). Without one the run goes on and the other rows are read; the script throws for a row that needs it, saying it isn't connected.",
           "type": "array",
           "items": {
             "type": "string"

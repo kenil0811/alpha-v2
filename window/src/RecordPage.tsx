@@ -18,7 +18,7 @@ import { cn } from './ui/cn.ts'
 import { List } from './ui/list.tsx'
 import { MenuItem, Popover } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
-import { Tabs } from './ui/tabs.tsx'
+import { type Tab, Tabs } from './ui/tabs.tsx'
 
 // One block: what every block of every record keeps to
 export interface Block {
@@ -32,6 +32,10 @@ export interface Block {
   group?: string | null // a tab on the row: the group its module puts it in
   hideable?: boolean // a tab on the row: the person may hide it from their line
   asks?: SayAbout | undefined // a tab open: Ask about this is about it, as the person sees it
+  bare?: boolean // it has a head of its own: no title over it
+  waits?: number | undefined // how many questions on it wait for the person, beside its name
+  calls?: boolean | undefined // it waits for the person: the page opens on it
+  holds?: boolean | undefined // else on the first of these
 }
 
 export function RecordPage({
@@ -44,6 +48,7 @@ export function RecordPage({
   head,
   properties,
   blocks,
+  tabsFirst = false,
 }: {
   scope: string // whose pins it keeps: the row's table id, or person or company
   name: string // its name, for Ask about this
@@ -54,8 +59,11 @@ export function RecordPage({
   head?: ReactNode // what stays under the head on every tab (a refusal, This is you)
   properties: ReactNode
   blocks: Block[]
+  // the work is done on its tabs: it opens on the first that waits for the person, else the first
+  // of them, and Summary comes last, as Details
+  tabsFirst?: boolean
 }) {
-  const [tab, setTab] = useState('summary')
+  const [picked, setTab] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null)
   // the person's own for every record of its table (or of People's, Organizations'), kept by the
   // core per person and table
@@ -66,6 +74,9 @@ export function RecordPage({
   const away = kept.away ?? []
   const hidden = blocks.filter((b) => b.hideable && away.includes(b.key))
   const shown = blocks.filter((b) => b.count !== 0 && !(b.hideable && away.includes(b.key)))
+  const own = tabsFirst ? shown.filter((b) => b.full && !b.short) : []
+  const tab =
+    picked ?? (own.find((b) => b.calls) ?? own.find((b) => b.holds) ?? own[0])?.key ?? 'summary'
   const open = shown.find((b) => b.key === tab && b.full)
   // a module's page always has its tab; another block once pinned; in the order the person
   // dragged them to (kept in the pins), and one opened from its All while it is open
@@ -92,6 +103,26 @@ export function RecordPage({
   }
   const menuOf = (key: string) => (at: { x: number; y: number }) => setMenu({ key, ...at })
   const here = window.location.hash
+  const summary: Tab = {
+    key: 'summary',
+    href: here,
+    label: 'Summary',
+    sel: !open,
+    onPick: () => setTab('summary'),
+    ...(hidden.length ? { onMenu: menuOf('summary') } : {}),
+  }
+  const tabOf = (b: Block): Tab => ({
+    key: b.key,
+    href: here,
+    label: b.title,
+    count: b.waits || b.count,
+    calls: !!b.waits,
+    sel: open?.key === b.key,
+    drag: inTabs.includes(b),
+    group: b.group,
+    onPick: () => setTab(b.key),
+    ...(b.short || b.hideable || hidden.length ? { onMenu: menuOf(b.key) } : {}),
+  })
   return (
     <div className="@container h-full overflow-y-auto">
       {/* its name is the bar's title, where a double-click renames it; the bar's way back has the
@@ -111,27 +142,11 @@ export function RecordPage({
             under
             label={name}
             onMove={move}
-            tabs={[
-              {
-                key: 'summary',
-                href: here,
-                label: 'Summary',
-                sel: !open,
-                onPick: () => setTab('summary'),
-                ...(hidden.length ? { onMenu: menuOf('summary') } : {}),
-              },
-              ...tabs.map((b) => ({
-                key: b.key,
-                href: here,
-                label: b.title,
-                count: b.count,
-                sel: open?.key === b.key,
-                drag: inTabs.includes(b),
-                group: b.group,
-                onPick: () => setTab(b.key),
-                ...(b.short || b.hideable || hidden.length ? { onMenu: menuOf(b.key) } : {}),
-              })),
-            ]}
+            tabs={
+              tabsFirst
+                ? [...tabs.map(tabOf), { ...summary, label: 'Details' }]
+                : [summary, ...tabs.map(tabOf)]
+            }
           />
           <Button
             size="sm"
@@ -143,7 +158,9 @@ export function RecordPage({
             Ask about this
           </Button>
         </div>
-        {open ? (
+        {open?.bare ? (
+          open.full
+        ) : open ? (
           <Section title={open.title} {...(open.about ? { about: open.about } : {})}>
             {open.full}
           </Section>

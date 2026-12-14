@@ -8,7 +8,9 @@ import type { CallSays } from '../connectors/process.ts'
 import type { ConnectorService } from '../connectors/service.ts'
 import { undoOf } from '../connectors/takeback.ts'
 import { decide, gateOf } from '../gates/gates.ts'
+import { buildOf } from '../modules/builds.ts'
 import { turnChecks } from '../modules/checks.ts'
+import { lookWords, owedLook } from '../modules/first-look.ts'
 import { allowHost, asksBeforeSites, moduleNetwork, onList } from '../modules/runs/reach.ts'
 import type { RunPlace } from '../modules/runs/types.ts'
 import { unkeptSince } from '../modules/unkept.ts'
@@ -18,7 +20,7 @@ import type { Actor } from '../world/journal.ts'
 import { callFacts } from '../world/rules.ts'
 import type { Table } from '../world/shape/index.ts'
 import type { User, World } from '../world/world.ts'
-import { type Did, judgeStep } from './acting.ts'
+import { type Did, judgeStep, keepWhenSent } from './acting.ts'
 import { automationOf, changeWords, fieldsOf, rowsTo, sameCall } from './call-facts.ts'
 import { hostOf, ShownLinks } from './links.ts'
 import type { Decision } from './provider.ts'
@@ -184,6 +186,10 @@ export class Gatekeeper {
     const left = await unkeptSince(modulesDir, since).catch(() => [])
     if (left.length)
       return `These files are written in a module's folder but never kept: ${left.join(', ')}. Keep each with keep (its module and path), so it is checked, journaled and read in, or remove it; then finish.`
+    // a build's first real rows, not compared with their pages yet
+    const build = buildOf(this.world, this.here.current.turn)
+    const owed = build ? owedLook(this.world, build) : null
+    if (owed && owed !== 'waiting') return lookWords(owed)
     return turnChecks(this.world, this.here.current.turn ?? null).catch(() => null)
   }
 
@@ -475,6 +481,8 @@ export class Gatekeeper {
     const did = this.browsing.get(call.callId)
     const picture = this.browsing.delete(call.callId) ? this.here.picture : undefined
     if (picture) delete this.here.picture
+    if (did && picture && call.ok && this.hands)
+      await keepWhenSent(this.world, this.hands.browser(), this.here.current, did, picture)
     const result = resultOf(call.result)
     const undo =
       made && call.ok && this.connectors

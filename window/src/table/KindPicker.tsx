@@ -1,5 +1,5 @@
 // How the rows are shown, and what that view goes by (a board's choice, a calendar's date, a
-// chart's bars and what they add up, a map's place and colour). The standard views are Table,
+// chart's bars and what they add up, a map's place and colour), all in the one menu of its icon. The standard views are Table,
 // Card and Calendar, with Board, Map and Form; each is offered when the table has what it needs.
 // List and Chart are no longer offered, but a view saved as one still opens as it was; one saved as
 // a timeline, dropped 20 Nov, opens as a table.
@@ -16,8 +16,7 @@ import {
   Table2,
 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
-import { Select } from '../ui/field.tsx'
-import { MenuItem, Popover } from '../ui/popover.tsx'
+import { MenuItem, MenuLine, Popover, SubMenu } from '../ui/popover.tsx'
 
 export const KINDS: { kind: ViewKind; words: string; icon: ReactNode }[] = [
   { kind: 'table', words: 'Table', icon: <Table2 className="size-3.5" /> },
@@ -91,29 +90,86 @@ export function KindPicker({
     }
     onConfig(next)
   }
-  const pick = (
-    label: string,
-    value: string,
-    options: FieldView[],
-    set: (id: string) => void,
-    none?: string,
-  ) => (
-    <Select
-      aria-label={label}
-      value={value}
-      onChange={(e) => set(e.target.value)}
-      className="h-7.5 max-w-44 text-md"
-    >
-      {none !== undefined && <option value="">{none}</option>}
-      {options.map((f) => (
-        <option key={f.id} value={f.id}>
-          {f.name}
-        </option>
-      ))}
-    </Select>
-  )
+  // what the layout goes by, each a line of the menu with its choices beside: never a control in the
+  // toolbar, where the lists would move as one layout is left for another
+  const goesBy: { label: string; on: string; options: Goes[] }[] =
+    config.kind === 'board'
+      ? [
+          {
+            label: 'Columns',
+            on: config.group ?? (choices.find((f) => f.name === 'Stage') ?? choices[0])?.id ?? '',
+            options: choices.map((f) => ({
+              id: f.id,
+              words: f.name,
+              // another field's columns: none of them hidden yet
+              set: { group: f.id, folded: f.id === config.group ? config.folded : [] },
+            })),
+          },
+        ]
+      : config.kind === 'calendar'
+        ? [
+            {
+              label: 'Date',
+              on: config.by ?? '',
+              options: dates.map((f) => ({ id: f.id, words: f.name, set: { by: f.id } })),
+            },
+          ]
+        : config.kind === 'map'
+          ? [
+              {
+                label: 'Place',
+                on: placeId({ by: config.by ?? '', until: config.until }),
+                options: places.map((p) => ({
+                  id: placeId(p),
+                  words: placeWords(fields, p),
+                  set: { by: p.by, until: p.until },
+                })),
+              },
+              {
+                label: 'Colour',
+                on: config.group ?? '',
+                options: [
+                  { id: '', words: 'No colour', set: { group: null } },
+                  ...choices.map((f) => ({ id: f.id, words: f.name, set: { group: f.id } })),
+                ],
+              },
+            ]
+          : config.kind === 'chart'
+            ? [
+                {
+                  label: 'Bars',
+                  on:
+                    config.group ??
+                    config.by ??
+                    (choices.find((f) => f.name === 'Stage') ?? choices[0])?.id ??
+                    '',
+                  options: [
+                    ...groupable.map((f) => ({
+                      id: f.id,
+                      words: f.name,
+                      set: { group: f.id, by: null },
+                    })),
+                    ...dates.map((f) => ({
+                      id: f.id,
+                      words: `Month of ${f.name}`,
+                      set: { group: null, by: f.id },
+                    })),
+                  ],
+                },
+                {
+                  label: 'Adds up',
+                  on: config.measure ?? '',
+                  options: [
+                    { id: '', words: 'Rows', set: { measure: null } },
+                    ...numbers.map((f) => ({ id: f.id, words: f.name, set: { measure: f.id } })),
+                  ],
+                },
+              ]
+            : []
+  // one with nothing to choose between is not a line
+  const lines = goesBy.filter((g) => g.options.length > 1)
   return (
-    <span className="flex items-center gap-2">
+    <>
       <button
         ref={anchor}
         type="button"
@@ -126,86 +182,6 @@ export function KindPicker({
       >
         {current?.icon}
       </button>
-      {config.kind === 'board' &&
-        pick(
-          'The board’s columns',
-          config.group ?? (choices.find((f) => f.name === 'Stage') ?? choices[0])?.id ?? '',
-          choices,
-          (id) => onConfig({ ...config, group: id }),
-        )}
-      {config.kind === 'calendar' &&
-        pick('The date it is laid on', config.by ?? '', dates, (id) =>
-          onConfig({ ...config, by: id }),
-        )}
-      {config.kind === 'map' && (
-        <>
-          {places.length > 1 && (
-            <Select
-              aria-label="Where the rows are"
-              value={places.findIndex((p) => p.by === config.by && p.until === config.until)}
-              onChange={(e) => {
-                const p = places[Number(e.target.value)] as Place
-                onConfig({ ...config, by: p.by, until: p.until })
-              }}
-              className="h-7.5 max-w-44 text-md"
-            >
-              {places.map((p, i) => (
-                <option key={`${p.by}-${p.until}`} value={i}>
-                  {placeWords(fields, p)}
-                </option>
-              ))}
-            </Select>
-          )}
-          {pick(
-            'Colour by',
-            config.group ?? '',
-            choices,
-            (id) => onConfig({ ...config, group: id || null }),
-            'No colour',
-          )}
-        </>
-      )}
-      {config.kind === 'chart' && (
-        <>
-          <Select
-            aria-label="The bars go by"
-            value={
-              config.group
-                ? `g:${config.group}`
-                : config.by
-                  ? `d:${config.by}`
-                  : `g:${(choices.find((f) => f.name === 'Stage') ?? choices[0])?.id ?? ''}`
-            }
-            onChange={(e) => {
-              const [k, id] = e.target.value.split(':')
-              onConfig({
-                ...config,
-                group: k === 'g' ? (id ?? null) : null,
-                by: k === 'd' ? (id ?? null) : null,
-              })
-            }}
-            className="h-7.5 max-w-44 text-md"
-          >
-            {groupable.map((f) => (
-              <option key={f.id} value={`g:${f.id}`}>
-                By {f.name}
-              </option>
-            ))}
-            {dates.map((f) => (
-              <option key={f.id} value={`d:${f.id}`}>
-                By month of {f.name}
-              </option>
-            ))}
-          </Select>
-          {pick(
-            'What the bars add up',
-            config.measure ?? '',
-            numbers,
-            (id) => onConfig({ ...config, measure: id || null }),
-            'Rows',
-          )}
-        </>
-      )}
       {/* compact, under the button's left edge, the ✓ after the name */}
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} className="min-w-0">
         {OFFERED.map((k) => (
@@ -223,10 +199,39 @@ export function KindPicker({
             {k.words}
           </MenuItem>
         ))}
+        {lines.length > 0 && <MenuLine />}
+        {lines.map((g) => (
+          <SubMenu
+            key={g.label}
+            label={g.label}
+            hint={g.options.find((o) => o.id === g.on)?.words ?? 'None'}
+          >
+            {g.options.map((o) => (
+              <MenuItem
+                key={o.id}
+                checked={o.id === g.on}
+                onClick={() => {
+                  setOpen(false)
+                  onConfig({ ...config, ...o.set })
+                }}
+              >
+                {o.words}
+              </MenuItem>
+            ))}
+          </SubMenu>
+        ))}
       </Popover>
-    </span>
+    </>
   )
 }
+
+// One thing a layout may go by, and what picking it leaves on the list.
+interface Goes {
+  id: string
+  words: string
+  set: Partial<ViewConfig>
+}
+const placeId = (p: Place) => `${p.by}-${p.until}`
 
 // A map's place in words: "Site latitude and Site longitude", or the column of points.
 export function placeWords(fields: FieldView[], p: Place): string {

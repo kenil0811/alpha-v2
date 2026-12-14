@@ -99,6 +99,8 @@ export interface Ready {
   holds?: { label: string; line: string }[] | undefined
   // what the builder assumed, where the person skipped the questions
   assumed?: string[] | undefined
+  // each source it reads outside Alpha, read for real and compared, or why it could not be
+  real?: { source: string; compared?: string; cannot?: string }[] | undefined
   // tests of the draft that fail and prove no check of the brief
   failing?: { name: string; why: string }[] | undefined
 }

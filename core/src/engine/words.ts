@@ -139,6 +139,8 @@ export function stepWords(tool: string, input: Input): string {
           return `Pressed ${s(input.keys)}`
         case 'choose':
           return `Chose “${short(s(input.option), 60)}”`
+        case 'upload':
+          return `Gave the page ${short(s(input.file), 60)}`
         case 'scroll':
           return 'Scrolled the page'
         case 'back':

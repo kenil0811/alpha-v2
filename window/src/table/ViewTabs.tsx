@@ -14,7 +14,9 @@ import { Confirm } from '../ui/dialog.tsx'
 import { Field } from '../ui/field.tsx'
 import { Foot } from '../ui/foot.tsx'
 import { DeleteItem, MenuItem, MenuLine, Popover, useContextMenu } from '../ui/popover.tsx'
+import { Steady } from '../ui/steady.tsx'
 import { listWords } from './list-words.ts'
+import { inOrder } from './working.ts'
 
 export function ViewTabs({
   picker,
@@ -62,14 +64,8 @@ export function ViewTabs({
   const close = () => onList.close()
   const allReason = view ? undefined : 'All keeps its name and stays.'
   const idOf = (v: SavedView | null) => v?.id ?? 'all'
-  const mark = views.find((v) => v.isDefault) // the core's default; the person's own order beats it
-  // every list in one row that scrolls sideways, in the person's order (lists it does not name
-  // after, as they were: the core's default first, then in the order made)
-  const old = [null, ...views].sort(
-    (a, b) => Number(b ? b.isDefault : !mark) - Number(a ? a.isDefault : !mark),
-  )
-  const named = order.flatMap((id) => old.filter((v) => idOf(v) === id))
-  const ordered = [...named, ...old.filter((v) => !order.includes(idOf(v)))]
+  // every list in one row that scrolls sideways; the table opens on the first (working.ts)
+  const ordered = inOrder(views, order)
   const dragging = useRef<string | null>(null)
   const row = useRef<HTMLFieldSetElement>(null)
   // `id` goes to the place of `before` (the end when none), and the order is kept
@@ -203,7 +199,7 @@ export function ViewTabs({
           mine ? 'bg-accent-soft font-medium text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink',
         )}
       >
-        <span className="truncate">{v?.name ?? 'All'}</span>
+        <Steady className="truncate">{v?.name ?? 'All'}</Steady>
         {mine && dirty && (
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent" />
         )}
@@ -231,7 +227,7 @@ export function ViewTabs({
                     : 'text-ink-2 hover:bg-hover hover:text-ink',
                 )}
               >
-                {l.label}
+                <Steady>{l.label}</Steady>
                 {l.count !== undefined && (
                   <span className="text-ink-3 text-sm tabular-nums">{l.count}</span>
                 )}

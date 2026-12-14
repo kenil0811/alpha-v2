@@ -9,6 +9,7 @@ import { FileText, Plus, Unlink } from 'lucide-react'
 import { type DragEvent, useEffect, useState } from 'react'
 import { api, Problem } from '../api.ts'
 import { fileHref } from '../FileView.tsx'
+import { FitOnRow } from '../fit/marks.tsx'
 import { openLink } from '../opened.ts'
 import { RowTabs } from '../RecordPages.tsx'
 import { TaskList } from '../TaskLine.tsx'
@@ -24,6 +25,7 @@ import { More } from '../ui/more.tsx'
 import { MenuItem } from '../ui/popover.tsx'
 import { SidePanel } from '../ui/side-panel.tsx'
 import { AddRow } from './AddRow.tsx'
+import { useFitLines } from './context.ts'
 import { FieldList } from './FieldList.tsx'
 import type { Grey } from './GreyChoice.tsx'
 import { ReadLine } from './Mirror.tsx'
@@ -106,6 +108,7 @@ export function RowBody({
   const [around, setAround] = useState<RowAround | null>(null)
   const [adding, setAdding] = useState<RowAround['parts'][number] | null>(null)
   const notes = fields.find((f) => f.kind === 'notes')
+  const fit = useFitLines()
   // what a part could not load is said at the panel's top, with Retry
   const { failed, ok, fail } = useFailed()
   const [tries, setTries] = useState(0)
@@ -160,7 +163,7 @@ export function RowBody({
       {/* the buttons its automations put on each row (shown only where there are some) */}
       {!only && row.id && (
         <div className="px-4.5 pt-3 empty:hidden">
-          <RowButtonBar row={row.id} />
+          <RowButtonBar row={row} />
         </div>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files; Add a file is the keyboard way */}
@@ -187,6 +190,13 @@ export function RowBody({
               hideable={only === 'fields'}
             />
           </>
+        )}
+        {/* how it fits what they are looking for, before its fields are read one by one */}
+        {fit && row.fit && shows('fit') && (
+          <div className="flex flex-col gap-2 border-hair border-b p-4.5">
+            {!only && <div className="font-semibold text-ink-3 text-sm">How it fits</div>}
+            <FitOnRow fit={fit} marks={row.fit} />
+          </div>
         )}
         {/* what was said on the row (A8), right after its fields */}
         {row.id && shows('discussion') && (

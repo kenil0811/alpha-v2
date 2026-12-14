@@ -435,4 +435,46 @@ CREATE INDEX IF NOT EXISTS for_you_user ON for_you (user_id, seen_at, at);`)
     ).map((c) => c.name)
     if (!cols.includes('keeps')) db.exec('ALTER TABLE connections ADD COLUMN keeps TEXT')
   },
+  // 26, 13 Dec 2026: values that do not look like what their field holds (rules D23). A world made
+  // from schema.sql has them
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS doubts (
+  record_id TEXT NOT NULL REFERENCES records (id),
+  field_id TEXT NOT NULL,
+  value TEXT NOT NULL,
+  why TEXT NOT NULL,
+  run_id TEXT,
+  at TEXT NOT NULL,
+  settled_at TEXT,
+  settled_by TEXT,
+  PRIMARY KEY (record_id, field_id)
+) STRICT;`)
+  },
+  // 27, 14 Dec 2026: a tab Alpha draws itself, from what its module says of it (Drawn in the kit
+  // format). A world made from schema.sql has it
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('tabs')").all() as { name: string }[]
+    ).map((c) => c.name)
+    if (cols.length && !cols.includes('draws')) db.exec('ALTER TABLE tabs ADD COLUMN draws TEXT')
+  },
+  // 28, 14 Dec 2026: the rows that wait their turn of a workflow that works each on its own (rules W22)
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS rows_waiting (
+  automation_id TEXT NOT NULL REFERENCES automations (id) ON DELETE CASCADE,
+  record_id TEXT NOT NULL,
+  at TEXT NOT NULL,
+  run_id TEXT,
+  tries INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (automation_id, record_id)
+);`)
+  },
+  // 29, 14 Dec 2026: a card the person cleared off their Home, still waiting where it is answered
+  (db) => {
+    const cols = (
+      db.prepare("SELECT name FROM pragma_table_info('cards')").all() as { name: string }[]
+    ).map((c) => c.name)
+    if (cols.length && !cols.includes('cleared_at'))
+      db.exec('ALTER TABLE cards ADD COLUMN cleared_at TEXT')
+  },
 ]

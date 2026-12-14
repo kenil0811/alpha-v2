@@ -374,6 +374,15 @@ export const NOT_DOORS: Record<string, string> = {
     'a removed line of a row’s discussion brought back, never a value of the row (rules A7)',
   'POST /api/for-you/seen':
     'what reached this person marked seen, never a value of a row (rules A8)',
+  'POST /api/cards/clear':
+    'a waiting card off this person’s Home or back on it: it still waits, and no row or answer changes',
+  'POST /api/rows/:row/drawn/default':
+    'an answer the person sees on the row, kept as theirs in the table of defaults its module names, as typing it there is (rules W21)',
+  'POST /api/rows/:row/move':
+    'a value the person could type there, set to a choice its module names (held by D24)',
+  'POST /api/rows/:row/move/back': 'Undo of a move, only while the row holds what it left (D24)',
+  'POST /api/rows/:row/right':
+    'a value that looked wrong as it came in said to be right, kept beside the row, the value as it was (rules D23)',
   'POST /api/rows/:row/switch':
     'a source switched off or on, kept by the core beside the row and never a value of it (workflows, call 5)',
   'POST /api/memories/:id': "an agent's memory, which is no row or module",
@@ -446,6 +455,7 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/rules/:id/words': 'the person’s words to the Chief of staff, whose Save card writes',
   'POST /api/rules/:id/remove': 'a line of the firm’s deleted, which the gates hold',
   'POST /api/rules/:id/back': 'a line of the firm’s brought back, which the gates hold',
+  'POST /api/files/:hash/find': 'finds where sentences stand in a PDF, which writes nothing',
   'POST /api/sites/sign-in': 'a Sign in card the person asked for, which writes nothing',
   'POST /api/sites/sign-out': 'a person signing out of a site, which is no row or module',
   'POST /api/rules/ask-before-sites':
@@ -467,6 +477,10 @@ export const NOT_DOORS: Record<string, string> = {
     'a line of a table written as text: its row is the reading of the person’s words, on a table no other door writes',
   'POST /api/text/:table/remove': 'a line of a table written as text deleted, its reading with it',
   'POST /api/text/:table/yours': 'a line made the person’s own, its row unchanged',
+  'POST /api/fit/:table/save':
+    'the lines of what fits saved whole: each row’s fit is worked out from them, never over what the person set',
+  'POST /api/fit/:table/try': 'a change of what fits tried and shown; no row and no line changes',
+  'POST /api/fit/:table/why': 'why a row was wrong, read into a line to look at; nothing is kept',
   'POST /api/data/backup': 'a copy of the world; nothing in it changes',
   'POST /api/data/export': 'the person’s data taken out; nothing in it changes',
   'POST /api/say': 'a message to Alpha; what Alpha does goes through its tools, each a door',

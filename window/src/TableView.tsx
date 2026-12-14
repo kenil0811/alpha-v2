@@ -15,13 +15,15 @@ import type {
 import { Search } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { api, Problem } from './api.ts'
+import { whereItWaits } from './ask/href.ts'
 import { useLayout } from './layout.ts'
+import { openLink } from './opened.ts'
 import { useFieldsAt } from './table/AddFieldForm.tsx'
 import { AddRow } from './table/AddRow.tsx'
 import { Board } from './table/Board.tsx'
 import { rowActions, useCardMenu } from './table/CardMenu.tsx'
 import { TableName, tableNameOf } from './table/context.ts'
-import { setRule } from './table/edits.ts'
+import { barRule, setRule } from './table/edits.ts'
 import { columns, complete, differs, viewRows } from './table/engine.ts'
 import { FootBar } from './table/FootBar.tsx'
 import { Grid, type PastePlan } from './table/Grid.tsx'
@@ -44,7 +46,15 @@ import { GalleryView, ListView } from './table/views/Cards.tsx'
 import { ChartView } from './table/views/ChartView.tsx'
 import { FormView } from './table/views/FormView.tsx'
 import { MapView } from './table/views/MapView.tsx'
-import { blankFor, drawing, useCoreView, useKept, useWorkingList, viewOf } from './table/working.ts'
+import {
+  blankFor,
+  drawing,
+  keptAt,
+  useCoreView,
+  useKept,
+  useWorkingList,
+  viewOf,
+} from './table/working.ts'
 import { cn } from './ui/cn.ts'
 import { FOCUS_WITHIN, Select } from './ui/field.tsx'
 import { FRAME } from './ui/frame.tsx'
@@ -87,13 +97,13 @@ export function TableView({
   // where a row's change goes: the module table's own rows, or the kept list's
   const fieldsAt = useFieldsAt() // People and Organizations add a property in place
   const rowsAt = own ? `/api/kept/${own.name}/rows` : `/api/tables/${data.id}/rows`
-  const key = `alpha.table.${data.id}`
+  const key = keptAt(data.id)
   const [views, setViews] = useState<SavedView[]>(data.views)
   useEffect(() => setViews(data.views), [data.views])
   const blank = blankFor(own?.layout) // All, as the list opens: a kept list may say how
   const { layout: left, change } = useLayout()
   const mine = useKept(data.id, data.startView)
-  const working = useWorkingList(key, data.views, views, loading, mine.order, mine.view, blank)
+  const working = useWorkingList(key, data.views, loading, mine, blank)
   const { viewId, setViewId, config, setConfig } = working
   // the list as saved, in its own view; All as the person draws it now
   const list = views.find((v) => v.id === viewId)?.config ?? blank
@@ -217,8 +227,7 @@ export function TableView({
       setViewId(v.id)
       setConfig(complete(v.config))
     })
-  // the table, list and gallery draw a page of rows at a time; the others draw them all
-  const grid = !['board', 'form', 'calendar', 'map', 'chart'].includes(config.kind)
+  const grid = !['board', 'form', 'calendar', 'map', 'chart'].includes(config.kind) // drawn a page at a time
   // the chips' line shows only while it holds something
   const band =
     !!pasting ||
@@ -232,6 +241,7 @@ export function TableView({
   const openRowPanel = (id: string) => {
     if (openedAsPage(id)) return
     if (kept) return kept.open(id)
+    if (data.opens === 'page') return openLink(`#/row/${id}`)
     setOpened(id)
     setPicked(null)
     setAdding(false)
@@ -247,7 +257,7 @@ export function TableView({
     onDuplicate: duplicate,
     onRemove: remove,
   })
-  const card = { onOpen: openRowPanel, onMenu, said: data.discussion, shown }
+  const card = { onOpen: openRowPanel, onMenu, said: data.discussion, shown, fit: data.fit }
   // New adds a row, or says why one can't be added here
   const onNew = kept
     ? (kept.onNew ?? why)
@@ -401,8 +411,7 @@ export function TableView({
               came={only ? (onlyAre ? { are: onlyAre } : 'page') : of ? 'row' : null}
               allHref={`#/table/${data.id}`}
             />
-            {/* the line under the lists holds a paste waiting, ticked rows or the list's chips, at one
-                height while it shows; with none of them there is no line */}
+            {/* a paste waiting, ticked rows or the list's chips; with none of them there is no line */}
             {band && (
               <div className="flex min-h-11.5 flex-wrap items-center gap-2 border-hair border-b px-4 py-2">
                 {pasting ? (
@@ -465,7 +474,15 @@ export function TableView({
               </div>
             )}
             {config.kind === 'board' && boardBy ? (
-              <Board data={{ ...data, rows }} by={boardBy} rowsAt={rowsAt} {...card} />
+              <Board
+                data={{ ...data, rows }}
+                by={boardBy}
+                rowsAt={rowsAt}
+                {...card}
+                folded={config.folded}
+                onFold={(folded) => setConfig({ ...config, folded })}
+                onOpen={data.opens ? openRowPanel : whereItWaits(data.waits, openRowPanel)}
+              />
             ) : config.kind === 'form' ? (
               <FormView
                 table={data.name}
@@ -630,15 +647,3 @@ export function TableView({
 
 const PAGE = 50
 const SIZES = [25, 50, 100, 250]
-
-// A chart bar's rows as a filter: its choice, its words, its month, or no value.
-function barRule(field: FieldView, key: string): FilterRule {
-  if (key === '') return { field: field.id, op: 'empty' }
-  if (field.kind === 'choice') return { field: field.id, op: 'in', values: [key] }
-  if (field.kind === 'date') {
-    const [y, m] = key.split('-').map(Number)
-    const last = new Date(y ?? 1970, m ?? 1, 0).getDate()
-    return { field: field.id, op: 'between', value: `${key}-01`, value2: `${key}-${last}` }
-  }
-  return { field: field.id, op: 'is', value: key }
-}

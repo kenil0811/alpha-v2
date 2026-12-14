@@ -2,7 +2,7 @@
 // a card and a posting give, and what holds a day's reading small.
 import { type BrowserEngine, type Call, Problem } from '@alpha/connector-sdk'
 import { describe, expect, it } from 'vitest'
-import { dayOf, listedJob, listJobs, postingOf, readPosting, searchOf } from './jobs.ts'
+import { dayOf, listedJob, listJobs, postingOf, readPosting, resultsIn, searchOf } from './jobs.ts'
 
 const SEARCH =
   'https://www.linkedin.com/jobs/search/?currentJobId=4100000001&keywords=backend%20developer&location=India&f_TPR=r604800&origin=JOB_SEARCH_PAGE'
@@ -25,7 +25,7 @@ function reader(pages: Record<number, ReturnType<typeof link>[]>, words = '') {
     scrollLinks: async (url: string) => {
       asked.push(url)
       const links = pages[Number(new URL(url).searchParams.get('start') ?? 0)] ?? []
-      return { url, rounds: 1, ended: 'end', links, ...(links.length ? {} : { words }) }
+      return { url, rounds: 1, ended: 'end', links, words }
     },
     open: async (url: string) => {
       asked.push(url)
@@ -39,8 +39,10 @@ const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => li
 describe('a LinkedIn job search', () => {
   it('is read by its own filters, the newest first, and is nothing but a search', () => {
     expect(searchOf(SEARCH)).toBe(
-      'https://www.linkedin.com/jobs/search/?f_TPR=r604800&keywords=backend+developer&location=India&sortBy=DD',
+      'https://www.linkedin.com/jobs/search/?f_TPR=r604800&keywords=backend+developer+in+India&location=India&sortBy=DD',
     )
+    // a place picked from LinkedIn's own list is left as it is
+    expect(searchOf(`${SEARCH}&geoId=102713980`)).toContain('keywords=backend+developer&')
     expect(() => searchOf('https://www.linkedin.com/in/sam/')).toThrow(/not a job search/)
     expect(() => searchOf('https://linkedin.com.example.org/jobs/search/')).toThrow(/not a job/)
     expect(() => searchOf('backend jobs')).toThrow(/not a job search/)
@@ -65,6 +67,36 @@ describe('a LinkedIn job search', () => {
         card: 'AI Developer\nOak Labs\nRemote, India',
       }),
     ).toMatchObject({ id: '4100000009', company: 'Oak Labs', pay: null, posted: null })
+  })
+
+  it('reads the newer page, its jobs cards with no links, by fit: one already known ends nothing', async () => {
+    const card = (n: number) => ({
+      href: String(4100000000 + n),
+      text: `Selected, AI Engineer ${n} (Verified job)`,
+      card: `Selected, AI Engineer ${n} (Verified job)\nAI Engineer ${n} \n\nOstler and Reed\n\nPune (Hybrid)\n\n1 school alumni works here\n\nPosted 5 days ago\n5 days ago\n\n · \n\nEasy Apply`,
+    })
+    expect(listedJob(card(1))).toMatchObject({
+      id: '4100000001',
+      address: 'https://www.linkedin.com/jobs/view/4100000001/',
+      title: 'AI Engineer 1',
+      company: 'Ostler and Reed',
+      place: 'Pune (Hybrid)',
+      pay: null,
+      posted: '5 days ago',
+      easy_apply: true,
+    })
+    const cards = (from: number, n: number) => Array.from({ length: n }, (_, i) => card(from + i))
+    const r = reader({ 0: cards(1, 25), 25: cards(26, 25) }, '99+ results\n\nIndia\n\nHow')
+    const out = await listJobs(r.c, r.browser, SEARCH, [String(4100000003)])
+    expect(out).toMatchObject({ seen: 50, ended: 'enough' })
+    expect(out.jobs).toHaveLength(49)
+  })
+
+  it('refuses the jobs of another place than the search asks for', async () => {
+    const r = reader({ 0: many(1, 25) }, '99+ results\n\nUnited States\n\nHow')
+    await expect(listJobs(r.c, r.browser, SEARCH, [])).rejects.toThrow(
+      /searched United States, and that search asks for India/,
+    )
   })
 
   it('reads up to the first job already known; a promoted one does not end it', async () => {
@@ -100,6 +132,21 @@ describe('a LinkedIn job search', () => {
     expect(await listJobs(none.c, none.browser, SEARCH, [])).toMatchObject({ jobs: [], seen: 0 })
   })
 
+  it('never gives a few of many as all there are, and reads 1,240 results as no empty search', async () => {
+    expect(
+      ['1,240 results', '99+ results', '0 results', '30 results · 2 new', 'Jobs'].map(resultsIn),
+    ).toEqual([1240, 99, 0, 30, null])
+    const few = reader({ 0: many(1, 1) }, 'backend developer in India\n1,240 results')
+    await expect(listJobs(few.c, few.browser, SEARCH, [])).rejects.toThrow(
+      /says that search has 1,240 jobs, and Alpha could read only 1 of/,
+    )
+    const unread = reader({}, '1,240 results')
+    await expect(listJobs(unread.c, unread.browser, SEARCH, [])).rejects.toThrow(/may have changed/)
+    // a search that has only a few is read as it is
+    const small = reader({ 0: many(1, 3) }, '3 results')
+    expect(await listJobs(small.c, small.browser, SEARCH, [])).toMatchObject({ seen: 3 })
+  })
+
   it('reads nothing more of LinkedIn the day it shows a check page', async () => {
     const r = reader({ 0: many(1, 3) })
     const asks = {
@@ -120,6 +167,15 @@ describe('a LinkedIn job search', () => {
 })
 
 describe('a LinkedIn posting', () => {
+  it("takes LinkedIn's own offer above a posting for no pay (Kenil's 20 postings, 13 Dec)", () => {
+    const text =
+      'Fernleaf Systems\nBackend Developer\nIndia · 2 days ago\nTry Premium for £0\nAbout the job\nYou will build our ledger.'
+    expect(
+      postingOf('4100000001', { title: 'Backend Developer | Fernleaf Systems | LinkedIn', text })
+        ?.pay,
+    ).toBeNull()
+  })
+
   it('gives its description and what stands above it', () => {
     const text = [
       'Fernleaf Systems',

@@ -7,6 +7,7 @@ import { fileHref } from '../FileView.tsx'
 import { openLink } from '../opened.ts'
 import { Button } from '../ui/button.tsx'
 import { cn } from '../ui/cn.ts'
+import { Dot } from '../ui/dot.tsx'
 import { Failed, useFailed } from '../ui/failed.tsx'
 import { Field } from '../ui/field.tsx'
 import { Pill } from '../ui/pill.tsx'
@@ -64,6 +65,18 @@ export function SourcePanel({
       setProblem(err instanceof Problem ? err.message : 'That was not reset.')
     }
   }
+  const doubt = row.doubts?.[field.slug] // why the value looks wrong (rules D23)
+  const [settling, setSettling] = useState(false)
+  const right = async () => {
+    setProblem(null)
+    setSettling(true)
+    try {
+      await api.post(`/api/rows/${row.id}/right`, { field: field.name })
+    } catch (err) {
+      setProblem(err instanceof Problem ? err.message : 'That was not saved.')
+    }
+    setSettling(false)
+  }
   useEffect(() => {
     void tries
     setCorrecting(false)
@@ -94,6 +107,23 @@ export function SourcePanel({
           </div>
           {rowName && <div className="mt-1 truncate text-ink-3 text-sm">{rowName}</div>}
         </div>
+        {doubt && (
+          <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2.5">
+            <div className="flex items-baseline gap-2">
+              <Dot s="yes" tip="Looks wrong" />
+              <span className="flex-1 text-ink text-md">{doubt}</span>
+            </div>
+            <p data-step className="text-ink-3 text-sm">
+              Say it is right, or update the value, for workflows to move this row on.
+            </p>
+            <div>
+              <Button size="sm" busy={settling} onClick={right}>
+                It is right
+              </Button>
+            </div>
+            {problem && <div className="text-bad text-sm">{problem}</div>}
+          </div>
+        )}
         {source ? (
           <>
             <div className="flex flex-wrap items-center gap-2">

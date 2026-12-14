@@ -14,6 +14,9 @@ import type {
 } from '@alpha/core/api'
 import { useEffect, useState } from 'react'
 import { api, isGone, Problem, wordsOf } from './api.ts'
+import { DrawnTab } from './drawn/DrawnTab.tsx'
+import { Flow } from './drawn/Flow.tsx'
+import { RowHead } from './drawn/RowHead.tsx'
 import { KeptVersions, useKeptVersions } from './KeptVersions.tsx'
 import { MadeTab } from './MadeTab.tsx'
 import { RowMemory } from './Memory.tsx'
@@ -61,6 +64,7 @@ export function RowPage({
     Record<string, { choice: Record<string, string>; version: string | null }>
   >({})
   const [near, setNear] = useState<Around | null>(null)
+  const [details, setDetails] = useState(false) // a row with a flow, shown as any other
   // the core's refusal ("That row is not there.") is the page's answer; a core not answering is a
   // load that failed, with Retry
   const { failed, ok, fail } = useFailed()
@@ -198,7 +202,23 @@ export function RowPage({
     </div>
   )
   // the tabs this row shows: a module's page drawn for this row, in its own tab, never on Summary
-  const pages: Block[] = (near?.tabs ?? []).flatMap((t) => {
+  const pages: Block[] = (near?.tabs ?? []).flatMap((t): Block[] => {
+    if (t.draws)
+      return [
+        {
+          key: t.key,
+          title: t.title,
+          group: t.group,
+          hideable: true,
+          bare: true,
+          waits: t.waits,
+          calls: t.calls,
+          holds: t.holds,
+          full: (
+            <DrawnTab key={`${id}:${t.id}`} row={id} tab={t} name={view.title} version={version} />
+          ),
+        },
+      ]
     const m = near?.modules[t.module.id]
     const page = m?.pages.find((p) => p.name === t.page) ?? {
       name: t.page,
@@ -265,6 +285,9 @@ export function RowPage({
           },
         ]
       : []),
+    ...(view.fit && view.row.fit
+      ? [{ key: 'fit', title: 'How it fits', short: part('fit'), wide: true }]
+      : []),
     {
       key: 'discussion',
       title: 'Discussion',
@@ -320,30 +343,56 @@ export function RowPage({
       full: knows(true),
     },
   ]
+  const title = (
+    <PageTitle
+      name={view.title}
+      className="truncate text-xl"
+      rename={
+        named
+          ? (to) =>
+              api
+                .post(`/api/tables/${view.table.id}/rows/${id}`, {
+                  field: named.name,
+                  value: to,
+                })
+                .then(async () => setView(await api.get<RowPageView>(`/api/rows/${id}`)))
+          : null
+      }
+    />
+  )
+  const held = { name: view.table.name, id: view.table.id, moves: view.moves, fit: view.fit }
+  // a row the person goes through now: its steps one at a time, until they ask for all of it (R16)
+  if (view.flow && !details)
+    return (
+      <TableName.Provider value={held}>
+        {near ? (
+          <Flow
+            key={id}
+            view={view}
+            tabs={near.tabs}
+            version={version}
+            title={title}
+            onDetails={() => setDetails(true)}
+          />
+        ) : (
+          <Waiting />
+        )}
+      </TableName.Provider>
+    )
   return (
-    <TableName.Provider value={{ name: view.table.name, id: view.table.id }}>
+    <TableName.Provider value={held}>
       <RecordPage
         scope={view.table.id}
         name={view.title}
         about={{ kind: 'row', row: view.row.id }}
-        title={
-          <PageTitle
-            name={view.title}
-            className="truncate text-xl"
-            rename={
-              named
-                ? (to) =>
-                    api
-                      .post(`/api/tables/${view.table.id}/rows/${id}`, {
-                        field: named.name,
-                        value: to,
-                      })
-                      .then(async () => setView(await api.get<RowPageView>(`/api/rows/${id}`)))
-                : null
-            }
-          />
+        title={title}
+        head={
+          <>
+            <Refusal words={problem} />
+            <RowHead view={view} />
+          </>
         }
-        head={<Refusal words={problem} />}
+        tabsFirst={view.opens === 'page'}
         properties={part('fields', true)}
         blocks={blocks}
       />

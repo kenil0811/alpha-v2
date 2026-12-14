@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { importRows, readDocument } from '../../files/documents.ts'
+import { importRows, onceRead, pictureOf, readDocument } from '../../files/documents.ts'
 import { refuseBeforeBrief } from '../../modules/builds.ts'
 import { CHIEF } from '../../world/agents/index.ts'
 import { Refused } from '../../world/kinds.ts'
@@ -9,7 +9,7 @@ import { firstTouch } from '../context.ts'
 import { memoryWords } from '../memory-words.ts'
 import type { ToolEntry } from '../registry.ts'
 import type { Tooling } from './common.ts'
-import { cardsCited, guard, ok, Provenance, tableOf, tool } from './common.ts'
+import { cardsCited, guard, guardAsync, ok, Provenance, tableOf, tool } from './common.ts'
 import { addedOnAnswer } from './walls.ts'
 
 export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
@@ -158,7 +158,7 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
     ),
     tool(
       'file',
-      'Files the person dropped in, each named by its id (exactly that file) or its name (the newest of that name). read: a file’s contents with each piece’s place (sheet and cell, or line), from offset. import: a sheet’s rows into a table, with columns mapping each header to a field; every value keeps its cell as its source; a file imported into that table before goes in again only with again: true, on the person’s word. place: put the file on the row it belongs to (a deal’s CIM on that deal), by table and row id, with kind one of the kinds that table’s rows take when it names them; the module’s readers then read it there. off: take it off that row; the file stays.',
+      'Files the person dropped in, each named by its id (exactly that file) or its name (the newest of that name). read: a file’s contents with each piece’s place (sheet and cell, page, or line), from offset (a long file comes in parts: read on until total); a picture is shown as it is. import: a sheet’s rows into a table, with columns mapping each header to a field; every value keeps its cell as its source; a file imported into that table before goes in again only with again: true, on the person’s word. place: put the file on the row it belongs to (a deal’s CIM on that deal), by table and row id, with kind one of the kinds that table’s rows take when it names them; the module’s readers then read it there. off: take it off that row; the file stays.',
       {
         action: z.enum(['read', 'import', 'place', 'off']),
         file: z.string(),
@@ -171,12 +171,23 @@ export function rowTools({ world, here, ctx }: Tooling): ToolEntry[] {
         kind: z.string().optional(),
       },
       async (a) =>
-        guard(() => {
+        guardAsync(async () => {
           // a file made for someone else is not there for this work, nor for a module's
           // automation, which works for the firm (rules F1)
           const f = world.files.findFile(a.file, here.firmOnly ? '' : here.current.user.id)
           if (!f) throw new Refused(`There is no file called ${a.file}.`)
-          if (a.action === 'read') return ok(readDocument(world, f.hash, a.offset ?? 0))
+          if (a.action === 'read') {
+            const picture = pictureOf(world, f)
+            if (picture)
+              return {
+                content: [
+                  { type: 'text', text: f.name },
+                  { type: 'image', ...picture },
+                ],
+              }
+            await onceRead(f.hash)
+            return ok(readDocument(world, f.hash, a.offset ?? 0))
+          }
           if (a.action === 'place' || a.action === 'off') {
             if (!a.table || !a.row) throw new Refused(`${a.action} needs table and row.`)
             const t = tableOf(world, a.table)

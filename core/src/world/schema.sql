@@ -215,6 +215,21 @@ CREATE TABLE provenance (
   PRIMARY KEY (record_id, field_id)
 ) STRICT;
 
+-- A value that came in and does not look like what its field holds (rules D23): why, in words, and
+-- the value it was said of. It stands while the row holds that value, until the person settles it
+-- (it is right) or the value changes.
+CREATE TABLE doubts (
+  record_id TEXT NOT NULL REFERENCES records (id),
+  field_id TEXT NOT NULL,
+  value TEXT NOT NULL,
+  why TEXT NOT NULL,
+  run_id TEXT,
+  at TEXT NOT NULL,
+  settled_at TEXT,
+  settled_by TEXT,
+  PRIMARY KEY (record_id, field_id)
+) STRICT;
+
 -- A grey value the person turned down (✕), so a later guess can't write the same one back.
 CREATE TABLE turned_down (
   record_id TEXT NOT NULL REFERENCES records (id),
@@ -339,7 +354,8 @@ CREATE TABLE cards (
   recommends TEXT,
   why TEXT,
   -- a decision: {what, amount, owner, by}; its yes writes the owner's task (rules C2)
-  decision TEXT
+  decision TEXT,
+  cleared_at TEXT -- taken off their Home by the person, still waiting where it is answered
 );
 CREATE INDEX cards_state ON cards (state, created_at);
 CREATE INDEX cards_call ON cards (call_key, state);
@@ -654,6 +670,17 @@ CREATE TABLE row_switches (
   off_by TEXT
 );
 
+-- The rows that wait their turn of a workflow that works each on its own (rules W22), the oldest
+-- first; run_id, a run of it that failed, is where it goes on from.
+CREATE TABLE rows_waiting (
+  automation_id TEXT NOT NULL REFERENCES automations (id) ON DELETE CASCADE,
+  record_id TEXT NOT NULL,
+  at TEXT NOT NULL,
+  run_id TEXT,
+  tries INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (automation_id, record_id)
+);
+
 -- ---- People and organizations ----
 
 -- A person or an organization, derived from the rows that name them.
@@ -861,6 +888,7 @@ CREATE TABLE tabs (
   linked_field TEXT,
   choosers TEXT, -- each chooser, as module.yaml says it (step 2)
   relies_on TEXT, -- the fields, connections and components it relies on (step 6)
+  draws TEXT, -- what Alpha draws on it itself, with no page of the module's (page is then empty)
   UNIQUE (module_id, key)
 );
 CREATE INDEX tabs_table ON tabs (table_id);

@@ -8,7 +8,11 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '../config.ts'
+import { keepEngineIn } from '../files/latex.ts'
 import { placesOf, runOne, stampOf } from './run.ts'
+
+// the engine that makes a PDF from LaTeX, fetched once for every journey
+keepEngineIn(join(import.meta.dirname, '..', '..', '..', '.data', 'envs'))
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2)

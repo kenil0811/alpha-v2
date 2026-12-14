@@ -21,7 +21,7 @@ import { InterviewChecks } from './interview-checks.ts'
 import { LineChecks, lineCheck } from './line-checks.ts'
 import { StoryChecks } from './story-steps.ts'
 import { judgeTab, TabChecks } from './tab-checks.ts'
-import { SiteRequests, StepPictures, WebCalls } from './web-checks.ts'
+import { SiteGot, SiteRequests, StepPictures, WebCalls } from './web-checks.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 
@@ -30,7 +30,8 @@ export const Check = z.union([
   z.object({ rows: z.number() }),
   z.object({ stated: z.object({ matches: z.string(), from: z.string() }) }),
   z.object({ permission_cards: z.number() }),
-  z.object({ site_requests: SiteRequests }), // these three judged in web-checks.ts
+  z.object({ site_requests: SiteRequests }), // these four judged in web-checks.ts
+  z.object({ site_got: SiteGot }),
   z.object({ web_calls: WebCalls }),
   z.object({ step_pictures: StepPictures }),
   z.object({ cards_waiting: z.number() }),

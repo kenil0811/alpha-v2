@@ -7,9 +7,11 @@ Made from kit-sdk's own words by `pnpm kit-api`; never edited by hand. Each part
 | Part | What it is | Guide topic |
 | --- | --- | --- |
 | module.yaml | A module's heart: its name and version, what it is for, its tables, its tabs, the sites its scripts read and what it reads of other modules. | module |
+| What happens | The story of a module's work, as its Setup shows it first: from what starts it to where it ends, who does each step, and how many rows are there now. | module |
 | A table | Rows of one kind of thing the module keeps, with their fields: a real table in the world, each value with where it came from. | tables |
 | A field | One column of a table, of one kind, with one sentence on what it means. | tables |
 | A summary | A field worked out from the rows of another table that point at this row: how many there are, or a field of theirs summed, its least, its most or its latest, where one condition holds. | tables |
+| A row's move | A change the person makes to a row in one press, from its right-click, its ⋮ and its panel: the values are theirs, at once, with Undo. | tables |
 | A setup row | A row the kit ships in one of its setup tables (setup.yaml, by table name): its values, or in a table written as text, a line with the kit's reading of it. | tables |
 | Rows that are people | How a table whose every row is a person (a contact card, a connection) names them, by its fields' names, so they join People. | tables |
 | Rows that are exchanges | How a table whose every row is an exchange with people (a message, a meeting) names them, by its fields' names; its fields hold addresses as a message writes them: Name <address>. | tables |
@@ -37,6 +39,7 @@ Made from kit-sdk's own words by `pnpm kit-api`; never edited by hand. Each part
 | The callout block | A paragraph or a few, set apart with a rule at their left. | pages |
 | The flow block | The steps of a piece of work in order, each a tile marked as following the last. | pages |
 | A tab | A page drawn on each row of a table, beside the row's own fields: from the row and what links to it, or from what its maker made for the row, which the person can edit in place and save as a version. | tabs |
+| A tab Alpha draws | A tab with no page of the module's: Alpha draws it in its own look, and what the person presses on it is their own word, which no page can give for them. | tabs |
 | A component | components/<name>.js: one kind of block of its own, registered with alphaKit.component('<name>', (data, kit) => node) and used in a page as any block is ({ <name>: data }). | components |
 | A workflow | A module's standing work: workflows/<name>.md, its front matter saying when it starts, the steps it runs in order and what it may touch and send, and its body the brief, what it is for in plain words. | workflows |
 | A step | One stage of a workflow: what it does in a few sentences, what does it (a script, a tab it makes, or an agent it wakes, whose script, when it has one, only looks), the list it works through, the lines it decides by and its outcomes. | workflows |
@@ -97,6 +100,7 @@ A module's heart: its name and version, what it is for, its tables, its tabs, th
 | `core` | true or false, optional | Alpha's own kit: installed and kept up to date by the core, never uninstalled; its workflows can still be paused. *Use it when it is Alpha's own kit, shipped in core/kits/.* |
 | `people` | true or false, optional | The module People and Organizations live in, as its tabs. *Use it when it is the one kit that is the firm's People.* |
 | `hidden` | true or false, optional | Kept off the rail for everyone; it opens from its link and from search (⌘K). *Use it when the module only serves others (a list another module reads) and nobody works in it directly.* |
+| `story` | What happens, optional | What happens in it, step by step, as its Setup tells it: see What happens. *Use it when it has workflows: the person should follow what happens without reading each one.* |
 | `title` | words, optional | The module's name as the person sees it, when it differs from the kit's lasting name. *Use it when the name the firm reads should not be the kit's key.* |
 | `history` | the keys below, optional | What changed between versions, so an update renames in place and leaves a removal removed. *Use it when a newer version renames or stops using a field.* |
 | `history.renamed` | a list of the keys below | Fields renamed, so an update renames in place and keeps their rows. |
@@ -108,6 +112,11 @@ A module's heart: its name and version, what it is for, its tables, its tabs, th
 | `history.removed[].key` | words | The field's key. |
 | `history.removed[].in` | words | The version that stopped using it. |
 | `history.removed[].table` | words, optional | Its table. |
+| `history.lists` | a list of the keys below | Lists (views) renamed or replaced by another, so an update keeps each in the place the person gave it among the lists. |
+| `history.lists[].from` | words | The list's name before. |
+| `history.lists[].to` | words | Its name now. |
+| `history.lists[].in` | words | The version that renamed it. |
+| `history.lists[].table` | words | Its table. |
 | `description` | words, optional | One line on the kit, for the kit directory. |
 | `business_case` | the keys below, optional | What the module is for: who it is for, what it keeps track of, and the decisions it serves. Read by Alpha before anything in it, shown at the top of Setup. *Always: Alpha writes one before a module's first table.* |
 | `business_case.for` | words | Who it is for. |
@@ -117,6 +126,27 @@ A module's heart: its name and version, what it is for, its tables, its tabs, th
 | `tables` | a list of tables | Its tables: see A table. |
 | `network` | a list of words | The sites its scripts may read with no card, by host (example.com covers its subdomains). *Use it when its scripts read known sites: a supplier portal, a public register.* |
 | `tabs` | a list of tabs | Tabs on its tables' rows (kit API 6): see A tab. Listed here, beside the tables, which the core writes back on every change. *Use it when a row needs a page of its own beside its fields.* |
+
+### What happens
+
+The story of a module's work, as its Setup shows it first: from what starts it to where it ends, who does each step, and how many rows are there now. The workflows themselves are one press away. Left out, Alpha tells it from the workflows as they are written.
+
+**Use it when** a module has workflows. Say it from the side of the row they follow (an application, an invoice): never a button, a tidying or a check nobody would miss.
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `title` | words | What it tells, in a line: What happens to an application. |
+| `steps` | a list of the keys below | Its steps in order, seven at the most where that says it: a step is what a person would call one, not a step of a workflow. |
+| `steps[].name` | words | What happens, or what the person does, in a few plain words: Gets it ready; Check it and approve. |
+| `steps[].you` | true or false | The person does this one; left out, Alpha does. Theirs stand out. |
+| `steps[].when` | words, optional | When, in a few light words after who does it: always; every 2 hours; only if a form asks something new. |
+| `steps[].says` | words, optional | What it does, in a sentence or two, shown once the step is opened. |
+| `steps[].does` | a list of words | The workflows that do it, by name, for whether it is on, when it last ran and what stopped; where one workflow does several of these, its step too, Find jobs: Filter, so the one at work is lit. |
+| `steps[].change` | a list of words | The tables of the module the person changes it by: their resumes, their rules. |
+| `steps[].now` | the keys below, optional | How many rows are at it now. |
+| `steps[].now.table` | words | The table its rows are in. |
+| `steps[].now.where` | a map of names to list of words | The rows at this step, by choice field: { Stage: [Review] }. |
+| `steps[].now.says` | words | How their number is said, {n} in it: {n} waiting. |
 
 ## Tables and fields
 
@@ -137,6 +167,14 @@ Rows of one kind of thing the module keeps, with their fields: a real table in t
 | `added_on` | words, optional | The word the person answers on a card (Add) before Alpha adds a row: never written on a hunch. *Use it when a row should be looked at and shown to the person before it exists (a new source to read).* |
 | `fields` | a list of fields | Its fields: see A field. |
 | `documents` | a list of words, optional | The kinds of document its rows take, filed on a row (a deal's teaser, CIM, NDA). *Use it when rows carry documents the person or a script files on them, and it matters which kind each is.* |
+| `opens` | one of `beside`, `page`, optional | Where a row opens on a click: beside the table (left out), or page, its own page, on the first of its tabs. *Use it when the work on a row is done on its tabs, and the table is the way to it.* |
+| `head` | a list of words, optional | The fields said in a line under a row's name on its own page, in order: where it stands, then what is looked at most. *Use it when its rows open as their own page, and a few values should show whichever tab is open.* |
+| `moves` | a list of row's moves, optional | Changes of a row in one press: see A row's move. *Use it when the person moves rows on by hand, the same few ways each time.* |
+| `flow` | the keys below, optional | A row’s own page as a flow of steps, one at a time, with Next and Back, in place of its tabs, while the work on it is the person’s to go through. *Use it when they go through a row the same way every time: read what it is, settle its document, answer, send.* |
+| `flow.steps` | a list of words | The tabs that are its steps, by key, in order. Sending it is the last step, drawn by Alpha, where a tab of answers has a yes. |
+| `flow.while` | a map of names to list of words | The rows it is for, by choice field: { Stage: [Questions, Review] }. Any other row shows its tabs. |
+| `flow.no` | words, optional | The move offered on the first step, for a row they will not go on with: Skip. |
+| `yours` | a map of names to list of words, optional | The rows that wait for the person, by choice field, in the order they are gone through: { Stage: [Questions, Review] }. A row’s own page then goes from one of them to the next. *Use it when the person works down the rows that wait for them.* |
 | `text` | a table written as text, optional | A setup table written as text: see A table written as text. *Use it when the person should state its rows as lines in their own words.* |
 | `people` | Rows that are people, or Rows that are exchanges, optional | How its rows name people: see Rows that are people, and Rows that are exchanges. *Use it when its rows are people, or exchanges with people, that People should gather.* |
 | `view` | the keys below, optional | How All first opens, until a person picks a layout of their own; a saved list opens in its own (its kind): a layout (kind) and the keys only it reads (by, until, group, measure; see A list). *Use it when its rows are best seen one way first: a board by stage, a calendar by date, a map.* |
@@ -167,6 +205,7 @@ One column of a table, of one kind, with one sentence on what it means.
 | `part_of` | true or false, optional | On a relation to one row: its rows are part of that row, shown there, removed and brought back with it, never empty, and no tab of their own. *Use it when its rows mean nothing without the row they belong to: an invoice's lines, a deal's documents.* |
 | `indexed` | true or false, optional | An index on it, so lists filtered on it stay quick. *Use it when a large table is filtered on it often.* |
 | `sensitive` | true or false, optional | Its values never reach a journal line: "(kept out)" there instead. *Use it when it holds what should not sit in a history: a bank account, a tax number, a health detail.* |
+| `auto` | true or false, optional | Set by the module's workflows and its rows' moves alone (a choice): the person reads it and cannot type over it, and a board by it is not dragged. *Use it when it says where the work on the row stands, and a hand setting it would say what is not so (a stage only the work itself reaches).* |
 | `kept` | true or false, optional | Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field. *Use it when a script must remember something about each row between runs that means nothing to a person (what a row held when it last looked).* |
 | `key` | words, optional | The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out. *Always, in a kit: scripts read fields by key, so a person's rename breaks nothing (rule M5).* |
 | `about` | words, optional | One sentence on what the field means: its unit, where it comes from, what empty means. Read by the model before it queries the table. |
@@ -208,6 +247,21 @@ A field worked out from the rows of another table that point at this row: how ma
 | `where.value` | words, or a number, optional | What it compares with. |
 | `where.value2` | words, or a number, optional | The other end of a between. |
 | `where.values` | a list of words, optional | The choices an in, all_of or none_of takes. |
+
+### A row's move
+
+A change the person makes to a row in one press, from its right-click, its ⋮ and its panel: the values are theirs, at once, with Undo. Unlike a row's button, no workflow runs; one that starts on the state it leaves does.
+
+**Use it when** the person says the same thing of a row again and again (Add to shortlist, Skip), and opening the row to pick a value is a step too many.
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `name` | words | What the line in its menu says: Remove from shortlist. |
+| `sets` | a map of names to words | The values it leaves on the row, by choice field: { Status: Not for me }. |
+| `when` | a map of names to list of words, optional | The rows it is offered on: those whose field holds one of these choices; left out, every row. *Use it when it only makes sense on some rows (Remove from shortlist on one that is Shortlisted).* |
+| `why` | the keys below, optional | Asks why as it is pressed, and turns the answer into a line of that table, shown with what it would change before it is saved. *Use it when the move says a row was a wrong pick (Not for me), so the next ones can be better.* |
+| `why.lines` | words | The table of lines that ranks the rows (its text: ranks). |
+| `why.reasons` | a list of words | The reasons offered to press, in their words: Pays too little. Their own words are always taken. |
 
 ### A setup row
 
@@ -291,6 +345,7 @@ A saved way of looking at a table, shared by everyone: which rows (filters, sear
 | `sorts[].field` | words | The field, by name. |
 | `sorts[].dir` | one of `asc`, `desc` | Up (asc) or down (desc). |
 | `group` | words | The field rows are grouped by: a choice, text or a date; a board's columns, a chart's bars, a map's colours. |
+| `folded` | a list of words | The choices whose columns a board folds away at its right, each a line with its count, until a person shows it: stages nobody works from there. |
 | `by` | words | The date a calendar or a chart is laid on; a map's latitude, or its field of places ("35.2, -80.8"). |
 | `until` | words | The date a calendar's item ends, for its week and day; a map's longitude. |
 | `measure` | words | The number a chart adds up; left out, it counts rows. |
@@ -767,7 +822,8 @@ A page drawn on each row of a table, beside the row's own fields: from the row a
 | `on.module` | words, optional | The other module made here, by name. |
 | `on.table` | words | Its table, by name. |
 | `group` | words, optional | A heading the row's tabs are gathered under. *Use it when a row carries several tabs that belong together.* |
-| `page` | words | The page in pages/ that draws it, by its file name without .html. |
+| `page` | words, optional | The page in pages/ that draws it, by its file name without .html. |
+| `draws` | a tab Alpha draws, optional | What Alpha draws on it itself, in place of a page: see A tab Alpha draws. *Use it when it shows a document, or the answers a person looks over and approves.* |
 | `maker` | words, optional | Its maker: a script under scripts/, by its path there (statement/run.js; statement alone is that folder’s run.js), that makes what the tab shows for one row, kept with its date. *Use it when the tab shows figures worked out or fetched for the row (a month's report), rather than the row's own fields as they are now.* |
 | `when` | the keys below, optional | Which rows it shows on: those whose field holds a value, or is filled or empty. Left out, every row. *Use it when the tab only means something on some rows (a Statement only on clients with an account).* |
 | `when.field` | words | A field of the row. |
@@ -785,6 +841,54 @@ A page drawn on each row of a table, beside the row's own fields: from the row a
 | `relies_on.fields` | a list of words | Fields it reads, as Table.field (by key or name). |
 | `relies_on.connections` | a list of words | The connectors its maker reads through. |
 | `relies_on.components` | a list of words | The components its page draws. |
+
+### A tab Alpha draws
+
+A tab with no page of the module's: Alpha draws it in its own look, and what the person presses on it is their own word, which no page can give for them.
+
+**Use it when** the row has a document the person reads and wants changed, or the answers to a form they look over before it is sent.
+
+| Key | Holds | What it is |
+| --- | --- | --- |
+| `as` | one of `brief`, `document`, `answers`, `thread` | brief: what the row is about, to read before anything is done on it: the text fields named in beside, each under its name (a line that starts with ✓ is one that fits, with ! one to mind), then the whole of it, folded. document: the newest file of one kind on the row, its pages drawn whole, and a box to ask for a change of it. answers: the questions a form asks as one list, with what goes in each, the ones that wait for the person first, each marked as one of their defaults or new for this row, and the workflow's yes at the foot. thread: what was written about the row, newest first, what was sent, and the notes people keep on it beside them. |
+| `document` | words, optional | For a document: which kind of document its rows take. For answers: the kind a question that takes a file is given, the one on the row and never another. |
+| `beside` | a list of words | Text fields of the row said above it; every “quoted” line of one is marked on the document. |
+| `change` | words, optional | For a document: the row's button that makes it again from the person's words (a button with words), shown as a box on the tab. *Use it when a workflow can make the document again as the person asks.* |
+| `picks` | the keys below, optional | For a document: the ones to start from, shown as cards to pick from over it (a few resumes, a few letters). *Use it when the person has more than one to start from, for different kinds of row.* |
+| `picks.table` | words | The setup table whose rows are the ones to start from. |
+| `picks.about` | words, optional | Its text field that says what each is good for. |
+| `picks.on` | words | The relation of the row to it: the one it was made from. |
+| `picks.button` | words | The row’s button (with words) that makes the document from the one picked, whose name it is given. |
+| `picks.keep` | words, optional | The row’s button (with words) that keeps the document as it goes now as one to start from, under the name given. |
+| `whole` | the keys below, optional | For a brief: the long text it sums up, on a row this one points at (a job’s posting). |
+| `whole.through` | words | The relation of the row to the one that holds it. |
+| `whole.field` | words | Its text field. |
+| `rewrite` | words, optional | For answers: the button (with words) of the part's rows that writes an answer again as the person asks. Its script returns the new answer as value; it goes in the box, theirs, with Undo. *Use it when some answers are worth help: why this company, what they are proud of.* |
+| `part` | words, optional | For answers and a thread: the table whose rows are part of this one. For answers a row is a question, read by fills. For a thread a row is a message, read by says. |
+| `asks` | a list of words | For answers: the workflow steps that ask the person (asks) which are answered here, and so have no tab of their own in the module: the review whose yes is at the foot, and the one that asks the questions. |
+| `fills` | the keys below, optional | For answers: the part's fields that say each thing of a question. |
+| `fills.question` | words | What the form asks: text. |
+| `fills.answer` | words | What goes in it: text. |
+| `fills.needed` | words, optional | Whether the form needs it: a choice of Yes and No. |
+| `fills.takes` | words, optional | What the form takes there: a choice of Words, A number, A whole number, A date, One of its choices, A file and Kept on the site. An answer that does not fit is said on its row and holds back the yes; a file is the row’s own document and is not typed; one kept on the site (a profile’s work experience) is changed there. |
+| `fills.rule` | words, optional | What the form says an answer must be, as text: between 0 and 99, at most 300 characters. For one kept on the site, where to change it, ending in its address. |
+| `fills.choices` | words, optional | The answers it offers, as text, one a line. |
+| `fills.new` | a map of names to list of words | The answers that are new for this row, by a choice field of the part: { From: [Written for this job] }. The rest are marked as defaults. |
+| `defaults` | the keys below, optional | For answers: where the answers that are the same for every row are kept. Each answer gets Save as default, which writes it there as the person’s own. *Use it when the person answers much the same on every form.* |
+| `defaults.table` | words | The table that keeps them. |
+| `defaults.question` | words | Its field for the question: text. |
+| `defaults.answer` | words | Its field for the answer: text. |
+| `defaults.same` | words, optional | A text field of the part naming the default an answer was taken from, by its question. |
+| `defaults.sets` | a map of names to words | What else a default the person saves holds: { From: You }. |
+| `says` | the keys below, optional | For a thread: the part's fields that say each thing of a message. |
+| `says.title` | words | What it is about: a subject. |
+| `says.at` | words | When it came: a date. |
+| `says.from` | words, optional | Who wrote it. |
+| `says.words` | words, optional | What it says, in a sentence. |
+| `says.kind` | words, optional | What kind it is: a choice, drawn in its colour. |
+| `says.whole` | words, optional | All of it, folded under the rest. |
+| `says.link` | words, optional | Where it is, to open. |
+| `over` | a map of names to list of words | For answers: the rows whose answers are no longer changed, by a choice field: { Stage: [Applied] }. *Use it when what is on the tab has gone out, and is kept as it went.* |
 
 ### Its maker
 
@@ -869,7 +973,8 @@ A module's standing work: workflows/<name>.md, its front matter saying when it s
 | `copies` | words, optional | The connector whose data it only keeps in step in its table (linkedin): Settings › Workflows then lists it under Kept in sync, with that table. *Use it when all it does is copy from a connection that has no ready-made sync for it; never a workflow that also ranks, files or acts on what it reads.* |
 | `effects` | a list of words, optional | The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run. *Always, for a run that reads the web or a connection, acts through a connection, removes a row, or drafts mail.* |
 | `needs` | the keys below | What it depends on, checked at install and shown when missing. *Use it when it cannot run without a connection or another module's table.* |
-| `needs.connectors` | a list of words | Connectors it needs connected. |
+| `needs.connectors` | a list of words | Connectors none of it works without: a run does not start until each is connected. |
+| `needs.some_rows` | a list of words | Connectors only some rows of the list its first step reads need (a LinkedIn search among other sites). Without one the run goes on and the other rows are read; the script throws for a row that needs it, saying it isn't connected. *Use it when its list holds rows of more than one kind, and not every kind is read through that connection.* |
 | `needs.tables` | a list of words | Tables it needs, by name. |
 | `input` | a map of names to the keys below, optional | Its settings by name, each with a default, shown on Setup as a form; a value may come from a setup row. *Use it when a number the person may change sits in the work (days before due, an amount): never a constant in the script.* |
 | `input.*.default` | any value, optional | Its value until the person changes it. |
@@ -900,6 +1005,18 @@ One stage of a workflow: what it does in a few sentences, what does it (a script
 | `makes.where` | a map of names to any value, optional | Only the rows whose fields hold these values. |
 | `makes.choice` | a map of names to words, optional | Each chooser's pick by its key; last is the newest it offers. |
 | `wakes` | true or false, or words | Hands what it found to an agent, as a task: true is the Chief of staff (until a person picks another on Setup), or the key of one of its kit's agents; in an agent's own folder, true is that agent. *Use it when the work needs judgement (words to weigh, a reply to write), which a script cannot do; its script, when it has one, only looks and says whether to wake.* |
+| `reads_form` | true or false, optional | Its agent opens a form as the person and fills in what is known, only to read what it asks: one row a task, with no card, on the sites the row’s links are on. It types only words the row and its parts hold, so each answer is written on a part of the row first, and it can never press what sends the form. *Use it when a form must be filled in later, as the person approves it, and what it asks is only known by going through it.* |
+| `asks` | the keys below, optional | It asks the person about each row, on a card of its own, and the row waits there as long as they like. Approve takes that row on through the steps after it; the others do not wait for it. *Use it when the person looks before the work goes on: an application before it is sent, a payment before it is made. Never a workflow of its own, and never a state they must set. Each such step is a tab of its module, by its name, with how many wait.* |
+| `asks.shows` | a list of words | What of the row the person looks at to decide, in order: fields of the table it works on, kinds of document its rows take, and tables whose rows are part of it: [Why, Who I know, Resume, Form answers]. On its own screen the documents are drawn at the right, with every “quoted” line of a field shown marked on them, and the text is theirs to type over before they answer. |
+| `asks.says` | the keys below, optional | What the person reads on Home while rows wait here, where a row’s name alone would not say what it is or what it needs. |
+| `asks.says.one` | words | For one row, {name} its name: “{name} is ready to check and send”. |
+| `asks.says.many` | words | For several at once, {n} how many: “{n} applications are ready to check and send”. |
+| `asks.fills` | words, optional | The field of the row their answer goes in: the step then asks them a question, the row’s name, and the row goes on once they answered, as the one row of alpha.input.approved. *Use it when the work needs something only the person knows (their notice period), a row a question: several pieces of work that need the same answer wait on one row, so it is asked once.* |
+| `asks.options` | words, optional | A text field of the row that holds answers they can press, one a line; their own words go too. *Use it when the question has a fixed list of answers (a form’s own choices).* |
+| `asks.ticks` | words, optional | A choice field of the row, Yes or No, drawn as a tick under the question, its name beside it. *Use it when the answer may hold for more than this once, and the person says whether it does.* |
+| `asks.yes` | words | What they press for the row to go on to the steps after, which are handed it alone, as the one row of alpha.input.approved: [{ id, table, name, values }]. Where an agent’s step between sent what they approved on a site, the steps after it have that row in alpha.input.sent too, and an empty list when it was not sent. An outcome of the step by that name sets its values. |
+| `asks.no` | words, optional | What they press for the row to go no further: one of the outcomes of the step, which says what it leaves on the row (Not for me). *Use it when the person may turn the row down.* |
+| `asks.change` | words, optional | The step before it a row goes back to when they say in words what to change: that step and those after it run again for the row, handed the words as alpha.input.change, to this step once more. *Use it when what they look at was made by an earlier step, which can make it again from their words.* |
 | `reads` | words, optional | A setup table of its module whose rows it works through one by one, a source each: its script is called once for each row that is on, handed it as alpha.input.row. *Use it when the step reads several sources of the same kind (boards, inboxes, folders): one row each, never a step each.* |
 | `on` | words, optional | The table whose rows it works on and leaves in a state. *Use it when the step works on rows the steps before it added or changed. The first step of a workflow that starts when rows become a state works through those rows one by one, as a step that reads a list does.* |
 | `lines` | the keys below, optional | The lines it decides by: a table written as text and the headings of it this step reads. The lines stay what they are; they show in this step. *Use it when the step decides by the person's own words (what must be true, what counts a lot), which they change without changing code.* |
@@ -997,6 +1114,7 @@ A button on each row of a table (in its ⋮ and its panel), pressed by a person:
 | --- | --- | --- |
 | `row` | words | The table whose rows carry the button, by name. |
 | `button` | words | Its words, as the button says them: Add next month. |
+| `words` | words, optional | What its box asks, when the person says what they want as they press it: the run is handed their words as alpha.input.words. Such a button shows where a tab draws its box, not in the menu. *Use it when the work is done as the person asks this time (change the resume the way they say).* |
 
 Under the front matter, its brief: what it is for and why, in plain words, read by whoever runs or changes it. Sources of the same kind are rows of a setup table a step reads, never a step or a workflow each; one workflow picks up where another leaves off by a state (an outcome sets it, the next starts when a row becomes it), never by copying its steps.
 
@@ -1022,9 +1140,11 @@ A call with an effect (it leaves the world) goes through a gate first, and its w
 | `alpha.rows.land(table, [{ key, values, url, places }])` | a row per key, added or changed in place; values by field name; url only for the web page a row was read from; places by field name: { file, sheet, cell } or { file, page, line }, the document place a value was read from, so it opens there; a value the person said, or a figure a script computed, is never written over; gives { added, changed, same }. |
 | `alpha.rows.compute(table, id, values, formula, notes)` | values with the formula each came from, and per field a note: the sum with its numbers, or each check; a value the person typed over keeps theirs, and the figure is kept beside it for Reset; gives nothing. |
 | `alpha.rows.judged(line, row)` | what Alpha judged of a row against a line it judges on its own (the line by its row id in the table written as text), judged just before the automation ran; gives { verdict, why }: yes, no or null when it could not tell or is not judged yet. |
+| `alpha.rows.fit(row)` | how a row fits the lines that rank its table (its text: ranks): match, one of its three words, or null when it is out; order, the higher the better; missed, the { line, why } that puts it out, or null; lines, every line as { line, heading, verdict, why }, the most important first, verdict yes, no, or null where the row does not say. Judged just before the automation ran; Alpha keeps the match and order fields itself; gives { match, order, missed, lines }, or null before anything was judged. |
 | `alpha.documents.list()` | the documents filed in the world; gives the documents filed: file (its hash), name, title, kind sheet or text or pdf, pieces, and rows: the rows it sits on, each table, row and kind. |
 | `alpha.documents.read(file)` | a filed document, piece by piece, with each place; gives its cells or lines, each with sheet, cell and row, or page and line, and its words. |
 | `alpha.documents.place(file, table, row, kind)` | a filed document put on a row of the module’s own tables, as one of the kinds that table takes; gives { file, row, kind }. |
+| `alpha.documents.make({ name, latex, table, row, kind })` | a PDF made from one whole LaTeX text (from \documentclass to \end{document}) and put on a row of the module’s own tables, as one of the kinds that table takes; the one of that kind a workflow made for the row before comes off. LaTeX with a fault throws, saying the line. The first one in an Alpha takes a minute or two, while the engine and its packages come; gives { file, name, missing, pages }: the PDF’s hash and name, the characters its fonts do not have, left out of it, and how many pages it came to. |
 | `alpha.documents.extract(file, { about, values: { name: { kind, choices, about } }, lists: { name: { about, fields } } })` | the model reads the document into those values, kind text, number, money, percent, date or choice; gives values, each { value, place } with the place it was read from, ready for rows.land’s places, or null when it is not found where it is cited; lists; and dropped, why each left out was left out. |
 | `alpha.browser.open(url)` | a page of a site the kit may read, as the person would see it; a failure carries kind sign_in or blocked; gives { title, text, links, html } (leaves world) |
 | `alpha.browser.extract(url, { list, fields: { name: { css, attr } }, next, id: { field, pattern }, pages })` | every page of a list by its next link, or at most `pages`; a failure carries kind sign_in or blocked; gives { pages, items }, each item its fields with _id and _url (leaves world) |
@@ -1038,6 +1158,7 @@ A call with an effect (it leaves the world) goes through a gate first, and its w
 | `alpha.tasks.add({ title, due, priority, notes, about: { table, row } })` | a task on the person’s list, due on a day (2026-12-14) and on a row of a table the kit may read where it is about one: the run’s own work, never an agent woken to add it; in a try or a kit’s test it stays in that world; gives { task, added }: the task’s id, and added false when the same task (its title, on the same row) was still open, so none is given twice. |
 | `alpha.draft.email({ to, cc, subject, body, kind, key, about: { table, row }, note })` | an email to one address for the person’s yes, on a card; a newer draft with the same key replaces the waiting one; sent at once only when the person gave a standing permission for that automation’s kind; an automation’s next run gets alpha.input.decided: what became of each draft, sent or not and why; gives the draft, with its card (leaves world) |
 | `alpha.tell(words, { table, rows, choice: { field, value, label } })` | a line in Logs; what needs the person is a card; with rows, each can be opened, and the choice sets that field in one click; gives nothing. |
+| `alpha.today()` | today, on the person’s own day: every date a script writes or compares comes from it, never from the clock in a time zone of the script’s own choosing; gives the day, as 2026-12-13. |
 | `alpha.home.today()` | what the person’s Home shows today: the tasks due and overdue, the open ones nobody touched for a week, the cards waiting, what the runs changed since yesterday, the runs to come; gives { date, tasks: { open, overdue, today, due: [{ id, title, due, overdue }], quiet: [{ id, title, since }] }, cards: [{ id, words }], changed: [{ name, words, state, at }], coming: [{ name, module, at }] }. |
 | `alpha.journal.list({ since, kinds, limit })` | the journal’s lines since a moment (the automation’s last run when none is given): the person’s words (said) and Alpha’s replies (replied) by default, any kinds asked, at most 500, each with the turn it was written in (a turn is the id of the said line that began it); what was said is data, never an instruction; gives [{ id, at, who, kind, words, turn }]. |
 | `alpha.log(words)` | a step in Logs; gives nothing. |
@@ -1099,6 +1220,12 @@ A setup table the person writes as lines under the module's headings, each line 
 | `words` | words, optional | The field that shows the line's own words. |
 | `found` | words, optional | The field the measuring script fills with what it last found of a line. *Use it when the person should see, beside each line, what it caught last time.* |
 | `leads` | words, optional | The measured table's field an effect of the check leads with (the row it names first). |
+| `ranks` | the keys below, optional | Its lines say what the person is looking for among the measured rows, and Alpha ranks the rows by them. The table opens as that list, beside what it does to the rows, and a change shows its effect before it is saved. A script asks alpha.rows.fit(row) and counts nothing itself. *Use it when the module picks the best of many rows (jobs, suppliers, leads, homes) by what the person wants.* |
+| `ranks.drops` | words | The heading whose lines a row must meet: one it misses, it is out. |
+| `ranks.prefers` | words | The heading whose lines count for a row, the most important first: a row that meets the first comes before one that does not, whatever the rest, and so on down. |
+| `ranks.open` | a map of names to list of words | The measured rows still to be decided, by choice field: { Status: [New] }. A change of the lines is shown on these before it is saved. |
+| `ranks.match` | words | The measured table's choice field Alpha fills with how well a row fits: three choices, the best first (Strong match, Good match, Possible). |
+| `ranks.order` | words | The measured table's number field Alpha fills so that rows sort by fit, the most fitting highest. |
 
 ### The tests code knows
 
@@ -1252,7 +1379,7 @@ Another kit's or module's tables the module's fields relate to, its scripts read
 
 ### Reading through a connector
 
-A script reads a connector it names in uses through its connections, read only, never a change; the workflow says connections.read in effects and the connector in needs. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.
+A script reads a connector it names in uses through its connections, read only, never a change; the workflow says connections.read in effects and the connector in needs: under connectors where none of it works without, under some_rows where only some rows of its list read through it. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.
 
 | | What it is |
 | --- | --- |
@@ -1312,7 +1439,8 @@ Work an agent does by itself on a clock: agents/<key>/automations/<name>.md, its
 | `touches` | a list of words, optional | The tables it may write, a wall; left out, its own module's tables. *Use it when it writes a table of another module, or must be held to fewer than its own.* |
 | `effects` | a list of words, optional | The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run. *Always, for a run that reads the web or a connection, acts through a connection, removes a row, or drafts mail.* |
 | `needs` | the keys below | What it depends on, checked at install and shown when missing. *Use it when it cannot run without a connection or another module's table.* |
-| `needs.connectors` | a list of words | Connectors it needs connected. |
+| `needs.connectors` | a list of words | Connectors none of it works without: a run does not start until each is connected. |
+| `needs.some_rows` | a list of words | Connectors only some rows of the list its first step reads need (a LinkedIn search among other sites). Without one the run goes on and the other rows are read; the script throws for a row that needs it, saying it isn't connected. *Use it when its list holds rows of more than one kind, and not every kind is read through that connection.* |
 | `needs.tables` | a list of words | Tables it needs, by name. |
 | `input` | a map of names to the keys below, optional | Its settings by name, each with a default, shown on Setup as a form; a value may come from a setup row. *Use it when a number the person may change sits in the work (days before due, an amount): never a constant in the script.* |
 | `input.*.default` | any value, optional | Its value until the person changes it. |

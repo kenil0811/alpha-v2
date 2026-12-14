@@ -16,6 +16,7 @@ A list: A saved way of looking at a table, shared by everyone: which rows (filte
 - sorts[].field (words): The field, by name.
 - sorts[].dir (one of `asc`, `desc`): Up (asc) or down (desc).
 - group (words): The field rows are grouped by: a choice, text or a date; a board's columns, a chart's bars, a map's colours.
+- folded (a list of words): The choices whose columns a board folds away at its right, each a line with its count, until a person shows it: stages nobody works from there.
 - by (words): The date a calendar or a chart is laid on; a map's latitude, or its field of places ("35.2, -80.8").
 - until (words): The date a calendar's item ends, for its week and day; a map's longitude.
 - measure (words): The number a chart adds up; left out, it counts rows.

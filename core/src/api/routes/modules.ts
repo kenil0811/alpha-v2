@@ -14,6 +14,7 @@ import { Refused } from '../../world/kinds.ts'
 import { readersOf, readsOf } from '../../world/reads.ts'
 import { businessCase, setBusinessCase } from '../../world/shape/manifest.ts'
 import { drawingOf } from '../../world/tabs/results.ts'
+import { askSteps } from '../ask-steps.ts'
 import type { Ctx } from '../ctx.ts'
 import type { ModuleSummary, ModuleView } from '../types.ts'
 import { listed, livesPeople, tableSummary } from '../views.ts'
@@ -169,6 +170,7 @@ export function registerModules(ctx: Ctx): void {
         .tables(m.id)
         .filter(listed)
         .map((t) => tableSummary(world, t)),
+      asks: askSteps(world, m.id),
       modules: summaries()
         .filter((c) => c.parent === m.id)
         .map((c) => {

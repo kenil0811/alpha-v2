@@ -71,6 +71,31 @@ export function CorePicture({
   )
 }
 
+// The same behind words: a link that opens the picture, for one worth having and not worth the room.
+export function PictureLink({
+  path,
+  title,
+  words,
+}: {
+  path: string
+  title: string
+  words: string
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="text-accent hover:underline">
+        {words}
+      </button>
+      <Dialog open={open} title={title} wide onClose={() => setOpen(false)}>
+        {open && (
+          <CoreImage path={path} alt={title} className="block max-h-[75dvh] w-auto max-w-full" />
+        )}
+      </Dialog>
+    </>
+  )
+}
+
 // A file the core keeps, saved under its own name.
 export async function saveCoreFile(path: string, name: string): Promise<void> {
   const url = URL.createObjectURL(await api.blob(path))

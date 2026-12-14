@@ -5,18 +5,21 @@
 // of them up; the rows of a table that carry a name; and the counts its view gives, against what
 // each step's run did by its records (rules W10). A build whose draft is not in yet (its Turn it on
 // not pressed) is read from the draft: its workflows and the rows it ships are the module to be.
+
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bareCode } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { z } from 'zod'
-import { workflowView } from '../api/workflow-view.ts'
+import { fileOfWorkflow, workflowView } from '../api/workflow-view.ts'
 import { automations, whenWords } from '../modules/automations.ts'
 import { builtFrom, draftDir, draftFlows, hasDraft } from '../modules/build-draft.ts'
 import { BUILD_TITLE } from '../modules/builds.ts'
 import { installedKits } from '../modules/kits/index.ts'
+import { askedOf } from '../modules/runs/asks.ts'
 import { didIn } from '../modules/runs/workflow.ts'
 import { all } from '../world/db.ts'
+import { doubtsOn } from '../world/doubts.ts'
 import type { World } from '../world/world.ts'
 
 export const WorkflowChecks = [
@@ -32,6 +35,9 @@ export const WorkflowChecks = [
   }),
   // every one of these addresses (a path of the made-up site) held by a row of a setup table
   z.object({ sources_as_rows: z.array(z.string()) }),
+  // a connector a workflow's rows read through, named as one only some of them need (its file's
+  // needs, some_rows), never as one it cannot start without
+  z.object({ needs_for_some: z.string() }),
   // steps that are copies: the same code run with other fixed inputs, so many at most
   z.object({ copies: z.number() }),
   // the newest run of the workflow whose name, or start in words, fits: ended as said, its words
@@ -71,6 +77,23 @@ export const WorkflowChecks = [
   // step's run did by its records: the rows its lines added and changed, its list's rows read and
   // failed, the rows holding each outcome's choices now, the rows each line caught
   z.object({ workflow_view: z.object({ workflow: z.string() }) }),
+  // values that came in and do not look right, marked on rows of tables named like this (rules
+  // D23): at least so many
+  z.object({ doubted: z.object({ table: z.string(), at_least: z.number() }) }),
+  // no row of tables named like this holds a value fitting this pattern without a mark on it
+  z.object({ unmarked_value: z.object({ table: z.string(), value: z.string() }) }),
+  // a workflow whose start in words fits has a step that asks the person, with steps after it
+  // (rules W17)
+  z.object({ asks_before: z.object({ starts: z.string() }) }),
+  // rows a workflow's step asks about, waiting for the person now: so many
+  z.object({
+    asked: z.object({ at_least: z.number().optional(), at_most: z.number().optional() }),
+  }),
+  // a file whose name fits on a row of a table named like this
+  z.object({ file_on_row: z.object({ table: z.string(), name: z.string() }) }),
+  // the builder compared the first real rows of its build with their pages (the build tool's
+  // compared)
+  z.object({ compared: z.literal(true) }),
 ] as const
 
 type Saw = { check: string; ok: boolean; saw: string }
@@ -80,6 +103,57 @@ interface Workflow {
   starts: string
   steps: { name: string; script: string | null }[]
   dir: string
+}
+
+// What came in and looks wrong, on the firm's tables named like the check's (rules D23).
+function doubtsCheck(
+  world: World,
+  check: {
+    doubted?: { table: string; at_least: number }
+    unmarked_value?: { table: string; value: string }
+  },
+): Saw {
+  const named = new RegExp((check.doubted ?? check.unmarked_value)?.table ?? '', 'i')
+  const tables = firm(world)
+    .flatMap((m) => world.shape.tables(m))
+    .filter((t) => named.test(t.name))
+  const marks = tables.flatMap((t) => {
+    const rows = world.records.list(t.id)
+    const on = doubtsOn(world.db, t, rows)
+    return rows.flatMap((r) =>
+      t.fields.map((f) => ({
+        t,
+        r,
+        f,
+        doubt: on.get(r.id)?.find((d) => d.field.id === f.id)?.why ?? null,
+      })),
+    )
+  })
+  if (check.doubted) {
+    const n = marks.filter((m) => m.doubt)
+    return {
+      check: `at least ${check.doubted.at_least} value(s) marked as looking wrong`,
+      ok: n.length >= check.doubted.at_least,
+      saw:
+        n.map((m) => `${m.f.name} on ${world.rowName(m.t, m.r.values)}: ${m.doubt}`).join('; ') ||
+        'none marked',
+    }
+  }
+  const value = new RegExp(check.unmarked_value?.value ?? '', 'i')
+  const bare = marks.filter(
+    (m) => !m.doubt && value.test(JSON.stringify(m.r.values[m.f.slug] ?? '')),
+  )
+  return {
+    check: `no value /${value.source}/ without a mark`,
+    ok: !bare.length,
+    saw:
+      bare
+        .map(
+          (m) =>
+            `${m.f.name} on ${world.rowName(m.t, m.r.values)}: ${String(m.r.values[m.f.slug])}`,
+        )
+        .join('; ') || 'none',
+  }
 }
 
 // The firm's modules: built here or installed from a kit, never Alpha's own (People, Calendar).
@@ -231,6 +305,84 @@ export function workflowCheck(check: object, world: World): Saw | null {
       saw: !seen.length
         ? 'no setup tables'
         : `${seen.join(', ')}${missing.length ? `; not there: ${missing.join(', ')}` : ''}`,
+    }
+  }
+  if ('doubted' in check || 'unmarked_value' in check) return doubtsCheck(world, check as never)
+  if ('asks_before' in check) {
+    const starts = new RegExp((check.asks_before as { starts: string }).starts, 'i')
+    const files = [
+      ...draftsWaiting(world).flatMap(draftFlows),
+      ...firm(world).flatMap((m) =>
+        automations(world, m).flatMap((a) => fileOfWorkflow(world, a) ?? []),
+      ),
+    ]
+    return {
+      check: `a workflow starting /${starts.source}/ asks the person before its last step`,
+      ok: files.some(
+        (f) =>
+          starts.test(whenWords(f.trigger)) &&
+          f.steps.some((s, i) => s.asks && i < f.steps.length - 1),
+      ),
+      saw:
+        files
+          .map(
+            (f) =>
+              `${f.name}: ${f.steps.map((s) => (s.asks ? `${s.name} (asks)` : s.name)).join(' → ')}`,
+          )
+          .join('; ') || 'no workflows',
+    }
+  }
+  if ('file_on_row' in check) {
+    const { table, name } = check.file_on_row as { table: string; name: string }
+    const on = firm(world)
+      .flatMap((m) => world.shape.tables(m))
+      .filter((t) => new RegExp(table, 'i').test(t.name))
+      .flatMap((t) => world.records.list(t.id).flatMap((r) => world.rowFiles(r.id)))
+      .map((f) => f.file.name)
+    return {
+      check: `a file like /${name}/ on a row`,
+      ok: on.some((n) => new RegExp(name, 'i').test(n)),
+      saw: on.join(', ') || 'no files on rows',
+    }
+  }
+  if ('asked' in check) {
+    const { at_least = 0, at_most = Number.POSITIVE_INFINITY } = check.asked as {
+      at_least?: number
+      at_most?: number
+    }
+    const cards = world.cards.waiting().filter((c) => askedOf(c))
+    return {
+      check: `${at_least}${at_most === Number.POSITIVE_INFINITY ? ' or more' : ` to ${at_most}`} row(s) wait for the person's answer`,
+      ok: cards.length >= at_least && cards.length <= at_most,
+      saw:
+        cards
+          .map((c) => `${c.words}: ${(c.detail ?? '').replace(/\s+/g, ' ').slice(0, 300)}`)
+          .join(' || ') || 'none waiting',
+    }
+  }
+  if ('compared' in check) {
+    const lines = world
+      .lines({ kinds: ['noted'] })
+      .filter((l) => (l.data as { compared?: string }).compared)
+    return {
+      check: 'the builder compared the first real rows with their pages',
+      ok: lines.length > 0,
+      saw: lines.map((l) => l.words).join(' ') || 'no comparison said',
+    }
+  }
+  if ('needs_for_some' in check) {
+    const name = String(check.needs_for_some)
+    const all = [
+      ...draftsWaiting(world).flatMap(draftFlows),
+      ...firm(world).flatMap((m) =>
+        automations(world, m).flatMap((a) => fileOfWorkflow(world, a) ?? []),
+      ),
+    ]
+    const has = (xs: string[]) => xs.some((x) => x.toLowerCase() === name)
+    return {
+      check: `a workflow reads some rows through ${name}, and none waits for it to start`,
+      ok: all.some((a) => has(a.needs.some_rows)) && !all.some((a) => has(a.needs.connectors)),
+      saw: all.map((a) => `${a.name}: ${JSON.stringify(a.needs)}`).join('; ') || 'no workflows',
     }
   }
   if ('copies' in check) {

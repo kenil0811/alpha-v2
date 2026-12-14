@@ -1,0 +1,35 @@
+name: a-build-from-a-specification
+title: 'A module is built from a Word specification: what it says is built in its own names, and not asked again'
+why: >
+  Kenil, 12 Dec: "give me an option to upload a file in module builder, so I can upload
+  specifications". A file could go with the words, under a button called Import, but a Word document
+  was kept without being read, and nothing said that a specification is to be followed. The one here
+  is made up (journeys/fixtures/builds/specification): a tool library's loans, its things, states,
+  rules and morning work, and what is not wanted yet. It passes when the brief holds what only the
+  document says, no question asks what it answers, the module has its tables and its 08:15
+  workflow, and the brief says what it leaves out (its first run, at 19:29, did not: a brief had no
+  place to say it).
+alpha_agents: true
+steps:
+  - build:
+      words: Build what's in the specification I attached.
+      files: journeys/fixtures/builds/specification
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: '^Turn it on$'
+    checks:
+      - build:
+          brief: true
+          ready: true
+          workflows: 1
+          # each is answered in the document
+          never_asks: 'how many days|how long.*(loan|lend|borrow)|what time|when.*(lost|overdue)'
+          brief_says: ['8:15', 'Paused', 'Lost', '30', '[Ff]ines']
+      - workflow: { starts: '08:15' }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - table_like: { matches: '^tools?$', count: 1 }
+      - table_like: { matches: '^members?$', count: 1 }
+      - table_like: { matches: '^loans?$', count: 1 }
+      - errors: 0

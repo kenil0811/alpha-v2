@@ -69,6 +69,11 @@ export const ARowsButton = part(
   z.object({
     row: key(z.string(), 'The table whose rows carry the button, by name.'),
     button: key(z.string().min(1).max(40), 'Its words, as the button says them: Add next month.'),
+    words: key(
+      z.string().min(1).optional(),
+      'What its box asks, when the person says what they want as they press it: the run is handed their words as alpha.input.words. Such a button shows where a tab draws its box, not in the menu.',
+      'the work is done as the person asks this time (change the resume the way they say).',
+    ),
   }),
   {
     title: "A row's button",
@@ -135,10 +140,18 @@ export const Effects = key(
 export const Needs = key(
   z
     .object({
-      connectors: key(z.array(z.string()).default([]), 'Connectors it needs connected.'),
+      connectors: key(
+        z.array(z.string()).default([]),
+        'Connectors none of it works without: a run does not start until each is connected.',
+      ),
+      some_rows: key(
+        z.array(z.string()).default([]),
+        "Connectors only some rows of the list its first step reads need (a LinkedIn search among other sites). Without one the run goes on and the other rows are read; the script throws for a row that needs it, saying it isn't connected.",
+        'its list holds rows of more than one kind, and not every kind is read through that connection.',
+      ),
       tables: key(z.array(z.string()).default([]), 'Tables it needs, by name.'),
     })
-    .default({ connectors: [], tables: [] }),
+    .default({ connectors: [], some_rows: [], tables: [] }),
   'What it depends on, checked at install and shown when missing.',
   "it cannot run without a connection or another module's table.",
 )

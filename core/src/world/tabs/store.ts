@@ -6,7 +6,7 @@
 // (alpha-record) is a tab of that table's rows too, as it always was. Results come in step 2.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { Tab } from '@alpha/kit-sdk'
+import { type Drawn, Tab } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { pagesFor } from '../../pages/pages.ts'
 import { all, type Db, newId, run, tx } from '../db.ts'
@@ -21,8 +21,12 @@ export interface RowTab {
   title: string
   group: string | null
   module: { id: string; name: string }
-  page: string // the page that draws it, in that module's pages/
+  page: string // the page that draws it, in that module's pages/; empty where Alpha does
+  draws: Drawn | null // what Alpha draws on it itself (row-draws.ts)
   maker: string | null
+  waits?: number // how many questions on it wait for the person, as the window is told it
+  calls?: boolean // it waits for the person: an answer, or their yes
+  holds?: boolean // a thread with something in it: the page opens there when nothing waits
 }
 
 interface TabRow {
@@ -34,6 +38,7 @@ interface TabRow {
   grp: string | null
   place: number
   page: string
+  draws: string | null
   maker: string | null
   shows_when: string | null
   linked_field: string | null
@@ -108,13 +113,13 @@ export function syncTabs(world: World, module: Module): string[] {
       const id = had?.id ?? newId('tb')
       run(
         world.db,
-        `INSERT INTO tabs (id, module_id, table_id, key, title, grp, place, page, maker, shows_when, linked_field, choosers, relies_on)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tabs (id, module_id, table_id, key, title, grp, place, page, maker, shows_when, linked_field, choosers, relies_on, draws)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (module_id, key) DO UPDATE SET table_id = excluded.table_id,
            title = excluded.title, grp = excluded.grp, place = excluded.place,
            page = excluded.page, maker = excluded.maker, shows_when = excluded.shows_when,
            linked_field = excluded.linked_field, choosers = excluded.choosers,
-           relies_on = excluded.relies_on`,
+           relies_on = excluded.relies_on, draws = excluded.draws`,
         id,
         module.id,
         table.id,
@@ -122,12 +127,13 @@ export function syncTabs(world: World, module: Module): string[] {
         tab.title,
         tab.group ?? null,
         place,
-        tab.page,
+        tab.page ?? '',
         tab.maker ?? null,
         showsWhen,
         linked,
         tab.choosers.length ? JSON.stringify(tab.choosers) : null,
         tab.relies_on ? JSON.stringify(tab.relies_on) : null,
+        tab.draws ? JSON.stringify(tab.draws) : null,
       )
       kept.push(id)
     }
@@ -206,6 +212,7 @@ export function tabsOn(world: World, recordId: string): RowTab[] {
           group: null,
           module: { id: home.id, name: home.name },
           page: p.name,
+          draws: null,
           maker: null,
         }))
     : []
@@ -229,6 +236,7 @@ export function tabsOn(world: World, recordId: string): RowTab[] {
               group: t.grp ?? (t.module_id !== table.module.id ? m.name : null),
               module: { id: m.id, name: m.name },
               page: t.page,
+              draws: t.draws ? (JSON.parse(t.draws) as Drawn) : null,
               maker: t.maker,
             },
           ]

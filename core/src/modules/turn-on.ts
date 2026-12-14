@@ -23,6 +23,7 @@ import {
 } from './build-draft.ts'
 import { buildAutomations, READY, TURN_IT_ON } from './builds.ts'
 import { applyChange, changeBase } from './draft-change.ts'
+import { lookWords, owedLook } from './first-look.ts'
 import { startKeeping } from './starts-keeping.ts'
 
 interface Runs {
@@ -139,8 +140,17 @@ export async function runOnceOn(
     }))
     ran.push(`${a.name} (${out.state}): ${out.words}`)
   }
+  const look = owedLook(world, task)
   return ran.length
-    ? `Each ran once now, on the real rows: ${ran.join('; ')}. Look at the rows the brief's checks were about, and say in a line or two how they came out. Where something is wrong, say so in a line and fix it on a copy (the build tool's mend): the module changes only at their Turn it on.`
+    ? [
+        `Each ran once now, on the real rows: ${ran.join('; ')}.`,
+        look && look !== 'waiting'
+          ? lookWords(look)
+          : look === 'waiting'
+            ? 'Nothing came in from its sources yet, so its first real rows cannot be compared with their pages: say in a line what it waits on (a sign-in, a source that failed). You are woken to compare them once rows come in.'
+            : "Look at the rows the brief's checks were about, and say in a line or two how they came out.",
+        'Where something is wrong, say so in a line and fix it on a copy (the build tool’s mend): the module changes only at their Turn it on.',
+      ].join(' ')
     : ''
 }
 

@@ -25,6 +25,7 @@ import {
 import type { Drafts } from '../drafts.ts'
 import { Reviews } from '../reviews.ts'
 import { inScripts } from '../scripts.ts'
+import * as rowsOf from './alone.ts'
 import * as apiOf from './api.ts'
 import * as dueOf from './due.ts'
 import { doneCounting, listed } from './progress.ts'
@@ -44,8 +45,8 @@ import * as wallsOf from './walls.ts'
 import { unmetNeeds, type Walls } from './walls.ts'
 import { lastRunOf, type RunOptions, runWorkflow } from './workflow.ts'
 
-// The calls a tab's fingerprint covers: its module's rows, read by what they hold (rows.one,
-// rows.list), and calls that read nothing (words writes from what it is handed; log, tell).
+// The calls a tab's fingerprint covers: its module's rows, read by what they hold (rows.one, rows.list),
+// and calls that read nothing (words writes from what it is handed; log, tell).
 const FINGERPRINTED = new Set(['rows.one', 'rows.list', 'words', 'log', 'tell'])
 
 export class AutomationRunner {
@@ -57,13 +58,13 @@ export class AutomationRunner {
   ask: Ask
   judgeAsk: Ask
   linesAsk: Ask // the model judging a module's judged lines on its rows (judge-lines.ts)
+  lookAsk: Ask | null // the model looking over what a run read off pages (look-over.ts)
   writeAsk: Ask // the model writing a tab's words (kit API 6's words)
   tokens = new Map<string, number>() // a run's model tokens, while it runs
-  // what a tab's maker read, by its run, for the tab's fingerprint (tabs on every row, call 27)
-  reads = new Map<string, RunReads>()
+  reads = new Map<string, RunReads>() // what a tab's maker read, by its run (tabs on every row, 27)
   budgetSaid = new Map<string, number>() // when an automation's runs budget was last said
-  // the automations' own lane: the minute tick starts the due runs and goes on; while they
-  // run, the next tick leaves them alone, so reminders and the backup keep the minute
+  // the automations' own lane: the minute tick starts the due runs and goes on; while they run, the
+  // next tick leaves them alone, so reminders and the backup keep the minute
   lane: Promise<void> | null = null
   private dueFailed: Error | null = null // the due runs that failed, said at the next start
   failures = new Map<string, number>() // an automation's runs that did not finish, in a row
@@ -83,6 +84,7 @@ export class AutomationRunner {
       ask?: Ask // the model reading a document
       judge?: Ask // the model sorting items into the person's groups
       judgeLines?: Ask // the model judging rows against the lines Alpha judges
+      lookOver?: Ask // the model looking over what came in; without it only code looks
       write?: Ask // the model writing a tab's words
     } = {},
   ) {
@@ -93,6 +95,7 @@ export class AutomationRunner {
     this.ask = options.ask ?? askModel(world.paths.dir)
     this.judgeAsk = options.judge ?? options.ask ?? askModel(world.paths.dir, 'judging')
     this.linesAsk = options.judgeLines ?? askModel(world.paths.dir, 'judgingLines')
+    this.lookAsk = options.lookOver ?? null
     this.writeAsk = options.write ?? options.ask ?? askModel(world.paths.dir, 'writing')
     this.reviews = new Reviews(world, this.owner)
     this.endOrphans()
@@ -397,18 +400,18 @@ export class AutomationRunner {
   }
 
   // One run of an automation at a time, whoever asks (two could send the same email twice); a paused
-  // automation runs only when the person asked for it now (Run now, the desk's run), never on its own
-  // or on a follow-up.
-  // Why an automation cannot run now, as a refusal: asked before a run starts (Run now says it at
-  // once), and again by the run itself.
-  refuseRun(automation: Automation, options: { asked?: boolean } = {}): RunPlace {
+  // one runs only when the person asked for it now (Run now, the desk's run). Why an automation cannot
+  // run now, as a refusal: asked before a run starts (Run now says it), and again by the run itself.
+  // beside: its rows are worked side by side, so another run of it is in no one's way.
+  refuseRun(automation: Automation, options: { asked?: boolean } = {}, beside = false): RunPlace {
     const module = this.placeOf(automation)
     if (!module) throw new Refused('That automation’s module is not there.')
-    if (this.world.tasks.openOfAutomation(automation.id))
+    if (!beside && this.world.tasks.openOfAutomation(automation.id))
       throw new Refused(
         `${automation.name} is still on its last run; it runs again when that one is finished.`,
       )
     if (
+      !beside &&
       one(
         this.world.db,
         "SELECT 1 FROM runs WHERE automation_id = ? AND state = 'running'",
@@ -432,7 +435,13 @@ export class AutomationRunner {
     given: object = {},
     options: RunOptions = {},
   ): Promise<RunOutcome> {
-    const module = this.refuseRun(automation, options)
+    // one that works each row on its own: the row it is given, or as many as there is room for (alone.ts)
+    const alone = rowsOf.aloneIn(this, automation)
+    const row = alone ? rowsOf.rowGiven(this.world, automation, given, options) : null
+    const module = this.refuseRun(automation, options, !!alone)
+    if (alone && !row && !options.only)
+      return rowsOf.startRows(this, automation, module, alone, who)
+    if (row) options = { ...options, alone: row }
     if (!automation.module) return wake(this, automation, module, who, given, options)
     // a module built before workflows stops until it is rebuilt (the workflows design, call 7)
     if (!isWorkflowFile(automation.file))
@@ -441,15 +450,7 @@ export class AutomationRunner {
       )
     const file = this.fileOf(automation.id, module)
     if (!file) throw new Refused(`${automation.name}'s file is not there.`)
-    return runWorkflow(
-      this,
-      automation,
-      module,
-      file,
-      who,
-      given as Record<string, unknown>,
-      options,
-    )
+    return runWorkflow(this, automation, module, file, who, { ...given }, options)
   }
 
   // Where an automation's script runs from: its module, or its agent's folder.
@@ -502,9 +503,8 @@ export class AutomationRunner {
     this.notify()
   }
 
-  // A run stopped by the person: the one running here is told; a row left running by a core
-  // that stopped (nothing runs it now) is ended as stopped, so Stop always does what it says.
-  // A workflow's run stops at the step it is on.
+  // A run stopped by the person, a workflow's at the step it is on: the one running here is told; a
+  // row left running by a core that stopped is ended as stopped, so Stop does what it says.
   stop(runId: string): boolean {
     const open = all<RunRowDb>(
       this.world.db,

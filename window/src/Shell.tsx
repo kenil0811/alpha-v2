@@ -8,12 +8,14 @@ import type { Layout, ModuleSummary } from '@alpha/core/api'
 import { PanelLeft, Plus, SlidersHorizontal } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { api } from './api.ts'
+import { useLayout } from './layout.ts'
 import { HiddenMenu, type Hiding, ModuleMenu } from './ModuleMenu.tsx'
 import { inMacApp } from './macApp.ts'
 import { ModuleIcon } from './moduleIcon.tsx'
 import { openLink } from './opened.ts'
 import { inSettings, type Place } from './place.ts'
 import { type Entry, entriesOf, FixedItem, Nav, PinnedTile } from './RailEntries.tsx'
+import { forgetLists } from './table/working.ts'
 import { MOD } from './time.ts'
 import { ancestors, childrenOf, inside, landingOf } from './tree.ts'
 import { BarMiddle, InBar } from './ui/bar-slot.tsx'
@@ -60,7 +62,15 @@ export function Rail({
     pinned: layout.pinned,
     pin: (ids) => onLayout({ pinned: ids }),
   }
-  const entries = entriesOf(modules, place, waiting, tasksDue, hiding.hidden, hiding.pinned)
+  const entries = entriesOf(
+    modules,
+    place,
+    waiting,
+    tasksDue,
+    hiding.hidden,
+    hiding.pinned,
+    layout.tabs,
+  )
   const pinnedEntries = entries.filter((e) => hiding.pinned.includes(e.id))
   const empty = useContextMenu()
   const keepWidth = (w: number) => onLayout({ railWidth: w })
@@ -89,6 +99,8 @@ export function Rail({
     <SlideWidth width={dragged ?? width} still={dragged !== null}>
       <nav
         data-no-status
+        // from the rail a table opens on its first list, whatever was left open in it
+        onClickCapture={() => forgetLists()}
         style={{ width: dragged ?? width }}
         className="relative flex shrink-0 flex-col border-rail-line border-r bg-rail px-2.5 pb-2.5 text-rail-ink"
       >
@@ -206,6 +218,7 @@ function ModuleItem({
 }) {
   const kids = childrenOf(modules, m.id).filter((c) => !hiding.hidden.includes(c.id))
   const signals = useContext(Signals)
+  const { layout } = useLayout() // it opens on the first of its tabs, as the person has them
   const menu = useContextMenu()
   const open = !folded.includes(m.id)
   // folded, it shows the strongest of what waits or runs in the modules inside it too
@@ -223,7 +236,7 @@ function ModuleItem({
           {(start) => (
             <>
               <Nav
-                href={landingOf(modules, m)}
+                href={landingOf(modules, m, layout.tabs[m.id])}
                 icon={<ModuleIcon name={m.name} className="size-4" />}
                 label={m.name}
                 current={here === m.id}
@@ -331,6 +344,7 @@ function Strip({
   return (
     <nav
       data-no-status
+      onClickCapture={() => forgetLists()}
       className="relative flex w-13 shrink-0 flex-col items-center gap-1 overflow-hidden border-rail-line border-r bg-rail px-1 pb-2.5 text-rail-ink"
     >
       <Edge

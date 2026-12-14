@@ -16,6 +16,12 @@ A table written as text: A setup table the person writes as lines under the modu
 - words (words, optional): The field that shows the line's own words.
 - found (words, optional): The field the measuring script fills with what it last found of a line. Use it when the person should see, beside each line, what it caught last time.
 - leads (words, optional): The measured table's field an effect of the check leads with (the row it names first).
+- ranks (the keys below, optional): Its lines say what the person is looking for among the measured rows, and Alpha ranks the rows by them. The table opens as that list, beside what it does to the rows, and a change shows its effect before it is saved. A script asks alpha.rows.fit(row) and counts nothing itself. Use it when the module picks the best of many rows (jobs, suppliers, leads, homes) by what the person wants.
+- ranks.drops (words): The heading whose lines a row must meet: one it misses, it is out.
+- ranks.prefers (words): The heading whose lines count for a row, the most important first: a row that meets the first comes before one that does not, whatever the rest, and so on down.
+- ranks.open (a map of names to list of words): The measured rows still to be decided, by choice field: { Status: [New] }. A change of the lines is shown on these before it is saved.
+- ranks.match (words): The measured table's choice field Alpha fills with how well a row fits: three choices, the best first (Strong match, Good match, Possible).
+- ranks.order (words): The measured table's number field Alpha fills so that rows sort by fit, the most fitting highest.
 
 The tests code knows: A line that checks rows names one of these as its test; any other line is judged by Alpha, where the table lets it (judge).
 - At most: the field is no more than the value.

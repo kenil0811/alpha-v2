@@ -59,6 +59,16 @@ export function kitLine(
   ctx: WriteCtx,
 ): void {
   const was = world.text.get(key)
+  // the kit put its lines under other headings: one left under a heading that is gone goes with them
+  if (was && !(was.under in spec.headings) && was.reading)
+    world.text.save(
+      world,
+      t,
+      { key, under, words: was.words, whose: was.whose },
+      { reading: was.reading },
+      ctx,
+      spec,
+    )
   if (was) {
     // a line from before kits kept their words counts as the firm's when it reads differently
     const theirs = was.kitWords === null ? was.words !== words : was.words !== was.kitWords

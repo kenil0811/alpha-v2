@@ -11,6 +11,7 @@ import type { Piece } from './read.ts'
 const DOCLING = 'docling==2.140.0'
 const SCRIPT = new URL('../py/read_pdf.py', import.meta.url).pathname
 const RENDER = new URL('../py/render_page.py', import.meta.url).pathname
+const FIND = new URL('../py/find_in_pdf.py', import.meta.url).pathname
 const PEEK = new URL('../py/peek_pdf.py', import.meta.url).pathname
 
 // Everything uv and Docling write stays in Alpha's own folder (envs): the Python uv fetches, its
@@ -25,16 +26,23 @@ function envOf(envs: string): NodeJS.ProcessEnv {
   }
 }
 
-function run(cmd: string, args: string[], timeoutMs: number, envs: string): Promise<string> {
-  return new Promise((resolve, reject) =>
-    execFile(
+function run(
+  cmd: string,
+  args: string[],
+  timeoutMs: number,
+  envs: string,
+  input = '',
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
       cmd,
       args,
       { maxBuffer: 256 * 1024 * 1024, timeout: timeoutMs, env: envOf(envs) },
       (err, stdout, stderr) =>
         err ? reject(new Error(`${err.message}\n${stderr.slice(-2000)}`)) : resolve(stdout),
-    ),
-  )
+    )
+    child.stdin?.end(input)
+  })
 }
 
 // uv: the one Alpha ships with, else the computer's own (a server's is set up with it).
@@ -52,7 +60,16 @@ function uv(): string {
 let making: Promise<string> | null = null
 
 // The environment, made once; every PDF waits for the one being made.
-export function doclingEnv(envs: string): Promise<string> {
+// The running Alpha's own copy of them, one for every world this process opens: they are some
+// gigabytes, and a try or a module's check, each in a world of its own, would fetch them all again into
+// its temporary folder, which on a server is its memory (14 Dec 2026: that filled one, and stopped it).
+let kept: string | null = null
+export const keepReadersIn = (envs: string): void => {
+  kept = envs
+}
+
+export function doclingEnv(own: string): Promise<string> {
+  const envs = kept ?? own
   const dir = join(envs, 'docling')
   const python = join(dir, 'bin', 'python')
   if (existsSync(join(dir, '.ready'))) return Promise.resolve(python)
@@ -109,6 +126,24 @@ export async function renderPage(
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+// Where sentences stand in a PDF: for each one found, its page and the box of each of its lines, in
+// points counted up from the page's foot, for the window to mark.
+export interface FoundInPdf {
+  words: string
+  page: number
+  boxes: [number, number, number, number][]
+}
+export async function findInPdf(
+  file: string,
+  words: string[],
+  envs: string,
+): Promise<FoundInPdf[]> {
+  if (!words.length) return []
+  const python = await doclingEnv(envs)
+  const out = await run(python, ['-I', FIND, file], 60_000, envs, JSON.stringify(words))
+  return JSON.parse(out.trim().split('\n').at(-1) ?? '[]') as FoundInPdf[]
 }
 
 // The words of a PDF's first pages, for a look at what it is before it is read in full.

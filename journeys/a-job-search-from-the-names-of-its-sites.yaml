@@ -1,0 +1,47 @@
+name: a-job-search-from-the-names-of-its-sites
+title: 'A job search asked for by the names of two sites is built with no address asked of the person'
+why: >
+  Kenil, 12 Dec, on a prompt that listed every search's address: naming the sites must be enough. The
+  first run, on the version of that day, passed with nothing changed: the builder made the searches
+  and found the page itself. This holds it. It passes when no question asks for an address, both sites are rows of the module with what to look
+  for on them worked out from the person's words, and its first run brings in LinkedIn's jobs once
+  each, with a site it could not read named. LinkedIn is its own connector on made-up answers
+  (journeys/fixtures/linkedin); Y Combinator's page is looked up on the real web, and the run's
+  browser, which opens only this Mac, cannot reach it. One made-up card (13 Dec) holds LinkedIn's own
+  words where its company, place and pay are, as Kenil's first real run read one: none of them is
+  kept as it came, and the builder compares the first real rows with their pages before it finishes.
+alpha_agents: true
+steps:
+  - connector: { from: connectors-extra/linkedin, account: linkedin.com }
+  - build:
+      words: >-
+        I'm looking for AI developer or backend developer jobs in India. Every morning, look on
+        LinkedIn and Y Combinator for new ones, drop what doesn't fit, rank the rest and shortlist
+        the best five for me.
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: '^Turn it on$'
+    checks:
+      - build:
+          brief: true
+          ready: true
+          workflows: 1
+          never_asks: 'address|\blinks?\b|\burl|paste|copy'
+          brief_says: ['LinkedIn', 'Y ?Combinator|YC']
+          # each source read for real before Ready, or said why not (13 Dec)
+          ready_says: ['Checked on real data']
+      - sources_as_rows: ['LinkedIn', 'ycombinator.com']
+      # with LinkedIn not connected, Y Combinator is still read (Kenil's own build, 12 Dec, was not)
+      - needs_for_some: linkedin
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - workflow_ran: { starts: 'every', state: ok, says: 'combinator|YC' }
+      - named_rows: { table: '^jobs?$', name: '^AI Engineer', count: 1 }
+      # five a run: Turn it on runs it once, and a fix's Turn it on once more
+      - in_state: { state: Shortlisted, at_least: 1, at_most: 10 }
+      # a card whose company, place and pay are LinkedIn's own words, as Kenil's first run read one:
+      # read right from the job's page, or left out and marked, never kept as they came
+      - unmarked_value: { table: '^jobs?$', value: 'notifications|premium|skip to main' }
+      - compared: true
+      - errors: 0

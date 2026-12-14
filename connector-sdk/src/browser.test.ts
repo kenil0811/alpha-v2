@@ -76,6 +76,28 @@ const PAGES: Record<string, [number, string]> = {
     '<html><body><script>location.replace("/checkpoint/lg/1")</script></body></html>',
   ],
   '/checkpoint/lg/1': [200, '<html><body>Un momento: prueba que eres tú</body></html>'],
+  // a list of cards that are no links, the one link the item open beside it
+  '/cards': [
+    200,
+    `<html><body><nav>0 notifications</nav><main>99+ results</main>${[1, 2, 3]
+      .map(
+        (n) =>
+          `<div role="button" componentkey="card-ref-${n}"><div componentkey="card-ref-${n}"><p>Broker ${n}</p><p>Firm ${n}</p></div></div>`,
+      )
+      .join(
+        '',
+      )}<aside><a href="/in/p1/">Broker 1</a><p>All of the page beside it</p></aside></body></html>`,
+  ],
+  // one link of its kind on a long page: its card is never the whole page
+  '/one': [
+    200,
+    `<html><body><nav>0 notifications</nav><div id="job"><a href="/in/p1/">Ann Lee</a><p>Broker at Firm 1</p></div><main>${'Words of the page around it. '.repeat(80)}</main></body></html>`,
+  ],
+  // a page whose script takes the tab for good once it has loaded
+  '/stuck': [
+    200,
+    '<html><body><h1>Jobs</h1><script>setTimeout(() => { for (;;) {} }, 300)</script></body></html>',
+  ],
   '/with-header-login': [
     200,
     '<html><body><form style="display:none"><input type="password"></form><h1>Firms for sale</h1></body></html>',
@@ -222,6 +244,36 @@ describe('the browser engine', () => {
       asPerson: true,
     })
     expect(none).toMatchObject({ links: [], words: expect.stringContaining('Firms for sale') })
+    const cards = await e.scrollLinks(`${base}/cards`, {
+      pattern: '^/in/',
+      cards: { attribute: 'componentkey', pattern: '^card-ref-(\\d+)$' },
+      asPerson: true,
+    })
+    expect(cards.links.map((l) => [l.href, l.text, l.card.replace(/\s+/g, ' ')])).toEqual([
+      ['1', 'Broker 1', 'Broker 1 Firm 1'],
+      ['2', 'Broker 2', 'Broker 2 Firm 2'],
+      ['3', 'Broker 3', 'Broker 3 Firm 3'],
+    ])
+    const one = await e.scrollLinks(`${base}/one`, { pattern: '^/in/', asPerson: true })
+    expect(one.links.map((l) => l.card)).toEqual([
+      expect.stringMatching(/^Ann Lee\s+Broker at Firm 1$/),
+    ])
+    await e.close()
+  }, 60_000)
+
+  it('leaves a page that stopped answering, and opens the site afresh after', async () => {
+    const e = new BrowserEngine({
+      browsers: BROWSERS,
+      profiles,
+      pace: { minMs: 0, maxMs: 0 },
+      silentMs: 3_000,
+    }).as('u_stuck')
+    const t0 = Date.now()
+    await expect(e.scrollLinks(`${base}/stuck`, { pattern: '^/in/' })).rejects.toThrow(
+      /stopped answering, so Alpha left the page/,
+    )
+    expect(Date.now() - t0).toBeLessThan(15_000)
+    expect((await e.open(`${base}/with-header-login`)).text).toContain('Firms for sale')
     await e.close()
   }, 60_000)
 

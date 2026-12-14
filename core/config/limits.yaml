@@ -16,12 +16,25 @@ memory_hint_lines: 3
 # how much row text one call of Alpha's judging takes, in tokens (about four characters each): rows are
 # packed into calls by size, never by a count (Kenil, 29 Nov)
 judging_tokens: 30000
+# how many rows a change of what fits is tried on before it is saved, the best fitting first: what a
+# person looks down before deciding. The rest are judged when the workflow next runs
+fit_try_rows: 24
+# and how many of them go in one call: few, side by side, so the answer is there in seconds
+fit_try_rows_a_call: 6
+# how much of each value the look over what a run read off pages is given: enough to see what it is
+look_over_characters: 160
 
 # Lines of what changed elsewhere since the last turn here, newest first.
 changed_lines: 10
 
 # Chunks of a document a read returns at once; the model asks for more with an offset.
 document_page_chunks: 200
+
+# How long reading a file waits for a PDF that is still being taken in, so an agent given one has
+# its words and not a word that it must ask again; and the biggest picture an agent is shown, in
+# bytes (what the model takes).
+document_wait_ms: 150000
+picture_look_bytes: 3700000
 
 # Minutes a build's tries keep a page one of them read, so trying a reader again, or the whole
 # workflow after its steps, does not read the site anew at a person's pace. The first real run
@@ -88,6 +101,9 @@ browser_pace_max_ms: 9000
 # page's elements a step shows the agent before "scroll, or find by words".
 browse_step_ms: 900
 browse_elements: 250
+# How long the button that sends a form is given to go from the page once pressed: a form that came
+# back with something missing still has it, and was not sent.
+form_sent_ms: 12000
 # A piece of work's browser tab that nobody worked in for this long closes; the work opens its page again.
 browse_tab_idle_minutes: 30
 # The longest a browse step waits for its page to come to rest (its network idle, or its elements
@@ -134,5 +150,7 @@ asks_per_request: 8
 hops_in_a_chain: 4
 # Tasks one agent works on at the same time; the rest wait in To do.
 tasks_at_once: 4
+# Rows a workflow that wakes an agent for each works on side by side; the rest wait their turn.
+rows_at_once: 3
 # when a repeating task given to an agent starts, if its due day has no time
 repeat_starts_at: "08:00"

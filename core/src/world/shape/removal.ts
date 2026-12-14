@@ -45,8 +45,10 @@ export function removeTable(shape: Shape, tableId: string, ctx: WriteCtx): void 
       'row_files',
       'kit_rows',
       'turned_down',
+      'doubts',
       'text_judgements',
       'row_switches',
+      'rows_waiting',
       'row_says',
     ])
       run(
@@ -132,6 +134,7 @@ export function dropField(shape: Shape, table: Table, f: Field, ctx: WriteCtx): 
   for (const sql of dropFieldSql(table.slug, table.id, spec(f))) shape.db.exec(sql)
   run(shape.db, 'DELETE FROM provenance WHERE field_id = ?', f.id)
   run(shape.db, 'DELETE FROM turned_down WHERE field_id = ?', f.id)
+  run(shape.db, 'DELETE FROM doubts WHERE field_id = ?', f.id)
   run(shape.db, 'DELETE FROM fields WHERE id = ?', f.id)
   dropFieldFromViews(shape, table.id, f.id)
   forgetField(shape.db, table.id, f.id)

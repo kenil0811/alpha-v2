@@ -23,11 +23,15 @@ import { summaryShows, summaryWords } from '../../world/shape/summary.ts'
 import { deleteVersion, dropDraft, keptVersionsOf } from '../../world/tabs/results.ts'
 import { tabsOn } from '../../world/tabs/store.ts'
 import type { Ctx } from '../ctx.ts'
-import type { FieldView, RowAround, RowPageView, RowTab } from '../types.ts'
+import { flowOf } from '../row-flow.ts'
+import type { FieldView, RowAround, RowPageView, RowTab, RowView } from '../types.ts'
+import { fitIn } from './fit.ts'
+import { isAuto, movesOf } from './moves.ts'
+import { drawnOn } from './row-draws.ts'
 
 // A field as the window reads it: a summary as the kind it shows as, with what it is in words.
 export const fieldViews =
-  (shape: Shape) =>
+  (shape: Shape, auto?: (f: Field) => boolean) =>
   (f: Field): FieldView => ({
     id: f.id,
     name: f.name,
@@ -42,11 +46,12 @@ export const fieldViews =
     summary: f.summary ? summaryWords(shape, f.summary) : null,
     about: f.about,
     aboutBy: f.aboutBy,
+    ...(auto?.(f) ? { auto: true } : {}),
   })
 
 export function registerRows(ctx: Ctx): void {
   const { app, world, engine, user } = ctx
-  const { rowOut } = ctx.views
+  const { rowsOut } = ctx.views
   const fieldView = fieldViews(world.shape)
 
   const named = (t: Table, ids: string[]) =>
@@ -103,14 +108,26 @@ export function registerRows(ctx: Ctx): void {
       .filter((f) => f.kind === 'person')
       .map((f) => r.values[f.slug])
       .filter((v): v is string => typeof v === 'string')
+    const fits = fitIn(world, t)
     return {
       table: { id: t.id, name: t.name, module: { id: t.module.id, name: t.module.name } },
       documents: t.documents,
-      fields: t.fields.filter((f) => !f.kept).map(fieldView),
-      row: rowOut(t, r),
+      fields: t.fields.filter((f) => !f.kept).map(fieldViews(world.shape, (f) => isAuto(t, f))),
+      row: { ...(rowsOut(t, [r])[0] as RowView), ...fits.marksOf(row) },
+      ...(fits.fit ? { fit: fits.fit } : {}),
       names: { ...Object.fromEntries(related), ...world.people.names(people) },
       title: world.rowName(t, r.values) || 'A row',
       number: rowNumber(world.db, row),
+      ...movesOf(world, t),
+      ...(t.written?.opens ? { opens: t.written.opens } : {}),
+      ...flowOf(world, t, row, r.values),
+      ...(t.written?.head
+        ? {
+            head: t.written.head.flatMap(
+              (n) => t.fields.find((f) => f.key === n || f.name === n)?.slug ?? [],
+            ),
+          }
+        : {}),
     }
   })
 
@@ -118,7 +135,15 @@ export function registerRows(ctx: Ctx): void {
   app.get('/api/rows/:row/tabs', async (req): Promise<RowTab[]> => {
     const { row } = z.object({ row: z.string() }).parse(req.params)
     if (!world.records.tableOf(row)) throw new Refused('That row is not there.', 'gone')
-    return tabsOn(world, row)
+    // how many things wait for the person on a tab Alpha draws, so it says so and the page opens there
+    return tabsOn(world, row).map((t) => {
+      const d =
+        t.draws && t.draws.as !== 'document' ? drawnOn(world, row, t.draws, t.module.id) : null
+      if (d?.as === 'thread') return d.messages.length || d.sent.length ? { ...t, holds: true } : t
+      if (d?.as !== 'answers' || d.over) return t
+      const { waits } = d
+      return waits || d.yes ? { ...t, ...(waits ? { waits } : {}), calls: true } : t
+    })
   })
 
   // a made tab for a row and a choice: as it stands, its kept result, and its choosers; the first

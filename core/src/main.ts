@@ -20,6 +20,7 @@ import { ClaudeCodeProvider } from './engine/claudecode.ts'
 import { Engine } from './engine/engine.ts'
 import { ModelRoute } from './engine/route.ts'
 import { Intake } from './files/intake.ts'
+import { keepEngineIn } from './files/latex.ts'
 import type { Ask } from './files/reading.ts'
 import { readInstall, writeInstall } from './install.ts'
 import { logToFile } from './log.ts'
@@ -126,6 +127,7 @@ const port = install.port
 const windowPort = port + 1
 const tenant = tenantDir(home, install.tenant)
 const world = await World.open(tenant)
+keepEngineIn(world.paths.envs)
 // the journal's chain, checked at every start: a break is said, never hidden
 const chainCheck = verify(world.db, readManifests(world.paths.backups))
 if (!chainCheck.ok) {
@@ -242,6 +244,8 @@ const runner = new AutomationRunner(world, browserEngine, {
     claudeCode.ask(config.judging(), prompt, schema, config.models().asks.judging),
   judgeLines: (prompt, schema) =>
     claudeCode.ask(config.judgingLines(), prompt, schema, config.models().asks.judging),
+  lookOver: (prompt, schema) =>
+    claudeCode.ask(config.lookingOver(), prompt, schema, config.models().asks.judging),
   notify: () => started?.events.emit('event', { type: 'lines', user: user.id }),
 })
 // Files that come by mail, proposed for filing on a card each.

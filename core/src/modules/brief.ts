@@ -40,6 +40,7 @@ export interface Brief {
   asks_first?: BriefPart | undefined
   found?: BriefPart | undefined
   chose?: BriefPart | undefined
+  leaves_out?: BriefPart | undefined // of what they asked, or a file they gave says
   // what it knows before the brief (who uses it, how the work is done today, where the data is, how
   // often, what is decided from it, what working looks like), each with where it came from
   know?: Know[] | undefined
@@ -57,6 +58,7 @@ export const BRIEF_PARTS: [keyof Brief, string][] = [
   ['asks_first', 'It asks first'],
   ['found', 'I found'],
   ['chose', 'I chose'],
+  ['leaves_out', 'Left out'],
 ]
 
 export const bullets = (lines: string[]) => lines.map((l) => `- ${l.trim()}`).join('\n')

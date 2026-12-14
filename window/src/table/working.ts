@@ -11,8 +11,9 @@ const NONE: string[] = [] // no order of the person's own yet; one array, so eff
 // The person's own order of a table's lists, and how they draw All, kept by the core table by
 // table (ui-rules T1); a kit's start view until they pick one.
 export function useKept(table: string, startView: ViewOf | null) {
-  const { layout, change } = useLayout()
+  const { layout, change, ready = true } = useLayout()
   return {
+    ready,
     order: layout.listOrder[table] ?? NONE,
     view: layout.viewOf[table] ?? startView ?? undefined,
     keepOrder: (ids: string[]) => change({ listOrder: { [table]: ids } }),
@@ -80,7 +81,7 @@ export function useCoreView(
   }, [drawn])
 }
 
-interface Working {
+export interface Working {
   view: string | null
   config: ViewConfig
 }
@@ -94,57 +95,84 @@ function stored(key: string): Working | null {
   }
 }
 
-// Where a table opens: the first of the person's own order ('all' is All), else the core's default
-// list, else All.
-export function openOn(
-  given: Pick<SavedView, 'id' | 'isDefault'>[],
-  order: string[],
-): string | null {
-  const first = order[0]
-  if (first === 'all') return null
-  const named = given.find((v) => v.id === first)
-  return (named ?? given.find((v) => v.isDefault))?.id ?? null
+// A table's lists in their row: the person's own order first, then the rest as they were, the core's
+// default before All (null) and the others in the order made. A list named All (All jobs) that
+// keeps every row stands for All, in its place among the others.
+const keepsAll = (c: ViewConfig) =>
+  !c.filters.rules.length && !c.search && !c.rows.length && !c.away.length
+type Listed = Pick<SavedView, 'id' | 'name' | 'isDefault'> & { config?: ViewConfig }
+export function inOrder<V extends Listed>(views: V[], order: string[]): (V | null)[] {
+  const idOf = (v: V | null) => v?.id ?? 'all'
+  const mark = views.some((v) => v.isDefault)
+  const whole = views.some((v) => /^all\b/i.test(v.name) && !!v.config && keepsAll(v.config))
+  const old = [...(whole ? [] : [null]), ...views].sort(
+    (a, b) => Number(b ? b.isDefault : !mark) - Number(a ? a.isDefault : !mark),
+  )
+  const named = order.flatMap((id) => old.filter((v) => idOf(v) === id))
+  return [...named, ...old.filter((v) => !order.includes(idOf(v)))]
 }
 
-// `given` is the table's lists as they arrived, `views` the lists as they stand here (renamed,
-// saved, removed). A table reached from the rail is first drawn as its frame, its name with no
-// lists yet (`loading`): the list it opens on is picked when the table itself arrives, unless the
-// person already has a working list here. Until then nothing is kept, so a frame never counts as
-// a choice of All.
+// Where a table opens: on the first of its row, always (Kenil, 14 Dec); null is All.
+export const openOn = (given: Listed[], order: string[]): string | null =>
+  inOrder(given, order)[0]?.id ?? null
+
+// What was left open in a table is kept only for the way back from one of its rows: opened any other
+// way (the rail, a tab, a link) it opens on its first list.
+const KEPT = 'alpha.table.'
+export const keptAt = (table: string) => `${KEPT}${table}`
+export function forgetLists(but?: string): void {
+  try {
+    for (const k of Object.keys(sessionStorage))
+      if (k.startsWith(KEPT) && k !== but) sessionStorage.removeItem(k)
+  } catch {
+    // a private window kept nothing
+  }
+}
+export const onRow = (hash: string) => /^#\/row\//.test(hash)
+
+// The list a table is drawn in as it opens: the one left open in it on the way to a row, with what was
+// changed there, while it is still one of the table's; else the first of its row.
+export function opening(
+  was: Working | null,
+  given: SavedView[],
+  order: string[],
+  blank: ViewConfig = BLANK,
+): Working {
+  if (was && (was.view === null || given.some((v) => v.id === was.view))) return was
+  const view = openOn(given, order)
+  return { view, config: given.find((v) => v.id === view)?.config ?? blank }
+}
+
+// `given` is the table's lists as they arrived. A table is first drawn as its frame, its name with no
+// lists yet (`loading`): the list it opens on is picked when the table itself arrives. Until then
+// nothing is kept and nothing is settled, so a frame, which has no lists, never counts as a choice of
+// All (Back from a row opened All, 14 Dec).
 export function useWorkingList(
   key: string,
   given: SavedView[],
-  views: SavedView[],
-  loading: boolean,
-  order: string[],
-  view: ViewOf | undefined,
+  coming: boolean,
+  { order, view, ready }: Pick<ReturnType<typeof useKept>, 'order' | 'view' | 'ready'>,
   blank: ViewConfig = BLANK,
 ) {
-  const [viewId, setViewId] = useState<string | null>(() => {
-    const was = stored(key)
-    if (was && (was.view === null || given.some((v) => v.id === was.view))) return was.view
-    return openOn(given, order)
-  })
-  const [config, setConfig] = useState<ViewConfig>(() => {
-    const was = stored(key)
-    return complete(
-      drawing(
-        viewId,
-        was && was.view === viewId
-          ? was.config
-          : (views.find((v) => v.id === viewId)?.config ?? blank),
-        view,
-      ),
-    )
-  })
-  const settled = useRef(stored(key) !== null)
+  const loading = coming || !ready
+  const opens = () => opening(stored(key), given, order, blank)
+  const drawn = (w: Working) => complete(drawing(w.view, w.config, view))
+  const [viewId, setViewId] = useState<string | null>(() => opens().view)
+  const [config, setConfig] = useState<ViewConfig>(() => drawn(opens()))
+  const settled = useRef(!loading)
+  // left for anywhere but a row's page: the next time it opens on its first list
+  useEffect(
+    () => () => {
+      if (!onRow(window.location.hash)) forgetLists()
+    },
+    [key],
+  )
   useEffect(() => {
     if (settled.current || loading) return
     settled.current = true
-    const front = given.find((v) => v.id === openOn(given, order))
-    if (!front) return
-    setViewId(front.id)
-    setConfig(complete(front.config))
+    const w = opens()
+    setViewId(w.view)
+    setConfig(drawn(w))
   }, [loading, given, order, view])
   useEffect(() => {
     if (!settled.current) return

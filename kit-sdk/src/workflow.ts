@@ -49,6 +49,64 @@ export const StepLines = key(
   "the step decides by the person's own words (what must be true, what counts a lot), which they change without changing code.",
 )
 
+export const Asks = key(
+  z
+    .object({
+      shows: key(
+        z.array(z.string().min(1)).min(1),
+        'What of the row the person looks at to decide, in order: fields of the table it works on, kinds of document its rows take, and tables whose rows are part of it: [Why, Who I know, Resume, Form answers]. On its own screen the documents are drawn at the right, with every “quoted” line of a field shown marked on them, and the text is theirs to type over before they answer.',
+      ),
+      says: key(
+        z
+          .object({
+            one: key(
+              z.string().min(1).max(120),
+              'For one row, {name} its name: “{name} is ready to check and send”.',
+            ),
+            many: key(
+              z.string().min(1).max(120),
+              'For several at once, {n} how many: “{n} applications are ready to check and send”.',
+            ),
+          })
+          .optional(),
+        'What the person reads on Home while rows wait here, where a row’s name alone would not say what it is or what it needs.',
+      ),
+      fills: key(
+        z.string().min(1).optional(),
+        'The field of the row their answer goes in: the step then asks them a question, the row’s name, and the row goes on once they answered, as the one row of alpha.input.approved.',
+        'the work needs something only the person knows (their notice period), a row a question: several pieces of work that need the same answer wait on one row, so it is asked once.',
+      ),
+      options: key(
+        z.string().min(1).optional(),
+        'A text field of the row that holds answers they can press, one a line; their own words go too.',
+        'the question has a fixed list of answers (a form’s own choices).',
+      ),
+      ticks: key(
+        z.string().min(1).optional(),
+        'A choice field of the row, Yes or No, drawn as a tick under the question, its name beside it.',
+        'the answer may hold for more than this once, and the person says whether it does.',
+      ),
+      yes: key(
+        z.string().min(1).default('Approve'),
+        'What they press for the row to go on to the steps after, which are handed it alone, as the one row of alpha.input.approved: [{ id, table, name, values }]. Where an agent’s step between sent what they approved on a site, the steps after it have that row in alpha.input.sent too, and an empty list when it was not sent. An outcome of the step by that name sets its values.',
+      ),
+      no: key(
+        z.string().min(1).optional(),
+        'What they press for the row to go no further: one of the outcomes of the step, which says what it leaves on the row (Not for me).',
+        'the person may turn the row down.',
+      ),
+      change: key(
+        z.string().min(1).optional(),
+        'The step before it a row goes back to when they say in words what to change: that step and those after it run again for the row, handed the words as alpha.input.change, to this step once more.',
+        'what they look at was made by an earlier step, which can make it again from their words.',
+      ),
+    })
+    .strict()
+    .optional(),
+  'It asks the person about each row, on a card of its own, and the row waits there as long as they like. Approve takes that row on through the steps after it; the others do not wait for it.',
+  'the person looks before the work goes on: an application before it is sent, a payment before it is made. Never a workflow of its own, and never a state they must set. Each such step is a tab of its module, by its name, with how many wait.',
+)
+
 export const Step = part(
   z
     .object({
@@ -64,6 +122,12 @@ export const Step = part(
       ),
       makes: Makes,
       wakes: Wakes,
+      reads_form: key(
+        z.boolean().optional(),
+        'Its agent opens a form as the person and fills in what is known, only to read what it asks: one row a task, with no card, on the sites the row’s links are on. It types only words the row and its parts hold, so each answer is written on a part of the row first, and it can never press what sends the form.',
+        'a form must be filled in later, as the person approves it, and what it asks is only known by going through it.',
+      ),
+      asks: Asks,
       reads: key(
         z.string().optional(),
         'A setup table of its module whose rows it works through one by one, a source each: its script is called once for each row that is on, handed it as alpha.input.row.',
@@ -86,9 +150,35 @@ export const Step = part(
         'the step is for some rows only (a team, a kind), said in lines the person can change.',
       ),
     })
-    .refine((s) => s.runs || s.wakes || s.makes, {
-      message: 'A step runs a script, makes a tab or wakes an agent.',
+    .refine((s) => s.runs || s.wakes || s.makes || s.asks, {
+      message: 'A step runs a script, makes a tab, wakes an agent or asks the person.',
     })
+    .refine((s) => !s.asks || (!s.runs && !s.wakes && !s.makes && !s.reads && !s.lines), {
+      message:
+        'A step that asks the person does only that: no script, no agent, no tab and no list beside it.',
+    })
+    .refine((s) => !s.asks || !!s.on, {
+      message: 'A step that asks the person says which table its rows are of (on).',
+    })
+    .refine((s) => !s.asks?.fills || !s.asks.change, {
+      message:
+        'A step that asks the person a question (fills) has no change: their words are the answer.',
+    })
+    .refine((s) => !s.asks || !!s.asks.fills || (!s.asks.options && !s.asks.ticks), {
+      message: 'options and ticks go with a question: name the field its answer goes in (fills).',
+    })
+    .refine((s) => !s.reads_form || (!!s.wakes && !!s.on), {
+      message: 'A step that reads a form wakes an agent and says which table its rows are of (on).',
+    })
+    .refine(
+      (s) =>
+        !s.asks?.no ||
+        (s.outcomes ?? []).some((o) => o.name.toLowerCase() === s.asks?.no?.toLowerCase()),
+      {
+        message:
+          'What the person presses to turn a row down is one of the outcomes of the step, with what it leaves on the row: name it under outcomes.',
+      },
+    )
     .refine((s) => !s.makes || (!s.runs && !s.wakes), {
       message: 'A step that makes a tab does only that: no script and no agent beside it.',
     })
@@ -146,7 +236,22 @@ export const WorkflowFront = part(
     .strict()
     .refine((f) => new Set(f.steps.map((s) => s.name)).size === f.steps.length, {
       message: 'Two steps of a workflow have the same name.',
-    }),
+    })
+    // a step that asks comes after what it shows was made, and goes back only to a step before it
+    .refine((f) => !f.steps[0]?.asks, {
+      message: 'The first step cannot ask the person: nothing is made for them to look at yet.',
+    })
+    .refine(
+      (f) =>
+        f.steps.every(
+          (s, i) =>
+            !s.asks?.change ||
+            f.steps
+              .slice(0, i)
+              .some((x) => x.name.toLowerCase() === s.asks?.change?.toLowerCase() && !x.asks),
+        ),
+      { message: 'What a step goes back to on the person’s words (change) is a step before it.' },
+    ),
   {
     title: 'A workflow',
     description:
@@ -162,6 +267,8 @@ export interface ShapeTable {
   name: string
   setup: boolean
   headings: string[] | null // a table written as text: its headings
+  documents?: string[] | undefined // the kinds of document its rows take
+  partOf?: string | null | undefined // the table whose rows its own are part of
   fields: { name: string; kind: string; choices: string[] }[]
 }
 
@@ -196,6 +303,15 @@ export interface WorkflowRefs {
     on?: string | null | undefined
     lines?: { table: string; headings: string[] } | null | undefined
     outcomes?: { name: string; sets?: Record<string, string> | null | undefined }[] | undefined
+    asks?:
+      | {
+          shows: string[]
+          fills?: string | undefined
+          options?: string | undefined
+          ticks?: string | undefined
+        }
+      | null
+      | undefined
   }[]
 }
 export function workflowProblems(
@@ -245,6 +361,30 @@ export function workflowProblems(
     const on = s.on ? named(own, s.on) : undefined
     if (s.on && !on && !isUsed(s.on))
       out.push(`${at} works on ${s.on}, which the module has no table called and names in no uses.`)
+    // a table whose rows are part of the row it asks about
+    const partOf = (t: string) => named(own, t)?.partOf?.toLowerCase() === on?.name.toLowerCase()
+    for (const f of on ? (s.asks?.shows ?? []) : [])
+      if (
+        ![...(on?.fields.map((x) => x.name) ?? []), ...(on?.documents ?? [])].some(
+          (x) => x.toLowerCase() === f.toLowerCase(),
+        ) &&
+        !partOf(f)
+      )
+        out.push(
+          `${at} shows the person ${f}, which is no field of ${on?.name}, no kind of document its rows take and no table whose rows are part of its.`,
+        )
+    for (const [key, kinds] of [
+      ['fills', ['text', 'choice']],
+      ['options', ['text']],
+      ['ticks', ['choice']],
+    ] as const) {
+      const f = s.asks?.[key]
+      const has = on?.fields.find((x) => x.name.toLowerCase() === f?.toLowerCase())
+      if (f && on && !(has && (kinds as readonly string[]).includes(has.kind)))
+        out.push(
+          `${at}'s ${key} names ${f}, which is no ${kinds.join(' or ')} field of ${on.name}.`,
+        )
+    }
     if (s.lines) {
       const t = named(own, s.lines.table)
       if (!t?.headings)

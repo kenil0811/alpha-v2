@@ -8,6 +8,7 @@ import { type MouseEvent, type ReactNode, useState } from 'react'
 import { openLink } from '../opened.ts'
 import { cn } from './cn.ts'
 import { MenuHeading, MenuItem, MenuLine, Popover, useContextMenu } from './popover.tsx'
+import { Steady } from './steady.tsx'
 import type { TabKeeping } from './tab-order.ts'
 import { Maybe, type Tab } from './tabs.tsx'
 
@@ -136,9 +137,17 @@ function SwitchPill({ tab: t, keeping }: { tab: Tab; keeping: TabKeeping | undef
           )}
         >
           {t.icon && <span className="text-ink-3">{t.icon}</span>}
-          {t.label}
+          <Steady>{t.label}</Steady>
           {t.count !== undefined && (
-            <span className="font-normal text-ink-3 text-sm tabular-nums">
+            <span
+              className={cn(
+                'text-sm tabular-nums',
+                // what waits on the person, as Needs you counts it
+                t.calls
+                  ? 'grid h-4.5 min-w-4.5 place-items-center rounded-full bg-warn-soft px-1.5 font-semibold text-warn text-xs'
+                  : 'font-normal text-ink-3',
+              )}
+            >
               {t.count.toLocaleString()}
             </span>
           )}

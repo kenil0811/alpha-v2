@@ -71,6 +71,7 @@ export interface Card {
   decidedAt: string | null
   usedAt: string | null
   lapsedAt: string | null // a yes not used within its hours: asked again
+  clearedAt?: string | null // off the person's Home, still waiting where it is answered
   module: string | null
   run: string | null // the run that opened it, and through it the task it serves
   turn: string | null
@@ -106,6 +107,7 @@ interface CardRow {
   recommends: string | null
   why: string | null
   decision: string | null
+  cleared_at: string | null
   created_at: string
 }
 
@@ -135,6 +137,7 @@ function toCard(r: CardRow): Card {
     recommends: r.recommends ?? null,
     why: r.why ?? null,
     decision: parse(r.decision, null),
+    clearedAt: r.cleared_at ?? null,
     createdAt: r.created_at,
   }
 }
@@ -239,6 +242,13 @@ export class Cards {
   get(id: string): Card | undefined {
     const r = one<CardRow>(this.db, 'SELECT * FROM cards WHERE id = ?', id)
     return r ? toCard(r) : undefined
+  }
+
+  // Cleared off the person's Home, or put back: the card waits on where it is answered, and asks nothing
+  // of them there. One asked anew is a new card, and shows.
+  clear(ids: string[], on: boolean): void {
+    for (const id of ids)
+      run(this.db, 'UPDATE cards SET cleared_at = ? WHERE id = ?', on ? now() : null, id)
   }
 
   waiting(user?: string): Card[] {

@@ -18,11 +18,14 @@ import { TESTS } from './check.ts'
 import { CALLS, guide, HELPERS, INPUTS } from './index.ts'
 import { FIELD_KIND_WORDS, type KindWords, NODE_MAJOR, VIEW_KIND_WORDS } from './kinds.ts'
 import {
+  Drawn,
   ExchangeRows,
   Field,
   Manifest,
+  Move,
   PersonRows,
   SetupRow,
+  Story,
   Summary,
   Tab,
   Table,
@@ -132,7 +135,11 @@ export const TOPICS: Topic[] = [
     name: 'module',
     title: 'A module',
     line: "module.yaml and a module's folder, and where each part lives",
-    pieces: () => [{ list: "A module's folder", items: FOLDER }, { part: Manifest }],
+    pieces: () => [
+      { list: "A module's folder", items: FOLDER },
+      { part: Manifest },
+      { part: Story },
+    ],
   },
   {
     name: 'tables',
@@ -143,6 +150,7 @@ export const TOPICS: Topic[] = [
       { part: Field },
       { list: 'The field kinds', items: kinds(FIELD_KIND_WORDS) },
       { part: Summary },
+      { part: Move },
       { part: SetupRow },
       { part: PersonRows },
       { part: ExchangeRows },
@@ -199,6 +207,7 @@ export const TOPICS: Topic[] = [
     line: 'a tab on each row of a table, where it shows, what makes it and what it relies on',
     pieces: () => [
       { part: Tab },
+      { part: Drawn },
       {
         list: 'Its maker',
         intro:
@@ -325,7 +334,7 @@ export const TOPICS: Topic[] = [
       {
         list: 'Reading through a connector',
         intro:
-          "A script reads a connector it names in uses through its connections, read only, never a change; the workflow says connections.read in effects and the connector in needs. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.",
+          "A script reads a connector it names in uses through its connections, read only, never a change; the workflow says connections.read in effects and the connector in needs: under connectors where none of it works without, under some_rows where only some rows of its list read through it. A person's own sources (mail, files, a computer) leave out what the never-use list matches before anything lands; a business system the firm keeps its records in is read whole.",
         items: CALLS.filter((c) => c.name.startsWith('connections.')).map((c) => ({
           name: c.signature,
           words: c.words,

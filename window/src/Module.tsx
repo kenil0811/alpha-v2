@@ -4,7 +4,7 @@
 // now), its pages with the front one first, its tables with their counts, and Setup, always last:
 // its workflows first, then its rules and every table, with the rest about the module on a
 // details page under it (ModuleSetup.tsx). Nothing sits under a table or a page. A module holding
-// others opens on its Overview, else on its front page, else its first table, else its Setup.
+// others opens on its Overview, else on the first of its tabs, else its Setup.
 import type {
   ModuleSummary,
   ModuleView,
@@ -14,10 +14,13 @@ import type {
 } from '@alpha/core/api'
 import { Briefcase, LayoutDashboard } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type AskPlace, AskScreen } from './AskScreen.tsx'
 import { api } from './api.ts'
+import { askHref } from './ask/href.ts'
 import { useLayout } from './layout.ts'
 import { ModuleDetails, ModuleSetup } from './ModuleSetup.tsx'
 import { PageView } from './PageView.tsx'
+import { firstTab } from './tree.ts'
 import { Failed, useFailed } from './ui/failed.tsx'
 import { List, Row, Tile } from './ui/list.tsx'
 import { Pill } from './ui/pill.tsx'
@@ -29,6 +32,7 @@ export type ModuleTab =
   | { kind: 'overview' }
   | { kind: 'page'; name: string }
   | { kind: 'table'; id: string }
+  | ({ kind: 'ask' } & AskPlace) // what waits at a workflow's step that asks the person
   | { kind: 'setup' }
   | { kind: 'details' } // the rest about the module, a page under Setup
 
@@ -62,24 +66,17 @@ export function ModuleScreen({
   // of it draws its tabs, so they never blink as a table loads
   const view = m && m.id === moduleId ? m : null
   const facts = view ?? known
-  // with no tab named, the Overview of the modules inside, else the front page, else the first
-  // table, else Setup
-  const front = facts?.pages.find((p) => p.front)
+  // with no tab named, the Overview of the modules inside, else the first of its tabs as the person
+  // has them, else Setup
+  const { layout, change } = useLayout()
+  const kept = layout.tabs[moduleId] ?? NO_TABS
+  const lands = facts ? firstTab(facts, kept) : null
   const holds = view ? view.modules.length > 0 : inside > 0
-  // its main tables are its tabs; a part shows on its row, a setup table on Setup
-  const first = facts?.tables.find((t) => t.place === 'main')
-  const current: ModuleTab =
-    tab ??
-    (holds
-      ? { kind: 'overview' }
-      : front
-        ? { kind: 'page', name: front.name }
-        : first
-          ? { kind: 'table', id: first.id }
-          : { kind: 'setup' })
+  const current: ModuleTab = tab ?? (holds ? { kind: 'overview' } : (lands ?? { kind: 'setup' }))
   // the module's own address opens its first table, as that table's address; only once this
   // module's own data is here (the last module's, still shown, would send it back there)
-  const firstTable = !tab && m && m.id === moduleId && !front && !holds ? first?.id : undefined
+  const firstTable =
+    !tab && m && m.id === moduleId && !holds && lands?.kind === 'table' ? lands.id : undefined
   useEffect(() => {
     // the module people live in opens on its People
     if (firstTable) window.location.replace(m?.people ? '#/people' : `#/table/${firstTable}`)
@@ -87,8 +84,6 @@ export function ModuleScreen({
   const page = current.kind === 'page' ? m?.pages.find((p) => p.name === current.name) : undefined
 
   // the person's own order, hidden and pinned table tabs, kept per person and module by the core
-  const { layout, change } = useLayout()
-  const kept = layout.tabs[moduleId] ?? NO_TABS
   const all: Tab[] = facts
     ? [
         ...(facts.people ? peopleTabs(null) : []),
@@ -153,6 +148,12 @@ export function ModuleScreen({
           ) : (
             <Waiting className="p-7" />
           )
+        ) : current.kind === 'ask' ? (
+          <AskScreen
+            key={`${current.automation}:${current.step}`}
+            place={current}
+            version={version}
+          />
         ) : current.kind === 'setup' ? (
           m && <ModuleSetup m={m} />
         ) : current.kind === 'details' ? (
@@ -171,7 +172,7 @@ export function ModuleScreen({
 // tables with their counts (a table that is part of a row, or setup, is not a tab), then the
 // parts and setup tables kept as tabs, and Setup. People's screen shows them too, none chosen.
 export const moduleTabs = (
-  m: Pick<ModuleView, 'id' | 'pages' | 'tables'>,
+  m: Pick<ModuleView, 'id' | 'pages' | 'tables'> & Pick<ModuleSummary, 'asks'>,
   current: ModuleTab | null,
   kept: TabsKept = NO_TABS, // the person's own: the tables they hid and the ones they pinned
 ): Tab[] => [
@@ -198,6 +199,15 @@ export const moduleTabs = (
       count: t.rows,
       sel: current?.kind === 'table' && current.id === t.id,
     })),
+  // what its workflows ask the person, a tab a step, with how many wait (M10)
+  ...(m.asks ?? []).map((a) => ({
+    key: `a:${a.automation}:${a.step}`,
+    href: askHref(m.id, a),
+    label: a.step,
+    count: a.waiting || undefined,
+    calls: a.waiting > 0,
+    sel: current?.kind === 'ask' && current.automation === a.automation && current.step === a.step,
+  })),
   {
     key: 'setup',
     href: `#/module/${m.id}/setup`,

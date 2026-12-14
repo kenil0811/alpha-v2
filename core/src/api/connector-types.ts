@@ -17,7 +17,8 @@ export interface ConnectorView {
   asks?: string // what it does there only with the person's yes: "send anything"
   never?: string // what it never does there, in a sentence
   site?: string // the site its person signs in to in Chrome (linkedin.com)
-  // that sign-in opens on the person's own computer, through Alpha Bridge: one comes first
+  // that sign-in opens on the person's own computer, through Alpha Bridge, and they have none
+  // connected: that comes first
   needsComputer?: boolean
   signsInWith?: { provider: string; title: string } // oauth: whose sign-in
   onComputer?: boolean // runs only on a person's own computer here: lent from the Bridge there

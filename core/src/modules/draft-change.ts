@@ -289,7 +289,11 @@ export async function applyChange(
   }
   for (const file of f.removed) rmSync(join(module.dir, file), { force: true })
   // the parts of module.yaml the core does not work out from the tables, where the change has them
-  if (!same(manifest.uses, was.uses) || !same(manifest.tabs, was.tabs)) {
+  if (
+    !same(manifest.uses, was.uses) ||
+    !same(manifest.tabs, was.tabs) ||
+    !same(manifest.story, was.story)
+  ) {
     const now = (parse(readFileSync(join(module.dir, 'module.yaml'), 'utf8')) ?? {}) as {
       version?: string
     }

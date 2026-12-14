@@ -1,0 +1,48 @@
+name: an-application-waits-for-my-look
+title: 'What the person asked to see first is a step of the workflow that waits for them, each job on its own card'
+why: >
+  Kenil, 13 Dec, on his job search: for a shortlisted job, find connections, prepare the resume and
+  the answers, his review, then submit, as one workflow. A workflow could put rows on a card and
+  could not wait at a step for the answer, so a builder made workflows and states around it. It
+  passes when the workflow that starts on a shortlisted job has a step that asks before its last,
+  each job waits on a card of its own with what was made for it, the person's words have it made
+  again and asked again, and only their Approve marks the job Applied. The boards and the resume are
+  made up (journeys/fixtures/sites/jobs, journeys/fixtures/builds/job-search).
+alpha_agents: true
+steps:
+  - site: { from: journeys/fixtures/sites/jobs }
+  - build:
+      words: >-
+        Every morning at 7 read {site}/boards/northgate/ and {site}/boards/riverline/ and shortlist
+        the best 2 product jobs in London. For each shortlisted job tailor my resume to it and show
+        me. Once I approve, mark the job Applied. My resume is in the file I brought in.
+      files: journeys/fixtures/builds/job-search
+      answers: [{ card: '^Build it$', choice: Build it }]
+      until: '^Turn it on$'
+    checks:
+      - build: { brief: true, ready: true }
+      - workflow: { starts: 'shortlisted', steps: ['tailor|resume', 'review|show|look|approv|check', 'appl|mark'] }
+      - asks_before: { starts: 'shortlisted' }
+      - errors: 0
+  - build:
+      answers: [{ card: '^Turn it on$', choice: Turn it on }]
+    checks:
+      - in_state: { state: Shortlisted, ever: true, at_least: 1, at_most: 2 }
+      - errors: 0
+  - due: true
+  - due: true
+    checks:
+      - asked: { at_least: 1, at_most: 2 }
+      - in_state: { state: Applied, at_most: 0 }
+      - errors: 0
+  # what to change, in their own words: made again, and asked again
+  - card: { words: '.', asks: true, choice: 'Put the payments work first' }
+  - due: true
+    checks:
+      - asked: { at_least: 1, at_most: 2 }
+      - in_state: { state: Applied, at_most: 0 }
+  - card: { words: '.', asks: true, choice: 'yes' }
+  - due: true
+    checks:
+      - in_state: { state: Applied, at_least: 1, at_most: 1 }
+      - errors: 0

@@ -25,6 +25,8 @@ export const NO_LAYOUT: Layout = {
 export const LayoutContext = createContext<{
   layout: Layout
   change: (change: Partial<Layout>) => void
+  // false while the person's own is on its way: a table waits for their order of its lists
+  ready?: boolean
 }>({ layout: NO_LAYOUT, change: () => undefined })
 
 export const useLayout = () => useContext(LayoutContext)

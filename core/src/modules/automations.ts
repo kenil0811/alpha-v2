@@ -70,6 +70,23 @@ function cronWords(cron: string): string {
   const each = /^\*\/(\d+)$/.exec(min)
   if (each && hour === '*' && dom === '*' && mon === '*' && dow === '*')
     return `every ${each[1]} minutes`
+  const hours = /^\*(?:\/(\d+))?$/.exec(hour)
+  if (/^\d+$/.test(min) && hours && dom === '*' && mon === '*' && dow === '*') {
+    const n = Number(hours[1] ?? 1)
+    const past = Number(min) ? `, ${Number(min)} minutes past` : ''
+    return `every ${n === 1 ? 'hour' : `${n} hours`}${past}`
+  }
+  // several times a day: 09:00, 13:00 and 17:00
+  if (
+    /^\d+$/.test(min) &&
+    /^\d+(?:,\d+)+$/.test(hour) &&
+    dom === '*' &&
+    mon === '*' &&
+    dow === '*'
+  ) {
+    const at = hour.split(',').map((h) => `${h.padStart(2, '0')}:${min.padStart(2, '0')}`)
+    return `every day at ${at.slice(0, -1).join(', ')} and ${at.at(-1)}`
+  }
   if (/^\d+$/.test(min) && /^\d+$/.test(hour) && mon === '*') {
     const at = `at ${hour.padStart(2, '0')}:${min.padStart(2, '0')}`
     if (dom === '*' && dow === '*') return `every day ${at}`
@@ -162,6 +179,7 @@ export interface StepRow {
   wakes: boolean
   makes: string | null // the tab it makes, by key
   reads?: string | null // the setup table whose rows it works through
+  asks?: 'review' | 'question' // it asks the person about each row: its own tab of the module
 }
 
 export interface Automation {
@@ -194,6 +212,8 @@ export interface StepFile {
   runs: Runs | null
   makes: AutomationFrontMatter['makes'] | null // a tab it makes row by row (tabs on every row)
   wakes: boolean | string // true, or the key of one of its kit's agents
+  readsForm: boolean // its agent fills a form in to read it, and never sends it (rules W19)
+  asks: StepFront['asks'] | null // the person, about each row (rules W17)
   reads: string | null // a setup table whose rows it works through, one by one
   on: string | null // the table whose rows it works on
   lines: { table: string; headings: string[] } | null
@@ -208,7 +228,7 @@ export interface AutomationFile {
   steps: StepFile[] // one or more, in order
   touches: string[] | null // null: it names none, so its module's own tables
   effects: string[] | null // null: the file says nothing, an older one
-  needs: { connectors: string[]; tables: string[] }
+  needs: { connectors: string[]; some_rows: string[]; tables: string[] }
   input: AutomationFrontMatter['input'] | null
   budget: { minutes: number; runs: number }
   brief: string
@@ -229,6 +249,8 @@ const stepOf = (s: StepFront): StepFile => ({
   runs: s.runs ?? null,
   makes: s.makes ?? null,
   wakes: s.wakes,
+  readsForm: !!s.reads_form,
+  asks: s.asks ?? null,
   reads: s.reads ?? null,
   on: s.on ?? null,
   lines: s.lines ?? null,
@@ -278,6 +300,8 @@ export function parseAutomation(text: string, file: string): AutomationFile {
         runs: front.data.runs ?? null,
         makes: front.data.makes ?? null,
         wakes: front.data.wakes,
+        readsForm: false,
+        asks: null,
         reads: null,
         on: null,
         lines: null,
@@ -303,6 +327,7 @@ export const stepRows = (a: AutomationFile): StepRow[] =>
     wakes: !!s.wakes,
     makes: s.makes?.tab ?? null,
     reads: s.reads,
+    ...(s.asks ? { asks: s.asks.fills ? ('question' as const) : ('review' as const) } : {}),
   }))
 
 // The module's automations as its files say: new ones start in `state`, known ones keep theirs, and
@@ -544,7 +569,9 @@ export function rowButtons(
 ): { automation: string; label: string }[] {
   return automations(world, t.module.id).flatMap((a) =>
     triggersOf(a.trigger).flatMap((x) =>
-      'row' in x && [t.name, t.slug].some((n) => n.toLowerCase() === x.row.toLowerCase())
+      'row' in x &&
+      !x.words &&
+      [t.name, t.slug].some((n) => n.toLowerCase() === x.row.toLowerCase())
         ? [{ automation: a.id, label: x.button }]
         : [],
     ),

@@ -7,6 +7,7 @@ import { FILING, type Filing } from '../files/intake.ts'
 import { Maker } from '../made/maker.ts'
 import { afterBuildAnswer } from '../modules/build-brief.ts'
 import { hasDraft } from '../modules/build-draft.ts'
+import { askedOf, goOnAnswered } from '../modules/runs/asks.ts'
 import { automationTried } from '../modules/tried.ts'
 import { isTurnOn, turnItOn } from '../modules/turn-on.ts'
 import type { AgentAsk } from '../world/agents/asks.ts'
@@ -440,6 +441,8 @@ export class Engine {
     // a yes or a no to acting in the browser counts toward Always for that agent on that site
     answered(this.world, card, always, user)
     this.events.emit('event', { type: 'lines', user: user.id } satisfies EngineEvent)
+    // a row a workflow's step asked about goes on at once (rules W17)
+    if (askedOf(card) && this.options.hands?.runner) void goOnAnswered(this.options.hands.runner)
     // the desk carries on only with a card its own turn opened, or a run it started; an automation's
     // card from a scheduled run is the run's to go on with
     const task = taskOfTurn(card.turn)

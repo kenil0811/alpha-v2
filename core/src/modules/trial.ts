@@ -36,9 +36,8 @@ import { stage } from './makekit.ts'
 import { AutomationRunner } from './runs/index.ts'
 import { asksBeforeSites, moduleNetwork, onList } from './runs/reach.ts'
 import type { RunFor, RunPlace } from './runs/types.ts'
+import { seed, type Values } from './seed.ts'
 import { noteFlowTried, noteTried, releaseTried } from './tried.ts'
-
-type Values = Record<string, unknown>
 
 export interface TryAsk {
   automation?: string // by its name, or its file's
@@ -157,74 +156,6 @@ function byName(t: Table, values: Values): Values {
     if (f) out[f.name] = v
   }
   return out
-}
-
-// The made-up rows, each table's after the tables its relations point at; a relation's value by
-// the name of a made-up row there (or its id), a list for a relation holding several. A kit's test
-// seeds its case's rows the same way (kittest.ts), `by` saying whose rows they are.
-export function seed(
-  world: World,
-  rows: Record<string, Values[]>,
-  by: 'try' | 'test' = 'try',
-): Map<string, string> {
-  const ids = new Map<string, string>() // table:name → id
-  const pending = Object.entries(rows)
-  for (let pass = 0; pending.length && pass <= pending.length; pass++)
-    for (let i = 0; i < pending.length; i++) {
-      const [name, list] = pending[i] as [string, Values[]]
-      const t = world.shape.table(name)
-      if (!t)
-        throw new Refused(
-          by === 'test'
-            ? `The case seeds rows in ${name}, which the kit has no table called.`
-            : `The try gives rows for ${name}, which the module has no table called.`,
-        )
-      const targets = t.fields.filter((f) => f.kind === 'relation' && f.relatesTo)
-      const waits = targets.some(
-        (f) =>
-          f.relatesTo !== t.id &&
-          pending.some(([n]) => world.shape.table(n)?.id === f.relatesTo) &&
-          list.some((r) => r[f.name] != null),
-      )
-      if (waits && pass < pending.length) continue
-      const named = (f: (typeof targets)[number], v: unknown): unknown => {
-        const one = (x: unknown) => {
-          const there = world.shape.table(f.relatesTo as string)
-          return ids.get(`${there?.name}:${String(x).toLowerCase()}`) ?? x
-        }
-        return Array.isArray(v) ? v.map(one) : one(v)
-      }
-      const values = list.map((r) =>
-        Object.fromEntries(
-          Object.entries(r).map(([k, v]) => {
-            const f = targets.find((x) => x.name.toLowerCase() === k.toLowerCase())
-            return [k, f && v != null ? named(f, v) : v]
-          }),
-        ),
-      )
-      if (values.length) {
-        const made = world.records.add(
-          t.id,
-          values.map((v) => ({
-            values: v,
-            provenance: {
-              kind: 'estimated',
-              basis: by === 'test' ? 'the test' : 'made up for a try',
-            },
-          })),
-          CTX,
-        )
-        const now = world.shape.table(t.id) ?? t
-        for (const id of made) {
-          const r = world.records.get(id)
-          const n = r ? world.rowName(now, r.record.values) : ''
-          if (n) ids.set(`${t.name}:${n.toLowerCase()}`, id)
-        }
-      }
-      pending.splice(i, 1)
-      i--
-    }
-  return ids
 }
 
 // The module and every module it reads, each staged as a kit in a folder of its own under root,

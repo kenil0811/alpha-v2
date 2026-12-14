@@ -5,6 +5,7 @@
 // that goes to the end leaves no Run again card waiting.
 import { one } from '../../world/db.ts'
 import type { World } from '../../world/world.ts'
+import { looksDue } from '../first-look.ts'
 import type { AutomationRunner } from './runner.ts'
 import { RUN_AGAIN } from './types.ts'
 
@@ -34,6 +35,21 @@ export function waitsOf(world: World, automation: string): Waits | null {
 
 // A run that went to the end (the person's Run now, a row's button, a Run again) answers what its
 // Run again card asked: the card is withdrawn, saying so, and the workflow runs by itself again.
+// A build whose first real look waited on rows that have come now: its builder is woken, once.
+export function wakeLooks(runner: AutomationRunner, module: string | null): void {
+  if (!module || !runner.give) return
+  for (const task of looksDue(runner.world, module)) {
+    runner.world.line({
+      actor: { kind: 'system' },
+      kind: 'noted',
+      words: 'Rows came in to compare with their pages: the build is woken to look.',
+      data: { looking: task },
+      module,
+    })
+    runner.give(runner.owner ?? '', task)
+  }
+}
+
 export function ranThrough(runner: AutomationRunner, automation: { id: string; name: string }) {
   runner.failures.delete(automation.id)
   runner.held.delete(automation.id)

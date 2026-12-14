@@ -1,6 +1,7 @@
 // The list and the gallery: a row as a line with its title and a few values, or as a card. Either
 // opens the row whole. The list keeps the view's groups.
-import type { FieldView, RowLine, RowView } from '@alpha/core/api'
+import type { FieldView, FitLines, RowLine, RowView } from '@alpha/core/api'
+import { Marks } from '../../fit/marks.tsx'
 import { dateWords } from '../../time.ts'
 import { cn } from '../../ui/cn.ts'
 import { SaidOn } from '../../ui/discussion.tsx'
@@ -129,6 +130,10 @@ export function ListView({
   )
 }
 
+const ON_A_CARD = 8 // columns a card draws whole
+const isEmpty = (v: unknown) =>
+  v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)
+
 export function GalleryView({
   rows,
   fields,
@@ -136,6 +141,7 @@ export function GalleryView({
   onOpen,
   onMenu,
   said,
+  fit,
 }: {
   rows: RowView[]
   fields: FieldView[]
@@ -143,7 +149,13 @@ export function GalleryView({
   onOpen: (id: string) => void
   onMenu?: OnMenu | undefined // a card's right-click: its row's menu
   said?: Said // each row's discussion (A8)
+  fit?: FitLines | undefined // the lines its rows are held to (T36)
 }) {
+  // a list of a few columns is drawn whole on each card, in its order, a dash where a row has none,
+  // so the cards read across; one of many shows what each row has (T32)
+  const title = fields.find((f) => f.kind === 'text')
+  const rest = fields.filter((f) => f !== title)
+  const whole = rest.length <= ON_A_CARD ? rest : null
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(248px,1fr))] gap-3">
@@ -160,15 +172,20 @@ export function GalleryView({
               {titleOf(fields, r)}
             </span>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              {summary(fields, r, 5).map((f) => (
+              {(whole ?? summary(fields, r, 5)).map((f) => (
                 <span key={f.id} className="contents">
                   <dt className="text-ink-3">{f.name}</dt>
                   <dd className="min-w-0 truncate text-ink">
-                    <Value field={f} row={r} names={names} />
+                    {isEmpty(r.values[f.slug]) ? (
+                      <span className="text-ink-3">–</span>
+                    ) : (
+                      <Value field={f} row={r} names={names} />
+                    )}
                   </dd>
                 </span>
               ))}
             </dl>
+            {fit && r.fit && <Marks lines={fit.lines} marks={r.fit} />}
             <SaidOn said={said?.[r.id]} last />
           </button>
         ))}

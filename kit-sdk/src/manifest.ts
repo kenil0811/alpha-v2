@@ -104,6 +104,11 @@ export const Field = part(
       'Its values never reach a journal line: "(kept out)" there instead.',
       'it holds what should not sit in a history: a bank account, a tax number, a health detail.',
     ),
+    auto: key(
+      z.boolean().optional(),
+      "Set by the module's workflows and its rows' moves alone (a choice): the person reads it and cannot type over it, and a board by it is not dragged.",
+      'it says where the work on the row stands, and a hand setting it would say what is not so (a stage only the work itself reaches).',
+    ),
     kept: key(
       z.boolean().optional(),
       "Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field.",
@@ -184,6 +189,34 @@ export const TextSpec = part(
         z.string().optional(),
         "The measured table's field an effect of the check leads with (the row it names first).",
       ),
+      ranks: key(
+        z
+          .object({
+            drops: key(
+              z.string(),
+              'The heading whose lines a row must meet: one it misses, it is out.',
+            ),
+            prefers: key(
+              z.string(),
+              'The heading whose lines count for a row, the most important first: a row that meets the first comes before one that does not, whatever the rest, and so on down.',
+            ),
+            open: key(
+              z.record(z.string(), z.array(z.string()).min(1)),
+              'The measured rows still to be decided, by choice field: { Status: [New] }. A change of the lines is shown on these before it is saved.',
+            ),
+            match: key(
+              z.string(),
+              "The measured table's choice field Alpha fills with how well a row fits: three choices, the best first (Strong match, Good match, Possible).",
+            ),
+            order: key(
+              z.string(),
+              "The measured table's number field Alpha fills so that rows sort by fit, the most fitting highest.",
+            ),
+          })
+          .optional(),
+        'Its lines say what the person is looking for among the measured rows, and Alpha ranks the rows by them. The table opens as that list, beside what it does to the rows, and a change shows its effect before it is saved. A script asks alpha.rows.fit(row) and counts nothing itself.',
+        'the module picks the best of many rows (jobs, suppliers, leads, homes) by what the person wants.',
+      ),
     })
     .refine((s) => !!s.sets !== !!(s.measures && s.field && s.test && s.value), {
       message:
@@ -198,6 +231,154 @@ export const TextSpec = part(
 )
 
 // A tab on a table's rows (kit API 6, tabs on every row).
+// A tab Alpha draws itself, from the row, where a page of the module's own could not do it: it shows
+// a document as it is, and takes the person's own yes.
+export const Drawn = part(
+  z
+    .object({
+      as: key(
+        z.enum(['brief', 'document', 'answers', 'thread']),
+        "brief: what the row is about, to read before anything is done on it: the text fields named in beside, each under its name (a line that starts with ✓ is one that fits, with ! one to mind), then the whole of it, folded. document: the newest file of one kind on the row, its pages drawn whole, and a box to ask for a change of it. answers: the questions a form asks as one list, with what goes in each, the ones that wait for the person first, each marked as one of their defaults or new for this row, and the workflow's yes at the foot. thread: what was written about the row, newest first, what was sent, and the notes people keep on it beside them.",
+      ),
+      document: key(
+        z.string().min(1).optional(),
+        'For a document: which kind of document its rows take. For answers: the kind a question that takes a file is given, the one on the row and never another.',
+      ),
+      beside: key(
+        z.array(z.string().min(1)).default([]),
+        'Text fields of the row said above it; every “quoted” line of one is marked on the document.',
+      ),
+      change: key(
+        z.string().min(1).optional(),
+        "For a document: the row's button that makes it again from the person's words (a button with words), shown as a box on the tab.",
+        'a workflow can make the document again as the person asks.',
+      ),
+      picks: key(
+        z
+          .object({
+            table: key(z.string(), 'The setup table whose rows are the ones to start from.'),
+            about: key(z.string().optional(), 'Its text field that says what each is good for.'),
+            on: key(z.string(), 'The relation of the row to it: the one it was made from.'),
+            button: key(
+              z.string(),
+              'The row’s button (with words) that makes the document from the one picked, whose name it is given.',
+            ),
+            keep: key(
+              z.string().optional(),
+              'The row’s button (with words) that keeps the document as it goes now as one to start from, under the name given.',
+            ),
+          })
+          .optional(),
+        'For a document: the ones to start from, shown as cards to pick from over it (a few resumes, a few letters).',
+        'the person has more than one to start from, for different kinds of row.',
+      ),
+      whole: key(
+        z
+          .object({
+            through: key(z.string(), 'The relation of the row to the one that holds it.'),
+            field: key(z.string(), 'Its text field.'),
+          })
+          .optional(),
+        'For a brief: the long text it sums up, on a row this one points at (a job’s posting).',
+      ),
+      rewrite: key(
+        z.string().min(1).optional(),
+        "For answers: the button (with words) of the part's rows that writes an answer again as the person asks. Its script returns the new answer as value; it goes in the box, theirs, with Undo.",
+        'some answers are worth help: why this company, what they are proud of.',
+      ),
+      part: key(
+        z.string().min(1).optional(),
+        'For answers and a thread: the table whose rows are part of this one. For answers a row is a question, read by fills. For a thread a row is a message, read by says.',
+      ),
+      asks: key(
+        z.array(z.string().min(1)).default([]),
+        'For answers: the workflow steps that ask the person (asks) which are answered here, and so have no tab of their own in the module: the review whose yes is at the foot, and the one that asks the questions.',
+      ),
+      fills: key(
+        z
+          .object({
+            question: key(z.string(), 'What the form asks: text.'),
+            answer: key(z.string(), 'What goes in it: text.'),
+            needed: key(
+              z.string().optional(),
+              'Whether the form needs it: a choice of Yes and No.',
+            ),
+            takes: key(
+              z.string().optional(),
+              'What the form takes there: a choice of Words, A number, A whole number, A date, One of its choices, A file and Kept on the site. An answer that does not fit is said on its row and holds back the yes; a file is the row’s own document and is not typed; one kept on the site (a profile’s work experience) is changed there.',
+            ),
+            rule: key(
+              z.string().optional(),
+              'What the form says an answer must be, as text: between 0 and 99, at most 300 characters. For one kept on the site, where to change it, ending in its address.',
+            ),
+            choices: key(z.string().optional(), 'The answers it offers, as text, one a line.'),
+            new: key(
+              z.record(z.string(), z.array(z.string()).min(1)).default({}),
+              'The answers that are new for this row, by a choice field of the part: { From: [Written for this job] }. The rest are marked as defaults.',
+            ),
+          })
+          .optional(),
+        "For answers: the part's fields that say each thing of a question.",
+      ),
+      defaults: key(
+        z
+          .object({
+            table: key(z.string(), 'The table that keeps them.'),
+            question: key(z.string(), 'Its field for the question: text.'),
+            answer: key(z.string(), 'Its field for the answer: text.'),
+            same: key(
+              z.string().optional(),
+              'A text field of the part naming the default an answer was taken from, by its question.',
+            ),
+            sets: key(
+              z.record(z.string(), z.string()).default({}),
+              'What else a default the person saves holds: { From: You }.',
+            ),
+          })
+          .optional(),
+        'For answers: where the answers that are the same for every row are kept. Each answer gets Save as default, which writes it there as the person’s own.',
+        'the person answers much the same on every form.',
+      ),
+      says: key(
+        z
+          .object({
+            title: key(z.string(), 'What it is about: a subject.'),
+            at: key(z.string(), 'When it came: a date.'),
+            from: key(z.string().optional(), 'Who wrote it.'),
+            words: key(z.string().optional(), 'What it says, in a sentence.'),
+            kind: key(z.string().optional(), 'What kind it is: a choice, drawn in its colour.'),
+            whole: key(z.string().optional(), 'All of it, folded under the rest.'),
+            link: key(z.string().optional(), 'Where it is, to open.'),
+          })
+          .optional(),
+        "For a thread: the part's fields that say each thing of a message.",
+      ),
+      over: key(
+        z.record(z.string(), z.array(z.string()).min(1)).default({}),
+        'For answers: the rows whose answers are no longer changed, by a choice field: { Stage: [Applied] }.',
+        'what is on the tab has gone out, and is kept as it went.',
+      ),
+    })
+    .refine((d) => d.as !== 'document' || !!d.document, {
+      message: 'A document tab says which kind of document it shows.',
+    })
+    .refine((d) => d.as !== 'answers' || (!!d.part && !!d.fills), {
+      message:
+        'An answers tab says the table whose rows are its questions (part) and which of its fields say what (fills).',
+    })
+    .refine((d) => d.as !== 'thread' || (!!d.part && !!d.says), {
+      message: 'A thread says the table whose rows are its messages, and their fields (says).',
+    }),
+  {
+    title: 'A tab Alpha draws',
+    description:
+      "A tab with no page of the module's: Alpha draws it in its own look, and what the person presses on it is their own word, which no page can give for them.",
+    when: 'the row has a document the person reads and wants changed, or the answers to a form they look over before it is sent.',
+  },
+)
+
+export type Drawn = z.infer<typeof Drawn>
+
 export const Tab = part(
   z
     .object({
@@ -230,8 +411,13 @@ export const Tab = part(
         'a row carries several tabs that belong together.',
       ),
       page: key(
-        z.string().min(1),
+        z.string().min(1).optional(),
         'The page in pages/ that draws it, by its file name without .html.',
+      ),
+      draws: key(
+        Drawn.optional(),
+        'What Alpha draws on it itself, in place of a page: see A tab Alpha draws.',
+        'it shows a document, or the answers a person looks over and approves.',
       ),
       maker: key(
         z.string().min(1).optional(),
@@ -309,6 +495,10 @@ export const Tab = part(
         'What it relies on, checked at install, update and every start (Alpha also counts every field its results were made from): when one is gone, the tab keeps its last result, says what is gone, makes nothing new, and a card waits on Home until it is back.',
         "the tab reads another module's fields or a connection, which can go away without this module changing.",
       ),
+    })
+    .refine((t) => !!t.page !== !!t.draws && !(t.draws && (t.maker || t.on)), {
+      message:
+        'A tab has a page that draws it, or says what Alpha draws (draws) on a table of its own module, with no maker.',
     })
     .refine((t) => !!t.table !== !!t.on, {
       message: 'A tab sits on one of the module’s tables (table) or another module’s (on).',
@@ -389,6 +579,40 @@ export const ExchangeRows = part(
   },
 )
 
+export const Move = part(
+  z.object({
+    name: key(z.string().min(1).max(40), 'What the line in its menu says: Remove from shortlist.'),
+    sets: key(
+      z.record(z.string(), z.string()),
+      'The values it leaves on the row, by choice field: { Status: Not for me }.',
+    ),
+    when: key(
+      z.record(z.string(), z.array(z.string()).min(1)).optional(),
+      'The rows it is offered on: those whose field holds one of these choices; left out, every row.',
+      'it only makes sense on some rows (Remove from shortlist on one that is Shortlisted).',
+    ),
+    why: key(
+      z
+        .object({
+          lines: key(z.string(), 'The table of lines that ranks the rows (its text: ranks).'),
+          reasons: key(
+            z.array(z.string().min(1).max(40)).min(1).max(5),
+            'The reasons offered to press, in their words: Pays too little. Their own words are always taken.',
+          ),
+        })
+        .optional(),
+      'Asks why as it is pressed, and turns the answer into a line of that table, shown with what it would change before it is saved.',
+      'the move says a row was a wrong pick (Not for me), so the next ones can be better.',
+    ),
+  }),
+  {
+    title: "A row's move",
+    description:
+      "A change the person makes to a row in one press, from its right-click, its ⋮ and its panel: the values are theirs, at once, with Undo. Unlike a row's button, no workflow runs; one that starts on the state it leaves does.",
+    when: 'the person says the same thing of a row again and again (Add to shortlist, Skip), and opening the row to pick a value is a step too many.',
+  },
+)
+
 export const Table = part(
   z.object({
     name: key(z.string(), 'What the person calls it: plural, as the rail says it (Invoices).'),
@@ -416,6 +640,46 @@ export const Table = part(
       z.array(z.string().min(1)).optional(),
       "The kinds of document its rows take, filed on a row (a deal's teaser, CIM, NDA).",
       'rows carry documents the person or a script files on them, and it matters which kind each is.',
+    ),
+    opens: key(
+      z.enum(['beside', 'page']).optional(),
+      'Where a row opens on a click: beside the table (left out), or page, its own page, on the first of its tabs.',
+      'the work on a row is done on its tabs, and the table is the way to it.',
+    ),
+    head: key(
+      z.array(z.string().min(1)).optional(),
+      "The fields said in a line under a row's name on its own page, in order: where it stands, then what is looked at most.",
+      'its rows open as their own page, and a few values should show whichever tab is open.',
+    ),
+    moves: key(
+      z.array(Move).optional(),
+      "Changes of a row in one press: see A row's move.",
+      'the person moves rows on by hand, the same few ways each time.',
+    ),
+    flow: key(
+      z
+        .object({
+          steps: key(
+            z.array(z.string().min(1)).min(1),
+            'The tabs that are its steps, by key, in order. Sending it is the last step, drawn by Alpha, where a tab of answers has a yes.',
+          ),
+          while: key(
+            z.record(z.string(), z.array(z.string()).min(1)),
+            'The rows it is for, by choice field: { Stage: [Questions, Review] }. Any other row shows its tabs.',
+          ),
+          no: key(
+            z.string().optional(),
+            'The move offered on the first step, for a row they will not go on with: Skip.',
+          ),
+        })
+        .optional(),
+      'A row’s own page as a flow of steps, one at a time, with Next and Back, in place of its tabs, while the work on it is the person’s to go through.',
+      'they go through a row the same way every time: read what it is, settle its document, answer, send.',
+    ),
+    yours: key(
+      z.record(z.string(), z.array(z.string()).min(1)).optional(),
+      'The rows that wait for the person, by choice field, in the order they are gone through: { Stage: [Questions, Review] }. A row’s own page then goes from one of them to the next.',
+      'the person works down the rows that wait for them.',
     ),
     text: key(
       TextSpec.optional(),
@@ -485,6 +749,71 @@ export const Use = part(
   },
 )
 
+export const Story = part(
+  z.object({
+    title: key(
+      z.string().min(1).max(60),
+      'What it tells, in a line: What happens to an application.',
+    ),
+    steps: key(
+      z
+        .array(
+          z.object({
+            name: key(
+              z.string().min(1).max(60),
+              'What happens, or what the person does, in a few plain words: Gets it ready; Check it and approve.',
+            ),
+            you: key(
+              z.boolean().default(false),
+              'The person does this one; left out, Alpha does. Theirs stand out.',
+            ),
+            when: key(
+              z.string().max(90).optional(),
+              'When, in a few light words after who does it: always; every 2 hours; only if a form asks something new.',
+            ),
+            says: key(
+              z.string().max(240).optional(),
+              'What it does, in a sentence or two, shown once the step is opened.',
+            ),
+            does: key(
+              z.array(z.string().min(1)).default([]),
+              'The workflows that do it, by name, for whether it is on, when it last ran and what stopped; where one workflow does several of these, its step too, Find jobs: Filter, so the one at work is lit.',
+            ),
+            change: key(
+              z.array(z.string().min(1)).default([]),
+              'The tables of the module the person changes it by: their resumes, their rules.',
+            ),
+            now: key(
+              z
+                .object({
+                  table: key(z.string(), 'The table its rows are in.'),
+                  where: key(
+                    z.record(z.string(), z.array(z.string()).min(1)),
+                    'The rows at this step, by choice field: { Stage: [Review] }.',
+                  ),
+                  says: key(
+                    z.string().max(40).default('{n} now'),
+                    'How their number is said, {n} in it: {n} waiting.',
+                  ),
+                })
+                .optional(),
+              'How many rows are at it now.',
+            ),
+          }),
+        )
+        .min(1)
+        .max(9),
+      'Its steps in order, seven at the most where that says it: a step is what a person would call one, not a step of a workflow.',
+    ),
+  }),
+  {
+    title: 'What happens',
+    description:
+      "The story of a module's work, as its Setup shows it first: from what starts it to where it ends, who does each step, and how many rows are there now. The workflows themselves are one press away. Left out, Alpha tells it from the workflows as they are written.",
+    when: 'a module has workflows. Say it from the side of the row they follow (an application, an invoice): never a button, a tidying or a check nobody would miss.',
+  },
+)
+
 export const Manifest = part(
   z.object({
     name: key(
@@ -531,6 +860,11 @@ export const Manifest = part(
       'Kept off the rail for everyone; it opens from its link and from search (⌘K).',
       'the module only serves others (a list another module reads) and nobody works in it directly.',
     ),
+    story: key(
+      Story.optional(),
+      'What happens in it, step by step, as its Setup tells it: see What happens.',
+      'it has workflows: the person should follow what happens without reading each one.',
+    ),
     title: key(
       z.string().min(1).optional(),
       "The module's name as the person sees it, when it differs from the kit's lasting name.",
@@ -563,6 +897,19 @@ export const Manifest = part(
               )
               .default([]),
             'Fields the kit no longer uses: hidden on update, their rows kept.',
+          ),
+          lists: key(
+            z
+              .array(
+                z.object({
+                  from: key(z.string(), "The list's name before."),
+                  to: key(z.string(), 'Its name now.'),
+                  in: key(z.string(), 'The version that renamed it.'),
+                  table: key(z.string(), 'Its table.'),
+                }),
+              )
+              .default([]),
+            'Lists (views) renamed or replaced by another, so an update keeps each in the place the person gave it among the lists.',
           ),
         })
         .optional(),
@@ -645,3 +992,4 @@ export const Setup = z.record(z.string(), z.array(SetupRow))
 export type KitManifest = z.infer<typeof Manifest>
 export type KitTab = z.infer<typeof Tab>
 export type TextSpec = z.infer<typeof TextSpec>
+export type Story = z.infer<typeof Story>

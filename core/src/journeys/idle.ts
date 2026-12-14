@@ -148,3 +148,11 @@ export async function switchLine(
     }
   return { ok: true, what: `Switched ${s.on ? 'on' : 'off'}: ${r.words}` }
 }
+
+// Whether a run is under way: one that waits on its agent's task is not, as it goes on at a tick.
+export const stillRunning = (world: World): boolean =>
+  !!world.db
+    .prepare(
+      "SELECT 1 FROM runs WHERE state = 'running' AND (parent IS NOT NULL OR json_extract(coalesce(data, '{}'), '$.workflow.waiting') IS NULL)",
+    )
+    .get()

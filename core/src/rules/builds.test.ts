@@ -226,7 +226,13 @@ function aBuild(w: RuleWorld, change?: string) {
     return answer(cards()[0], 'Build it') ?? ''
   }
   // Ready as the builder puts it: each check with the test that proves it, or why none can
-  const ready = (checks?: { check: string; test?: string; cannot?: string }[], not_done?: string) =>
+  const ready = (
+    checks?: { check: string; test?: string; cannot?: string }[],
+    not_done?: string,
+    real: { source: string; compared?: string; cannot?: string }[] = [
+      { source: 'example.com', cannot: 'A made-up site.' },
+    ],
+  ) =>
     call('build', {
       action: 'ready',
       ready: {
@@ -235,6 +241,7 @@ function aBuild(w: RuleWorld, change?: string) {
           checks ??
           BRIEF.checks.map((check) => ({ check, cannot: 'Only their own vans show it.' })),
         ...(not_done ? { not_done } : {}),
+        real,
       },
     })
   return {
@@ -662,6 +669,44 @@ rule('D17', 'a build’s Ready card lists every check of the brief the person an
         flows[0].tried
       )
     },
+    'Ready says how each site it reads was checked on real data, and only what this build read counts as compared':
+      async (w) => {
+        const b = aBuild(w, 'Bakery')
+        await b.begun()
+        b.edit((m) =>
+          fieldOf(m, 'Suppliers', { name: 'Phone', kind: 'text', about: 'Their number.' }),
+        )
+        const unsaid = await b.ready(undefined, undefined, [])
+        const unread = await b.ready(undefined, undefined, [
+          { source: 'example.com', compared: '3 suppliers, each with its page' },
+        ])
+        w.world.line({
+          actor: { kind: 'alpha', id: 'builder' },
+          kind: 'call',
+          words: 'Opened a supplier page',
+          data: { tool: 'WebFetch', input: { url: 'https://example.com/suppliers/1' } },
+          user: w.user.id,
+          turn: b.turn,
+        })
+        const read = await b.ready(undefined, undefined, [
+          { source: 'example.com', compared: '3 suppliers, each with its page' },
+        ])
+        const compared = b.cards().find((c) => c.call?.tool === READY)?.detail ?? ''
+        const cannot = await b.ready()
+        const not = b.cards().find((c) => c.call?.tool === READY && c.state === 'waiting')
+        return (
+          unsaid.refused &&
+          /example\.com is not said/.test(unsaid.text) &&
+          unread.refused &&
+          /This build read nothing from example\.com/.test(unread.text) &&
+          !read.refused &&
+          /Checked on real data[\s\S]*✓ example\.com: 3 suppliers, each with its page/.test(
+            compared,
+          ) &&
+          !cannot.refused &&
+          /– example\.com: not checked on real data: A made-up site\./.test(not?.detail ?? '')
+        )
+      },
     'a change’s Ready says what it changes; a workflow it left alone needs no new try': async (
       w,
     ) => {

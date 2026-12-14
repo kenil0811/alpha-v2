@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { compact, element, press, pressAt, said, see, whatAt } from './browse.ts'
+import { compact, element, giveFile, press, pressAt, said, see, whatAt } from './browse.ts'
 import { BrowserEngine, ensureBrowser } from './browser.ts'
 
 const BROWSERS = join(import.meta.dirname, '..', '..', '.data', 'browsers')
@@ -25,6 +25,11 @@ const PAGES: Record<string, string> = {
       <button type="button">OK</button></dialog>
     <script>document.getElementById('c').onclick = (e) => { document.title = 'at ' + e.clientX + ',' + e.clientY }</script>
     </body></html>`,
+  '/apply': `<html><head><title>Apply</title></head><body><label>Resume <input type="file" id="a"></label>
+    <button type="button" onclick="document.getElementById('b').click()">Attach a letter</button>
+    <input type="file" id="b" hidden><p id="got">nothing</p>
+    <script>for (const i of ['a', 'b']) document.getElementById(i).onchange = async (e) => {
+      const f = e.target.files[0]; document.title = i + ' ' + f.name + ' ' + (await f.text()) }</script></body></html>`,
   '/plan.txt': 'Boxes arrive on 3 June.',
   '/plan.pdf': '%PDF-1.7',
   '/app': `<html><head><title>App</title></head><body><h1>Files</h1>
@@ -73,6 +78,26 @@ afterAll(async () => {
 })
 
 describe('browsing a site', () => {
+  it('gives a page a file, at the box that takes it or the button that asks for one', async () => {
+    const e = new BrowserEngine({
+      browsers: BROWSERS,
+      profiles,
+      pace: { minMs: 0, maxMs: 0 },
+      only: ['127.0.0.1'],
+    })
+    const page = await e.tab('files', `${base}/apply`)
+    const file = { name: 'Resume.pdf', mimeType: 'application/pdf', buffer: Buffer.from('mine') }
+    const at = async (words: string) => {
+      const seen = await see(page, 100, words)
+      return /\[(\w+)\]/.exec(seen.elements)?.[1] ?? ''
+    }
+    await giveFile(page, await at('Resume'), file)
+    await expect.poll(() => page.title()).toBe('a Resume.pdf mine')
+    await giveFile(page, await at('Attach a letter'), file)
+    await expect.poll(() => page.title()).toBe('b Resume.pdf mine')
+    await e.closeTab('files')
+  }, 60_000)
+
   it('tidies a snapshot: numbers in front, nameless boxes left out', () => {
     expect(
       compact(

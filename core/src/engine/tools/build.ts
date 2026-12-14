@@ -7,8 +7,9 @@ import { openBrief } from '../../modules/build-brief.ts'
 import { draftManifest } from '../../modules/build-draft.ts'
 import { dropMend, startMend } from '../../modules/build-mend.ts'
 import { openReady } from '../../modules/build-ready.ts'
-import { draftOf } from '../../modules/builds.ts'
+import { buildOf, draftOf } from '../../modules/builds.ts'
 import { checkDraft } from '../../modules/draft-check.ts'
+import { keepCompared, owedLook } from '../../modules/first-look.ts'
 import { keepsWords, wouldStart } from '../../modules/starts-keeping.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { ToolEntry } from '../registry.ts'
@@ -50,6 +51,9 @@ const Brief = z.object({
     'What you found when you looked things up or opened their own items, and where (the addresses you read)',
   ),
   chose: Part('What you chose for them, and why'),
+  leaves_out: Part(
+    'What this will not do of what they asked for, or of what a file they gave says, each with why: what the file itself puts off (“not now”) among it. Always given when they gave a specification that this does not cover whole',
+  ),
   workflows: z
     .array(
       z.object({
@@ -130,20 +134,57 @@ const Ready = z.object({
     .describe(
       'What it needs from them after it is on, and what comes in after their press (their own rows, the lines you will propose); never “press Turn it on”',
     ),
+  real: z
+    .array(
+      z.object({
+        source: z
+          .string()
+          .describe('A site or a connection the module reads, as module.yaml names it'),
+        compared: z
+          .string()
+          .optional()
+          .describe(
+            'What you read of it for real in this build and compared, in a few words (3 jobs on its board, each with its page)',
+          ),
+        cannot: z
+          .string()
+          .optional()
+          .describe('Only where you could not open it here: why (it needs their sign-in)'),
+      }),
+    )
+    .optional()
+    .describe(
+      'Each source the module reads outside Alpha, read for real before Ready: a few real items compared with what your reading made of them, or why it could not be opened. Ready says which were not checked on real data',
+    ),
 })
+
+const Compared = z
+  .array(
+    z.object({
+      row: z.string().describe('The row, by the id it was given'),
+      wrong: z
+        .array(z.object({ field: z.string(), page_says: z.string() }))
+        .optional()
+        .describe('Each value that is not what its page says; none when all match'),
+      cannot: z.string().optional().describe('Only where its page could not be opened: why'),
+    }),
+  )
+  .describe('compared: each of the first real rows you were given, as its page showed it')
 
 export function buildTools({ world, here, hands, connectors, ctx }: Tooling): ToolEntry[] {
   return [
     tool(
       'build',
       [
-        'A build on New module, in its own thread, is held by two cards. brief: before anything is built, what will be made, fitted to this module and read at a glance: always its name, the job in the person’s words, checks (how we’ll know it works, a few short lines) and steps (what will be built, as they will meet it); workflows (what it does by itself, each workflow as its steps in order, or [] when nothing runs by itself); keeps, see, needs, asks_first, found and chose only where this module has something to say in them, each one short line with at most a few short points. Nothing of the module is made until the person answers it Build it; their own words change it, and the changed brief goes on a new card.',
+        'A build on New module, in its own thread, is held by two cards. brief: before anything is built, what will be made, fitted to this module and read at a glance: always its name, the job in the person’s words, checks (how we’ll know it works, a few short lines) and steps (what will be built, as they will meet it); workflows (what it does by itself, each workflow as its steps in order, or [] when nothing runs by itself); keeps, see, needs, asks_first, found, chose and leaves_out only where this module has something to say in them, each one short line with at most a few short points. Nothing of the module is made until the person answers it Build it; their own words change it, and the changed brief goes on a new card.',
         'ready: once it is built and the check finds nothing: what was built, what was not done and why, and for every check of the brief the test that proves it (test: its name) or why no test can (cannot). Code runs the draft’s tests and writes each result on the card, a failing one first, with what is in the module, what arrives with it and what Turn it on does. Each workflow is tried from start to end first (run, naming the workflow).',
         'mend: once the build is on, its module changes only on a copy, as a change does: say in one line what is wrong (wrong), or what the person asked for next, and the module is copied into the build’s draft for you to fix there; check, try and Ready again, with every check of the brief, and their Turn it on brings it in. The module runs as it is until then. drop_mend: the fix is dropped on the person’s word, its copy with it.',
+        'compared: once it is on, the first rows its runs read off pages, each opened beside its page: what does not match, or why its page could not be opened. The build is not done before it.',
         'check: for a build in its draft, the whole draft at once, whenever you want: every problem the kit check finds (what `pnpm kit check` says of a kit) and what would clash with this Alpha, then its own tests (tests/<name>.yaml; test: one by name), each in a world of its own on its made-up rows, and which workflows no try has run from start to end yet. A draft with problems is not tested. Ready comes once the check finds no problem.',
       ].join('\n'),
       {
-        action: z.enum(['brief', 'ready', 'check', 'mend', 'drop_mend']),
+        action: z.enum(['brief', 'ready', 'check', 'mend', 'drop_mend', 'compared']),
+        compared: Compared.optional(),
         brief: Brief.optional(),
         ready: Ready.optional(),
         test: z.string().optional(),
@@ -160,6 +201,14 @@ export function buildTools({ world, here, hands, connectors, ctx }: Tooling): To
         if (a.action === 'mend')
           return guard(() => ok(startMend(world, c.turn, a.wrong ?? '', who)))
         if (a.action === 'drop_mend') return guard(() => ok(dropMend(world, c.turn, who)))
+        if (a.action === 'compared')
+          return guard(() => {
+            const task = buildOf(world, c.turn)
+            const owed = task ? owedLook(world, task) : null
+            if (!owed || owed === 'waiting')
+              throw new Refused('No real rows of this build wait to be compared with their pages.')
+            return ok(keepCompared(world, owed, a.compared ?? [], who))
+          })
         if (a.action === 'check')
           return guardAsync(async () => {
             const draft = draftOf(world, c.turn)

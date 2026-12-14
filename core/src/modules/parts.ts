@@ -7,7 +7,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkKit, kitNotes, Tab, TextSpec, Use } from '@alpha/kit-sdk'
+import { checkKit, kitNotes, Story, Tab, TextSpec, Use } from '@alpha/kit-sdk'
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
 import { config } from '../config.ts'
@@ -25,13 +25,14 @@ import { installedKits } from './kits/index.ts'
 import { kitTest } from './kittest.ts'
 import { buildTogether, stageModule } from './trial.ts'
 
-export const PARTS = ['tabs', 'uses', 'text', 'documents'] as const
+export const PARTS = ['tabs', 'uses', 'story', 'text', 'documents'] as const
 export type Part = (typeof PARTS)[number]
 
 // Each part's value, as the kit format says it (kit-sdk), and whether it sits on a table.
 const VALUE: Record<Part, { schema: z.ZodType; onTable: boolean; words: string }> = {
   tabs: { schema: z.array(Tab), onTable: false, words: 'its tabs' },
   uses: { schema: z.array(Use), onTable: false, words: 'what it reads through' },
+  story: { schema: Story.nullable(), onTable: false, words: 'what happens in it' },
   text: { schema: TextSpec.nullable(), onTable: true, words: 'rules written as text' },
   documents: {
     schema: z.array(z.string().min(1)).nullable(),
@@ -117,7 +118,13 @@ function unread(world: World, m: Module): string[] {
     : ''
   return world.shape
     .tables(m.id)
-    .filter((t) => textSpecOf(t) && !code.includes(t.key ?? t.name) && !code.includes(t.name))
+    .filter(
+      (t) =>
+        textSpecOf(t) &&
+        !code.includes(t.key ?? t.name) &&
+        !code.includes(t.name) &&
+        !(textSpecOf(t)?.ranks && code.includes('rows.fit')),
+    )
     .map(
       (t) =>
         `${t.name} is written as text, but no script of ${m.name} reads it: its lines change nothing yet.`,
@@ -190,9 +197,11 @@ export async function setPart(
       ? `set ${m.name}'s tabs`
       : part === 'uses'
         ? `set what ${m.name} reads through`
-        : part === 'text'
-          ? `write ${t?.name}'s rules as text`
-          : `set the kinds of document ${t?.name} takes`
+        : part === 'story'
+          ? `say what happens in ${m.name}`
+          : part === 'text'
+            ? `write ${t?.name}'s rules as text`
+            : `set the kinds of document ${t?.name} takes`
   refuseManaged(world, m.id, what, ctx)
   if (maintainerOf(world, m.id) && !ctx.anyway)
     asks(
@@ -208,10 +217,10 @@ export async function setPart(
   const before = existsSync(file) ? readFileSync(file, 'utf8') : null
   const was = t ? { written: t.written ?? null, documents: t.documents } : null
   const apply = () => {
-    if (part === 'tabs' || part === 'uses') {
+    if (part === 'tabs' || part === 'uses' || part === 'story') {
       const y = yamlOf(m)
-      const list = value.data as unknown[]
-      if (list.length) y[part] = list
+      const some = Array.isArray(value.data) ? value.data.length > 0 : value.data !== null
+      if (some) y[part] = value.data
       else delete y[part]
       writeFileSync(file, stringify(y))
     } else if (t && part === 'text')

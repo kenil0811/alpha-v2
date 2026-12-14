@@ -38,8 +38,8 @@ const columns = (t: string) =>
 
 describe('the world’s shape', () => {
   it('is schema.sql and its migrations, and a fresh world is exactly schema.sql', () => {
-    expect(MIGRATIONS).toHaveLength(25)
-    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 25 })
+    expect(MIGRATIONS).toHaveLength(29)
+    expect(world.db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 29 })
     expect(made('table')).toEqual(named('TABLE'))
     expect(made('index')).toEqual(named('INDEX'))
     expect(made('trigger')).toEqual(named('TRIGGER'))
@@ -65,7 +65,7 @@ describe('the world’s shape', () => {
     const old = new DatabaseSync(file)
     old.exec(
       SCHEMA.replace(
-        /,\n\s*-- the answer the agent asking recommends[\s\S]*?decision TEXT\n/,
+        /,\n\s*-- the answer the agent asking recommends[\s\S]*?cleared_at TEXT[^\n]*\n/,
         '\n',
       ),
     )
@@ -77,7 +77,7 @@ describe('the world’s shape', () => {
     expect(cols()).not.toContain('decision')
     const { migrate } = await import('./schema.ts')
     expect(await migrate(again as never, file, join(home, 'backups'))).toBe(MIGRATIONS.length)
-    expect(cols()).toEqual(expect.arrayContaining(['recommends', 'why', 'decision']))
+    expect(cols()).toEqual(expect.arrayContaining(['recommends', 'why', 'decision', 'cleared_at']))
     again.close()
   })
 

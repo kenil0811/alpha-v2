@@ -148,6 +148,9 @@ export interface WriteCtx {
   run?: string | null
   anyway?: boolean // the person's "do it now" on a maintained kit's card (rules M4, asks.ts)
   said?: Said | null // the person's message the turn began with, when it began with one
+  // the states a workflow's step sets as its outcomes, by field name, lower case: they move the
+  // person's own state on, only forward (rules W16)
+  moves?: Record<string, string[]>
 }
 
 // Names the model and SQL can both use: lower case, words joined by underscores.
@@ -258,7 +261,20 @@ export function actorName(a: Actor): string {
   return a.id ? `${a.kind}:${a.id}` : a.kind
 }
 
-// How a setup table is written, as its kit says: as text, its checks or its terms (step 3).
+// What only its kit says of a table: how a setup table is written, as text, its checks or its terms
+// (step 3); and the changes of a row in one press, each by field and choice names (moves).
 export interface Written {
-  text?: TextSpec
+  text?: TextSpec | undefined
+  moves?: Move[] | undefined
+  yours?: Record<string, string[]> | undefined // the rows that wait for the person, by field and choice names, in order
+  flow?: { steps: string[]; while: Record<string, string[]>; no?: string | undefined } | undefined
+  opens?: 'page' | undefined // a click on a row opens its own page, not the panel beside
+  head?: string[] | undefined // fields said under a row's name on its own page
+  auto?: string[] | undefined // fields its workflows and moves alone set, by key
+}
+export interface Move {
+  name: string
+  sets: Record<string, string>
+  when?: Record<string, string[]> | undefined
+  why?: { lines: string; reasons: string[] } | undefined // asks why, for the lines that rank its rows
 }

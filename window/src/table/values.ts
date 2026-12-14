@@ -69,7 +69,7 @@ export const CORRECTABLE = new Set([
 ])
 
 // What can be typed in this field: a summary is worked out from other rows, never typed.
-export const canType = (f: FieldView) => CORRECTABLE.has(f.kind) && !f.summary
+export const canType = (f: FieldView) => CORRECTABLE.has(f.kind) && !f.summary && !f.auto
 // What is picked, one value at a time: a related row, or a person.
 export const canPick = (f: FieldView) =>
   (f.kind === 'relation' && !!f.relatesTo && !f.summary) || f.kind === 'person'
@@ -78,6 +78,7 @@ export const canEdit = (f: FieldView) => canType(f) || canPick(f)
 // Why a value can't be changed where it is, said at once on a double-click.
 export function whyFixed(f: FieldView, kept: boolean): string {
   if (kept) return 'It has its own page: open the row to change it.'
+  if (f.auto) return `${f.name} follows the work on the row; its menu has what you can change.`
   if (f.summary) return `Worked out: ${f.summary}. It changes when those rows do.`
   return 'Alpha keeps this from where it came from; it is not typed here.'
 }

@@ -124,6 +124,10 @@ export const ViewConfig = part(
       z.string().nullable().default(null),
       "The field rows are grouped by: a choice, text or a date; a board's columns, a chart's bars, a map's colours.",
     ),
+    folded: key(
+      z.array(z.string()).default([]),
+      'The choices whose columns a board folds away at its right, each a line with its count, until a person shows it: stages nobody works from there.',
+    ),
     by: key(
       z.string().nullable().default(null),
       'The date a calendar or a chart is laid on; a map\'s latitude, or its field of places ("35.2, -80.8").',

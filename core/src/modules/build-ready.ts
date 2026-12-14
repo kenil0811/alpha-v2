@@ -5,6 +5,7 @@
 // Turn it on switches on. A failing test is said first and does not block (Kenil, 9 Dec: loose for
 // now); a draft the check faults, or a workflow no try ran from start to end, gets no Ready.
 import { pagesOf } from '../pages/pages.ts'
+import { one } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
 import { Refused } from '../world/kinds.ts'
 import { BUILD_TITLE } from '../world/tasks/types.ts'
@@ -32,6 +33,7 @@ import {
 import { checkWords } from './checks.ts'
 import { changeBase, changeSummary } from './draft-change.ts'
 import type { DraftCheck } from './draft-check.ts'
+import { sourcesOf } from './first-look.ts'
 import { readKit } from './kits/read.ts'
 
 // What the builder gives for Ready: the rest is worked out.
@@ -41,6 +43,10 @@ export interface ReadyGiven {
   // each check of the brief: the test that proves it, by its name, or why no test can
   checks: { check: string; test?: string | undefined; cannot?: string | undefined }[]
   needs?: string | undefined
+  // each source it reads outside Alpha: what was read of it for real and compared, or why not
+  real?:
+    | { source: string; compared?: string | undefined; cannot?: string | undefined }[]
+    | undefined
 }
 
 const norm = (s: string) =>
@@ -100,6 +106,41 @@ export function holdsOf(dir: string): { label: string; line: string }[] {
         ]
       : []),
   ]
+}
+
+// Each source the draft reads outside Alpha, as the builder said it read it for real: compared only
+// where this build's own calls reached it, else why it could not be opened.
+function realLook(
+  world: World,
+  task: string,
+  draft: string,
+  given: NonNullable<ReadyGiven['real']>,
+): { source: string; compared?: string; cannot?: string }[] {
+  const sources = sourcesOf(draft)
+  const said = (s: string) =>
+    given.find((g) => norm(g.source).includes(norm(s)) || norm(s).includes(norm(g.source)))
+  const unsaid = sources.filter((s) => !said(s))
+  if (unsaid.length)
+    throw new Refused(
+      `Ready says how each source the module reads was checked on real data (real): ${list(unsaid)} ${unsaid.length === 1 ? 'is' : 'are'} not said. Read a few real items of each and compare them with what your reading makes of them, or say why it cannot be opened here (cannot).`,
+    )
+  return sources.map((s) => {
+    const g = said(s) as NonNullable<ReturnType<typeof said>>
+    if (g.compared?.trim()) {
+      const read = one(
+        world.db,
+        "SELECT 1 FROM journal WHERE kind = 'call' AND turn_id LIKE ? AND instr(lower(data), ?) > 0 LIMIT 1",
+        `task:${task}:%`,
+        s.toLowerCase(),
+      )
+      if (!read)
+        throw new Refused(
+          `This build read nothing from ${s}: open a few of its real items first (WebFetch, browse, or its connection), compare them with what your reading makes of them, then put Ready; or say why it cannot be opened here (cannot).`,
+        )
+      return { source: s, compared: g.compared.trim() }
+    }
+    return { source: s, cannot: g.cannot?.trim() || 'not opened in this build' }
+  })
 }
 
 // What Turn it on will do, as code works it out, while the draft is not in yet.
@@ -207,6 +248,7 @@ export function openReady(
     throw new Refused(
       `The draft keeps no test called ${unknown.join(' or ')} (tests/<name>.yaml): write it and check the draft (the build tool's check), or name the test that is there.`,
     )
+  const real = realLook(world, task, draft, r.real ?? [])
   // a module that works is what Ready hands over (Kenil, 2 Dec): a test that fails is fixed first,
   // and stays failing only with what could not be fixed, and why, said. It does not block.
   const failing = tests.failed.filter((f) => !used.has(f.name))
@@ -245,6 +287,11 @@ export function openReady(
       ? [`**Assumed, since you skipped the questions**\n\n${bullets(assumed)}`]
       : []),
     ...(r.built.length ? [`**What was built**\n\n${bullets(r.built)}`] : []),
+    ...(real.length
+      ? [
+          `**Checked on real data**\n\n${real.map((x) => `- ${x.compared ? '✓' : '–'} ${x.source}: ${x.compared ? x.compared : `not checked on real data: ${x.cannot}`}`).join('\n')}`,
+        ]
+      : []),
     `**How we know it works**\n\n${checks
       .map(
         (c) =>
@@ -268,6 +315,7 @@ export function openReady(
     built: r.built,
     checks,
     ...(r.needs?.trim() ? { needs: r.needs.trim() } : {}),
+    ...(real.length ? { real } : {}),
     ...(change ? { changes: change.changes, kept: change.kept } : {}),
     ...(holds.length ? { holds } : {}),
     ...(assumed.length ? { assumed } : {}),

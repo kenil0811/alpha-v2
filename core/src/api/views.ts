@@ -7,12 +7,14 @@ import { startOf } from '../engine/task-runs.ts'
 import { cardAgent } from '../modules/agent-marks.ts'
 import { type Automation, automations, readAutomation } from '../modules/automations.ts'
 import { BRIEF, BUILD_TITLE, buildStands, READY } from '../modules/builds.ts'
+import { askedOf } from '../modules/runs/asks.ts'
 import { unmetNeeds } from '../modules/runs/index.ts'
 import { fromView } from '../modules/shipped.ts'
 import { pagesFor } from '../pages/pages.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import { answerAsOf, type Card } from '../world/cards.ts'
 import { all as allRows, one } from '../world/db.ts'
+import { type Doubt, doubtsOn } from '../world/doubts.ts'
 import type { Provenance } from '../world/kinds.ts'
 import { besideFrom, type RecordOut, resetWords } from '../world/records/index.ts'
 import type { Module, Table } from '../world/shape/index.ts'
@@ -23,6 +25,8 @@ import type { Task } from '../world/tasks/index.ts'
 import { taskOfTurn } from '../world/tasks/index.ts'
 import type { View } from '../world/views.ts'
 import { activityView } from './activity-view.ts'
+import { askSteps } from './ask-steps.ts'
+import { homeOf } from './card-home.ts'
 import type { BaseCtx } from './ctx.ts'
 import type {
   AboutRows,
@@ -70,7 +74,13 @@ export function makeViews(ctx: BaseCtx) {
     acting: actingView(world, c),
     // a build's two cards say what they are: the brief, before anything is built; Ready, before
     // anything runs (modules/builds.ts)
-    label: c.call?.tool === BRIEF ? 'The brief' : c.call?.tool === READY ? 'Ready' : null,
+    // a build's two cards, and a row a workflow's step asks about, by the step's name (rules W17)
+    label:
+      c.call?.tool === BRIEF
+        ? 'The brief'
+        : c.call?.tool === READY
+          ? 'Ready'
+          : (askedOf(c)?.step ?? null),
     // what its asker recommends and why; a decision with its owner's name (rules C1, C2)
     recommends: c.recommends ? { answer: c.recommends, why: c.why ?? '' } : null,
     decision: c.decision
@@ -81,6 +91,8 @@ export function makeViews(ctx: BaseCtx) {
           by: c.decision.by,
         }
       : null,
+    home: homeOf(world, c),
+    cleared: !!c.clearedAt,
     // what an automation's run raised: Home shows it under Automations
     automation: c.run
       ? (one<{ id: string; name: string }>(
@@ -289,6 +301,7 @@ export function makeViews(ctx: BaseCtx) {
         .tables(m.id)
         .filter(listed)
         .map((t) => tableSummary(world, t)),
+      asks: askSteps(world, m.id),
     }))
     const shown = new Set<string>()
     for (const m of all) {
@@ -445,8 +458,9 @@ export function makeViews(ctx: BaseCtx) {
   }
 
   // A row as a table or its page shows it: its values, each one's source, and on a mirror when
-  // it was last read and whether its source deleted it (rules D6, D8, D12).
-  function rowOut(t: Table, r: RecordOut): RowView {
+  // it was last read and whether its source deleted it (rules D6, D8, D12), and a value in doubt
+  // with why (D23).
+  function rowOut(t: Table, r: RecordOut, doubts: Doubt[]): RowView {
     const source = new Set(t.mirror ? t.fields.filter((f) => f.key).map((f) => f.slug) : [])
     return {
       id: r.id,
@@ -457,10 +471,17 @@ export function makeViews(ctx: BaseCtx) {
           sourceView(p, source.has(k) && t.mirror ? readFrom(t.mirror, r) : null),
         ]),
       ),
+      ...(doubts.length
+        ? { doubts: Object.fromEntries(doubts.map((d) => [d.field.slug, d.why])) }
+        : {}),
       ...(t.mirror && r.readAt ? { read: { from: readFrom(t.mirror, r), at: r.readAt } } : {}),
       ...(r.goneAt ? { gone: r.goneAt } : {}),
       ...(r.number ? { number: r.number } : {}),
     }
+  }
+  const rowsOut = (t: Table, rows: RecordOut[]): RowView[] => {
+    const doubts = doubtsOn(world.db, t, rows)
+    return rows.map((r) => rowOut(t, r, doubts.get(r.id) ?? []))
   }
 
   return {
@@ -479,7 +500,7 @@ export function makeViews(ctx: BaseCtx) {
     moduleOf,
     aboutRows,
     sourceView,
-    rowOut,
+    rowsOut,
     columnOf,
     deny,
     savedView,

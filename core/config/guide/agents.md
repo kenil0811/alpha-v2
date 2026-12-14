@@ -30,7 +30,8 @@ An agent's routine: Work an agent does by itself on a clock: agents/<key>/automa
 - touches (a list of words, optional): The tables it may write, a wall; left out, its own module's tables. Use it when it writes a table of another module, or must be held to fewer than its own.
 - effects (a list of words, optional): The calls with an effect it may make (draft.email, browser.open, connections.read, connections.act, rows.remove); any other is refused before a card. Left out (an older file): allowed, and said in the run. Always, for a run that reads the web or a connection, acts through a connection, removes a row, or drafts mail.
 - needs (the keys below): What it depends on, checked at install and shown when missing. Use it when it cannot run without a connection or another module's table.
-- needs.connectors (a list of words): Connectors it needs connected.
+- needs.connectors (a list of words): Connectors none of it works without: a run does not start until each is connected.
+- needs.some_rows (a list of words): Connectors only some rows of the list its first step reads need (a LinkedIn search among other sites). Without one the run goes on and the other rows are read; the script throws for a row that needs it, saying it isn't connected. Use it when its list holds rows of more than one kind, and not every kind is read through that connection.
 - needs.tables (a list of words): Tables it needs, by name.
 - input (a map of names to the keys below, optional): Its settings by name, each with a default, shown on Setup as a form; a value may come from a setup row. Use it when a number the person may change sits in the work (days before due, an amount): never a constant in the script.
 - input.*.default (any value, optional): Its value until the person changes it.

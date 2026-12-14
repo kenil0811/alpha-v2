@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Backend Developer at Quillstone</title></head><body>
+<h1>Backend Developer</h1><p>Quillstone, Pune (hybrid). You will run the services that move money for small shops.</p>
+<p><button type="button" id="apply">Easy Apply</button></p>
+<div role="dialog" aria-label="Apply to Quillstone" id="box" hidden>
+<form action="/apply/sent.html" method="get" id="form">
+<div data-part="1"><h2>Contact</h2>
+<p><label>Full name <input name="name" required></label></p>
+<p><label>Email <input name="email" type="email" required></label></p>
+<p><button type="button" data-next="2">Next</button></p></div>
+<div data-part="2" hidden><h2>About you</h2>
+<p><label>How soon could you join us? <select name="notice" required><option></option><option>Immediately</option><option>1 month</option><option>2 months</option></select></label></p>
+<p><label>Would you move to Pune for this job? <select name="move" required><option></option><option>Yes</option><option>No</option></select></label></p>
+<p><label>What yearly pay do you expect, in rupees? <input name="pay" required></label> <span role="alert" id="pay"></span></p>
+<p><button type="button" data-next="1">Back</button> <button type="button" data-next="3">Review</button></p></div>
+<div data-part="3" hidden><h2>Review your application</h2>
+<p><label>Resume <input name="resume" type="file" required></label></p>
+<p><button type="button" data-next="2">Back</button> <button type="submit">Submit application</button></p></div>
+</form></div>
+<script>
+const $ = (s) => document.querySelector(s)
+$('#apply').onclick = () => { $('#box').hidden = false }
+for (const b of document.querySelectorAll('[data-next]'))
+  b.onclick = () => {
+    const here = b.closest('[data-part]')
+    const ahead = Number(b.dataset.next) > Number(here.dataset.part)
+    // a site that takes digits alone there, and says so only once something else was typed
+    const pay = here.querySelector('[name=pay]')
+    const bad = ahead && pay?.value && !/^\d+(\.\d+)?$/.test(pay.value)
+    $('#pay').textContent = bad ? 'Enter a decimal number larger than 0.0' : ''
+    if (bad) return
+    if (ahead && [...here.querySelectorAll('input,select')].some((x) => !x.reportValidity())) return
+    here.hidden = true
+    $(`[data-part="${b.dataset.next}"]`).hidden = false
+  }
+</script>
+</body></html>

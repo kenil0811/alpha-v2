@@ -1,13 +1,14 @@
 // New module: a page reached from the rail like opening a module. The bar says New module | Setup
 // (Setup is the Module builder's own page). The page asks one warm question; Send hands the words
 // to the Module builder as a task, whose work then runs right here in the page's central column,
-// the task in the address (#/new/<task>) so leaving and coming back finds the build. Import beside
-// Send brings a file in (kept the way any file is), named to the builder by its id; a module sent
-// as a file (.alphakit) installs, or updates, instead, after one pop-up when it is not signed.
+// the task in the address (#/new/<task>) so leaving and coming back finds the build. Attach files gives
+// the builder a specification, a sheet or a picture (Attach.tsx); Import a module takes one sent as a
+// file (.alphakit), which installs, or updates, after one pop-up when it is not signed.
 import type { TaskLineView, TasksView } from '@alpha/core/api'
 import { Send, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AgentPage, CHIEF } from './Agents.tsx'
+import { AttachButton, AttachedFiles, askFor, taking, useAttached } from './Attach.tsx'
 import { api, Problem } from './api.ts'
 import { BuildFlow } from './BuildFlow.tsx'
 import { useImportPack } from './ImportPack.tsx'
@@ -69,14 +70,9 @@ export async function giveBuilder(
 const TIDY = 'making what it does by itself into workflows'
 const REBUILD = 'Make it into workflows.'
 
-// What the builder is asked: the person's words, and each file brought in by its name and its id,
-// which the file tool opens exactly (two files can share a name).
-export const askFor = (words: string, files: { name: string; hash: string }[]) =>
-  `${words.trim()}${
-    files.length
-      ? `\n\nFiles I brought in (open each by its id): ${files.map((f) => `${f.name}, id ${f.hash}`).join('; ')}`
-      : ''
-  }`
+// What is sent when the person attached a file and said nothing more: the file says it.
+const FROM_FILES = (n: number, change: boolean) =>
+  `${change ? 'Make the change' : 'Build what'} the ${n === 1 ? 'file I brought in describes' : 'files I brought in describe'}.`
 
 export function NewModule({
   setup,
@@ -127,8 +123,6 @@ export function NewModule({
     )
   }, [workflow, step, tidy])
   const rebuilds = !!changing && about === TIDY
-  const [files, setFiles] = useState<{ name: string; hash: string }[]>([])
-  const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const pick = useRef<HTMLInputElement>(null)
@@ -151,24 +145,20 @@ export function NewModule({
   const pack = useImportPack((out) =>
     'words' in out ? setSaid(out.words) : setProblem(out.problem),
   )
-  const bring = async (picked: File[]) => {
-    setBusy(true)
-    setProblem(null)
-    for (const f of picked)
-      if (f.name.endsWith('.alphakit')) await pack.bring(f)
-      else
-        await api.upload(f).then(
-          (kept) => setFiles((x) => [...x, { name: kept.name, hash: kept.hash }]),
-          () => setProblem(`${f.name} did not go in.`),
-        )
-    setBusy(false)
-  }
+  // a module sent as a file goes in as one, however it was given; any other file is the builder's
+  const attached = useAttached(async (f) => {
+    if (!f.name.endsWith('.alphakit')) return false
+    await pack.bring(f)
+    return true
+  })
+  const { files } = attached
+  const ready = !!words.trim() || files.length > 0 || rebuilds
   const build = async () => {
     setProblem(null)
     try {
       const id = await onBuild(
-        // a rebuild needs no more said: what it is about says it
-        askFor(words.trim() || REBUILD, files),
+        // a rebuild needs no more said, nor does a file that says what is wanted
+        askFor(words.trim() || (rebuilds ? REBUILD : FROM_FILES(files.length, !!changing)), files),
         changing ? { ...changing, about: about ?? undefined } : undefined,
       )
       window.location.hash = `#/new/${id}`
@@ -194,7 +184,11 @@ export function NewModule({
           <BuildFlow id={task} version={version} />
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-stream flex-col gap-4 px-8 py-16">
+        // biome-ignore lint/a11y/noStaticElementInteractions: a place to drop; Attach files is the keyboard's way
+        <div
+          className="mx-auto flex w-full max-w-stream flex-col gap-4 px-8 py-16"
+          {...taking(attached)}
+        >
           <h1 className="font-serif text-2xl text-ink">
             {changing
               ? `What should change in ${changing.name}?`
@@ -216,8 +210,8 @@ export function NewModule({
               changing
                 ? rebuilds
                   ? 'Anything else that should change, or just Send'
-                  : 'Say what should change, in your own words'
-                : 'Tell me what it should do, in your own words'
+                  : 'Say what should change, or attach a file that does'
+                : 'Tell me what it should do, or attach a specification'
             }
             rows={4}
             value={words}
@@ -230,42 +224,43 @@ export function NewModule({
                 const box = e.currentTarget
                 box.setRangeText('\n', box.selectionStart, box.selectionEnd, 'end')
                 setWords(box.value)
-              } else if (words.trim() || rebuilds) void build()
+              } else if (ready && !attached.busy) void build()
             }}
             className={cn(
               'min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink shadow-pop transition-colors placeholder:text-ink-3',
               FOCUS,
             )}
           />
-          {files.length > 0 && (
-            <div className="text-ink-2 text-md">
-              Brought in: {files.map((f) => f.name).join(', ')}
-            </div>
-          )}
+          <AttachedFiles to={attached} />
           <div className="flex items-center justify-end gap-3">
+            <AttachButton to={attached} />
             <span className="mr-auto text-ink-3 text-sm">
               Enter to send, Ctrl+Enter for a new line
             </span>
             {said && <span className="text-ink-2 text-md">{said}</span>}
             {problem && <span className="text-bad text-md">{problem}</span>}
             <Speak area={box} words={words} setWords={setWords} onProblem={setProblem} />
-            <Button disabled={busy} onClick={() => pick.current?.click()}>
-              <Upload className="size-4" />
-              {busy ? 'Adding…' : 'Import'}
-            </Button>
-            <input
-              ref={pick}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files?.length) void bring([...e.target.files])
-                e.target.value = ''
-              }}
-            />
+            {!changing && (
+              <>
+                <Button variant="ghost" onClick={() => pick.current?.click()}>
+                  <Upload className="size-4" />
+                  Import a module
+                </Button>
+                <input
+                  ref={pick}
+                  type="file"
+                  accept=".alphakit"
+                  hidden
+                  onChange={(e) => {
+                    if (e.target.files?.length) void attached.bring([...e.target.files])
+                    e.target.value = ''
+                  }}
+                />
+              </>
+            )}
             <Button
               variant="primary"
-              disabled={!words.trim() && !rebuilds}
+              disabled={!ready || attached.busy}
               onClick={() => void build()}
             >
               <Send className="size-4" />

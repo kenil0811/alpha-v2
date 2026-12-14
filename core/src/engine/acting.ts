@@ -23,6 +23,9 @@ import type { Actor } from '../world/journal.ts'
 import { type CallFacts, type Covered, callFacts } from '../world/rules.ts'
 import { taskOfTurn } from '../world/tasks/types.ts'
 import type { User, World } from '../world/world.ts'
+import { approvalOf, covers, giving, keepSent, notGiven } from './approved.ts'
+import { fillingOf, formAt, refusesFilling, sends, went } from './filling.ts'
+import { says } from './says.ts'
 import type { TurnContext } from './tools/common.ts'
 
 export const ACT = 'browse.act' // the card for acting on a site, for a piece of work
@@ -43,13 +46,6 @@ export function workOf(cur: TurnContext): string {
   return task ? `task:${task}` : (cur.root ?? cur.turn ?? 'chat')
 }
 export const tabOf = (cur: TurnContext): string => `${cur.agent ?? CHIEF}.${workOf(cur)}`
-
-// Whether words hold one of a list's entries as whole words; "sign" leaves out sign in, up and out.
-export function says(list: string[], words: string): boolean {
-  const text = words.replace(/\bsign (?:in|up|out)\b/gi, '')
-  const any = list.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'))
-  return new RegExp(`\\b(?:${any.join('|')})\\b`, 'i').test(text)
-}
 
 // Whether a button sends something to other people, or accepts for the person: cookies aside.
 function acts(name: string, dialog: string): boolean {
@@ -109,7 +105,7 @@ export async function stepOf(
   input: Record<string, unknown>,
 ): Promise<Step> {
   const action = input.action
-  if (action !== 'type' && action !== 'choose' && action !== 'click' && action !== 'key')
+  if (!['type', 'choose', 'click', 'key', 'upload'].includes(String(action)))
     return { kind: 'free' }
   // no page in this work yet: the tool says so
   const page = await browser.tab(tab).catch(() => null)
@@ -132,6 +128,9 @@ export async function stepOf(
       words: `Choose “${short(String(input.option ?? ''))}” in ${what || 'a list'}`,
       ...at,
     }
+  if (action === 'upload') {
+    return { kind: 'act', host, words: `Give it the file ${String(input.file ?? '')}`, ...at }
+  }
   if (action === 'click') {
     if (n !== undefined)
       return what ? clickStep(host, what, dialogOf(page, n), n) : { kind: 'free' }
@@ -162,13 +161,32 @@ export const sentence = (world: World, agent: string, site: string) =>
 export interface Did {
   site: string
   words: string
+  sent?: string // it pressed what sends the form the person approved: that button's words
 }
 const didOf = (step: { host: string; words: string }): Did => ({
   site: step.host,
-  words: step.words.replace(/^(?:Type|Choose|Press)\b/, (w) =>
-    w === 'Type' ? 'Typed' : w === 'Choose' ? 'Chose' : 'Pressed',
+  words: step.words.replace(
+    /^(?:Type|Choose|Press|Give)\b/,
+    (w) => ({ Type: 'Typed', Choose: 'Chose', Press: 'Pressed', Give: 'Gave' })[w] ?? w,
   ),
 })
+
+// After a step that pressed what sends the form they approved: once its button has gone from the
+// page, the page as it was is kept on the row.
+export async function keepWhenSent(
+  world: World,
+  browser: BrowserEngine,
+  cur: TurnContext,
+  did: Did,
+  picture: string,
+): Promise<void> {
+  if (!did.sent) return
+  const page = await browser
+    .as(cur.user.id)
+    .tab(tabOf(cur))
+    .catch(() => null)
+  if (page && (await went(page, did.sent))) keepSent(world, cur.turn, did, picture)
+}
 
 // A browse step put to the person: free steps pass; a Never on the site refuses; an Always or
 // a yes that holds for this agent, site and work lets acting through; otherwise a card, with the
@@ -187,7 +205,33 @@ export async function judgeStep(
   // the person has taken the page over: nothing of the agent's reaches it until they hand it back
   if (input.action !== 'read' && browser.as(user.id).holding(tab, true))
     return { allow: false, reason: HELD }
-  const step = await stepOf(browser.as(user.id), tab, input)
+  const first = await stepOf(browser.as(user.id), tab, input)
+  // a workflow's step that only reads a form: what it may never do there is refused with no card,
+  // and what sends the form is judged on the page itself, whatever its button says (rules W19)
+  const filling = fillingOf(world, cur.turn)
+  if (filling && (first.kind !== 'free' || input.action === 'click')) {
+    const page = await browser.as(user.id).tab(tab)
+    const why = await refusesFilling(world, page, filling, input)
+    if (why) return { allow: false, reason: why }
+  }
+  // the one the person approved: the button that sends it is acting, whatever it says (rules W18)
+  const n = typeof input.n === 'number' || typeof input.n === 'string' ? input.n : undefined
+  const approved = filling ? null : approvalOf(world, cur.turn)
+  const on =
+    approved && input.action === 'click' && n !== undefined
+      ? await browser.as(user.id).tab(tab)
+      : null
+  const form = on && n !== undefined ? await formAt(on, n) : null
+  const sending = form && sends(form) ? form.words : undefined
+  const step: Step =
+    on && sending && first.kind === 'free'
+      ? {
+          kind: 'act',
+          host: new URL(on.url()).host,
+          words: `Press ${sending}`,
+          ...(n === undefined ? {} : { n }),
+        }
+      : first
   if (step.kind === 'free') return { allow: true }
   const agent = cur.agent ?? CHIEF
   const name = agentName(world, agent)
@@ -217,6 +261,20 @@ export async function judgeStep(
   const hours = config.limits().yes_hours
   const each = step.kind === 'each'
   const tool = each ? PRESS : ACT
+  // what they approved at the step of its workflow that asked (W18), but an Ask first on the site
+  if (approved && !held.ask && covers(world, approved, step, input)) {
+    if (input.action === 'upload') giving(world, cur.turn, input.file)
+    const why = sending ? notGiven(world, approved, cur.turn) : null
+    if (why) return { allow: false, reason: why }
+    return {
+      allow: true,
+      card: approved.card,
+      did: { ...didOf(step), ...(sending ? { sent: sending } : {}) },
+    }
+  }
+  // filling in a form to read it, with what the row holds: nothing goes by it (W19)
+  if (filling && !held.ask && !each && input.action !== 'click')
+    return { allow: true, did: didOf(step) }
   const parts: Record<string, string> = each
     ? { agent, site: step.host, work, button: step.button }
     : { agent, site: step.host, work }

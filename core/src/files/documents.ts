@@ -69,6 +69,26 @@ export function stillReading(): Promise<void> {
   return Promise.all([...reading.values()]).then(() => undefined)
 }
 
+// Waits while a PDF is being read, for as long as config says: whoever asked for it needs its words.
+export async function onceRead(hash: string): Promise<void> {
+  const r = reading.get(hash)
+  if (!r) return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const enough = new Promise<void>((done) => {
+    timer = setTimeout(done, config.limits().document_wait_ms)
+  })
+  await Promise.race([r, enough])
+  clearTimeout(timer)
+}
+
+// A picture as an agent may look at it (a sketch of a screen, a photo of a form): none for another
+// kind of file, or one too big for the model to take.
+const PICTURES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+export function pictureOf(world: World, f: FileOut): { data: string; mimeType: string } | null {
+  if (!PICTURES.has(f.mime) || f.size > config.limits().picture_look_bytes) return null
+  return { data: world.files.bytes(f.hash).toString('base64'), mimeType: f.mime }
+}
+
 export function readDocument(world: World, hash: string, offset: number) {
   const f = world.files.file(hash) as FileOut
   const doc = world.files.document(hash)

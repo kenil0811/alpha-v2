@@ -7,13 +7,14 @@ import { all, one } from '../../world/db.ts'
 import type { Field } from '../../world/shape/index.ts'
 import type { World } from '../../world/world.ts'
 import type { Automation } from '../automations.ts'
+import { inDoubt } from './look-over.ts'
 import { type RowOut, rowOut, tableNamed } from './rows.ts'
 
 type Becomes = Extract<Trigger, { becomes: string }>
 
 const LINE_KINDS = ['wrote', 'changed', 'landed', 'reverted']
 
-const holds = (v: unknown, value: string) =>
+export const holds = (v: unknown, value: string) =>
   (Array.isArray(v) ? v : [v]).some(
     (x) => typeof x === 'string' && x.toLowerCase() === value.toLowerCase(),
   )
@@ -28,6 +29,24 @@ export function fieldOf(t: { fields: Field[] }, b: Becomes): Field | undefined {
   )
   return offer.length === 1 ? offer[0] : undefined
 }
+
+// The one row a workflow that starts on a state was pressed for (Run now on a row), where its file has
+// no button of its own for rows.
+export function rowPressed(
+  world: World,
+  a: Automation,
+  given: Record<string, unknown>,
+): RowOut | null {
+  const id = (given.row as { id?: unknown } | undefined)?.id
+  if (typeof id !== 'string' || triggersOf(a.trigger).some((t) => 'row' in t)) return null
+  return startsOn(world, a, world.records.get(id)?.table.id) ? rowOut(world, id) : null
+}
+
+// Whether a workflow starts when a row of this table becomes a state, its module's or another's.
+export const startsOn = (world: World, a: Automation, table: string | undefined): boolean =>
+  triggersOf(a.trigger).some(
+    (t) => 'becomes' in t && !!table && tableNamed(world, a, t.in)?.id === table,
+  )
 
 // The rows a line wrote or changed, as its data names them.
 function rowsOf(data: Record<string, unknown>): string[] {
@@ -88,8 +107,13 @@ function became(world: World, a: Automation, b: Becomes, seen: number): string[]
 }
 
 // What a workflow that starts on a state is handed: the rows it left last time that are still in
-// the state, then those that became it since; none when it has no such start.
-export function becameRows(world: World, a: Automation, left: string[]): RowOut[] | null {
+// the state, then those that became it since; none when it has no such start. A row with a value in
+// doubt is held back (rules D23): kept as one not reached yet, and handed once it is settled.
+export function becameRows(
+  world: World,
+  a: Automation,
+  left: string[],
+): { rows: RowOut[]; held: string[] } | null {
   const starts = triggersOf(a.trigger).filter((t): t is Becomes => 'becomes' in t)
   if (!starts.length) return null
   const seen = Number(a.cursor ?? 0)
@@ -107,10 +131,17 @@ export function becameRows(world: World, a: Automation, left: string[]): RowOut[
       ids.add(id)
   }
   for (const b of starts) for (const id of became(world, a, b, seen)) ids.add(id)
-  return [...ids].map((id) => rowOut(world, id)).filter((r): r is RowOut => !!r)
+  const held = new Set([...ids].filter((id) => inDoubt(world, id)))
+  return {
+    rows: [...ids]
+      .filter((id) => !held.has(id))
+      .map((id) => rowOut(world, id))
+      .filter((r): r is RowOut => !!r),
+    held: [...held],
+  }
 }
 
 // Whether a workflow that starts on a state has a row to hand now.
 export function anyBecame(world: World, a: Automation, left: string[]): boolean {
-  return (becameRows(world, a, left)?.length ?? 0) > 0
+  return (becameRows(world, a, left)?.rows.length ?? 0) > 0
 }

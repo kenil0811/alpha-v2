@@ -144,7 +144,7 @@ rule('W1', 'a step names what does it, a workflow none of its own, and no step n
       return (
         fine === '' &&
         said.some((s) => /makes a tab does only that/.test(s)) &&
-        said.some((s) => /runs a script, makes a tab or wakes an agent/.test(s)) &&
+        said.some((s) => /runs a script, makes a tab, wakes an agent or asks the person/.test(s)) &&
         said.some((s) => /same name/.test(s)) &&
         kitChecked('nothing-odd.md', '') !== '' &&
         checkKit(KITS.jobs).length === 0
@@ -443,6 +443,30 @@ rule('W4', 'a row of a step’s list that fails does not stop the step', {
         !jobNamed(w, 'Data engineer')
       )
     },
+    'each source row shows what it gave when last read, a failed one with why, and no column holds it':
+      async (w) => {
+        const good = await source(w, 'Made-up board', 'Data analyst, Office manager')
+        const down = await source(w, 'Quiet board', 'down')
+        const before = w
+          .table('Sources')
+          .fields.map((f) => f.name)
+          .join()
+        await run(w, 'Find jobs')
+        const t = (await w.get(`/api/tables/${w.table('Sources').id}`)).body as {
+          switches?: { reads: Record<string, { ok: boolean; words: string }> }
+        }
+        const reads = t.switches?.reads ?? {}
+        return (
+          reads[good]?.ok === true &&
+          /2 jobs listed/.test(reads[good]?.words ?? '') &&
+          reads[down]?.ok === false &&
+          /did not answer/.test(reads[down]?.words ?? '') &&
+          w
+            .table('Sources')
+            .fields.map((f) => f.name)
+            .join() === before
+        )
+      },
     'the step fails only when no row could be read': async (w) => {
       await source(w, 'Quiet board', 'down')
       await source(w, 'Closed board', 'down')
@@ -625,6 +649,37 @@ rule('W7', 'a start on a state takes every row that became it, whoever set it, e
       await run(w, 'Prepare an application')
       return applications(w, 'Data analyst') === 2
     },
+    'run for one row, it takes that one alone, and the others when it next runs': async (w) => {
+      const one = await personAdds(w, 'Jobs', { Title: 'Data analyst', Status: 'Shortlisted' })
+      await personAdds(w, 'Jobs', { Title: 'Office manager', Status: 'Shortlisted' })
+      const a = workflow(w, 'Prepare an application')
+      const table = w.world.records.get(one)?.table.name
+      await runnerIn(w).runAutomation(a, undefined, { row: { id: one, table } }, { asked: true })
+      const alone = applications(w, 'Data analyst') === 1 && applications(w, 'Office manager') === 0
+      await run(w, 'Prepare an application')
+      return alone && applications(w, 'Office manager') === 1
+    },
+    'two looks at once take a row once: one held up by another run judges it as it stands after':
+      async (w) => {
+        w.world.db.exec("UPDATE automations SET state = 'on'")
+        const a = workflow(w, 'Prepare an application')
+        await personAdds(w, 'Jobs', { Title: 'Data analyst', Status: 'Shortlisted' })
+        const runner = runnerIn(w)
+        const own = runner.runAutomation.bind(runner)
+        let again = 0
+        let before = 0
+        runner.runAutomation = async (x, ...rest) => {
+          if (x.id === a.id) {
+            again++
+            return own(x, ...rest)
+          }
+          // the run this look waits on; another look runs the workflow meanwhile
+          if (!before++) await own(a, undefined, {})
+          return { id: '', state: 'ok', words: '', result: null }
+        }
+        await runner.runDue(Date.now() + 86_400_000)
+        return before > 0 && again === 0 && applications(w, 'Data analyst') === 1
+      },
     'a row that became it while paused is picked up once it is on': async (w) => {
       const a = workflow(w, 'Prepare an application')
       const runner = runnerIn(w)
@@ -870,3 +925,43 @@ rule(
     },
   },
 )
+
+// A Shortlist that marks every data job Shortlisted and tries the others back to New, and one that
+// is no outcome of it (Not a fit) on a job the person set.
+const FORWARD = `export default async (alpha) => {
+  const jobs = await alpha.rows.list('Jobs')
+  await alpha.rows.land('Jobs', jobs.map((j) => ({
+    key: String(j.values.Title).toLowerCase(),
+    row: j.id,
+    values: { Status: /data/i.test(String(j.values.Title)) ? 'Shortlisted' : /office/i.test(String(j.values.Title)) ? 'Not a fit' : 'New' },
+  })))
+  return { words: jobs.length + ' looked at.' }
+}
+`
+
+rule('W16', "a step's outcome moves the person's own state on, only forward", {
+  world: [['jobs']],
+  timeout: 30_000,
+  cases: {
+    'set forward over theirs, never back, and nothing its outcomes do not name': async (w) => {
+      const ahead = await personAdds(w, 'Jobs', { Title: 'Data scientist' })
+      const applied = await personAdds(w, 'Jobs', { Title: 'Data analyst' })
+      const office = await personAdds(w, 'Jobs', { Title: 'Office manager' })
+      await personSets(w, ahead, 'Status', 'New')
+      await personSets(w, applied, 'Status', 'Applied')
+      await personSets(w, office, 'Status', 'New')
+      writeFileSync(join(jobsOf(w).dir, 'scripts', 'shortlist.js'), FORWARD)
+      await runnerIn(w).runAutomation(
+        workflow(w, 'Find jobs'),
+        { user: w.user.id, turn: null },
+        {},
+        { asked: true, only: 'Shortlist' },
+      )
+      return (
+        w.value('Jobs', ahead, 'Status') === 'Shortlisted' &&
+        w.value('Jobs', applied, 'Status') === 'Applied' &&
+        w.value('Jobs', office, 'Status') === 'New'
+      )
+    },
+  },
+})

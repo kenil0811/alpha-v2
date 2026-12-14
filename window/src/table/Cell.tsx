@@ -1,6 +1,6 @@
 // One cell of a table's grid: its value as the column shows it (a choice, tags, words that run
 // on over the empty cells after it, wrap or are clipped), its mark where Alpha is not sure (R7), its
-// open tasks, and a newer value kept beside it (D3). A click picks it, a double-click edits it.
+// open tasks, a newer value kept beside it (D3), and why it looks wrong (D23). A click picks it, a double-click edits it.
 import type { FieldView, RowView } from '@alpha/core/api'
 import { ListChecks, MessageSquare } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
@@ -8,6 +8,7 @@ import { cn } from '../ui/cn.ts'
 import { Dot } from '../ui/dot.tsx'
 import { Choice } from '../ui/pill.tsx'
 import { tipNow } from '../ui/tooltip.tsx'
+import { useRowSwitches } from './context.ts'
 import type { Spill } from './layout.ts'
 import { TagChips } from './Tags.tsx'
 import {
@@ -20,7 +21,12 @@ import {
   NUMERIC,
   show,
   TINT,
+  when,
 } from './values.ts'
+
+// What a source row gave when last read, in a line.
+const readTip = (r: { at: string; ok: boolean; words: string }) =>
+  `Last read ${when(r.at)}: ${r.ok ? r.words : `failed. ${r.words}`}`
 
 export function Cell({
   field: f,
@@ -57,6 +63,9 @@ export function Cell({
 }) {
   const value = r.values[f.slug]
   const source = r.sources[f.slug]
+  const doubt = r.doubts?.[f.slug]
+  // a source row: what it gave when last read, on its name's hover
+  const read = useRowSwitches()?.reads[r.id]
   const text = show(f, value, names)
   const mark = source ? MARK[source.kind] : undefined
   const empty = value === null || value === undefined || text === ''
@@ -115,7 +124,7 @@ export function Cell({
               mark && 'pr-0.5 text-ink-2 italic',
               tone && INK[tone],
             )}
-            data-tip={text.length > 30 ? text : undefined}
+            data-tip={first && read?.ok ? readTip(read) : text.length > 30 ? text : undefined}
           >
             {text}
           </span>
@@ -150,8 +159,14 @@ export function Cell({
           </span>
         )}
       </button>
+      {/* a source whose last read failed, on its name, in the needs-you amber: when and why (13 Dec) */}
+      {first && read && !read.ok && (
+        <Dot s="yes" tip={readTip(read)} className="absolute top-1.5 right-1.5" />
+      )}
+      {/* a value that looked wrong as it came in (rules D23), in the needs-you amber: why, on hover */}
+      {doubt && <Dot s="yes" tip={doubt} className="absolute top-1.5 right-1.5" />}
       {/* a newer value kept beside theirs, or a script's figure (rules D3): its words on hover */}
-      {source?.beside && (
+      {source?.beside && !doubt && (
         <Dot s="read" tip={source.beside.words} className="absolute top-1.5 right-1.5" />
       )}
     </div>

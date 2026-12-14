@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Manifest } from '@alpha/kit-sdk'
 import { parse } from 'yaml'
 import { one } from '../../world/db.ts'
+import type { Table } from '../../world/shape/index.ts'
 import type { World } from '../../world/world.ts'
 import {
   type Automation,
@@ -25,6 +26,8 @@ export interface Walls {
   reads: Set<string> | null // none: any table
   effects: Set<string> | null
   connectors: Set<string> // the connectors whose reads it may use: its kit's uses, lower case
+  // the states its step's outcomes set, by field, lower case: they move the person's on (W16)
+  moves?: Record<string, string[]>
 }
 
 // A connector or a table an automation needs that is not there (needs), in words.
@@ -86,6 +89,20 @@ export function usesOf(dir: string) {
   return Manifest.shape.uses.safeParse(y?.uses ?? []).data ?? []
 }
 
+// A table of a module this one names in its uses, by the name its kit gave it: that module's, whatever
+// another module calls a table of its own.
+export function usedTable(world: World, dir: string, name: string): Table | undefined {
+  for (const u of usesOf(dir)) {
+    if (!u.kit || !u.tables.some((t) => t.toLowerCase() === name.toLowerCase())) continue
+    const m = world.shape.ownModule(u.kit)
+    const t = m
+      ? world.shape.tables(m.id).find((x) => (x.key ?? x.name).toLowerCase() === name.toLowerCase())
+      : undefined
+    if (t) return t
+  }
+  return undefined
+}
+
 // The connectors a module's kit names in its uses, lower case: whose reads its scripts may use.
 export const connectorsOf = (dir: string): Set<string> =>
   lower(usesOf(dir).flatMap((u) => (u.connector ? [u.connector] : [])))
@@ -135,8 +152,13 @@ export function wallsFor(
       effects: new Set(['browser.open', 'browser.extract']),
       connectors: lower(connectors),
     }
+  const moves: Record<string, string[]> = {}
+  for (const o of s?.outcomes ?? [])
+    for (const [f, v] of Object.entries(o.sets ?? {}))
+      moves[f.toLowerCase()] = [...(moves[f.toLowerCase()] ?? []), String(v).toLowerCase()]
   return {
     kind: 'file',
+    ...(Object.keys(moves).length ? { moves } : {}),
     // a file that names no tables writes its module's own, as a try does
     touches: lower(file.touches ?? own),
     reads: lower([...own, ...uses]),
@@ -155,7 +177,7 @@ export function overRuns(
   const n = Number(
     one<{ n: number }>(
       runner.world.db,
-      'SELECT count(*) AS n FROM runs WHERE automation_id = ? AND parent IS NULL AND started_at >= ? AND (data IS NULL OR (data NOT LIKE \'%"skipped":true%\' AND data NOT LIKE \'%"quiet":true%\'))',
+      'SELECT count(*) AS n FROM runs WHERE automation_id = ? AND parent IS NULL AND started_at >= ? AND (data IS NULL OR (data NOT LIKE \'%"skipped":true%\' AND data NOT LIKE \'%"quiet":true%\' AND data NOT LIKE \'%"on":{%\'))',
       a.id,
       new Date(nowMs - 86_400_000).toISOString(),
     )?.n ?? 0,

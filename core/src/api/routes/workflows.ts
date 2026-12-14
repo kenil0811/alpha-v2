@@ -11,6 +11,8 @@ import { wroteOf } from '../../modules/runs/wrote.ts'
 import { one, parse } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import type { Ctx } from '../ctx.ts'
+import { storyOf } from '../module-story.ts'
+import type { ModuleStory } from '../module-story-types.ts'
 import type { RunRowsView, WorkflowView } from '../workflow-types.ts'
 import { fileOfWorkflow, rowsWorked, stepsOf, workflowView } from '../workflow-view.ts'
 
@@ -31,6 +33,14 @@ export function registerWorkflows(ctx: Ctx): void {
     return shownAutomations(world)
       .sort((a, b) => at(a.module) - at(b.module))
       .map((a) => workflowView(world, a))
+  })
+
+  // what happens in a module, step by step, for its Setup
+  app.get('/api/modules/:id/story', async (req): Promise<{ story: ModuleStory | null }> => {
+    const { id } = z.object({ id: z.string() }).parse(req.params)
+    const m = world.shape.module(id)
+    if (!m) throw new Refused('That module is not there.', 'gone')
+    return { story: storyOf(world, m) }
   })
 
   app.get('/api/modules/:id/workflows', async (req): Promise<WorkflowView[]> => {

@@ -94,6 +94,110 @@
       "description": "Kept off the rail for everyone; it opens from its link and from search (⌘K).",
       "type": "boolean"
     },
+    "story": {
+      "description": "What happens in it, step by step, as its Setup tells it: see What happens.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "What it tells, in a line: What happens to an application."
+        },
+        "steps": {
+          "minItems": 1,
+          "maxItems": 9,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "What happens, or what the person does, in a few plain words: Gets it ready; Check it and approve."
+              },
+              "you": {
+                "default": false,
+                "description": "The person does this one; left out, Alpha does. Theirs stand out.",
+                "type": "boolean"
+              },
+              "when": {
+                "description": "When, in a few light words after who does it: always; every 2 hours; only if a form asks something new.",
+                "type": "string",
+                "maxLength": 90
+              },
+              "says": {
+                "description": "What it does, in a sentence or two, shown once the step is opened.",
+                "type": "string",
+                "maxLength": 240
+              },
+              "does": {
+                "default": [],
+                "description": "The workflows that do it, by name, for whether it is on, when it last ran and what stopped; where one workflow does several of these, its step too, Find jobs: Filter, so the one at work is lit.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "change": {
+                "default": [],
+                "description": "The tables of the module the person changes it by: their resumes, their rules.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "now": {
+                "description": "How many rows are at it now.",
+                "type": "object",
+                "properties": {
+                  "table": {
+                    "type": "string",
+                    "description": "The table its rows are in."
+                  },
+                  "where": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "description": "The rows at this step, by choice field: { Stage: [Review] }."
+                  },
+                  "says": {
+                    "default": "{n} now",
+                    "description": "How their number is said, {n} in it: {n} waiting.",
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "table",
+                  "where"
+                ]
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "description": "Its steps in order, seven at the most where that says it: a step is what a person would call one, not a step of a workflow."
+        }
+      },
+      "required": [
+        "title",
+        "steps"
+      ],
+      "title": "What happens"
+    },
     "title": {
       "description": "The module's name as the person sees it, when it differs from the kit's lasting name.",
       "type": "string",
@@ -157,6 +261,38 @@
             "required": [
               "key",
               "in"
+            ]
+          }
+        },
+        "lists": {
+          "default": [],
+          "description": "Lists (views) renamed or replaced by another, so an update keeps each in the place the person gave it among the lists.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "The list's name before."
+              },
+              "to": {
+                "type": "string",
+                "description": "Its name now."
+              },
+              "in": {
+                "type": "string",
+                "description": "The version that renamed it."
+              },
+              "table": {
+                "type": "string",
+                "description": "Its table."
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "in",
+              "table"
             ]
           }
         }
@@ -407,6 +543,10 @@
                   "description": "Its values never reach a journal line: \"(kept out)\" there instead.",
                   "type": "boolean"
                 },
+                "auto": {
+                  "description": "Set by the module's workflows and its rows' moves alone (a choice): the person reads it and cannot type over it, and a board by it is not dragged.",
+                  "type": "boolean"
+                },
                 "kept": {
                   "description": "Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field.",
                   "type": "boolean"
@@ -435,6 +575,143 @@
             "items": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          "opens": {
+            "description": "Where a row opens on a click: beside the table (left out), or page, its own page, on the first of its tabs.",
+            "type": "string",
+            "enum": [
+              "beside",
+              "page"
+            ]
+          },
+          "head": {
+            "description": "The fields said in a line under a row's name on its own page, in order: where it stands, then what is looked at most.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "moves": {
+            "description": "Changes of a row in one press: see A row's move.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "What the line in its menu says: Remove from shortlist."
+                },
+                "sets": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "The values it leaves on the row, by choice field: { Status: Not for me }."
+                },
+                "when": {
+                  "description": "The rows it is offered on: those whose field holds one of these choices; left out, every row.",
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "why": {
+                  "description": "Asks why as it is pressed, and turns the answer into a line of that table, shown with what it would change before it is saved.",
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "string",
+                      "description": "The table of lines that ranks the rows (its text: ranks)."
+                    },
+                    "reasons": {
+                      "minItems": 1,
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "description": "The reasons offered to press, in their words: Pays too little. Their own words are always taken."
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "reasons"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "sets"
+              ],
+              "title": "A row's move",
+              "description": "A change the person makes to a row in one press, from its right-click, its ⋮ and its panel: the values are theirs, at once, with Undo. Unlike a row's button, no workflow runs; one that starts on the state it leaves does."
+            }
+          },
+          "flow": {
+            "description": "A row’s own page as a flow of steps, one at a time, with Next and Back, in place of its tabs, while the work on it is the person’s to go through.",
+            "type": "object",
+            "properties": {
+              "steps": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The tabs that are its steps, by key, in order. Sending it is the last step, drawn by Alpha, where a tab of answers has a yes."
+              },
+              "while": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "description": "The rows it is for, by choice field: { Stage: [Questions, Review] }. Any other row shows its tabs."
+              },
+              "no": {
+                "description": "The move offered on the first step, for a row they will not go on with: Skip.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "steps",
+              "while"
+            ]
+          },
+          "yours": {
+            "description": "The rows that wait for the person, by choice field, in the order they are gone through: { Stage: [Questions, Review] }. A row’s own page then goes from one of them to the next.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "text": {
@@ -508,6 +785,49 @@
               "leads": {
                 "description": "The measured table's field an effect of the check leads with (the row it names first).",
                 "type": "string"
+              },
+              "ranks": {
+                "description": "Its lines say what the person is looking for among the measured rows, and Alpha ranks the rows by them. The table opens as that list, beside what it does to the rows, and a change shows its effect before it is saved. A script asks alpha.rows.fit(row) and counts nothing itself.",
+                "type": "object",
+                "properties": {
+                  "drops": {
+                    "type": "string",
+                    "description": "The heading whose lines a row must meet: one it misses, it is out."
+                  },
+                  "prefers": {
+                    "type": "string",
+                    "description": "The heading whose lines count for a row, the most important first: a row that meets the first comes before one that does not, whatever the rest, and so on down."
+                  },
+                  "open": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "description": "The measured rows still to be decided, by choice field: { Status: [New] }. A change of the lines is shown on these before it is saved."
+                  },
+                  "match": {
+                    "type": "string",
+                    "description": "The measured table's choice field Alpha fills with how well a row fits: three choices, the best first (Strong match, Good match, Possible)."
+                  },
+                  "order": {
+                    "type": "string",
+                    "description": "The measured table's number field Alpha fills so that rows sort by fit, the most fitting highest."
+                  }
+                },
+                "required": [
+                  "drops",
+                  "prefers",
+                  "open",
+                  "match",
+                  "order"
+                ]
               }
             },
             "required": [
@@ -783,9 +1103,256 @@
             "minLength": 1
           },
           "page": {
+            "description": "The page in pages/ that draws it, by its file name without .html.",
             "type": "string",
-            "minLength": 1,
-            "description": "The page in pages/ that draws it, by its file name without .html."
+            "minLength": 1
+          },
+          "draws": {
+            "description": "What Alpha draws on it itself, in place of a page: see A tab Alpha draws.",
+            "type": "object",
+            "properties": {
+              "as": {
+                "type": "string",
+                "enum": [
+                  "brief",
+                  "document",
+                  "answers",
+                  "thread"
+                ],
+                "description": "brief: what the row is about, to read before anything is done on it: the text fields named in beside, each under its name (a line that starts with ✓ is one that fits, with ! one to mind), then the whole of it, folded. document: the newest file of one kind on the row, its pages drawn whole, and a box to ask for a change of it. answers: the questions a form asks as one list, with what goes in each, the ones that wait for the person first, each marked as one of their defaults or new for this row, and the workflow's yes at the foot. thread: what was written about the row, newest first, what was sent, and the notes people keep on it beside them."
+              },
+              "document": {
+                "description": "For a document: which kind of document its rows take. For answers: the kind a question that takes a file is given, the one on the row and never another.",
+                "type": "string",
+                "minLength": 1
+              },
+              "beside": {
+                "default": [],
+                "description": "Text fields of the row said above it; every “quoted” line of one is marked on the document.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "change": {
+                "description": "For a document: the row's button that makes it again from the person's words (a button with words), shown as a box on the tab.",
+                "type": "string",
+                "minLength": 1
+              },
+              "picks": {
+                "description": "For a document: the ones to start from, shown as cards to pick from over it (a few resumes, a few letters).",
+                "type": "object",
+                "properties": {
+                  "table": {
+                    "type": "string",
+                    "description": "The setup table whose rows are the ones to start from."
+                  },
+                  "about": {
+                    "description": "Its text field that says what each is good for.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "type": "string",
+                    "description": "The relation of the row to it: the one it was made from."
+                  },
+                  "button": {
+                    "type": "string",
+                    "description": "The row’s button (with words) that makes the document from the one picked, whose name it is given."
+                  },
+                  "keep": {
+                    "description": "The row’s button (with words) that keeps the document as it goes now as one to start from, under the name given.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "table",
+                  "on",
+                  "button"
+                ]
+              },
+              "whole": {
+                "description": "For a brief: the long text it sums up, on a row this one points at (a job’s posting).",
+                "type": "object",
+                "properties": {
+                  "through": {
+                    "type": "string",
+                    "description": "The relation of the row to the one that holds it."
+                  },
+                  "field": {
+                    "type": "string",
+                    "description": "Its text field."
+                  }
+                },
+                "required": [
+                  "through",
+                  "field"
+                ]
+              },
+              "rewrite": {
+                "description": "For answers: the button (with words) of the part's rows that writes an answer again as the person asks. Its script returns the new answer as value; it goes in the box, theirs, with Undo.",
+                "type": "string",
+                "minLength": 1
+              },
+              "part": {
+                "description": "For answers and a thread: the table whose rows are part of this one. For answers a row is a question, read by fills. For a thread a row is a message, read by says.",
+                "type": "string",
+                "minLength": 1
+              },
+              "asks": {
+                "default": [],
+                "description": "For answers: the workflow steps that ask the person (asks) which are answered here, and so have no tab of their own in the module: the review whose yes is at the foot, and the one that asks the questions.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "fills": {
+                "description": "For answers: the part's fields that say each thing of a question.",
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "What the form asks: text."
+                  },
+                  "answer": {
+                    "type": "string",
+                    "description": "What goes in it: text."
+                  },
+                  "needed": {
+                    "description": "Whether the form needs it: a choice of Yes and No.",
+                    "type": "string"
+                  },
+                  "takes": {
+                    "description": "What the form takes there: a choice of Words, A number, A whole number, A date, One of its choices, A file and Kept on the site. An answer that does not fit is said on its row and holds back the yes; a file is the row’s own document and is not typed; one kept on the site (a profile’s work experience) is changed there.",
+                    "type": "string"
+                  },
+                  "rule": {
+                    "description": "What the form says an answer must be, as text: between 0 and 99, at most 300 characters. For one kept on the site, where to change it, ending in its address.",
+                    "type": "string"
+                  },
+                  "choices": {
+                    "description": "The answers it offers, as text, one a line.",
+                    "type": "string"
+                  },
+                  "new": {
+                    "default": {},
+                    "description": "The answers that are new for this row, by a choice field of the part: { From: [Written for this job] }. The rest are marked as defaults.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "question",
+                  "answer"
+                ]
+              },
+              "defaults": {
+                "description": "For answers: where the answers that are the same for every row are kept. Each answer gets Save as default, which writes it there as the person’s own.",
+                "type": "object",
+                "properties": {
+                  "table": {
+                    "type": "string",
+                    "description": "The table that keeps them."
+                  },
+                  "question": {
+                    "type": "string",
+                    "description": "Its field for the question: text."
+                  },
+                  "answer": {
+                    "type": "string",
+                    "description": "Its field for the answer: text."
+                  },
+                  "same": {
+                    "description": "A text field of the part naming the default an answer was taken from, by its question.",
+                    "type": "string"
+                  },
+                  "sets": {
+                    "default": {},
+                    "description": "What else a default the person saves holds: { From: You }.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "table",
+                  "question",
+                  "answer"
+                ]
+              },
+              "says": {
+                "description": "For a thread: the part's fields that say each thing of a message.",
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "What it is about: a subject."
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "When it came: a date."
+                  },
+                  "from": {
+                    "description": "Who wrote it.",
+                    "type": "string"
+                  },
+                  "words": {
+                    "description": "What it says, in a sentence.",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "What kind it is: a choice, drawn in its colour.",
+                    "type": "string"
+                  },
+                  "whole": {
+                    "description": "All of it, folded under the rest.",
+                    "type": "string"
+                  },
+                  "link": {
+                    "description": "Where it is, to open.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "at"
+                ]
+              },
+              "over": {
+                "default": {},
+                "description": "For answers: the rows whose answers are no longer changed, by a choice field: { Stage: [Applied] }.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "required": [
+              "as"
+            ],
+            "title": "A tab Alpha draws"
           },
           "maker": {
             "description": "Its maker: a script under scripts/, by its path there (statement/run.js; statement alone is that folder’s run.js), that makes what the tab shows for one row, kept with its date.",
@@ -924,8 +1491,7 @@
         },
         "required": [
           "key",
-          "title",
-          "page"
+          "title"
         ],
         "title": "A tab",
         "description": "A page drawn on each row of a table, beside the row's own fields: from the row and what links to it, or from what its maker made for the row, which the person can edit in place and save as a version."

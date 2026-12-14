@@ -10,7 +10,7 @@ import { AddApp, AppCard, useHomeApps } from './AppCards.tsx'
 import { api, Problem } from './api.ts'
 import { CardGrid, type GridCard } from './CardGrid.tsx'
 import { ForYou, useForYou } from './ForYou.tsx'
-import { fromWhom, NeedsYou } from './NeedsYou.tsx'
+import { fromWhom, NeedsYou, waitingOnHome } from './NeedsYou.tsx'
 import { shownScreens } from './plugin/screens.ts'
 import { ReadLine } from './ReadReport.tsx'
 import { StoryCard, useStory } from './story/StoryCard.tsx'
@@ -71,7 +71,7 @@ export function Home({
   const clearing = useAct(() => load())
 
   const from = fromWhom(stream?.cards ?? [], stream?.attention ?? [], agents)
-  const waiting = (stream?.cards.length ?? 0) + (stream?.attention.length ?? 0)
+  const waiting = waitingOnHome(stream?.cards ?? []) + (stream?.attention.length ?? 0)
 
   // a card shows only when it has something: no empty frames
   const grid: GridCard[] = []

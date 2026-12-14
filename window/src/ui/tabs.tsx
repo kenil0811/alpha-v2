@@ -13,6 +13,7 @@ import { useBarSlot } from './bar-slot.tsx'
 import { cn } from './cn.ts'
 import { PillSwitch } from './pill-switch.tsx'
 import { Roll } from './roll.tsx'
+import { Steady } from './steady.tsx'
 import type { TabKeeping } from './tab-order.ts'
 
 export type Tab = {
@@ -22,6 +23,7 @@ export type Tab = {
   sel: boolean
   icon?: ReactNode | undefined
   count?: number | undefined
+  calls?: boolean | undefined // its count waits on the person: drawn as Needs you's
   table?: TableSummary | undefined // a table's tab: right-click and double-click rename and arrange it
   module?: string | undefined // the module whose header a table's tab is in
   onPick?: (() => void) | undefined // a tab kept on the page, not in the address
@@ -102,7 +104,7 @@ export function Tabs({
               )}
             >
               {t.icon && <span className="text-ink-3">{t.icon}</span>}
-              {t.label}
+              <Steady>{t.label}</Steady>
               {t.count !== undefined && (
                 <Roll value={t.count} className="font-normal text-ink-3 text-xs" />
               )}

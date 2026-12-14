@@ -21,6 +21,7 @@ import {
 } from '../../modules/kits/index.ts'
 import { packLook } from '../../modules/pack-look.ts'
 import { installPack } from '../../modules/packs.ts'
+import { startsOn } from '../../modules/runs/becomes.ts'
 import { waitsOf } from '../../modules/runs/waits.ts'
 import { startKeeping } from '../../modules/starts-keeping.ts'
 import { FOLDERS } from '../../signing.ts'
@@ -247,25 +248,38 @@ export function registerKits(ctx: Ctx): void {
   app.post('/api/automations/:id/run', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params)
     // a row's button: the run gets that row ({ id, table }) as input.row
-    const { row } = z.object({ row: z.string().optional() }).parse(req.body ?? {})
+    // words: what the person asked for as they pressed it (a button with words), waited for, so the
+    // screen says when it is done and how it went
+    const { row, words } = z
+      .object({ row: z.string().optional(), words: z.string().trim().min(1).max(4_000).optional() })
+      .parse(req.body ?? {})
     const runner = engine.hands?.runner
     const a = automations(world).find((x) => x.id === id)
     if (!runner || !a) throw new Refused('That automation is not there.', 'gone')
     const on = row ? world.records.get(row) : null
     if (row && !on) throw new Refused('That row is not there.', 'gone')
-    if (on && on.table.module.id !== a.module)
+    if (on && on.table.module.id !== a.module && !startsOn(world, a, on.table.id))
       throw new Refused('That automation is not on this row’s table.')
     // the person asked for it now: a paused automation runs this once; a busy one says so at once,
     // beside the button, and the run goes on behind
     runner.refuseRun(a, { asked: true })
-    void runner
-      .runAutomation(
-        a,
-        { user: user.id, turn: null },
-        on ? { row: { id: on.record.id, table: on.table.name } } : {},
-        { asked: true },
-      )
-      .catch(() => undefined)
+    const run = runner.runAutomation(
+      a,
+      { user: user.id, turn: null },
+      {
+        ...(on ? { row: { id: on.record.id, table: on.table.name } } : {}),
+        ...(words ? { words } : {}),
+      },
+      { asked: true },
+    )
+    if (words) {
+      const out = await run
+      if (out.state !== 'ok') throw new Refused(out.words)
+      // what its script gave back for the person to have (an answer written again)
+      const value = (out.result as { value?: unknown } | null)?.value
+      return { ok: true, words: out.words, ...(value === undefined ? {} : { value }) }
+    }
+    void run.catch(() => undefined)
     return { ok: true }
   })
 

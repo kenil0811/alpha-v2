@@ -4,6 +4,9 @@ export {
   dialogOf,
   element,
   focused,
+  giveFile,
+  type InForm,
+  inForm,
   outlined,
   press,
   pressAt,
@@ -12,6 +15,7 @@ export {
   said,
   see,
   typeInto,
+  wentFrom,
   whatAt,
 } from './browse.ts'
 export {

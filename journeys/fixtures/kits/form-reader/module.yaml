@@ -1,0 +1,50 @@
+# A made-up kit for the journey that reads a form before anything is sent (rules W17 to W19): one job
+# with a form in three parts on the made-up site, what a made-up person has answered before, a
+# question only they can answer, and the form sent on their yes. Never a client's.
+name: Form applications
+version: 0.1.0
+api: 7
+business_case:
+  for: A person applying for jobs whose forms each ask their own questions.
+  keeps: Each application, what its form asks and what goes in it.
+  decides: Which applications go out, and as they are.
+tables:
+  - name: Jobs
+    about: One job to apply for.
+    documents: [Resume]
+    fields:
+      - { name: Title, kind: text, about: The job's title. }
+      - { name: Company, kind: text, about: Who is hiring. }
+      - { name: Form, kind: link, about: The page its application form is on. }
+      - { name: Known, kind: text, about: "What the person has answered before, a line each: the question, then the answer." }
+      - { name: Stage, kind: choice, choices: [New, Getting ready, Questions, Review, Applied, Not for me], about: Where the application stands. }
+      - { name: Form read, kind: choice, choices: [In part, To the end], about: How far its form was read. }
+  - name: Form answers
+    about: One question on one job's form, and what goes in it.
+    fields:
+      - { name: Question, kind: text, about: As the form asks it. }
+      - { name: Answer, kind: text, about: "What goes in the form, word for word; empty when only the person knows." }
+      - { name: Takes, kind: choice, choices: [Words, A number, A whole number, One of its choices, A file], about: "What the form takes there." }
+      - { name: Rule, kind: text, about: "What the form says an answer must be, in its own words." }
+      - { name: Choices, kind: text, about: "The answers the form offers, one a line." }
+      - { name: Job, kind: relation, relates_to: Jobs, part_of: true, about: The job whose form asks it. }
+  - name: Questions for you
+    setup: true
+    about: A question a form asked that nothing known answers.
+    fields:
+      - { name: Question, kind: text, about: As the form asks it. }
+      - { name: Answer, kind: text, about: The person's answer. }
+      - { name: State, kind: choice, choices: [Open, Answered], about: Whether it was answered. }
+      - { name: Choices, kind: text, about: "The answers the form offers, one a line." }
+      - { name: Asked by, kind: relation, relates_to: Jobs, many: true, about: The jobs that wait on it. }
+tabs:
+  - key: questions
+    title: Questions
+    table: Jobs
+    draws:
+      as: answers
+      part: Form answers
+      document: Resume
+      asks: [Review, Questions]
+      fills: { question: Question, answer: Answer, takes: Takes, rule: Rule, choices: Choices }
+      over: { Stage: [Applied, Not for me] }

@@ -1,0 +1,30 @@
+name: an-application-goes-out-on-one-yes
+title: 'The yes at the review of an application is the yes to sending it: filled in and sent as they saw it, with no second card'
+why: >
+  Kenil, 13 Dec, call 2 of the job search plan: his Approve at Review is also the yes to submit, as
+  one yes is enough once he has seen everything that goes. Acting on a site asks on a card of its own
+  for each piece of work (rules L2), so each application would have asked twice. It passes when the
+  job waits for him with its answers and resume and the site it goes to, nothing reaches the site
+  before his yes, the form is then sent once with the answers as he saw them and the resume
+  attached, no permission card is opened, the page as sent is on the job, and the job is Applied.
+  The job, the form and the person are made up (journeys/fixtures/kits/applications,
+  journeys/fixtures/sites/apply).
+alpha_agents: true
+steps:
+  - site: { from: journeys/fixtures/sites/apply }
+  - kit: { from: journeys/fixtures/kits/applications, automations: 'on' }
+  - drop: { from: journeys/fixtures/builds/job-search, on: { table: Jobs, row: Backend Developer } }
+  - edit: { table: Jobs, row: 'Backend Developer', field: Status, to: Shortlisted }
+  - due: true
+    checks:
+      - asked: { at_least: 1, at_most: 1 }
+      - site_requests: { path: /apply/sent.html, count: 0 }
+  - card: { words: 'Backend Developer', asks: true, choice: 'yes' }
+  - due: true
+    checks:
+      - site_requests: { path: /apply/sent.html, count: 1 }
+      - site_got: { path: /apply/sent.html, holds: ['name=Sam\+Arden', 'sam%40arden.example', 'kept\+payment\+services\+running', 'notice=1\+month', 'resume=resume.md'] }
+      - permission_cards: 0
+      - in_state: { state: Applied, at_least: 1 }
+      - file_on_row: { table: '^Jobs$', name: '^Sent on' }
+      - errors: 0

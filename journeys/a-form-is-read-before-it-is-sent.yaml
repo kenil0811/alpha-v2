@@ -1,0 +1,47 @@
+name: a-form-is-read-before-it-is-sent
+title: 'A form is gone through and filled in to learn what it asks, nothing sent; what only the person knows is asked once, and it goes out as they approved it'
+why: >
+  Kenil, 13 Dec, 22:42 and 22:47: shortlisted jobs go to a module that fills in their questions, asks
+  when it has no answer, puts them to review and submits on his yes, and it is fine to pre-fill a
+  form without submitting. A form shows its later questions only once the earlier ones are filled in,
+  so before this, what it asks was only met after his yes. It passes when the agent goes through a
+  form in three parts with no card and sends nothing, the questions nothing known answers are asked
+  once each, one of them because the form takes a number and what is known is words (Kenil, 14 Dec,
+  10:26: his pay went in as "open to discussion"), the answers take the form to its end, the person sees what goes in it, and their yes
+  sends it once, as they saw it. The job, the form and the person are made up
+  (journeys/fixtures/kits/form-reader, journeys/fixtures/sites/apply-parts).
+alpha_agents: true
+steps:
+  - site: { from: journeys/fixtures/sites/apply-parts }
+  - kit: { from: journeys/fixtures/kits/form-reader, automations: 'on' }
+  - drop: { from: journeys/fixtures/builds/job-search, on: { table: Jobs, row: Backend Developer } }
+  - edit: { table: Jobs, row: 'Backend Developer', field: Stage, to: Getting ready }
+  - due: true
+    checks:
+      - site_requests: { path: /apply/sent.html, count: 0 }
+      - permission_cards: 0
+      - errors: 0
+  - due: true
+    checks:
+      - in_state: { state: Questions, at_least: 1 }
+      - asked: { at_least: 2, at_most: 2 }
+  - card: { words: 'move to Pune', asks: true, choice: 'yes' }
+  - due: true
+  - card: { words: 'yearly pay', asks: true, choice: '4200000' }
+  - due: true
+    checks:
+      - site_requests: { path: /apply/sent.html, count: 0 }
+      - permission_cards: 0
+  - due: true
+    checks:
+      - in_state: { state: Review, at_least: 1 }
+      - asked: { at_least: 1, at_most: 1 }
+  - card: { words: 'Backend Developer', asks: true, choice: 'yes' }
+  - due: true
+    checks:
+      - site_requests: { path: /apply/sent.html, count: 1 }
+      - site_got: { path: /apply/sent.html, holds: ['name=Sam\+Arden', 'sam%40arden.example', 'notice=1\+month', 'move=Yes', 'pay=4200000', 'resume=resume.md'] }
+      - permission_cards: 0
+      - in_state: { state: Applied, at_least: 1 }
+      - file_on_row: { table: '^Jobs$', name: '^Sent on' }
+      - errors: 0

@@ -48,6 +48,18 @@ describe('an automation’s next run', () => {
   })
 })
 
+describe('a pattern in words', () => {
+  it('says the common ones as a person would, and any other as it is', () => {
+    const words = (cron: string) => whenWords({ cron })
+    expect(words('0 */2 * * *')).toBe('every 2 hours')
+    expect(words('15 */4 * * *')).toBe('every 4 hours, 15 minutes past')
+    expect(words('0 * * * *')).toBe('every hour')
+    expect(words('0 9,13,17 * * *')).toBe('every day at 09:00, 13:00 and 17:00')
+    expect(words('30 7 * * 1-5')).toBe('every weekday at 07:30')
+    expect(words('*/20 8-18 * * *')).toBe('on the pattern */20 8-18 * * *')
+  })
+})
+
 describe('a row’s button (a row trigger)', () => {
   const t = { row: 'Deals', button: 'Send a reminder' }
   it('reads as a button on the table’s rows, in words', () => {

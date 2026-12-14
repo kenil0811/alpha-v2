@@ -1,4 +1,4 @@
-// A module's Setup, its last tab and its one place: its workflows first (Workflows.tsx), then the
+// A module's Setup, its last tab and its one place: what happens in it first (ModuleStory.tsx), then the
 // rules no workflow's step decides by, its boundaries and how to work in it, every table it has
 // and the files on its rows, and no more. The rest about a module is its details, a page of its own
 // a link on Setup opens: where it comes from, what it is for, the agents it brings, the notes
@@ -16,6 +16,7 @@ import { HowToWork } from './HowToWork.tsx'
 import { useLayout } from './layout.ts'
 import { ModuleCase } from './ModuleCase.tsx'
 import { ModuleChecks } from './ModuleChecks.tsx'
+import { StoryCard } from './ModuleStory.tsx'
 import { originWords } from './Modules.tsx'
 import { Yours } from './ModuleYours.tsx'
 import { Rules } from './RulesText.tsx'
@@ -32,7 +33,6 @@ import { Part } from './ui/part.tsx'
 import { SmallCell, SmallRow, SmallTable } from './ui/small-table.tsx'
 import { updatedWords } from './ui/update-now.tsx'
 import { Words } from './ui/words.tsx'
-import { WorkflowsCard } from './Workflows.tsx'
 
 export function ModuleSetup({ m }: { m: ModuleView }) {
   // the lines read again whenever the module is
@@ -41,7 +41,7 @@ export function ModuleSetup({ m }: { m: ModuleView }) {
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex max-w-page flex-col gap-5 px-7 py-6">
-        <WorkflowsCard m={m} version={version} />
+        <StoryCard m={m} version={version} />
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <Rules module={m.id} version={version} />

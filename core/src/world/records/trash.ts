@@ -156,8 +156,10 @@ export function takeOut(
       'row_files',
       'kit_rows',
       'turned_down',
+      'doubts',
       'text_judgements',
       'row_switches',
+      'rows_waiting',
       'row_says',
     ])
       run(records.db, `DELETE FROM ${side} WHERE record_id = ?`, id)

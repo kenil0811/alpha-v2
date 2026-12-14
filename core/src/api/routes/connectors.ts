@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { type Connector, chromePath, siteOf } from '@alpha/connector-sdk'
 import { z } from 'zod'
 import { bridges } from '../../bridge/hub.ts'
-import { onComputer, signInPlace } from '../../bridge/sites.ts'
+import { computerFirst, signInPlace } from '../../bridge/sites.ts'
 import {
   type Added,
   addFolder,
@@ -28,13 +28,13 @@ import { signInApps } from './signin.ts'
 export function registerConnectors(ctx: Ctx): void {
   const { app, world, engine, user, options, person, live, connectorOf, asPerson } = ctx
 
-  // a site its person signs in to themselves, and whether that happens on their computer here
+  // a site its person signs in to themselves, and whether a computer of theirs comes first
   const siteIn = (c: Connector) => {
     if (c.manifest.auth !== 'browser' || !c.manifest.signIn) return {}
     const site = siteOf(new URL(c.manifest.signIn).host)
     const mine = engine.hands?.browser().as(user.id)
-    const there = !chromePath() && !!mine && onComputer(mine, site)
-    return { site, ...(there ? { needsComputer: true } : {}) }
+    const first = !!mine && computerFirst(world, mine, user.id, site, !chromePath())
+    return { site, ...(first ? { needsComputer: true } : {}) }
   }
   const developer = () => options.data?.install().developer ?? false
   const signIn = engine.connectors?.signIn

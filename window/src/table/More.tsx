@@ -116,7 +116,9 @@ export function More({
               ? groupable.length
                 ? undefined
                 : 'No column here can be grouped by.'
-              : 'Groups show in the table and list views.'
+              : config.kind === 'board'
+                ? 'Its columns are picked under the view’s icon, before the lists.'
+                : 'Groups show in the table and list views.'
           }
         >
           <MenuItem checked={!grouped} onClick={() => onConfig(setGroup(config, null))}>

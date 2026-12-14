@@ -12,6 +12,7 @@ import type { TextSpec } from '../../world/text.ts'
 import type { World } from '../../world/world.ts'
 import { syncAutomations } from '../automations.ts'
 import { commitAll } from '../git.ts'
+import { keepFits } from '../runs/fit.ts'
 import { keepShippedAgents, refuseClashes } from '../shipped.ts'
 import { takeKitLines } from './lines.ts'
 import { checked, readKit, sha } from './read.ts'
@@ -325,6 +326,8 @@ export async function update(
   // its own lines by their keys: the firm's untouched, one switched off kept off (kit API 4)
   takeKitLines(world, module, kitDir, { name: kitName, api: manifest.api as number }, kitCtx)
   syncAutomations(world, world.shape.module(module.id) as Module, 'paused')
+  // how well each row fits, by what was judged already: its fields may be new with this version
+  for (const t of world.shape.tables(module.id)) keepFits(world, t, kitCtx)
   // its components join the Alpha's shared set (step 5)
   takeKitComponents(world, kitDir)
   for (const said of syncAllTabs(world))
@@ -334,17 +337,18 @@ export async function update(
   return report
 }
 
-// The kit's version, the other kits' tables it uses and the tabs it puts on rows, on update:
+// The kit's version, the other kits' tables it uses, the tabs it puts on rows and what it tells of
+// itself (its story), on update:
 // module.yaml is not one of a kit's files on update, so without this a kit that came to use
 // another's tables was refused reading them (a run's walls read its uses from module.yaml), the
 // version stayed the first, and a tab the update added or changed (a chooser) never came.
 export function takeUses(
   module: Module,
-  manifest: { version: string; uses: unknown[]; tabs?: unknown[] | undefined },
+  manifest: { version: string; uses: unknown[]; tabs?: unknown[] | undefined; story?: unknown },
 ): void {
   const file = join(module.dir, 'module.yaml')
   const m = (existsSync(file) ? parse(readFileSync(file, 'utf8')) : {}) as Record<string, unknown>
-  const { uses: _uses, tabs: _tabs, ...rest } = m
+  const { uses: _uses, tabs: _tabs, story: _story, ...rest } = m
   writeFileSync(
     file,
     stringify({
@@ -352,6 +356,7 @@ export function takeUses(
       version: manifest.version,
       ...(manifest.uses.length ? { uses: manifest.uses } : {}),
       ...(manifest.tabs?.length ? { tabs: manifest.tabs } : {}),
+      ...(manifest.story ? { story: manifest.story } : {}),
     }),
   )
 }

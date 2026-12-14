@@ -59,4 +59,11 @@ describe('what a saved list holds', () => {
       'Map, coloured by Stage',
     ])
   })
+
+  it('says which columns a board hides, by their names', () => {
+    expect(listWords({ ...BLANK, kind: 'board', folded: ['Won', 'Lost'] }, fields)).toEqual([
+      'Board',
+      'Hides the columns Won, Lost',
+    ])
+  })
 })

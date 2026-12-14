@@ -3,7 +3,8 @@
 // something to do.
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { askFor, giveBuilder } from '../NewModule.tsx'
+import { askFor } from '../Attach.tsx'
+import { giveBuilder } from '../NewModule.tsx'
 import { Refusal, useAct } from '../ui/act.tsx'
 import { Button } from '../ui/button.tsx'
 import { Field } from '../ui/field.tsx'

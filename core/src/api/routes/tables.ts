@@ -5,13 +5,13 @@ import { importRows, sheetHeaders } from '../../files/documents.ts'
 import { rowButtons } from '../../modules/automations.ts'
 import { seenHomeApp } from '../../modules/home-apps.ts'
 import { now, run, tx } from '../../world/db.ts'
-import { FIELD_KINDS, Refused } from '../../world/kinds.ts'
+import { Refused } from '../../world/kinds.ts'
 import { managedBy } from '../../world/maintained.ts'
-import { resetWords } from '../../world/records/index.ts'
 import { findField } from '../../world/shape/index.ts'
 import { tableNumber } from '../../world/shape/numbers.ts'
 import { drawnTable } from '../../world/table-prefs.ts'
 import { namedConfig } from '../../world/views.ts'
+import { waitsIn } from '../ask-steps.ts'
 import type { Ctx } from '../ctx.ts'
 import {
   CELL_MARKS,
@@ -23,6 +23,9 @@ import {
   type ViewOf,
 } from '../types.ts'
 import { discussionOf } from './discussion.ts'
+import { addFieldBody, fieldInput } from './fields.ts'
+import { fitIn } from './fit.ts'
+import { byItself, isAuto, movesOf, resetField } from './moves.ts'
 import { readByOf } from './readnow.ts'
 import { fieldViews } from './rows.ts'
 import { switchesOf } from './switches.ts'
@@ -37,25 +40,9 @@ export const cellSources = (r: RowView): RowView => ({
   ),
 })
 
-// A field the person adds from a header: its name and kind, with what the kind needs.
-export const addFieldBody = z.object({
-  name: z.string().trim().min(1),
-  kind: z.enum(FIELD_KINDS),
-  choices: z.array(z.string().trim().min(1)).optional(),
-  relatesTo: z.string().optional(),
-  many: z.boolean().optional(), // a choice holding several: tags
-})
-export const fieldInput = (f: z.infer<typeof addFieldBody>) => ({
-  name: f.name,
-  kind: f.kind,
-  ...(f.choices ? { choices: f.choices } : {}),
-  ...(f.relatesTo ? { relatesTo: f.relatesTo } : {}),
-  ...(f.many ? { many: true } : {}),
-})
-
 export function registerTables(ctx: Ctx): void {
   const { app, world, engine, user, asPerson, live } = ctx
-  const { sourceView, savedView, rowOut } = ctx.views
+  const { sourceView, savedView, rowsOut } = ctx.views
 
   // In the sidebar or out of it (Settings › Connections).
   // What a table, a field or a view means, in the person's own sentence (the semantic layer):
@@ -210,6 +197,7 @@ export function registerTables(ctx: Ctx): void {
     if (!t || !f) throw new Refused('That field is not there.')
     if (f.kind === 'file') throw new Refused(`${f.name} is set by asking Alpha, not from here.`)
     if (f.kept) throw new Refused(`${f.name} is kept by ${t.module.name}'s own scripts.`)
+    byItself(t, [f])
     const r = world.records.list(t.id).find((x) => x.id === row)
     if (!r) throw new Refused(`${t.name} has no such row.`)
     // ✓ or ✕ on a grey value: accept keeps it as the person's own, reject empties it and keeps
@@ -276,6 +264,10 @@ export function registerTables(ctx: Ctx): void {
       Object.entries(values).filter(([, v]) => v !== '' && v !== null && v !== undefined),
     )
     if (!Object.keys(given).length) throw new Refused('Give the row at least one value.')
+    byItself(
+      t,
+      t.fields.filter((f) => f.name in given || f.slug in given),
+    )
     const [row] = world.records.add(t.id, [{ values: given, provenance: { kind: 'stated' } }], {
       actor: { kind: 'person', id: user.id },
       user: user.id,
@@ -304,6 +296,7 @@ export function registerTables(ctx: Ctx): void {
         const f = findField(t, name)
         if (f.kind === 'relation' || f.kind === 'file' || f.kind === 'person')
           throw new Refused(`${f.name} is set by asking Alpha, not from here.`)
+        byItself(t, [f])
       }
     const ctx = { actor: { kind: 'person' as const, id: user.id }, user: user.id }
     const provenance = { kind: 'stated' as const }
@@ -479,10 +472,12 @@ export function registerTables(ctx: Ctx): void {
         drawn: drawnTable(world.db, user.id, t.id) as ViewOf | null,
         number: tableNumber(world.db, t.id),
         readBy: readByOf(ctx, t.id),
+        ...(t.written?.text?.ranks ? { ranks: true } : {}),
         rows: [],
         names: {},
       }
     const listed = world.records.list(t.id)
+    const fits = fitIn(world, t)
     return {
       id: t.id,
       name: t.name,
@@ -492,7 +487,7 @@ export function registerTables(ctx: Ctx): void {
       mirror: t.mirror,
       managed: managedBy(world, t.module.id),
       documents: t.documents,
-      fields: t.fields.filter((f) => !f.kept).map(fieldViews(world.shape)),
+      fields: t.fields.filter((f) => !f.kept).map(fieldViews(world.shape, (f) => isAuto(t, f))),
       views: world.views.list(t.id).map(savedView),
       startView: t.startView as ViewOf | null,
       drawn: drawnTable(world.db, user.id, t.id) as ViewOf | null,
@@ -501,7 +496,12 @@ export function registerTables(ctx: Ctx): void {
       buttons: rowButtons(world, t),
       ...switchesOf(world, t),
       ...discussionOf(world, listed),
-      rows: listed.map((r) => cellSources(rowOut(t, r))),
+      ...waitsIn(world, t),
+      ...movesOf(world, t),
+      ...(fits.fit ? { fit: fits.fit } : {}),
+      ...(t.written?.text?.ranks ? { ranks: true } : {}),
+      ...(t.written?.opens ? { opens: t.written.opens } : {}),
+      rows: rowsOut(t, listed).map((r) => ({ ...cellSources(r), ...fits.marksOf(r.id) })),
       names: {
         ...Object.fromEntries(
           t.fields
@@ -531,28 +531,7 @@ export function registerTables(ctx: Ctx): void {
     const t = world.shape.table(id)
     const f = t?.fields.find((x) => x.name === field || x.slug === field)
     if (!t || !f) throw new Refused('That field is not there.')
-    const r = world.records.list(t.id).find((x) => x.id === row)
-    const beside = r?.provenance[f.slug]?.beside
-    if (!r || !beside) throw new Refused(`${f.name} has nothing beside it to go back to.`)
-    // back to the value beside it, as it came: read from its page or connection (rules D3, D6),
-    // or worked out by its script
-    const provenance =
-      beside.kind === 'looked_up'
-        ? { kind: 'looked_up' as const, source: beside.source ?? {} }
-        : {
-            kind: 'computed' as const,
-            source: {
-              formula: beside.formula ?? 'Alpha’s figure',
-              ...(beside.note ? { note: beside.note } : {}),
-            },
-          }
-    world.records.change(t.id, [{ id: row, values: { [f.name]: beside.value }, provenance }], {
-      actor: { kind: 'person', id: user.id },
-      user: user.id,
-      byHand: {
-        words: `Reset ${f.name} to ${resetWords(beside)} on ${world.rowName(t, r.values)}`,
-      },
-    })
+    resetField(world, user.id, t, row, f)
     engine.events.emit('event', { type: 'lines', user: user.id })
     return { ok: true }
   })

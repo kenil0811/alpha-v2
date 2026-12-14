@@ -112,6 +112,44 @@ describe('updating a kit', () => {
     ])
   })
 
+  it('drops a choice of a field that follows the work, but one a row still holds', async () => {
+    const withKind = (dir: string, version: string, choices: string) =>
+      writeFileSync(
+        join(dir, 'module.yaml'),
+        readFileSync(join(KIT, 'module.yaml'), 'utf8')
+          .replace('version: 0.1.0', `version: ${version}`)
+          .replace(
+            '      - { name: Email, kind: email }',
+            `      - { name: Email, kind: email }\n      - { name: Kind, kind: choice, auto: true, choices: [${choices}] }`,
+          ),
+      )
+    const first = join(home, 'kit-0.1.0')
+    cpSync(KIT, first, { recursive: true })
+    withKind(first, '0.1.0', 'Flour, Milk')
+    await install(world, first, ctx)
+    const suppliers = world.shape.table('Suppliers')?.id as string
+    world.shape.setChoices(suppliers, 'Kind', ['Flour', 'Milk', 'Butter'], ctx)
+    world.records.add(
+      suppliers,
+      [
+        {
+          values: { Name: 'Larkfield', Kind: 'Butter' },
+          provenance: { kind: 'estimated', basis: 'the test' },
+        },
+      ],
+      ctx,
+    )
+    const next = join(home, 'kit-0.2.0')
+    cpSync(KIT, next, { recursive: true })
+    withKind(next, '0.2.0', 'Flour, Eggs')
+    await update(world, 'Bakery', next, ctx)
+    expect(world.shape.table(suppliers)?.fields.find((f) => f.name === 'Kind')?.choices).toEqual([
+      'Flour',
+      'Eggs',
+      'Butter',
+    ])
+  })
+
   it('brings a newer version’s colours, and keeps the ones someone else set since', async () => {
     const withKind = (dir: string, version: string, tones: string) =>
       writeFileSync(
@@ -483,6 +521,41 @@ describe('updating a kit', () => {
     const [big, kept] = world.views.list(orders)
     expect(big?.config.filters.rules[0]?.value).toBe(50)
     expect(kept?.config.sorts[0]?.dir).toBe('desc')
+  })
+
+  it('keeps a list it renamed in its place among the person’s lists', async () => {
+    const withLists = (dir: string, version: string, lists: string, history = '') => {
+      cpSync(KIT, dir, { recursive: true })
+      writeFileSync(
+        join(dir, 'module.yaml'),
+        readFileSync(join(KIT, 'module.yaml'), 'utf8')
+          .replace('version: 0.1.0', `version: ${version}`)
+          .replace(
+            '      - { name: Supplier, kind: relation, relates_to: Suppliers }',
+            `      - { name: Supplier, kind: relation, relates_to: Suppliers }\n    views:\n${lists}`,
+          ) + history,
+      )
+      return dir
+    }
+    const old = '      - { name: By turn, default: true }\n      - { name: Sent }'
+    await install(world, withLists(join(home, 'kit-0.1.0'), '0.1.0', old), ctx)
+    const orders = world.shape.table('Orders')?.id as string
+    const ids = world.views.list(orders).map((v) => v.id)
+    await update(
+      world,
+      'Bakery',
+      withLists(
+        join(home, 'kit-0.2.0'),
+        '0.2.0',
+        '      - { name: To do, default: true, sorts: [{ field: Item, dir: asc }] }\n      - { name: Sent }',
+        '\nhistory:\n  lists:\n    - { from: By turn, to: To do, in: 0.2.0, table: Orders }\n',
+      ),
+      ctx,
+    )
+    expect(world.views.list(orders).map((v) => [v.id, v.name, v.isDefault])).toEqual([
+      [ids[0], 'To do', true],
+      [ids[1], 'Sent', false],
+    ])
   })
 
   it('replaces a setup row a script only computed on, as nobody changed it', async () => {

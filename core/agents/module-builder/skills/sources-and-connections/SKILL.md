@@ -25,6 +25,13 @@ Read the guide topic sources before you name one.
   many will.
 - Their own typing, only where nothing else holds it.
 
+## Cheap first
+
+A page opened on a site as the person takes ten to twenty seconds, and a site counts how many are
+opened. Where a list already says enough to rule a row out (its title, its place, its date), rule it
+out from the list, and open the page only of a row that could still fit, for what the list did not
+say. Seventy pages opened to keep five is twenty minutes the person watches.
+
 ## What the brief says
 
 - What they need to connect, sign in to or bring, and whether it runs on their computer (needs).

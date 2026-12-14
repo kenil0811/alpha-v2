@@ -4,11 +4,12 @@
 // sends nothing go without asking; typing, choosing and what cannot be taken back wait for the
 // person's yes, which the gate asks before the step runs (../acting.ts). Each step keeps a small
 // picture in the record.
-import { element, press, pressAt, said, see, typeInto } from '@alpha/connector-sdk'
+import { element, giveFile, press, pressAt, said, see, typeInto } from '@alpha/connector-sdk'
 import { z } from 'zod'
 import { config } from '../../config.ts'
 import { Refused } from '../../world/kinds.ts'
 import { handOver, tabOf } from '../acting.ts'
+import { fillingOf, NOBODY_ASKED } from '../filling.ts'
 import type { ToolEntry } from '../registry.ts'
 import { guardAsync, ok, type Result, type Tooling, tool } from './common.ts'
 
@@ -20,6 +21,7 @@ const ACTIONS = [
   'type',
   'key',
   'choose',
+  'upload',
   'scroll',
   'back',
   'wait',
@@ -35,7 +37,7 @@ export function browseTools(t: Tooling): ToolEntry[] {
   return [
     tool(
       'browse',
-      'Use a website as the person, in a browser that keeps their sign-ins. Actions: open (url), read (url: an address that gives text and not a page, such as a site’s own text export of a document, read as the person without leaving the page), find (words: the elements whose names hold them, on a big page), click (n: an element’s number as shown, such as 12 or f1e3; twice: true for a row that opens on a double click, as in a file list; a file that opens in a new tab is followed there; or x and y in place of n: a place in the picture, in its pixels, where a page drawn on a canvas has no element to name), type (text; n: the box to fill in place of what it holds, or no n to type where the cursor is, as on a page drawn on a canvas; enter: true to press Enter after), key (keys: one key or chord as the browser names it, such as Enter, Escape, ArrowDown, ControlOrMeta+a; a document’s end is Meta+ArrowDown where the browser runs on a Mac and Control+End elsewhere, so check where the cursor went before typing), choose (n: a list; option: its label), scroll (direction up or down), back, wait (words to wait for), picture (the page as drawn, for a page drawn on a canvas or to check a result), hand_over (words: why; asks the person onto the page for what only they can do, such as a code sent to their phone or a choice that is theirs: they take the page over in their window and hand it back), close. Every step returns the page’s address and the page as numbered elements: use the numbers from the newest view. Use look to read a page once; browse to work through a site. Typing, choosing and a button that sends to other people ask the person once for this work; a step that cannot be taken back asks each time. When a step waits on their card, stop and say so.',
+      'Use a website as the person, in a browser that keeps their sign-ins. Actions: open (url), read (url: an address that gives text and not a page, such as a site’s own text export of a document, read as the person without leaving the page), find (words: the elements whose names hold them, on a big page), click (n: an element’s number as shown, such as 12 or f1e3; twice: true for a row that opens on a double click, as in a file list; a file that opens in a new tab is followed there; or x and y in place of n: a place in the picture, in its pixels, where a page drawn on a canvas has no element to name), type (text; n: the box to fill in place of what it holds, or no n to type where the cursor is, as on a page drawn on a canvas; enter: true to press Enter after), key (keys: one key or chord as the browser names it, such as Enter, Escape, ArrowDown, ControlOrMeta+a; a document’s end is Meta+ArrowDown where the browser runs on a Mac and Control+End elsewhere, so check where the cursor went before typing), choose (n: a list; option: its label), upload (n: the button or box that takes a file; file: a file of theirs, by its name or hash), scroll (direction up or down), back, wait (words to wait for), picture (the page as drawn, for a page drawn on a canvas or to check a result), hand_over (words: why; asks the person onto the page for what only they can do, such as a code sent to their phone or a choice that is theirs: they take the page over in their window and hand it back), close. Every step returns the page’s address and the page as numbered elements: use the numbers from the newest view. Use look to read a page once; browse to work through a site. Typing, choosing, giving a file and a button that sends to other people ask the person once for this work; a step that cannot be taken back asks each time. When a step waits on their card, stop and say so.',
       {
         action: z.enum(ACTIONS),
         url: z.string().optional(),
@@ -48,15 +50,17 @@ export function browseTools(t: Tooling): ToolEntry[] {
         enter: z.boolean().optional(),
         keys: z.string().optional(),
         option: z.string().optional(),
+        file: z.string().optional(),
         direction: z.enum(['up', 'down']).optional(),
       },
-      async ({ action, url, n, twice, x, y, words, text, enter, keys, option, direction }) =>
+      async ({ action, url, n, twice, x, y, words, text, enter, keys, option, file, direction }) =>
         guardAsync(async () => {
           const cur = here.current
           // a check page that did not clear by itself: the person is asked onto the page to pass
           // it themselves, and the rest of the work carries on
           const stopped = async (err: { kind?: string; message?: string }) => {
             if (err.kind !== 'blocked' || !/a person is there/.test(err.message ?? '')) throw err
+            if (fillingOf(world, cur.turn)) return ok(`${err.message} ${NOBODY_ASKED}`)
             await handOver(world, browsers(), cur, cur.user, t.ctx().actor, err.message ?? '')
             return ok(
               `${err.message} The person is asked on a card to open the page and pass it themselves. Do not try to pass it. Do what else you can, then end your turn saying what waits; you are told when they hand the page back.`,
@@ -71,6 +75,7 @@ export function browseTools(t: Tooling): ToolEntry[] {
             const step = () => new Promise((r) => setTimeout(r, limits.browse_step_ms))
             if (action === 'hand_over') {
               if (!words?.trim()) throw new Refused('hand_over needs the words: why you need them.')
+              if (fillingOf(world, cur.turn)) throw new Refused(NOBODY_ASKED)
               await handOver(world, browsers(), cur, cur.user, t.ctx().actor, words)
               return ok(
                 'Asked the person onto the page, on a card in their window. Do not work on this page until they hand it back: do what else you can, then end your turn saying what waits. You are told when they hand it back.',
@@ -147,6 +152,20 @@ export function browseTools(t: Tooling): ToolEntry[] {
                 )
               await element(page, n).selectOption({ label: option }, { timeout: 10_000 })
               await step()
+            } else if (action === 'upload') {
+              const f = file ? world.files.findFile(file, cur.user.id) : undefined
+              if (n === undefined || !f)
+                throw new Refused(
+                  `upload needs the number of what takes the file, and a file that is here${file ? ` (there is none called ${file})` : ''}.`,
+                )
+              if (!said(page, n))
+                throw new Refused(
+                  `The page as last seen has no element ${n}: look at it again (find, or wait).`,
+                )
+              const buffer = Buffer.from(world.files.bytes(f.hash))
+              await giveFile(page, n, { name: f.name, mimeType: f.mime, buffer })
+              await step()
+              await browser.settle(page, host)
             } else if (action === 'scroll') {
               await page.mouse.wheel(0, direction === 'up' ? -700 : 700)
               await step()

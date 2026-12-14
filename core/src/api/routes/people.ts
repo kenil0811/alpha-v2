@@ -8,8 +8,8 @@ import type { Ctx } from '../ctx.ts'
 import { keptEdit, keptField, keptTable } from '../kept.ts'
 import { perColumns, perRows, setForPerson, typed } from '../per.ts'
 import type { CardView, KeptTable, PersonView, Pick } from '../types.ts'
+import { addFieldBody, fieldInput } from './fields.ts'
 import { fieldViews } from './rows.ts'
-import { addFieldBody, fieldInput } from './tables.ts'
 
 export function registerPeople(ctx: Ctx): void {
   const { app, world, live, asPerson, user } = ctx

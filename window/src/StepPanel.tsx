@@ -119,6 +119,19 @@ export function StepPage({
       )}
       {s.reads && <ReadsFrom s={s} version={version} />}
       {s.kind === 'wakes' && w.agent && <DoneBy w={w} onChange={onChange} />}
+      {s.asks && s.asks.waiting.length > 0 && (
+        <PaneSection title="Needs you">
+          <ul className="flex flex-col gap-1 text-md">
+            {s.asks.waiting.map((c) => (
+              <li key={c.card}>
+                <a href={`#/card/${c.card}`} className="text-accent hover:underline">
+                  {c.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </PaneSection>
+      )}
       {s.lines && <Rules w={w} s={s} lines={lines} onChange={onChange} />}
       <Writes s={s} />
       <LastRun w={w} s={s} onChange={onChange} />
@@ -293,13 +306,18 @@ function Rules({
               ]}
             />
           )
-          return h && lines ? (
+          return h && lines && !lines.ranks ? (
             <HeadingLines key={name} t={lines} h={h} says={says} onChange={onChange} />
           ) : (
             <Group key={name} title={name} says={says} />
           )
         })}
       </div>
+      {lines?.ranks && (
+        <a href={`#/table/${lines.id}`} className="self-start text-accent text-md hover:underline">
+          Open {lines.name}
+        </a>
+      )}
     </PaneSection>
   )
 }

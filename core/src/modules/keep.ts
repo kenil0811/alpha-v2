@@ -152,6 +152,8 @@ function shapeTables(world: World, module: Module): ShapeTable[] {
       name: t.name,
       setup: t.setup,
       headings: t.written?.text ? Object.keys(t.written.text.headings) : null,
+      documents: t.documents ?? [],
+      partOf: world.shape.table(t.fields.find((f) => f.partOf)?.relatesTo ?? '')?.name ?? null,
       fields: t.fields.map((f) => ({ name: f.name, kind: f.kind, choices: f.choices })),
     }))
 }

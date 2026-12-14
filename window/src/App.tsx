@@ -20,12 +20,14 @@ import { ComputerPage } from './ComputerPage.tsx'
 import { Conversation } from './Conversation.tsx'
 import { FileView } from './FileView.tsx'
 import { Find } from './Find.tsx'
+import { FitPage } from './fit/FitPage.tsx'
 import { Home, HomeHead } from './Home.tsx'
 import { ItemPage } from './Items.tsx'
 import { LayoutContext, NO_LAYOUT } from './layout.ts'
 import { applyLive, clearLive, madeMoved } from './live.ts'
 import { ModuleScreen } from './Module.tsx'
 import { useMood } from './mood.ts'
+import { waitingOnHome } from './NeedsYou.tsx'
 import { NewModule } from './NewModule.tsx'
 import { OpenedPanel, useOpenBeside } from './OpenedPanel.tsx'
 import { splitBeside } from './opened.ts'
@@ -88,7 +90,10 @@ export function App() {
     }))
     api.post('/api/layout', change).catch(() => undefined)
   }, [])
-  const layoutHere = useMemo(() => ({ layout, change: changeLayout }), [layout, changeLayout])
+  const layoutHere = useMemo(
+    () => ({ layout, change: changeLayout, ready: !!me }),
+    [layout, changeLayout, me],
+  )
   // the assistant on the right: closed until the person opens it from Alpha's face
   const asking = layout.assistant === 'open'
   // room beside the page for a row, a task, a run or a person with the assistant open
@@ -344,6 +349,7 @@ export function App() {
         return r ? titleOf(table.fields, r) : ''
       }
       case 'module': {
+        if (place.ask) return place.ask.step
         if (place.tab === 'setup') return 'Setup'
         if (place.tab === 'details') return 'Module details'
         if (place.tab === 'overview' || (!place.page && modules.some((x) => x.parent === place.id)))
@@ -374,7 +380,7 @@ export function App() {
             layout={layout}
             onLayout={changeLayout}
             name={name}
-            waiting={(stream?.cards.length ?? 0) + (stream?.forYou ?? 0)}
+            waiting={waitingOnHome(stream?.cards ?? []) + (stream?.forYou ?? 0)}
             signals={moduleSignals(stream)}
             tasksDue={(stream?.tasks.today ?? 0) + (stream?.tasks.overdue ?? 0)}
           />
@@ -474,11 +480,13 @@ export function App() {
                       tab={
                         place.at === 'table'
                           ? { kind: 'table', id: place.id }
-                          : place.tab
-                            ? { kind: place.tab }
-                            : place.page
-                              ? { kind: 'page', name: place.page }
-                              : null
+                          : place.ask
+                            ? { kind: 'ask', ...place.ask }
+                            : place.tab
+                              ? { kind: place.tab }
+                              : place.page
+                                ? { kind: 'page', name: place.page }
+                                : null
                       }
                       version={version}
                       table={tableHere}
@@ -489,17 +497,23 @@ export function App() {
                           empty={!t.rows.length && !rowsComing}
                           version={version}
                         >
-                          <TableView
-                            data={t}
-                            loading={rowsComing || (place.at === 'table' && table?.id !== place.id)}
-                            summary={summary}
-                            row={place.at === 'table' ? place.row : null}
-                            only={place.at === 'table' ? place.only : null}
-                            of={place.at === 'table' ? place.of : null}
-                            field={place.at === 'table' ? place.field : null}
-                            // one panel beside the page: a page opened beside takes the row's place
-                            quiet={(asking && !room) || !!opened}
-                          />
+                          {t.ranks ? (
+                            <FitPage id={t.id} version={version} />
+                          ) : (
+                            <TableView
+                              data={t}
+                              loading={
+                                rowsComing || (place.at === 'table' && table?.id !== place.id)
+                              }
+                              summary={summary}
+                              row={place.at === 'table' ? place.row : null}
+                              only={place.at === 'table' ? place.only : null}
+                              of={place.at === 'table' ? place.of : null}
+                              field={place.at === 'table' ? place.field : null}
+                              // one panel beside the page: a page opened beside takes the row's place
+                              quiet={(asking && !room) || !!opened}
+                            />
+                          )}
                         </KeepHere>
                       )}
                     />

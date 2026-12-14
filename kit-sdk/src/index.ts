@@ -143,6 +143,17 @@ export const CALLS: Call[] = [
     since: 4,
   },
   {
+    name: 'rows.fit',
+    signature: 'alpha.rows.fit(row)',
+    params: ['row'],
+    args: z.looseObject({ row: z.string() }),
+    answer: '{ match, order, missed, lines }, or null before anything was judged',
+    words:
+      'how a row fits the lines that rank its table (its text: ranks): match, one of its three words, or null when it is out; order, the higher the better; missed, the { line, why } that puts it out, or null; lines, every line as { line, heading, verdict, why }, the most important first, verdict yes, no, or null where the row does not say. Judged just before the automation ran; Alpha keeps the match and order fields itself',
+    effect: null,
+    since: 7,
+  },
+  {
     name: 'documents.list',
     signature: 'alpha.documents.list()',
     params: [],
@@ -178,6 +189,24 @@ export const CALLS: Call[] = [
       'a filed document put on a row of the module’s own tables, as one of the kinds that table takes',
     effect: null,
     since: 1,
+  },
+  {
+    name: 'documents.make',
+    signature: 'alpha.documents.make({ name, latex, table, row, kind })',
+    params: 'object',
+    args: z.looseObject({
+      name: z.string(),
+      latex: z.string(),
+      table: z.string(),
+      row: z.string(),
+      kind: z.string().optional(),
+    }),
+    answer:
+      '{ file, name, missing, pages }: the PDF’s hash and name, the characters its fonts do not have, left out of it, and how many pages it came to',
+    words:
+      'a PDF made from one whole LaTeX text (from \\documentclass to \\end{document}) and put on a row of the module’s own tables, as one of the kinds that table takes; the one of that kind a workflow made for the row before comes off. LaTeX with a fault throws, saying the line. The first one in an Alpha takes a minute or two, while the engine and its packages come',
+    effect: null,
+    since: 7,
   },
   {
     name: 'documents.extract',
@@ -365,6 +394,17 @@ export const CALLS: Call[] = [
       'a line in Logs; what needs the person is a card; with rows, each can be opened, and the choice sets that field in one click',
     effect: null,
     since: 1,
+  },
+  {
+    name: 'today',
+    signature: 'alpha.today()',
+    params: [],
+    args: z.looseObject({}),
+    answer: 'the day, as 2026-12-13',
+    words:
+      'today, on the person’s own day: every date a script writes or compares comes from it, never from the clock in a time zone of the script’s own choosing',
+    effect: null,
+    since: 7,
   },
   {
     name: 'home.today',

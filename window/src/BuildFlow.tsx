@@ -7,6 +7,7 @@
 import type { BuildView } from '@alpha/core/api'
 import { Pencil } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Attaches, Said } from './Attach.tsx'
 import { api, listen } from './api.ts'
 import { BriefFlows } from './BuildFlows.tsx'
 import { Ready } from './BuildReady.tsx'
@@ -83,78 +84,84 @@ export function BuildFlow({ id, version }: { id: string; version: number }) {
       </div>
     )
   return (
-    <div className="h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-stream flex-col gap-6 px-8 py-8">
-        <Stages stages={STAGES} at={AT[b.stage]} />
-        <div className="flex flex-col gap-1">
-          {/* a short title: the module's name once the brief gives one; their words folded under it */}
-          <div className="flex items-baseline justify-between gap-3">
-            <h1 className="font-serif text-2xl text-ink">{b.name ?? 'Your new module'}</h1>
-            {b.spent !== null && (
-              <span
-                className="shrink-0 text-ink-3 text-sm"
-                data-tip="What building it has cost so far, at Claude’s prices"
+    <Attaches.Provider value={true}>
+      <div className="h-full min-h-0 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-stream flex-col gap-6 px-8 py-8">
+          <Stages stages={STAGES} at={AT[b.stage]} />
+          <div className="flex flex-col gap-1">
+            {/* a short title: the module's name once the brief gives one; their words folded under it */}
+            <div className="flex items-baseline justify-between gap-3">
+              <h1 className="font-serif text-2xl text-ink">{b.name ?? 'Your new module'}</h1>
+              {b.spent !== null && (
+                <span
+                  className="shrink-0 text-ink-3 text-sm"
+                  data-tip="What building it has cost so far, at Claude’s prices"
+                >
+                  {usd(b.spent)} so far
+                </span>
+              )}
+            </div>
+            <Fold
+              className="text-md"
+              summary={
+                <span className="min-w-0 truncate">You asked: {b.words.split('\n')[0]}</span>
+              }
+            >
+              <p className="mt-2 whitespace-pre-wrap text-ink-2">
+                <Said text={b.words} />
+              </p>
+            </Fold>
+          </div>
+          {b.working && <Busy className="text-ink-2 text-md">{b.doing ?? WORKING[b.stage]}</Busy>}
+          {b.stuck && (
+            <div className="flex items-center gap-3 text-md">
+              <span className="text-ink-2">The builder stopped before it was done.</span>
+              <Button
+                size="sm"
+                busy={act.busy}
+                onClick={() => void act.act(() => api.post(`/api/tasks/${id}/run`))}
               >
-                {usd(b.spent)} so far
-              </span>
-            )}
-          </div>
-          <Fold
-            className="text-md"
-            summary={<span className="min-w-0 truncate">You asked: {b.words.split('\n')[0]}</span>}
-          >
-            <p className="mt-2 whitespace-pre-wrap text-ink-2">{b.words}</p>
-          </Fold>
+                Run again
+              </Button>
+            </div>
+          )}
+          {b.stage === 'understand' && <Understand b={b} />}
+          {b.card && <CardBox id={b.card.id} card={b.card} />}
+          {/* before the brief, a question may be skipped: it then builds on its best guess */}
+          {b.card && b.stage === 'understand' && (
+            <div className="-mt-3 flex justify-end">
+              <Button
+                size="sm"
+                variant="ghost"
+                busy={act.busy}
+                onClick={() => void answer(b.card?.id ?? '', 'Skip the questions')}
+              >
+                Skip the questions
+              </Button>
+            </div>
+          )}
+          {b.stage === 'brief' && b.brief && (
+            <Brief b={b} busy={act.busy} onAnswer={(w) => void answer(b.brief?.card ?? '', w)} />
+          )}
+          {(b.stage === 'build' || b.stage === 'ready' || b.stage === 'on') && <Steps b={b} />}
+          {/* a fix once it is on: made on a copy, the module running as it is until Turn it on */}
+          {b.mend && (
+            <Section
+              title="A fix"
+              about={`Made on a copy of ${b.name ?? 'the module'}, which runs as it is until you press Turn it on.`}
+            >
+              <span className="text-ink-2 text-md">{b.mend}</span>
+            </Section>
+          )}
+          {(b.stage === 'ready' || b.stage === 'on') && b.ready && (
+            <Ready b={b} busy={act.busy} onAnswer={(w) => void answer(b.ready?.card ?? '', w)} />
+          )}
+          {b.stage === 'on' && <On b={b} />}
+          <Refusal words={act.problem} />
+          <Foot b={b} onWork={() => setWork(true)} onDeleted={() => setGone(true)} />
         </div>
-        {b.working && <Busy className="text-ink-2 text-md">{b.doing ?? WORKING[b.stage]}</Busy>}
-        {b.stuck && (
-          <div className="flex items-center gap-3 text-md">
-            <span className="text-ink-2">The builder stopped before it was done.</span>
-            <Button
-              size="sm"
-              busy={act.busy}
-              onClick={() => void act.act(() => api.post(`/api/tasks/${id}/run`))}
-            >
-              Run again
-            </Button>
-          </div>
-        )}
-        {b.stage === 'understand' && <Understand b={b} />}
-        {b.card && <CardBox id={b.card.id} card={b.card} />}
-        {/* before the brief, a question may be skipped: it then builds on its best guess */}
-        {b.card && b.stage === 'understand' && (
-          <div className="-mt-3 flex justify-end">
-            <Button
-              size="sm"
-              variant="ghost"
-              busy={act.busy}
-              onClick={() => void answer(b.card?.id ?? '', 'Skip the questions')}
-            >
-              Skip the questions
-            </Button>
-          </div>
-        )}
-        {b.stage === 'brief' && b.brief && (
-          <Brief b={b} busy={act.busy} onAnswer={(w) => void answer(b.brief?.card ?? '', w)} />
-        )}
-        {(b.stage === 'build' || b.stage === 'ready' || b.stage === 'on') && <Steps b={b} />}
-        {/* a fix once it is on: made on a copy, the module running as it is until Turn it on */}
-        {b.mend && (
-          <Section
-            title="A fix"
-            about={`Made on a copy of ${b.name ?? 'the module'}, which runs as it is until you press Turn it on.`}
-          >
-            <span className="text-ink-2 text-md">{b.mend}</span>
-          </Section>
-        )}
-        {(b.stage === 'ready' || b.stage === 'on') && b.ready && (
-          <Ready b={b} busy={act.busy} onAnswer={(w) => void answer(b.ready?.card ?? '', w)} />
-        )}
-        {b.stage === 'on' && <On b={b} />}
-        <Refusal words={act.problem} />
-        <Foot b={b} onWork={() => setWork(true)} onDeleted={() => setGone(true)} />
       </div>
-    </div>
+    </Attaches.Provider>
   )
 }
 
@@ -184,7 +191,12 @@ function Understand({ b }: { b: BuildView }) {
       {b.asked.length > 0 && (
         <List>
           {b.asked.map((q) => (
-            <Row key={q.question} wrap title={q.question} sub={`You said: ${q.answer}`} />
+            <Row
+              key={q.question}
+              wrap
+              title={q.question}
+              sub={<Said text={`You said: ${q.answer}`} />}
+            />
           ))}
         </List>
       )}

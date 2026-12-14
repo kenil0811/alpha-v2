@@ -9,6 +9,14 @@ A table: Rows of one kind of thing the module keeps, with their fields: a real t
 - added_on (words, optional): The word the person answers on a card (Add) before Alpha adds a row: never written on a hunch. Use it when a row should be looked at and shown to the person before it exists (a new source to read).
 - fields (a list of fields): Its fields: see A field.
 - documents (a list of words, optional): The kinds of document its rows take, filed on a row (a deal's teaser, CIM, NDA). Use it when rows carry documents the person or a script files on them, and it matters which kind each is.
+- opens (one of `beside`, `page`, optional): Where a row opens on a click: beside the table (left out), or page, its own page, on the first of its tabs. Use it when the work on a row is done on its tabs, and the table is the way to it.
+- head (a list of words, optional): The fields said in a line under a row's name on its own page, in order: where it stands, then what is looked at most. Use it when its rows open as their own page, and a few values should show whichever tab is open.
+- moves (a list of row's moves, optional): Changes of a row in one press: see A row's move. Use it when the person moves rows on by hand, the same few ways each time.
+- flow (the keys below, optional): A row’s own page as a flow of steps, one at a time, with Next and Back, in place of its tabs, while the work on it is the person’s to go through. Use it when they go through a row the same way every time: read what it is, settle its document, answer, send.
+- flow.steps (a list of words): The tabs that are its steps, by key, in order. Sending it is the last step, drawn by Alpha, where a tab of answers has a yes.
+- flow.while (a map of names to list of words): The rows it is for, by choice field: { Stage: [Questions, Review] }. Any other row shows its tabs.
+- flow.no (words, optional): The move offered on the first step, for a row they will not go on with: Skip.
+- yours (a map of names to list of words, optional): The rows that wait for the person, by choice field, in the order they are gone through: { Stage: [Questions, Review] }. A row’s own page then goes from one of them to the next. Use it when the person works down the rows that wait for them.
 - text (a table written as text, optional): A setup table written as text: see A table written as text. Use it when the person should state its rows as lines in their own words.
 - people (Rows that are people, or Rows that are exchanges, optional): How its rows name people: see Rows that are people, and Rows that are exchanges. Use it when its rows are people, or exchanges with people, that People should gather.
 - view (the keys below, optional): How All first opens, until a person picks a layout of their own; a saved list opens in its own (its kind): a layout (kind) and the keys only it reads (by, until, group, measure; see A list). Use it when its rows are best seen one way first: a board by stage, a calendar by date, a map.
@@ -32,6 +40,7 @@ A field: One column of a table, of one kind, with one sentence on what it means.
 - part_of (true or false, optional): On a relation to one row: its rows are part of that row, shown there, removed and brought back with it, never empty, and no tab of their own. Use it when its rows mean nothing without the row they belong to: an invoice's lines, a deal's documents.
 - indexed (true or false, optional): An index on it, so lists filtered on it stay quick. Use it when a large table is filtered on it often.
 - sensitive (true or false, optional): Its values never reach a journal line: "(kept out)" there instead. Use it when it holds what should not sit in a history: a bank account, a tax number, a health detail.
+- auto (true or false, optional): Set by the module's workflows and its rows' moves alone (a choice): the person reads it and cannot type over it, and a board by it is not dragged. Use it when it says where the work on the row stands, and a hand setting it would say what is not so (a stage only the work itself reaches).
 - kept (true or false, optional): Kept by the module's scripts for their own use: never shown in a list, a row's panel, its page or a form, and never typed into; its scripts read and write it as any field. Use it when a script must remember something about each row between runs that means nothing to a person (what a row held when it last looked).
 - key (words, optional): The kit's lasting name for the field, by which scripts and updates find it whatever the person renames it to; its name when left out. Always, in a kit: scripts read fields by key, so a person's rename breaks nothing (rule M5).
 - about (words, optional): One sentence on what the field means: its unit, where it comes from, what empty means. Read by the model before it queries the table.
@@ -63,6 +72,14 @@ A summary: A field worked out from the rows of another table that point at this 
 - where.value (words, or a number, optional): What it compares with.
 - where.value2 (words, or a number, optional): The other end of a between.
 - where.values (a list of words, optional): The choices an in, all_of or none_of takes.
+
+A row's move: A change the person makes to a row in one press, from its right-click, its ⋮ and its panel: the values are theirs, at once, with Undo. Unlike a row's button, no workflow runs; one that starts on the state it leaves does. Use it when the person says the same thing of a row again and again (Add to shortlist, Skip), and opening the row to pick a value is a step too many.
+- name (words): What the line in its menu says: Remove from shortlist.
+- sets (a map of names to words): The values it leaves on the row, by choice field: { Status: Not for me }.
+- when (a map of names to list of words, optional): The rows it is offered on: those whose field holds one of these choices; left out, every row. Use it when it only makes sense on some rows (Remove from shortlist on one that is Shortlisted).
+- why (the keys below, optional): Asks why as it is pressed, and turns the answer into a line of that table, shown with what it would change before it is saved. Use it when the move says a row was a wrong pick (Not for me), so the next ones can be better.
+- why.lines (words): The table of lines that ranks the rows (its text: ranks).
+- why.reasons (a list of words): The reasons offered to press, in their words: Pays too little. Their own words are always taken.
 
 A setup row: A row the kit ships in one of its setup tables (setup.yaml, by table name): its values, or in a table written as text, a line with the kit's reading of it. A line with no reading is judged by Alpha, or waits to be read. On an update, a line the firm never changed takes the kit's new words; one it changed stays, the kit's new wording offered beside it. Use it when the module needs rows to start from: the sources it reads, the targets it measures, the checks it makes.
 - key (words): Its lasting name, by which an update finds it.

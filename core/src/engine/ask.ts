@@ -11,11 +11,11 @@ import { refusedWords } from './route.ts'
 
 export function askModel(
   cwd: string,
-  use: 'reading' | 'judging' | 'judgingLines' | 'writing' = 'reading',
+  use: 'reading' | 'judging' | 'judgingLines' | 'lookingOver' | 'writing' = 'reading',
   route: () => Record<string, string> = () => ({}),
 ): Ask {
-  // judging a module's lines is judging, on the same model
-  const model = use === 'judgingLines' ? 'judging' : use
+  // judging a module's lines, and looking over what came in, is judging, on the same model
+  const model = use === 'judgingLines' || use === 'lookingOver' ? 'judging' : use
   return (prompt, schema) =>
     askOnce(cwd, route(), config[use](), prompt, schema, config.models().asks[model])
 }

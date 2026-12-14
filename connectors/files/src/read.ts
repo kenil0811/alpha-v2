@@ -1,7 +1,9 @@
 // Reading a file into pieces with their places: sheets cell by cell (SheetJS), text
-// line by line. What it cannot read yet is kept as it is.
+// line by line, a Word document by its paragraphs and rows (word.ts). What it cannot read yet is
+// kept as it is.
 import { extname } from 'node:path'
 import * as XLSX from 'xlsx'
+import { wordPieces } from './word.ts'
 
 export interface Position {
   sheet?: string
@@ -20,7 +22,7 @@ export interface Piece {
 }
 
 const SHEETS = new Set(['.csv', '.tsv', '.xlsx', '.xls', '.xlsm', '.ods', '.numbers'])
-const TEXTS = new Set(['.txt', '.md', '.json', '.yaml', '.yml', '.html', '.xml', '.log'])
+const TEXTS = new Set(['.txt', '.md', '.json', '.yaml', '.yml', '.html', '.xml', '.log', '.tex'])
 
 export type Readable = { kind: 'sheet' | 'text'; chunks: Piece[] } | { kind: 'kept'; chunks: [] }
 
@@ -58,6 +60,14 @@ export function readBytes(bytes: Uint8Array, name: string, mime: string): Readab
       .map((words, i) => ({ position: { line: i + 1 }, words: words.trim() }))
       .filter((c) => c.words)
     return { kind: 'text', chunks }
+  }
+  if (ext === '.docx') {
+    // one that does not open (locked with a password, cut short) is kept as it is
+    try {
+      return { kind: 'text', chunks: wordPieces(bytes) }
+    } catch {
+      return { kind: 'kept', chunks: [] }
+    }
   }
   return { kind: 'kept', chunks: [] }
 }

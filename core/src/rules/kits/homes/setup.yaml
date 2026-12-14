@@ -1,0 +1,4 @@
+Wish list:
+  - { key: garden, line: Has a garden, under: Must have, values: { Checks: Homes, Test: Judged by Alpha, Value: Has a garden } }
+  - { key: quiet, line: On a quiet street, under: Better if, values: { Checks: Homes, Test: Judged by Alpha, Value: On a quiet street } }
+  - { key: rooms, line: Four rooms or more, under: Better if, values: { Checks: Rooms, Test: At least, Value: "4" } }

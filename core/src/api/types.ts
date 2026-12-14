@@ -1,8 +1,12 @@
 // What the window may import from the core: the shapes of the api, never its code.
+import type { ViewKind } from '@alpha/kit-sdk'
 import type { AgentView } from './agent-types.ts'
+
+import type { AskStepView, RowWaits } from './ask-types.ts'
 import type { CardView } from './card-types.ts'
 import type { ReadByView } from './connector-types.ts'
-import type { FieldView } from './row-types.ts'
+import type { FitLines, FitMark } from './fit-types.ts'
+import type { FieldView, RowLine, RowMoveView, RowSwitches } from './row-types.ts'
 
 export interface Health {
   ok: true
@@ -42,7 +46,13 @@ export type {
 export type { ForYouLineView, ForYouView, MentionView } from './for-you-types.ts'
 
 import type { ViewOf } from './me-types.ts'
-import type { InsideModuleView, ModuleRead, ModuleScript, ModuleSkill } from './module-types.ts'
+import type {
+  InsideModuleView,
+  ModuleRead,
+  ModuleScript,
+  ModuleSkill,
+  PageSummary,
+} from './module-types.ts'
 
 export type {
   CardPlace,
@@ -55,7 +65,7 @@ export type {
   ViewOf,
   Workspace,
 } from './me-types.ts'
-export type { FieldView, Pick, RowAround, RowPageView } from './row-types.ts'
+export type * from './row-types.ts'
 
 // What Find (⌘K) found beyond screens and tables: rows, by their words.
 export interface FoundRow {
@@ -251,14 +261,7 @@ export interface ModuleSummary {
   hidden: boolean // kept off the rail for everyone (module.yaml hidden: true)
   pages: PageSummary[]
   tables: TableSummary[]
-}
-
-// A module's page: the file's name, its title, and whether the module opens on it.
-export interface PageSummary {
-  name: string
-  title: string
-  front: boolean
-  record: string | null // the table whose every record's page shows it, drawn for that record
+  asks?: AskStepView[] // its workflows' steps that ask the person, each a tab
 }
 
 // Where a value came from, in words the person reads, with what to open.
@@ -298,9 +301,12 @@ export interface RowView {
   id: string
   values: Record<string, unknown>
   sources: Record<string, SourceView>
+  // by field: why a value that came in does not look right (rules D23), until the person settles it
+  doubts?: Record<string, string>
   read?: { from: string; at: string } // a mirror's row: when its system was last read (D12)
   gone?: string // when its source deleted it; kept, out of the default list (D8)
   number?: number // its place in its table: row 4 of table 1.3 is 1.3.4
+  fit?: FitMark[] // how it fits the lines that rank its table, in their order (TableView.fit)
 }
 
 export interface TableView {
@@ -323,8 +329,12 @@ export interface TableView {
   // the buttons its module's automations put on each row (a row trigger): each runs that
   // automation on the row it is pressed on
   buttons?: { automation: string; label: string }[]
-  // the workflows that read its rows one by one, and the rows switched off, which they pass by
-  switches?: { by: string[]; off: string[] }
+  switches?: RowSwitches // where a workflow reads its rows one by one
+  waits?: RowWaits // rows that wait for the person at a workflow's step that asks
+  moves?: RowMoveView[] // what a person does to a row in one press
+  opens?: 'page' // a click on a row opens its own page
+  fit?: FitLines // the lines its rows are held to
+  ranks?: true // it is those lines: it opens as the page they are written on
   discussion?: Record<string, { count: number; last: string; at: string; words: string }> // A8
 }
 
@@ -341,25 +351,8 @@ export interface KeptTable extends TableView {
   }
 }
 
-// A row of a kept list said as one sentence: the parts that differ from row to row in bold, a
-// light line under it, a chip for where it holds, greyed when it no longer holds.
-export interface RowLine {
-  parts: { text: string; bold: boolean }[]
-  light: (string | { at: string })[] // words, and dates the window says in the person's own day
-  chip: string | null
-  dim: boolean
-}
-
 // A saved view (world/views.ts), its fields by id.
-export type ViewKind =
-  | 'table'
-  | 'board'
-  | 'list'
-  | 'gallery'
-  | 'calendar'
-  | 'chart'
-  | 'form'
-  | 'map'
+export type { ViewKind }
 export type FilterOp =
   | 'is'
   | 'is_not'
@@ -407,6 +400,7 @@ export interface ViewConfig {
   filters: { match: 'all' | 'any'; rules: FilterRule[] }
   sorts: { field: string; dir: 'asc' | 'desc' }[]
   group: string | null
+  folded: string[] // the choices whose columns a board folds away at its right
   by: string | null
   until: string | null // the date a calendar's item ends, for its week and day
   measure: string | null
@@ -530,6 +524,7 @@ export interface ModuleView {
   parent: string | null
   pages: PageSummary[]
   tables: TableSummary[]
+  asks: AskStepView[]
   modules: InsideModuleView[] // the modules inside it
 }
 
@@ -637,11 +632,14 @@ export interface TaskView extends TaskLineView {
 }
 
 export type * from './agent-types.ts'
+export type * from './ask-types.ts'
 export type * from './build-types.ts'
 export type * from './export-types.ts'
+export type * from './fit-types.ts'
 export * from './line-types.ts'
 export type * from './live-types.ts'
 export type * from './made-types.ts'
+export type * from './module-story-types.ts'
 export type * from './module-types.ts'
 export type * from './read-types.ts'
 export type * from './say-types.ts'

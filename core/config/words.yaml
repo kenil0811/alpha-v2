@@ -33,6 +33,19 @@ browse_acts:
   - accept
   - remove connection
 
+# A site's own words around what was wanted: a value read off a page that is only one of these is
+# left out, and its row marked with what the page gave (rules D23). Each is the whole value, capitals
+# or not. A miss becomes a journey, then a line here.
+page_words:
+  - '\d+\+? (new |unread )?(notification|message)s?( total)?'
+  - 'skip to (main |the )?(content|search|navigation)'
+  - '(sign|log) ?(in|up|out)( to .{1,40})?|join now|create (an )?account'
+  - '(try|get|reactivate|upgrade to|start)\b.{0,40}\bpremium\b.*'
+  - '(see|show|read|load|view) (more|less|all)( results| jobs)?'
+  - 'loading(\.{3}|…)?|please wait.*'
+  - 'undefined|null|nan|\[object object\]'
+  - '(accept|reject|allow)( all)?( cookies)?'
+
 # What a button that takes a site's cookies, or the notice it is in, says: its accept puts nothing
 # into the site, so it asks nothing, as any other click. A button that says only Accept all is one.
 browse_cookies:
@@ -55,6 +68,39 @@ browse_each_time:
   - delete permanently
   - empty trash
   - empty bin
+
+# What sends a form, for a step that only reads one (rules W19) and to know that an approved one went
+# (W18). A button saying one of the first, as whole words, beside boxes to fill in, sends it; one
+# saying one of the second does inside a form, as does any other the page has submit its form, but
+# one that only goes on to the next part, the third.
+browse_sends_form:
+  - submit
+  - send
+browse_ends_form:
+  - apply
+  - finish
+  - complete
+  - confirm
+  - done
+browse_goes_on:
+  - next
+  - continue
+  - review
+  - back
+  - previous
+  - proceed
+  - save
+  - start
+  - add
+  - upload
+  - attach
+  - browse
+  - choose
+  - select
+  - search
+  - edit
+  - remove
+  - close
 
 # A table named for a period splits one table into many: the shape tool refuses a table's name
 # holding one of these words, or matching one of these patterns, as a whole word, and says to keep

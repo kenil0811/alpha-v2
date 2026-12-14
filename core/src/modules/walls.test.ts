@@ -5,7 +5,9 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserEngine } from '@alpha/connector-sdk'
+import { checkKit } from '@alpha/kit-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { dayOf } from '../world/day.ts'
 import { World } from '../world/world.ts'
 import { automations, setAutomationState } from './automations.ts'
 import { install } from './kits/index.ts'
@@ -30,14 +32,14 @@ afterEach(() => {
 })
 
 // The test kit with one more automation and its script.
-async function kitWith(front: string, script: string) {
+async function kitWith(front: string, script: string, more = '') {
   const dir = join(home, 'kit')
   cpSync(KIT, dir, { recursive: true })
   mkdirSync(join(dir, 'scripts', 'walled'), { recursive: true })
   writeFileSync(join(dir, 'scripts', 'walled', 'run.js'), script)
   writeFileSync(
     join(dir, 'workflows', 'walled.md'),
-    `---\nname: Walled\n${front}\nsteps:\n  - name: Walled\n    does: Does what the walls are tried on.\n    runs: { script: scripts/walled/run.js }\n---\nA made-up workflow for the walls.\n`,
+    `---\nname: Walled\n${front}\nsteps:\n  - name: Walled\n    does: Does what the walls are tried on.\n    runs: { script: scripts/walled/run.js }${more}\n---\nA made-up workflow for the walls.\n`,
   )
   const m = await install(world, dir, ctx)
   const automation = automations(world, m.id).find((a) => a.name === 'Walled')
@@ -160,5 +162,46 @@ describe('the walls of an automation', () => {
     const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
     expect(out.state).toBe('failed')
     expect(out.words).toBe('Walled did not run: it needs gmail connected.')
+  }, 60_000)
+
+  it('refuses a kit whose code takes a time zone of its own; UTC, to word a date, is none', async () => {
+    const at = (zone: string) =>
+      `export default async () => ({ words: new Intl.DateTimeFormat('en-CA', { timeZone: '${zone}' }).format(0) })`
+    await kitWith('trigger: { every: day }', at('UTC'))
+    const said = () => checkKit(join(home, 'kit')).filter((p) => /time zone/.test(p))
+    expect(said()).toEqual([])
+    writeFileSync(join(home, 'kit', 'scripts', 'walled', 'run.js'), at('Asia/Kolkata'))
+    expect(said()).toEqual([
+      expect.stringMatching(/walled\/run\.js takes a time zone .*Kolkata.*alpha\.today/),
+    ])
+  }, 60_000)
+
+  it('counts a start that did nothing for lack of what it needs as none of its day’s runs', async () => {
+    const { automation, runner } = await kitWith(
+      'trigger: { every: day }\ntouches: [Orders]\nneeds: { connectors: [gmail] }\nbudget: { minutes: 5, runs: 1 }',
+      'export default async (alpha) => ({ words: await alpha.today() })',
+      '\n  - name: After\n    does: Comes after it.\n    runs: { script: scripts/walled/run.js }',
+    )
+    const file = runner.fileOf(automation.id, runner.placeOf(automation) as never) as never
+    const over = () => runner.overRuns(automation, file, Date.now())
+    for (let i = 0; i < 3; i++) {
+      const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
+      expect(out.words).toMatch(/^Walled stopped at Walled: .*needs gmail connected/)
+    }
+    expect(over()).toBe(false)
+    // once it can run, its one run of the day counts; and today is the person's own day
+    world.connections.add('gmail', 'me@example.com', null, 'Gmail', ctx)
+    const ran = await runner.runAutomation(automation, undefined, {}, { asked: true })
+    expect([ran.state, ran.words]).toEqual(['ok', expect.stringContaining(dayOf())])
+    expect(over()).toBe(true)
+  }, 60_000)
+
+  it('runs without a connection only some of its rows need: the script fails those rows', async () => {
+    const { automation, runner } = await kitWith(
+      'trigger: { every: day }\ntouches: [Orders]\nneeds: { some_rows: [gmail] }',
+      'export default async () => ({ words: "ran" })',
+    )
+    const out = await runner.runAutomation(automation, undefined, {}, { asked: true })
+    expect([out.state, out.words]).toEqual(['ok', 'Walled: ran'])
   }, 60_000)
 })

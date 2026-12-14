@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import './app.css'
+import { Why } from './fit/Why.tsx'
 import { Gate } from './SignIn.tsx'
 import { StoryGate } from './story/Story.tsx'
 import { applyTextSize, applyTheme, savedTextSize, savedTheme } from './theme.ts'
@@ -25,6 +26,7 @@ if (root) {
       <Tooltips />
       <LinkStatus />
       <Notices />
+      <Why />
       <Working />
     </StrictMode>,
   )

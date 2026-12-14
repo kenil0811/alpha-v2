@@ -27,9 +27,11 @@ export function Part({
   about,
   action,
   className,
+  whole: uncut = false,
   children,
 }: {
   title: string
+  whole?: boolean // never stopped at half the window: it reads from its first line to its last
   about?: string
   action?: ReactNode
   className?: string | undefined // its place in the page's grid
@@ -43,7 +45,7 @@ export function Part({
   useLayoutEffect(() => {
     const el = body.current
     if (!el) return
-    const measure = () => setLong(el.scrollHeight > window.innerHeight / 2)
+    const measure = () => setLong(!uncut && el.scrollHeight > window.innerHeight / 2)
     measure()
     const seen = new ResizeObserver(measure)
     for (const child of el.children) seen.observe(child)

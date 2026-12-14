@@ -1,5 +1,6 @@
 // A segmented control: one of a few views (Table · Board, All · Failed).
 import { cn } from './cn.ts'
+import { Steady } from './steady.tsx'
 
 export function Segmented<T extends string>({
   value,
@@ -28,7 +29,7 @@ export function Segmented<T extends string>({
             value === o.value && 'bg-surface font-medium text-ink shadow-btn',
           )}
         >
-          {o.label}
+          <Steady>{o.label}</Steady>
         </button>
       ))}
     </fieldset>

@@ -1,0 +1,22 @@
+{
+  "url": "https://www.linkedin.com/mynetwork/invite-connect/connections/",
+  "rounds": 1,
+  "ended": "end",
+  "links": [
+    {
+      "href": "https://www.linkedin.com/in/asha-rao/",
+      "text": "Asha Rao",
+      "card": "Asha Rao\nEngineering Manager at Fernleaf Systems\nConnected on 12 March 2025"
+    },
+    {
+      "href": "https://www.linkedin.com/in/daniel-osei/",
+      "text": "Daniel Osei",
+      "card": "Daniel Osei\nRecruiter at Harrowgate AI\nConnected on 3 June 2025"
+    },
+    {
+      "href": "https://www.linkedin.com/in/mina-park/",
+      "text": "Mina Park",
+      "card": "Mina Park\nDesigner at Brightwell Commerce\nConnected on 9 January 2024"
+    }
+  ]
+}

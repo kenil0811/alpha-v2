@@ -1,4 +1,5 @@
 import type { FieldView, RowView, TableView as TableData } from '@alpha/core/api'
+import { Eye, EyeOff } from 'lucide-react'
 import { type DragEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api.ts'
 import { askForNew } from '../ask.ts'
@@ -14,13 +15,15 @@ import { show } from './values.ts'
 // The board: a column per choice, each row a card with its name and a few of its values, moved
 // by setting its choice (the person's own word): dragged onto any other column, or picked below
 // it. A card dragged near the board's left or right edge scrolls it, so a column out of sight
-// takes it too.
+// takes it too. A board by a field its workflows set (auto) is read: its cards are not dragged.
 // A card's name opens the row, as a row's first cell does in the table. New sits in the toolbar
-// above it, as for every layout (TableView).
+// above it, as for every layout (TableView). A column is hidden from its header and waits at the
+// board's right with its count, where a click shows it again; which ones is the list's, so Save keeps it.
 // how near the board's edge a dragged card scrolls it, in pixels
 const EDGE = 96
 // how far a frame scrolls the board with a card held at its very edge
 const SCROLL_PX = 16
+const NONE: string[] = []
 
 export function Board({
   data,
@@ -29,6 +32,8 @@ export function Board({
   onOpen,
   onMenu,
   shown,
+  folded = NONE,
+  onFold,
 }: {
   data: TableData
   by: FieldView
@@ -36,12 +41,15 @@ export function Board({
   rowsAt?: string // where a moved card's change goes: a kept list's rows when it is one
   onOpen: (row: string) => void
   onMenu?: OnMenu | undefined // a card's right-click: its row's menu
+  folded?: string[] // the columns folded away at the right
+  onFold?: (folded: string[]) => void
 }) {
   const { busy, on, problem, act } = useAct()
   const [over, setOver] = useState<string | null>(null) // the column a card is dragged over
   const name = data.fields.find((f) => f.kind === 'text')
   // on a card: the list's first four columns that hold something for the row (a count of none, or
-  // words too long for a card, left out), in the list's order
+  // words too long for a card, left out; a list of a few columns takes a sentence), in the list's
+  // order
   const others = (shown ?? data.fields).filter(
     (f) => f.id !== name?.id && f.id !== by.id && f.kind !== 'notes',
   )
@@ -51,11 +59,13 @@ export function Board({
     v !== '' &&
     !(Array.isArray(v) && !v.length) &&
     !(f.summary && Number(v) === 0) &&
-    !(f.kind === 'text' && String(v).length > 40)
+    !(f.kind === 'text' && String(v).length > (others.length <= 8 ? 100 : 40))
   const cardFields = (r: RowView) => others.filter((f) => holds(f, r.values[f.slug])).slice(0, 4)
   const move = (row: string, value: string) =>
     act(() => api.post(`${rowsAt}/${row}`, { field: by.name, value }), row)
-  const columns = [...by.choices, '']
+  const inColumn = (choice: string) => data.rows.filter((r) => (r.values[by.slug] ?? '') === choice)
+  const away = by.choices.filter((c) => folded.includes(c))
+  const columns = [...by.choices.filter((c) => !away.includes(c)), '']
   const strip = useRef<HTMLDivElement>(null)
   // the scroll under a card held near an edge: its speed (-1 to 1) and the frame that moves it. A
   // card held still is not heard from again, so the scroll goes on by itself until the card leaves
@@ -102,7 +112,7 @@ export function Board({
         className="scroll-shown flex min-h-0 flex-1 gap-3 overflow-auto pb-2"
       >
         {columns.map((choice) => {
-          const rows = data.rows.filter((r) => (r.values[by.slug] ?? '') === choice)
+          const rows = inColumn(choice)
           if (choice === '' && rows.length === 0) return null
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: a card dropped here takes this choice; each card's own picker does it by keyboard
@@ -123,24 +133,35 @@ export function Board({
                 if (row && from !== choice) move(row, choice)
               }}
               className={cn(
-                'flex w-56 shrink-0 flex-col gap-2 rounded-lg p-1 outline-2 outline-transparent outline-dashed -outline-offset-2 transition-[background-color,outline-color] duration-120',
+                'group/column flex w-56 shrink-0 flex-col gap-2 rounded-lg p-1 outline-2 outline-transparent outline-dashed -outline-offset-2 transition-[background-color,outline-color] duration-120',
                 over === choice && 'bg-accent-soft outline-accent-line',
               )}
             >
-              <div className="flex justify-between px-1 text-sm text-ink-2">
+              <div className="flex h-6 items-center gap-1.5 px-1 text-sm text-ink-2">
                 {choice ? (
                   <Choice of={by} value={choice} />
                 ) : (
                   <span>No {by.name.toLowerCase()}</span>
                 )}
-                <span className="text-ink-3">{rows.length}</span>
+                <span className="text-ink-3 tabular-nums">{rows.length}</span>
+                {choice && onFold && columns.length > 2 && (
+                  <button
+                    type="button"
+                    aria-label={`Hide ${choice}`}
+                    data-tip={`Hide ${choice}`}
+                    onClick={() => onFold([...away, choice])}
+                    className="ml-auto grid size-6 place-items-center rounded-sm text-ink-3 opacity-0 hover:bg-hover hover:text-ink focus:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100"
+                  >
+                    <EyeOff className="size-3.5" />
+                  </button>
+                )}
               </div>
               {rows.map((r) => (
                 // biome-ignore lint/a11y/noStaticElementInteractions: dragged by the pointer; the picker below moves it by keyboard
                 <div
                   key={r.id}
                   id={`row-${r.id}`}
-                  draggable
+                  draggable={!by.auto}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('text/x-alpha-row', `${r.id}\n${choice}`)
                     e.dataTransfer.effectAllowed = 'move'
@@ -153,8 +174,11 @@ export function Board({
                   }}
                   // the whole card answers a right-click with its row's menu
                   onContextMenu={(e) => onMenu?.(e, r.id)}
-                  data-tip={`Drag to another ${by.name.toLowerCase()}`}
-                  className="flex cursor-grab flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-base lift rise-in active:cursor-grabbing"
+                  {...(by.auto ? {} : { 'data-tip': `Drag to another ${by.name.toLowerCase()}` })}
+                  className={cn(
+                    'flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-base lift rise-in',
+                    !by.auto && 'cursor-grab active:cursor-grabbing',
+                  )}
                 >
                   <button
                     type="button"
@@ -178,31 +202,54 @@ export function Board({
                     })}
                   </div>
                   <SaidOn said={data.discussion?.[r.id]} />
-                  <ChoiceSelect
-                    of={by}
-                    className="mt-1 h-6.5 text-sm"
-                    value={choice}
-                    disabled={busy && on === r.id}
-                    aria-label={`Move to another ${by.name.toLowerCase()}`}
-                    onChange={(e) => move(r.id, e.target.value)}
-                    adds={{
-                      what: 'choice',
-                      send: (w) => askForNew({ table: data.name, field: by.name }, w),
-                    }}
-                  >
-                    {choice === '' && <option value="">Move to</option>}
-                    {by.choices.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </ChoiceSelect>
+                  {!by.auto && (
+                    <ChoiceSelect
+                      of={by}
+                      className="mt-1 h-6.5 text-sm"
+                      value={choice}
+                      disabled={busy && on === r.id}
+                      aria-label={`Move to another ${by.name.toLowerCase()}`}
+                      onChange={(e) => move(r.id, e.target.value)}
+                      adds={{
+                        what: 'choice',
+                        send: (w) => askForNew({ table: data.name, field: by.name }, w),
+                      }}
+                    >
+                      {choice === '' && <option value="">Move to</option>}
+                      {by.choices.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </ChoiceSelect>
+                  )}
                   {on === r.id && <Refusal words={problem} />}
                 </div>
               ))}
             </div>
           )
         })}
+        {away.length > 0 && (
+          <div className="flex w-52 shrink-0 flex-col gap-1 p-1">
+            <span className="flex h-6 items-center px-1 text-ink-3 text-sm">Hidden</span>
+            {away.map((c) => (
+              <button
+                key={c}
+                type="button"
+                data-tip={`Show ${c}`}
+                onClick={() => onFold?.(away.filter((x) => x !== c))}
+                className="group/away flex h-7.5 items-center gap-1.5 rounded-md px-1 text-left text-sm hover:bg-hover"
+              >
+                <Choice of={by} value={c} />
+                <span className="text-ink-3 tabular-nums">{inColumn(c).length}</span>
+                <Eye
+                  aria-hidden
+                  className="mr-1 ml-auto size-3.5 text-ink-3 group-hover/away:text-ink"
+                />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

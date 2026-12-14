@@ -1,0 +1,45 @@
+# A made-up kit for the rules about what fits: homes ranked by what a family is looking for.
+name: Home hunt
+version: 0.1.0
+api: 7
+description: Keeps the homes a family found and shortlists the ones that fit.
+tables:
+  - name: Wish list
+    setup: true
+    about: What a home must have and what is better, a line each.
+    text:
+      heading: Heading
+      headings: { Must have: Must have, Better if: Better if }
+      measures: Homes
+      field: Checks
+      test: Test
+      value: Value
+      words: Line
+      judge: Judged by Alpha
+      ranks: { drops: Must have, prefers: Better if, open: { Status: [New] }, match: Match, order: Order }
+    fields:
+      - { name: Line, kind: text }
+      - { name: Heading, kind: choice, choices: [Must have, Better if] }
+      - { name: Checks, kind: text }
+      - { name: Test, kind: choice, choices: [Judged by Alpha, At least, At most, Is one of], default: Judged by Alpha }
+      - { name: Value, kind: text }
+  - name: Homes
+    about: A home for sale.
+    fields:
+      - { name: Address, kind: text }
+      - { name: Says, kind: text }
+      - { name: Rooms, kind: number }
+      - { name: Status, kind: choice, choices: [New, Shortlisted, Not for us], default: New }
+      - { name: Match, kind: choice, choices: [Strong match, Good match, Possible] }
+      - { name: Order, kind: number }
+      - { name: Why, kind: text }
+    moves:
+      - name: Not for us
+        sets: { Status: Not for us }
+        when: { Status: [New] }
+        why: { lines: Wish list, reasons: [Too small, Wrong place] }
+story:
+  title: What happens to a home
+  steps:
+    - { name: Picks the homes that fit, when: every morning, says: Holds each to your wish list., does: [Pick homes], change: [Wish list] }
+    - { name: Visit the shortlist, you: true, now: { table: Homes, where: { Status: [Shortlisted] }, says: "{n} to visit" } }

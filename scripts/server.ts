@@ -11,6 +11,8 @@
 //                                                      domain points at the machine's fixed IP first
 //   bridge <address>                                   put Alpha Bridge's signed files (pnpm bridge mac,
 //                                                      windows) where the Alpha hands them out and updates from
+//   room <address>                                     the memory each Alpha on the machine may take, so one
+//                                                      that runs out stops nothing but its own work
 //   plugins <address> [<plugin> …]                     the plugins that Alpha loads (alpha.yaml's plugins
 //                                                      line, rules P1); none named switches them all off
 // Each takes as <name> for a named Alpha beside the first one (as avilo): its own system user,
@@ -173,7 +175,7 @@ else if (what === 'pc') {
   console.log(`The update for a PC's Alpha: ${file}`)
 } else if (what === 'setup' && host && rest[0]) {
   const dir = mkdtempSync(join(tmpdir(), 'alpha-setup-'))
-  for (const f of ['setup.sh', 'alpha', 'alpha.service', 'verify.mjs'])
+  for (const f of ['setup.sh', 'room.sh', 'alpha', 'alpha.service', 'verify.mjs'])
     copyFileSync(join(SERVER_FILES, f), join(dir, f))
   copyFileSync(join(ROOT, 'core', 'config', 'signing-key.pub'), join(dir, 'signing-key.pub'))
   copyFileSync(join(ROOT, '.nvmrc'), join(dir, '.nvmrc'))
@@ -184,6 +186,9 @@ else if (what === 'pc') {
     host,
     `sudo sh /tmp/alpha-setup/setup.sh ${JSON.stringify(rest[0])} ${JSON.stringify(rest[1] ?? '')} ${named}`,
   )
+} else if (what === 'room' && host) {
+  put(host, [join(SERVER_FILES, 'room.sh')], '/tmp/alpha-room.sh')
+  remote(host, 'sudo sh /tmp/alpha-room.sh; rm -f /tmp/alpha-room.sh')
 } else if (what === 'update' && host) {
   const name = latest()
   const file = join(OUT, `${name}.tar.gz`)
@@ -269,7 +274,7 @@ else if (what === 'pc') {
   remote(host, `sudo alpha address https://${status.Self.DNSName.replace(/\.$/, '')}`)
 } else {
   console.error(
-    'Say: pnpm server setup|package|update|bridge|plugins|link|address. The top of scripts/server.ts says how.',
+    'Say: pnpm server setup|package|update|room|bridge|plugins|link|address. The top of scripts/server.ts says how.',
   )
   process.exit(1)
 }

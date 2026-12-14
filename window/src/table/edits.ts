@@ -77,3 +77,15 @@ export function setWhen(
   const rest = c.colours.when.filter((w) => w.field !== field)
   return { ...c, colours: { ...c.colours, when: when ? [...rest, { field, ...when }] : rest } }
 }
+
+// A chart bar's rows as a filter: its choice, its words, its month, or no value.
+export function barRule(field: FieldView, key: string): FilterRule {
+  if (key === '') return { field: field.id, op: 'empty' }
+  if (field.kind === 'choice') return { field: field.id, op: 'in', values: [key] }
+  if (field.kind === 'date') {
+    const [y, m] = key.split('-').map(Number)
+    const last = new Date(y ?? 1970, m ?? 1, 0).getDate()
+    return { field: field.id, op: 'between', value: `${key}-01`, value2: `${key}-${last}` }
+  }
+  return { field: field.id, op: 'is', value: key }
+}

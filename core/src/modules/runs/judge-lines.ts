@@ -101,11 +101,20 @@ const words = (v: unknown) =>
       ? v.join(', ')
       : String(v)
 
-interface Pending {
+export interface Pending {
   row: RecordOut
-  lines: TextLine[]
+  lines: Pick<TextLine, 'key' | 'words'>[]
   hash: string
   text: string
+}
+
+// A row as it is judged: its fingerprint, and its words for the model.
+export function asJudged(world: World, t: Table, row: RecordOut): { hash: string; text: string } {
+  const own = ownValues(row, t)
+  return {
+    hash: rowHash(Object.fromEntries(own)),
+    text: own.map(([n, v]) => `${n}: ${shown(world, t, n, v)}`).join('; '),
+  }
 }
 
 // Every judged line of a module's tables, judged where it has to be; what was asked, in numbers.
@@ -133,13 +142,14 @@ export async function judgeLines(
     )
     const pending: Pending[] = []
     for (const row of world.records.list(measured.id)) {
-      const own = ownValues(row, measured)
-      const hash = rowHash(Object.fromEntries(own))
+      const { hash, text } = asJudged(world, measured, row)
       const todo = judged.filter((l) => {
-        // decided already: it fails a check code holds, under the line's own heading
+        // decided already: it fails a check code holds, under the line's own heading; where the lines
+        // rank the rows, one that only counts decides nothing (fit.ts)
+        const decides = spec.ranks?.drops ?? l.under
         const failed = lines.some(
           (c) =>
-            c.under === l.under &&
+            c.under === decides &&
             c.reading &&
             c.reading.test !== spec.judge &&
             holds(c.reading, row, measured) === false,
@@ -152,7 +162,7 @@ export async function judgeLines(
           row,
           lines: todo,
           hash,
-          text: own.map(([n, v]) => `${n}: ${shown(world, measured, n, v)}`).join('; '),
+          text,
         })
     }
     // packed by size: as many rows as one call's budget takes, about four characters a token
@@ -189,7 +199,7 @@ export async function judgeLines(
 
 // One call: the rows and the lines each needs, answered as verdicts; code keeps only the pairs it
 // asked about (a wall), each with its why.
-async function judgeBatch(world: World, measured: Table, batch: Pending[], ask: Ask) {
+export async function judgeBatch(world: World, measured: Table, batch: Pending[], ask: Ask) {
   const lines = [...new Map(batch.flatMap((p) => p.lines).map((l) => [l.key, l])).values()]
   const id = new Map(lines.map((l, i) => [`L${i + 1}`, l]))
   // rows by their place in the call, never their ids, so the same rows ask the same question

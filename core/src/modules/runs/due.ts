@@ -5,16 +5,20 @@ import { config } from '../../config.ts'
 import { all, run as exec, one } from '../../world/db.ts'
 import {
   type Automation,
+  type AutomationFile,
   gapOf,
   isWorkflowFile,
   latestAt,
   shownAutomations,
 } from '../automations.ts'
+import { aloneIn, anyReady } from './alone.ts'
+import { goOnAnswered } from './asks.ts'
 import { anyBecame } from './becomes.ts'
+import { resumeWaiting } from './resume.ts'
 import type { AutomationRunner } from './runner.ts'
 import { CHANGE_KINDS, type Filed, RUN_AGAIN, type RunOutcome, type RunRowDb } from './types.ts'
 import { waitsOf } from './waits.ts'
-import { keptOf, lastRunOf, resumeWaiting } from './workflow.ts'
+import { keptOf, lastRunOf } from './workflow.ts'
 
 // What is due by each automation's trigger, and tasks whose cards are all decided. One run of a
 // automation at a time. Each automation is judged on its own: one that cannot be judged says so, and
@@ -24,15 +28,20 @@ export async function runDue(runner: AutomationRunner, nowMs = Date.now()): Prom
   // and a second, by its trigger, would ask again at once
   const resumed = resumeRuns(runner)
   await resumeWaiting(runner)
-  for (const a of shownAutomations(runner.world)) {
-    if (resumed.has(a.id)) continue
+  await goOnAnswered(runner)
+  for (const { id } of shownAutomations(runner.world)) {
+    if (resumed.has(id)) continue
+    // read as it stands now: the runs before it in this tick take minutes, and another tick (a
+    // workflow switched on) may have run it meanwhile, so its old place would hand it the same rows
+    const a = shownAutomations(runner.world).find((x) => x.id === id)
+    if (!a) continue
     let judged: Judged | null
     try {
       judged = judge(runner, a, nowMs)
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err)
       const cursor = readsJournal(a) ? String(runner.world.lastLineId()) : null
-      failed(runner, a, { start: why }, {}, cursor)
+      didNotFinish(runner, a, { start: why }, {}, cursor)
       continue
     }
     if (!judged) continue
@@ -72,7 +81,7 @@ export async function runDue(runner: AutomationRunner, nowMs = Date.now()): Prom
       )
     )
       continue
-    failed(runner, a, { run: out.words }, given, cursorTo)
+    didNotFinish(runner, a, { run: out.words }, given, cursorTo)
   }
 }
 
@@ -87,6 +96,12 @@ function judge(runner: AutomationRunner, a: Automation, nowMs: number): Judged |
   if (a.state !== 'on' || !triggersOf(a.trigger).length) return null
   // a module built before workflows waits to be rebuilt
   if (a.module && !isWorkflowFile(a.file)) return null
+  // its rows worked side by side: due while one can start, whatever the others are doing
+  const alone = aloneIn(runner, a)
+  if (alone)
+    return !spent(runner, a, alone, nowMs) && anyReady(runner, a)
+      ? { given: {}, cursorTo: null }
+      : null
   if (
     one(runner.world.db, "SELECT 1 FROM runs WHERE automation_id = ? AND state = 'running'", a.id)
   )
@@ -104,27 +119,35 @@ function judge(runner: AutomationRunner, a: Automation, nowMs: number): Judged |
   if (!given) return null
   const place = runner.placeOf(a)
   const file = place ? runner.fileOf(a.id, place) : null
-  if (place && file && runner.overRuns(a, file, nowMs)) {
-    // said once a day, not at every tick
-    const said = runner.budgetSaid.get(a.id) ?? 0
-    if (nowMs - said >= 86_400_000) {
-      runner.budgetSaid.set(a.id, nowMs)
-      runner.world.line({
-        actor: { kind: 'automation', id: a.name },
-        kind: 'run_step',
-        words: `${a.name} has run ${file.budget.runs} time${file.budget.runs === 1 ? '' : 's'} in a day, its budget; it runs again tomorrow.`,
-        module: a.module,
-      })
-    }
-    return null
-  }
+  if (place && file && spent(runner, a, file, nowMs)) return null
   return { given, cursorTo }
+}
+
+// Whether its runs of the day are used up, said once a day and not at every tick.
+function spent(
+  runner: AutomationRunner,
+  a: Automation,
+  file: AutomationFile,
+  nowMs: number,
+): boolean {
+  if (!runner.overRuns(a, file, nowMs)) return false
+  const said = runner.budgetSaid.get(a.id) ?? 0
+  if (nowMs - said >= 86_400_000) {
+    runner.budgetSaid.set(a.id, nowMs)
+    runner.world.line({
+      actor: { kind: 'automation', id: a.name },
+      kind: 'run_step',
+      words: `${a.name} has run ${file.budget.runs} time${file.budget.runs === 1 ? '' : 's'} in a day, its budget; it runs again tomorrow.`,
+      module: a.module,
+    })
+  }
+  return true
 }
 
 // An automation that did not finish a run, or could not be judged to start one. A run says so in its
 // own row; a start that failed says so in a line. After run_retries in a row the person decides on a
 // card, and the automation waits on it.
-function failed(
+export function didNotFinish(
   runner: AutomationRunner,
   a: Automation,
   why: { run: string } | { start: string },
@@ -174,7 +197,7 @@ function failed(
 export function resumeRuns(runner: AutomationRunner): Set<string> {
   const resumed = new Set<string>()
   for (const a of shownAutomations(runner.world)) {
-    if (runner.held.has(a.id)) continue
+    if (runner.held.has(a.id) || aloneIn(runner, a)) continue
     const last = one<RunRowDb>(
       runner.world.db,
       'SELECT * FROM runs WHERE automation_id = ? AND parent IS NULL ORDER BY started_at DESC LIMIT 1',

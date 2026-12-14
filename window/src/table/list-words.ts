@@ -49,5 +49,7 @@ export function listWords(config: ViewConfig, fields: FieldView[]): string[] {
     const more = hidden.length > NAMED ? `, and ${hidden.length - NAMED} more` : ''
     lines.push(`Hides ${hidden.length} column${hidden.length === 1 ? '' : 's'}: ${named}${more}`)
   }
+  if (config.kind === 'board' && config.folded.length)
+    lines.push(`Hides the columns ${config.folded.join(', ')}`)
   return lines
 }

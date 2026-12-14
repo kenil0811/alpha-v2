@@ -1,8 +1,25 @@
-// A table's column deleted from its header's menu, by the person: out of the table, its values kept
+// A table's column added from a header, and deleted from its menu, by the person: out of the table, its values kept
 // under it, so Bring back in Logs puts it back (world/shape/removal.ts, deleteField).
 import { z } from 'zod'
+import { FIELD_KINDS } from '../../world/kinds.ts'
 import { syncTabNeeds } from '../../world/tabs/needs.ts'
 import type { Ctx } from '../ctx.ts'
+
+// A field the person adds from a header: its name and kind, with what the kind needs.
+export const addFieldBody = z.object({
+  name: z.string().trim().min(1),
+  kind: z.enum(FIELD_KINDS),
+  choices: z.array(z.string().trim().min(1)).optional(),
+  relatesTo: z.string().optional(),
+  many: z.boolean().optional(), // a choice holding several: tags
+})
+export const fieldInput = (f: z.infer<typeof addFieldBody>) => ({
+  name: f.name,
+  kind: f.kind,
+  ...(f.choices ? { choices: f.choices } : {}),
+  ...(f.relatesTo ? { relatesTo: f.relatesTo } : {}),
+  ...(f.many ? { many: true } : {}),
+})
 
 export function registerFields(ctx: Ctx): void {
   const { app, world, user, live } = ctx

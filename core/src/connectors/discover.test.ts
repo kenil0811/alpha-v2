@@ -95,7 +95,7 @@ describe('connectors found in their folders', () => {
 
   it('packs LinkedIn, unpacks it beside the kits with the SDK linked, and loads it', async () => {
     const file = await pack(join(EXTRA, 'linkedin'), dir)
-    expect(file.endsWith('/linkedin-1.3.3.alphaconnector')).toBe(true)
+    expect(file.endsWith('/linkedin-1.3.6.alphaconnector')).toBe(true)
     const home = join(dir, 'connectors')
     const { name, dir: unpacked } = unpack(file, home)
     expect(name).toBe('linkedin')

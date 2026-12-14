@@ -11,6 +11,7 @@ export const BLANK: ViewConfig = {
   filters: { match: 'all', rules: [] },
   sorts: [],
   group: null,
+  folded: [],
   by: null,
   until: null,
   measure: null,

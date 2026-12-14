@@ -110,7 +110,7 @@ export function RowMenu({
       )}
       {onOpen && (
         <>
-          <RowButtonItems row={r.id} onDone={onDone} />
+          <RowButtonItems row={r} onDone={onDone} />
           <MenuItem onClick={then(onOpen)}>
             <PanelRightOpen className="size-3.5 text-ink-3" />
             Open

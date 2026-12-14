@@ -18,6 +18,7 @@ import {
   type StepRow,
   whenWords,
 } from '../modules/automations.ts'
+import { waitingOn } from '../modules/runs/asks.ts'
 import { caughtIn } from '../modules/runs/caught.ts'
 import { countOf } from '../modules/runs/progress.ts'
 import { tableNamed } from '../modules/runs/rows.ts'
@@ -86,6 +87,8 @@ const stepOfRow = (s: StepRow): StepFile => ({
   runs: s.runs,
   makes: null,
   wakes: s.wakes,
+  readsForm: false,
+  asks: null,
   reads: s.reads ?? null,
   on: null,
   lines: null,
@@ -251,7 +254,10 @@ function stepView(
   return {
     name: step.name,
     does: step.does,
-    kind: step.makes ? 'makes' : step.wakes ? 'wakes' : 'runs',
+    kind: step.asks ? 'asks' : step.makes ? 'makes' : step.wakes ? 'wakes' : 'runs',
+    asks: step.asks
+      ? { waiting: waitingOn(world, a.id, step.name).map((c) => ({ card: c.id, name: c.words })) }
+      : null,
     makes: step.makes?.tab ?? null,
     reads: reads ? readsOf(world, reads) : null,
     works: works ? ref(works) : null,
@@ -277,7 +283,7 @@ export interface Link {
   from: { id: string; name: string; step: string; outcome: string }
   to: { id: string; name: string }
 }
-function linksOf(world: World, module: string): Link[] {
+export function linksOf(world: World, module: string): Link[] {
   const all = automations(world, module)
   return all.flatMap((a) =>
     stepsOf(a, fileOfWorkflow(world, a)).flatMap((s) =>

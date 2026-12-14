@@ -10,15 +10,19 @@ import type { Table } from '../../world/shape/index.ts'
 import { OPEN } from '../../world/tasks/types.ts'
 import type { World } from '../../world/world.ts'
 import { type Automation, type AutomationFile, automations, type StepFile } from '../automations.ts'
-import { becameRows } from './becomes.ts'
+import { inTurn, rowDone, rowFailed } from './alone.ts'
+import { actsAfter, askAbout, type GoOn, givenOn, onOf, rowsToAsk, tableOfRow } from './asks.ts'
+import { becameRows, rowPressed } from './becomes.ts'
 import { keepCaught } from './caught.ts'
+import { keepFits } from './fit.ts'
 import { judgeLines } from './judge-lines.ts'
+import { lookOver } from './look-over.ts'
 import { makeTabs } from './makes.ts'
-import { type RowOut, rowOut, tableNamed } from './rows.ts'
+import { type RowOut, rowOut, rowTold, tableNamed } from './rows.ts'
 import type { AutomationRunner } from './runner.ts'
 import type { RunFor, RunOutcome, RunPlace } from './types.ts'
-import { ranThrough } from './waits.ts'
-import { wake } from './wake.ts'
+import { ranThrough, wakeLooks } from './waits.ts'
+import { wake, wakeFor } from './wake.ts'
 import { keepWrote, wroteIn } from './wrote.ts'
 
 export interface Handed {
@@ -29,11 +33,15 @@ export interface RunOptions {
   asked?: boolean
   only?: string // one step alone, by name (a try of one step)
   from?: { run: string; step: number } // Run again from this step of that run
+  on?: GoOn // a row the person answered about, on from the step that asked (asks.ts)
+  alone?: string // the one row this run works, others side by side with it (alone.ts)
+  tries?: number // how often that row's run failed before this one
 }
 // What a run of a workflow keeps in its own data, so the next carries on and Run again knows where.
 export interface Kept {
   at?: number // the step it stopped at
-  waiting?: { task: string; next: number } // a step's agent works on its task
+  // a step's agent works on its task; more: the rows whose forms it reads after this one, a task each
+  waiting?: { task: string; next: number; more?: string[] }
   left?: string[] // rows of a list not reached at its minutes: first next time
   handed?: { added: [string, string][]; changed: [string, string][] } // by record and table id
   mark?: number // where the journal stood as it started, for its start on a state
@@ -79,7 +87,7 @@ export const keptOf = (world: World, run: string): Kept =>
     {},
   ).workflow ?? {}
 
-function keep(world: World, run: string, k: Kept): void {
+export function keep(world: World, run: string, k: Kept): void {
   const was = parse<Record<string, unknown>>(
     one<{ data: string }>(world.db, 'SELECT data FROM runs WHERE id = ?', run)?.data ?? '{}',
     {},
@@ -119,6 +127,8 @@ function listOf(runner: AutomationRunner, table: Table, before: string[]): RowOu
 
 interface StepDone extends RunOutcome {
   waiting?: string // the task its agent works on
+  more?: string[] // the rows its agent is woken for after this one
+  asked?: RowOut[] // the rows it put to the person
   left?: string[]
 }
 
@@ -143,17 +153,38 @@ async function runStep(
 ): Promise<StepDone> {
   const world = runner.world
   const at = { parent: ctx.parent, name: step.name, until: ctx.until }
+  if (step.asks) {
+    const rows = rowsToAsk(world, a, step, ctx.parent, ctx.given, ctx.handed)
+    const acts = actsAfter(file, file.steps.indexOf(step))
+    const asked = askAbout(runner, a, step, rows, ctx.parent, acts)
+    return { id: asked.run, state: 'ok', words: asked.words, result: null, asked: rows }
+  }
   if (step.makes) return makeTabs(runner, a, module, step.makes, file.budget.minutes, ctx.who, at)
   if (step.wakes) {
-    const out = await wake(
-      runner,
-      a,
-      module,
-      ctx.who,
-      { ...ctx.given, ...handedIn(ctx) },
-      ctx.options,
-      { ...at, runs: step.runs, does: step.does },
-    )
+    const given = { ...ctx.given, ...handedIn(ctx) }
+    if (step.readsForm) {
+      const rows = rowsToAsk(world, a, step, ctx.parent, ctx.given, ctx.handed)
+      return wakeFor(
+        runner,
+        a,
+        module,
+        step,
+        rows.map((r) => r.id),
+        { ...ctx, given },
+      )
+    }
+    // on rows the person approved, it is told which, so it works on those and no other
+    const approved = Array.isArray(ctx.given.approved) ? (ctx.given.approved as RowOut[]) : []
+    const told = approved.flatMap((r): Record<string, unknown>[] => {
+      const t = rowTold(world, r.id)
+      return t ? [t] : []
+    })
+    const out = await wake(runner, a, module, ctx.who, given, ctx.options, {
+      ...at,
+      runs: step.runs,
+      does: step.does,
+      rows: told,
+    })
     const task = (out.result as { task?: string } | null)?.task
     return task && ctx.parent ? { ...out, waiting: task } : out
   }
@@ -164,11 +195,12 @@ async function runStep(
   const decided = runner.drafts?.outcomes(a.name, module.id as string, a.lastRunAt) ?? []
   // the lines Alpha judges, judged first where anything changed, for the script to read; a
   // judging that fails is said, and the script runs on with the verdicts it has
-  if (module.id)
-    await judgeLines(world, module.id, runner.linesAsk, {
-      actor: { kind: 'automation', id: a.name },
-      user: ctx.who?.user ?? null,
-    }).catch((err) =>
+  const judging = {
+    actor: { kind: 'automation' as const, id: a.name },
+    user: ctx.who?.user ?? null,
+  }
+  if (module.id) {
+    await judgeLines(world, module.id, runner.linesAsk, judging).catch((err) =>
       world.line({
         actor: { kind: 'automation', id: a.name },
         kind: 'judging_failed',
@@ -177,6 +209,9 @@ async function runStep(
         user: ctx.who?.user ?? null,
       }),
     )
+    // and how well each row fits by them, kept on it
+    for (const t of world.shape.tables(module.id)) keepFits(world, t, judging)
+  }
   const input = {
     ...(runs.input ?? {}),
     ...ctx.given,
@@ -200,23 +235,25 @@ async function runStep(
     : first && Array.isArray(ctx.given.rows)
       ? (ctx.given.rows as RowOut[])
       : null
-  const out = await runner.runScript(
-    module,
-    runs.script,
-    input,
-    a.name,
-    a.id,
-    ctx.who,
-    newId('n'),
-    {
+  const script = () =>
+    runner.runScript(module, runs.script, input, a.name, a.id, ctx.who, newId('n'), {
       ...at,
       ...(rows ? { each: rows } : {}),
-    },
-  )
+    })
+  const out = await (aloneRun(world, ctx.parent) && module.id
+    ? inTurn(module.id, script)
+    : script())
   if (out.id && step.lines) noteCaught(world, a, step, out, rows, ctx.handed)
   // what it wrote, field by field, kept for its tile and its panel
   if (out.id) keepWrote(world, out.id, wroteIn(world, [out.id], null, step))
-  if (!rows || !out.each) return out
+  // what it read off pages, looked over before the next step (rules D23)
+  const wrong = out.id ? await looked(runner, a, out.id) : ''
+  if (!rows || !out.each) {
+    if (!wrong) return out
+    const said = `${sentence(out.words)} ${wrong}`
+    runner.noteRun(out.id, said, {})
+    return { ...out, words: said }
+  }
   // each row's result, kept on the step's run; the step fails only when no row could be read
   const results = rows.map((r, i) => {
     const e = out.each?.[i]
@@ -236,6 +273,7 @@ async function runStep(
       : `No rows ${of} to work.`,
     ...failed.map((r) => sentence(`${r.name} failed: ${r.error}`)),
     left.length ? `${left.length} not reached in its minutes go first next run.` : '',
+    wrong,
   ]
     .filter(Boolean)
     .join(' ')
@@ -243,6 +281,17 @@ async function runStep(
     out.state !== 'ok' ? out.state : done.length && failed.length === done.length ? 'failed' : 'ok'
   runner.noteRun(out.id, words, { rows: results }, state === 'failed' ? 'failed' : undefined)
   return { ...out, state, words, left }
+}
+
+const looked = (runner: AutomationRunner, a: Automation, run: string): Promise<string> => {
+  const did = didIn(runner.world, [run])
+  return lookOver(runner.world, runner.lookAsk, {
+    run,
+    automation: a.name,
+    module: a.module,
+    rows: [...new Set([...did.added.keys(), ...did.changed.keys()])],
+    added: new Set(did.added.keys()),
+  })
 }
 
 const saidOf = (r: unknown): string | null =>
@@ -297,11 +346,27 @@ export async function runWorkflow(
   // a start on a state: the rows that became it since the last run, and those it did not reach
   const mark = world.lastLineId()
   // the last run, read before this one is the newest
-  const before = lastRunOf(world, a.id)
+  const alone = options.alone
+  const before = alone ? null : lastRunOf(world, a.id)
   const left = before?.kept.left ?? []
-  if (!Array.isArray(given.rows)) {
-    const rows = becameRows(world, a, left)
-    if (rows) given = { ...given, rows }
+  let held: string[] = []
+  // on from a step that asked, for the row the person answered about; run again from where such a
+  // run stopped, for the same row
+  const on = options.on ?? (options.from ? onOf(world, options.from.run) : undefined)
+  // pressed for one row of those it starts on: that row alone, the others still to come (W11)
+  const pressed = on ? null : rowPressed(world, a, given)
+  if (on) {
+    given = { ...given, ...givenOn(world, on) }
+    held = left // what its last run did not reach still goes first, next time
+  } else if (pressed) {
+    given = { ...given, rows: [pressed] }
+    held = left
+  } else if (!Array.isArray(given.rows)) {
+    const became = becameRows(world, a, left)
+    if (became) {
+      given = { ...given, rows: became.rows }
+      held = became.held
+    }
   }
   const only = options.only
     ? file.steps.findIndex((s) => s.name.toLowerCase() === options.only?.toLowerCase())
@@ -317,8 +382,12 @@ export async function runWorkflow(
       until,
       left,
     })
-    if (out.id) keep(world, out.id, { ...(out.left?.length ? { left: out.left } : {}) })
-    if (out.state === 'ok') moveOn(world, a, mark)
+    const next = [...(out.left ?? []), ...held]
+    if (out.id) keep(world, out.id, { ...(next.length ? { left: next } : {}) })
+    if (out.state === 'ok') {
+      if (!pressed) moveOn(world, a, mark)
+      wakeLooks(runner, a.module)
+    }
     return out
   }
   // what the last run left for its later steps
@@ -333,19 +402,23 @@ export async function runWorkflow(
     a.id,
     module.id,
     now(),
-    json(options.from ? { from: options.from } : {}),
+    json({
+      ...(options.from ? { from: options.from } : {}),
+      ...(on ? { on } : {}),
+      ...(alone ? { alone, tries: options.tries ?? 0 } : {}),
+    }),
   )
   world.line({
     actor: { kind: 'automation', id: a.name },
     kind: 'run_started',
-    words: `${a.name} started.`,
+    words: `${a.name} started${alone ? ` on ${rowOut(world, alone)?.name ?? 'a row'}` : ''}.`,
     run: id,
     module: module.id,
   })
   runner.notify()
   // Run again from a step: handed what the run that stopped had, carried in and done before it
   // (W6); a fresh run, what the last run left for its later steps
-  const start = options.from?.step ?? 0
+  const start = options.from?.step ?? options.on?.step ?? 0
   const did = options.from
     ? (handedOf(world, options.from.run) ??
       didIn(
@@ -358,8 +431,11 @@ export async function runWorkflow(
           .filter((r) => file.steps.findIndex((s) => s.name === r.step) < start)
           .map((r) => r.id),
       ))
-    : (carried ?? { added: new Map(), changed: new Map() })
-  return goOn(runner, a, module, file, who, given, options, { id, start, did, until, mark, left })
+    : options.on
+      ? { added: new Map(), changed: new Map(tableOfRow(world, options.on.row)) }
+      : (carried ?? { added: new Map(), changed: new Map() })
+  const at = { id, start, did, until, mark, left, held, still: !!on || !!pressed || !!alone }
+  return goOn(runner, a, module, file, who, given, options, at)
 }
 
 // What a run kept for the steps it did not reach (it stopped at one, or its minutes ended): the
@@ -385,30 +461,37 @@ export async function goOn(
     until: number
     mark: number
     left: string[] // the rows of a list the last run did not reach
+    held?: string[] // rows in doubt it was not handed, kept as not reached (becomes.ts)
+    still?: boolean // on a row the person answered about: where its start read to stays
   },
 ): Promise<RunOutcome> {
   const world = runner.world
   const said: string[] = []
-  let left: string[] = []
+  let left: string[] = at.held ?? []
+  let input = given // what each step is handed; after one that asked, the rows approved too
   for (let i = at.start; i < file.steps.length; i++) {
     const step = file.steps[i] as StepFile
     const handed = { added: outOf(world, at.did.added), changed: outOf(world, at.did.changed) }
     const out = await runStep(runner, a, module, file, step, i === 0, {
       parent: at.id,
       who,
-      given,
+      given: input,
       handed,
       options,
       until: at.until,
       left: at.left,
     })
-    if (out.left?.length) left = out.left
+    if (out.left?.length) left = [...out.left, ...(at.held ?? [])]
     if (out.id) didIn(world, [out.id], at.did)
     said.push(`${step.name}: ${stepWords(a, out.words)}`)
     if (out.waiting) {
       keep(world, at.id, {
         at: i,
-        waiting: { task: out.waiting, next: i + 1 },
+        waiting: {
+          task: out.waiting,
+          next: i + 1,
+          ...(out.more?.length ? { more: out.more } : {}),
+        },
         left,
         handed: flat(at.did),
         mark: at.mark,
@@ -419,9 +502,22 @@ export async function goOn(
     if (out.state !== 'ok') {
       const words = `${a.name} stopped at ${step.name}: ${stepWords(a, out.words)}`
       keep(world, at.id, { at: i, left, handed: flat(at.did) })
+      // what it needs was not there, so nothing was done: a start like that is none of its day's runs
+      if (i === at.start && out.id && neverRan(world, out.id))
+        runner.noteRun(at.id, words, { skipped: true })
       return end(runner, a, at.id, out.state, words)
     }
+    // the steps after one that asked run for each row on its own answer (asks.ts); a try goes on as
+    // if approved
+    if (step.asks && !runner.wakesNobody) break
+    if (step.asks) input = { ...input, approved: out.asked ?? [] }
     if (Date.now() >= at.until && i < file.steps.length - 1) {
+      // for a row the person answered about, it stops there, with Run again from the next step
+      if (at.still) {
+        keep(world, at.id, { at: i + 1, left, handed: flat(at.did) })
+        const words = `${a.name} stopped before ${file.steps[i + 1]?.name}: its minutes ended.`
+        return end(runner, a, at.id, 'failed', words)
+      }
       // its minutes are spent: the next run carries on with what these steps did
       keep(world, at.id, { at: i + 1, left, handed: flat(at.did) })
       moveOn(world, a, at.mark)
@@ -435,10 +531,15 @@ export async function goOn(
     }
   }
   keep(world, at.id, left.length ? { left } : {})
-  moveOn(world, a, at.mark)
+  if (!at.still) moveOn(world, a, at.mark)
   ranThrough(runner, a)
+  wakeLooks(runner, a.module)
   return end(runner, a, at.id, 'ok', said.join(' '))
 }
+
+// Whether a step's run was left before it began (what its workflow needs is not there).
+const neverRan = (world: World, run: string): boolean =>
+  !!one(world.db, "SELECT 1 FROM runs WHERE id = ? AND json_extract(data, '$.skipped') = 1", run)
 
 const flat = (d: { added: Did; changed: Did }) => ({
   added: [...d.added.entries()],
@@ -452,7 +553,16 @@ function moveOn(world: World, a: Automation, mark: number): void {
     exec(world.db, 'UPDATE automations SET cursor = ? WHERE id = ?', String(mark), a.id)
 }
 
-function end(
+// Whether a run is one row's, side by side with others.
+const aloneRun = (world: World, run: string | null): boolean =>
+  !!run &&
+  !!one(
+    world.db,
+    "SELECT 1 FROM runs WHERE id = ? AND json_extract(data, '$.alone') IS NOT NULL",
+    run,
+  )
+
+export function end(
   runner: AutomationRunner,
   a: Automation,
   id: string,
@@ -475,82 +585,8 @@ function end(
     run: id,
     module: a.module,
   })
+  if (state === 'failed') rowFailed(runner, a, id, words)
+  else rowDone(runner, a, id)
   runner.notify()
   return { id, state, words, result: null }
-}
-
-// A run whose step's agent finished its task goes on from the next step: each tick looks.
-export async function resumeWaiting(runner: AutomationRunner): Promise<void> {
-  const world = runner.world
-  for (const r of all<{ id: string; automation_id: string | null }>(
-    world.db,
-    "SELECT id, automation_id FROM runs WHERE parent IS NULL AND state = 'running' AND json_extract(data, '$.workflow.waiting') IS NOT NULL",
-  )) {
-    const k = keptOf(world, r.id)
-    const task = k.waiting ? world.tasks.get(k.waiting.task) : undefined
-    if (!k.waiting || (task && OPEN.includes(task.state))) continue
-    const a = automations(world).find((x) => x.id === r.automation_id)
-    const place = a ? runner.placeOf(a) : null
-    const file = a && place ? runner.fileOf(a.id, place) : null
-    if (!a || !place || !file) {
-      end(
-        runner,
-        a ?? ({ name: 'A workflow', module: null } as Automation),
-        r.id,
-        'failed',
-        'Its workflow is not there any more.',
-      )
-      continue
-    }
-    const said = `${a.name}'s agent finished its task.`
-    const { waiting: _, ...rest } = k
-    keep(world, r.id, rest)
-    // what the agent wrote, kept on its step's run as on any step's
-    const woke = file.steps[k.waiting.next - 1]
-    const stepRun = one<{ id: string }>(
-      world.db,
-      "SELECT id FROM runs WHERE parent = ? AND json_extract(data, '$.task') = ?",
-      r.id,
-      k.waiting.task,
-    )
-    if (woke && stepRun)
-      keepWrote(world, stepRun.id, wroteIn(world, [stepRun.id], k.waiting.task, woke))
-    world.line({
-      actor: { kind: 'automation', id: a.name },
-      kind: 'run_step',
-      words: said,
-      run: r.id,
-      module: a.module,
-    })
-    await goOn(
-      runner,
-      a,
-      place,
-      file,
-      { user: runner.owner, turn: null },
-      {},
-      { asked: true },
-      {
-        id: r.id,
-        start: k.waiting.next,
-        did: didIn(
-          world,
-          [],
-          { added: new Map(k.handed?.added ?? []), changed: new Map(k.handed?.changed ?? []) },
-          k.waiting.task,
-        ),
-        until: Date.now() + file.budget.minutes * 60_000,
-        mark: k.mark ?? world.lastLineId(),
-        left: [],
-      },
-    ).catch((err) =>
-      end(
-        runner,
-        a,
-        r.id,
-        'failed',
-        `${a.name} could not go on: ${err instanceof Error ? err.message : String(err)}`,
-      ),
-    )
-  }
 }

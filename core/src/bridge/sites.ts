@@ -16,6 +16,17 @@ export type SignInPlace = { here: true } | { computer: Computer } | { refused: s
 export const onComputer = (mine: BrowserEngine, site: string) =>
   config.sites().on_computer.includes(site) || mine.moved(site)
 
+// Whether connecting this site starts with connecting a computer: it is signed in to on one, and
+// this person has none. One that is off, paused or has Browser off is there already: signing in
+// says what it needs (signInPlace), never to connect it again (Kenil, 12 Dec).
+export const computerFirst = (
+  world: World,
+  mine: BrowserEngine,
+  user: string,
+  site: string,
+  hosted: boolean,
+): boolean => hosted && onComputer(mine, site) && !world.computers.of(user).length
+
 export function signInPlace(
   world: World,
   mine: BrowserEngine, // the browser as the person

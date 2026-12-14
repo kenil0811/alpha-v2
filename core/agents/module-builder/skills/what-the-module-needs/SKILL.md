@@ -36,4 +36,4 @@ Weigh both, and say why in the brief.
 ## Say what you left out
 
 When the person asked for something you are not building, or the job could use something you
-chose not to make, say it in the brief (chose) or on Ready (not done), with why.
+chose not to make, say it in the brief (leaves_out) or on Ready (not done), with why.

@@ -4,7 +4,8 @@
 // words. On a card the person's own words go by the chat icon after the choices, its box opening
 // in the card, as on every card (L20); onboarding's question, with no chat, keeps the box under them.
 import type { DecisionView } from '@alpha/core/api'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useContext, useState } from 'react'
+import { AttachButton, AttachedFiles, Attaches, askFor, taking, useAttached } from '../Attach.tsx'
 import { dateWords } from '../time.ts'
 import { answerWords } from '../vocabulary.ts'
 import { Button } from './button.tsx'
@@ -167,37 +168,48 @@ function Typed({
   )
 }
 
-// An answer in the person's own words: a box and Answer.
+// An answer in the person's own words: a box and Answer, and where what is asked takes files (a
+// build), a paperclip.
 export function Answer({
   busy,
   onAnswer,
   placeholder = 'Your answer',
+  label = 'Answer',
   autoFocus,
 }: {
   busy: boolean
   onAnswer: (answer: string) => void
   placeholder?: string
+  label?: string // what its button says
   autoFocus?: boolean // opened by a press: the box takes the keyboard at once
 }) {
   const [typed, setTyped] = useState('')
+  const attaches = useContext(Attaches)
+  const attached = useAttached()
+  const ready = (!!typed.trim() || attached.files.length > 0) && !attached.busy
   return (
     <form
-      className="flex w-full gap-2"
+      className="flex w-full flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault()
-        if (typed.trim()) onAnswer(typed.trim())
+        if (ready) onAnswer(askFor(typed.trim() || 'See what I attached.', attached.files))
       }}
+      {...(attaches ? taking(attached) : {})}
     >
-      <Field
-        autoFocus={autoFocus}
-        className="flex-1"
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        placeholder={placeholder}
-      />
-      <Button type="submit" variant="primary" disabled={busy || !typed.trim()}>
-        Answer
-      </Button>
+      <AttachedFiles to={attached} />
+      <div className="flex w-full gap-2">
+        {attaches && <AttachButton to={attached} small />}
+        <Field
+          autoFocus={autoFocus}
+          className="flex-1"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={placeholder}
+        />
+        <Button type="submit" variant="primary" disabled={busy || !ready}>
+          {label}
+        </Button>
+      </div>
     </form>
   )
 }

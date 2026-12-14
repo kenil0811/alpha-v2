@@ -285,6 +285,28 @@ export class TextLines {
     )
   }
 
+  // The lines put in this order, their keys first to last.
+  order(table: string, keys: string[], ctx: WriteCtx): void {
+    const was = this.list(table).map((l) => l.key)
+    const now_ = keys.filter((k) => was.includes(k))
+    if (was.join() === now_.join()) return
+    for (const [i, key] of now_.entries())
+      run(
+        this.db,
+        'UPDATE text_lines SET place = ? WHERE key = ? AND table_id = ?',
+        i + 1,
+        key,
+        table,
+      )
+    append(this.db, {
+      actor: ctx.actor,
+      kind: 'text_kept',
+      words: 'Put the lines in another order, the most important first.',
+      data: { table, was, now: now_ },
+      user: ctx.user ?? null,
+    })
+  }
+
   // A line made the person's own: no longer the kit's assumption.
   yours(key: string, ctx: WriteCtx): void {
     run(this.db, "UPDATE text_lines SET whose = 'yours' WHERE key = ?", key)

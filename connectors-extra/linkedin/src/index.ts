@@ -121,7 +121,7 @@ export const linkedin: Connector = {
     }),
   },
   check: async (c) => {
-    if (!(await browser(c).signedIn(CONNECTIONS)))
+    if (!(await c.call('signed-in', {}, async () => browser(c).signedIn(CONNECTIONS))))
       throw new Problem('Sign in to LinkedIn in Google Chrome first.', 'sign_in')
   },
   // The newest first: once one read has reached the end of the list, a round of only connections
