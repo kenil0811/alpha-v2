@@ -477,4 +477,16 @@ CREATE INDEX IF NOT EXISTS for_you_user ON for_you (user_id, seen_at, at);`)
     if (cols.length && !cols.includes('cleared_at'))
       db.exec('ALTER TABLE cards ADD COLUMN cleared_at TEXT')
   },
+  // 30, 14 Dec 2026: the visits of whoever runs a hosted Alpha (rules A10). A world made from schema.sql
+  // has it
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS visits (
+  hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  until TEXT NOT NULL,
+  came_at TEXT,
+  fixing INTEGER NOT NULL DEFAULT 0,
+  left_at TEXT
+) STRICT;`)
+  },
 ]

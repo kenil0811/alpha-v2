@@ -667,7 +667,13 @@ machine, not a container, because Anthropic's sandbox in a container needs a muc
 firm gets its own machine; one machine may also hold a few Alphas side by side (the owner's own
 for testing beside a firm's, Kenil, 16 Nov), each its own system user, data, sealed secrets,
 service, port, release and address, sharing nothing but the machine, Node and the releases' code
-(`as <name>` on `pnpm server`, `alpha <name> …` on the machine). `pnpm server` sets one up from the Mac and sends it a signed release when pressed, and a
+(`as <name>` on `pnpm server`, `alpha <name> …` on the machine).
+For people who are not one firm and share nothing (a pilot's friends, Kenil, 14 Dec), one hosted Alpha holds
+a space for each: such an Alpha of their own, behind one front door (`core/src/door/`, a small program of
+its own user) that alone is reached from outside, with one address and one sign-in page. It finds whose
+a request is and carries it there; the space proves who it is. Whoever runs it adds people, and opens
+their spaces to help them (rules A10), from their own Settings (`release/server/spaces.mjs` makes the space on the machine), a template of modules in each, and
+one release updates them all (`pnpm server spaces`). `pnpm server` sets one up from the Mac and sends it a signed release when pressed, and a
 release that does not start goes back by itself. Secrets are one encrypted file whose key is sealed
 to the machine. Tailscale gives it an https address, private to devices signed in to the owner's
 Tailscale, or open to the internet through Funnel on the owner's word (`pnpm server address <ssh> public`),

@@ -2,7 +2,7 @@
 // websocket, checks its Host and its Origin, then who is asking: the per-install token on a Mac
 // install, or a person's session where this Alpha asks them to sign in.
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { createHash } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SecretStore } from '@alpha/connector-sdk'
@@ -11,12 +11,14 @@ import websocket from '@fastify/websocket'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { bridges } from '../bridge/hub.ts'
+import { DOOR_CHALLENGE, DOOR_KEY } from '../door/names.ts'
 import type { Engine, EngineEvent } from '../engine/engine.ts'
 import type { Install } from '../install.ts'
 import type { Platform } from '../platform/index.ts'
 import type { PluginChapter, PluginRoute } from '../plugins/plugins.ts'
 import type { Setup } from '../setup.ts'
 import { Refused } from '../world/kinds.ts'
+import type { Visit } from '../world/visits.ts'
 import type { User } from '../world/world.ts'
 import { compressed, compressedStream } from './compress.ts'
 import type { BaseCtx, Ctx } from './ctx.ts'
@@ -61,9 +63,11 @@ import { registerTables } from './routes/tables.ts'
 import { registerTasks } from './routes/tasks.ts'
 import { registerText } from './routes/text.ts'
 import { registerUsage } from './routes/usage.ts'
+import { registerVisits } from './routes/visits.ts'
 import { registerWorkflows } from './routes/workflows.ts'
 import type { Health } from './types.ts'
 import { deny, makeViews } from './views.ts'
+import { refusedToVisit } from './visit-walls.ts'
 import { watchTab } from './watch.ts'
 
 // The version this core ships as, which a release writes into the app's VERSION file
@@ -84,6 +88,18 @@ export const VERSION = existsSync(versionFile)
   ? readFileSync(versionFile, 'utf8').trim()
   : 'from a repository'
 
+// Two keys compared in the same time whether or not they match.
+const sameKey = (a: string, b: string): boolean => {
+  const [x, y] = [a, b].map((s) => createHash('sha256').update(s).digest())
+  return timingSafeEqual(x as Buffer, y as Buffer)
+}
+
+// Who a request is, and the visit it is in, where it is one.
+interface Asking {
+  user: User
+  visit: Visit | null
+}
+
 export interface ServerOptions {
   engine?: Engine
   user?: User
@@ -91,6 +107,8 @@ export interface ServerOptions {
   ports?: number[] // the core's and the dev window's
   signIn?: { days: number } // each person signs in, for this long; none: the per-install token
   publicAddress?: string | null // a server's own address, as people reach it
+  space?: string | null // its name among the spaces of a hosted Alpha, behind its front door
+  doorKey?: string | null // what the front door proves itself with
   windowDir?: string // the built window, served at / when it is there
   browsers?: string // where the core's own browser is kept, for printing pages
   setup?: Setup // what this Mac still needs: Claude's sign-in, connections, the readers' downloads
@@ -133,9 +151,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   const world = engine.world
   // who this request is: the signed-in person where Alpha asks, else its owner. `user` reads the
   // request it is used in, so every route below is about whoever is asking.
-  const asking = new AsyncLocalStorage<User>()
-  const who = new WeakMap<FastifyRequest, User>()
-  const me = () => asking.getStore() ?? owner
+  const asking = new AsyncLocalStorage<Asking>()
+  const who = new WeakMap<FastifyRequest, Asking>()
+  const me = () => asking.getStore()?.user ?? owner
   const user: User = {
     get id() {
       return me().id
@@ -171,6 +189,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   app.addHook('onRequest', async (req, reply) => {
     const path = pathOf(req)
     if (!path.startsWith('/api') && !path.startsWith('/ws')) return
+    // a socket turned away here is let go once it is told so: left to itself it stayed open for good,
+    // and the core could not stop while one did
+    if (req.headers.upgrade) reply.raw.once('finish', () => req.raw.socket?.destroy())
     if (path === '/api/health') return
     // the provider's page sends the person back here, without Alpha's token: its one-time state
     // is the proof; Host is still checked
@@ -190,9 +211,19 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     if (options.signIn) {
       // the alpha command on this machine says so and holds the token: it acts as the owner
       if (req.headers['x-alpha-cli'] && token && given === token) return
-      const person = world.accounts.userOf(cookieIn(req.headers.cookie, cookieOf(options.ports)))
-      if (!person) return reply.code(401).send({ problem: 'Sign in to Alpha.' })
-      who.set(req, person)
+      const session = cookieIn(req.headers.cookie, cookieOf(options.ports))
+      const person = world.accounts.userOf(session)
+      if (person) {
+        who.set(req, { user: person, visit: null })
+        return
+      }
+      // whoever runs this hosted Alpha, in someone's space (rules A10): looking, they see what its
+      // owner sees and change nothing; making changes, they are themselves
+      const visit = world.visits.of(session)
+      if (!visit) return reply.code(401).send({ problem: 'Sign in to Alpha.' })
+      const no = refusedToVisit(visit, req.method, path)
+      if (no) return reply.code(409).send({ problem: no })
+      who.set(req, { user: visit.fixing ? visit.by : visit.owner, visit })
       return
     }
     if (token && given !== token)
@@ -213,8 +244,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   })
 
   app.addHook('preHandler', (req, _reply, done) => {
-    const person = who.get(req)
-    if (person) asking.run(person, done)
+    const asker = who.get(req)
+    if (asker) asking.run(asker, done)
     else done()
   })
 
@@ -226,6 +257,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       return user.id
     },
   }
+  const visiting = () => asking.getStore()?.visit ?? null
   const live = () => engine.events.emit('event', { type: 'lines', user: user.id })
   const asPerson = {
     actor: person,
@@ -233,9 +265,21 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       return user.id
     },
   }
-  const base: BaseCtx = { app, world, engine, user, options, person, live, asPerson, connectorOf }
+  const base: BaseCtx = {
+    app,
+    world,
+    engine,
+    user,
+    visiting,
+    options,
+    person,
+    live,
+    asPerson,
+    connectorOf,
+  }
   const ctx: Ctx = { ...base, views: makeViews(base) }
   registerSession(ctx)
+  registerVisits(ctx)
   registerMe(ctx)
   registerHome(ctx)
   registerStory(ctx)
@@ -297,16 +341,22 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   void app.register(async (scope) => {
     scope.get('/ws/live/:card', { websocket: true }, (socket, req) => {
       const { card } = req.params as { card: string }
-      liveSignIn(socket, card, world, engine, who.get(req) ?? owner)
+      liveSignIn(socket, card, world, engine, who.get(req)?.user ?? owner)
     })
     scope.get('/ws/watch/:tab', { websocket: true }, (socket, req) => {
       const { tab } = req.params as { tab: string }
-      watchTab(socket, tab, world, engine, who.get(req) ?? owner)
+      watchTab(socket, tab, world, engine, who.get(req)?.user ?? owner)
     })
     // a person's computer, its Bridge proving itself with its own key (bridge/hub.ts); a ping now
     // and then keeps the way open through proxies that close a quiet connection
-    scope.get(BRIDGE, { websocket: true }, (socket) => {
-      const door = bridges.open(socket)
+    scope.get(BRIDGE, { websocket: true }, (socket, req) => {
+      // through a hosted Alpha's front door, which asked it who it is already
+      const key = options.doorKey
+      const sent =
+        key && sameKey(String(req.headers[DOOR_KEY] ?? ''), key)
+          ? String(req.headers[DOOR_CHALLENGE] ?? '') || null
+          : null
+      const door = bridges.open(socket, sent)
       const ping = setInterval(() => socket.ping(), 25_000)
       socket.on('message', (data: Buffer) => door.heard(String(data)))
       socket.on('close', () => {
@@ -315,7 +365,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       })
     })
     scope.get('/ws', { websocket: true }, (socket, req) => {
-      const id = (who.get(req) ?? owner).id
+      const id = (who.get(req)?.user ?? owner).id
       // a change to the world reaches every window; a person's streaming reply only theirs
       const send = (e: EngineEvent) => {
         if (e.type === 'lines' || e.type === 'read' || e.user === id)

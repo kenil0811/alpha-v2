@@ -67,6 +67,14 @@ it('runs a connector in its own process, its host answered by the core over the 
   expect(pid).not.toBe(process.pid)
   const pids = world.shape.table('Pids')
   expect(pids && world.records.list(pids.id).map((r) => r.values.pid)).toEqual([pid])
+  // let go while nobody needs it, it is started by the next call, the same connector in a new process
+  const proc = isRemote(loaded.connectors[0] as never)
+    ? (loaded.connectors[0] as unknown as { remote: { process: { up: boolean; close(): void } } })
+        .remote.process
+    : null
+  expect(proc?.up).toBe(true)
+  proc?.close()
+  expect(proc?.up).toBe(false)
   // where the connection's sign-in went (a QuickBooks company) reaches the process too
   world.connections.setPlace(conn.id, '9341455130166501')
   await svc.sync(conn.id)

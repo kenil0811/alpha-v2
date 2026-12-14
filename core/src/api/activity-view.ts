@@ -4,6 +4,7 @@ import { automations } from '../modules/automations.ts'
 import type { RunRow } from '../modules/runs/index.ts'
 import type { Line } from '../world/journal.ts'
 import { undoable } from '../world/records/index.ts'
+import { isHosts } from '../world/visits.ts'
 import type { BaseCtx } from './ctx.ts'
 import type { RunView, UndoTarget } from './types.ts'
 
@@ -11,10 +12,13 @@ import type { RunView, UndoTarget } from './types.ts'
 const TALK = ['discussed', 'discussion_changed', 'discussion_removed', 'discussion_back'] as const
 
 export function activityView(
-  ctx: Pick<BaseCtx, 'world' | 'engine' | 'user'>,
+  ctx: Pick<BaseCtx, 'world' | 'engine' | 'user' | 'visiting'>,
   byWords: (madeBy: string) => string,
 ): { activity: () => RunView[]; runOut: (r: RunRow) => RunView } {
   const { world, engine } = ctx
+  // what whoever runs a hosted Alpha did here is shown to them alone, on a visit (rules A10)
+  const linesOf = (where: Parameters<typeof world.lines>[0]): Line[] =>
+    world.lines(where).filter((l) => !!ctx.visiting() || !isHosts(l))
   // Activity: automations' runs and connections' reads, newest first, and Alpha's turns
   // that changed rows, removals outside both, and the person's reverts, each with its Revert or
   // Bring back where it can be undone. A run that ended having changed nothing is quiet, so the
@@ -26,9 +30,10 @@ export function activityView(
     undoable(world.records, target) ? { target, label, what } : null
   function runOut(r: RunRow): RunView {
     const CHANGES = new Set([...ROWS, 'told', 'card_opened'])
-    const steps = world
-      .lines({ run: r.id, kinds: ['run_step', 'told', ...ROWS, 'card_opened', 'task'] })
-      .map((l) => ({ id: l.id, at: l.at, kind: l.kind, words: l.words }))
+    const steps = linesOf({
+      run: r.id,
+      kinds: ['run_step', 'told', ...ROWS, 'card_opened', 'task'],
+    }).map((l) => ({ id: l.id, at: l.at, kind: l.kind, words: l.words }))
     const name =
       (r.automation && automations(world).find((a) => a.id === r.automation)?.name) || 'A try'
     return {
@@ -79,7 +84,7 @@ export function activityView(
   // Each web page opened too, saying how it went (shown, on the list, named, on a yes: rules L1).
   function actionsOut(): Line[] {
     const calls = new Map<string, Line>()
-    for (const l of world.lines({ kinds: ['call'], limit: 2000 }))
+    for (const l of linesOf({ kinds: ['call'], limit: 2000 }))
       if (
         !l.run &&
         (l.data.effect === 'write' ||
@@ -88,7 +93,7 @@ export function activityView(
             typeof (l.data.input as { url?: unknown } | undefined)?.url === 'string'))
       )
         calls.set(String(l.data.call), l)
-    return world.lines({ kinds: ['called'], limit: 2000 }).flatMap((done) => {
+    return linesOf({ kinds: ['called'], limit: 2000 }).flatMap((done) => {
       const c = done.data.ok === true ? calls.get(String(done.data.call)) : undefined
       if (!c) return []
       const card = typeof done.data.card === 'string' ? world.cards.get(done.data.card) : undefined
@@ -134,9 +139,9 @@ export function activityView(
     const runs: RunView[] = (engine.hands?.runner.runs(100) ?? []).map(runOut)
     // a connector's refused reach is a step of the read that made it,
     // or an entry of its own when no read did
-    const refusals = world.lines({ kinds: ['reach_refused'], limit: 200 })
+    const refusals = linesOf({ kinds: ['reach_refused'], limit: 200 })
     const placed = new Set<number>()
-    const reads: RunView[] = world.lines({ kinds: ['connection_read'], limit: 200 }).map((l) => {
+    const reads: RunView[] = linesOf({ kinds: ['connection_read'], limit: 200 }).map((l) => {
       const startedAt = new Date(Date.parse(l.at) - Number(l.data.ms ?? 0)).toISOString()
       const steps = refusals
         .filter((r) => r.actor.id === l.actor.id && r.at >= startedAt && r.at <= l.at)
@@ -165,16 +170,15 @@ export function activityView(
     const alone: RunView[] = refusals
       .filter((r) => !placed.has(r.id))
       .map((r) => lineOut(r, 'read', String(r.data.title ?? r.actor.id ?? 'A connector'), null))
-    const rowLines = world.lines({ kinds: ROWS, limit: 1000 })
+    const rowLines = linesOf({ kinds: ROWS, limit: 1000 })
     // what was noted in memory in a turn, and a person's change to a memory, with Revert (memory
     // step 5): one of the firm's, or the person's own, never another member's
     const mine = (l: Line) =>
       l.data.firm === true || l.data.for === 'firm' || l.user === ctx.user.id
-    const noted = world
-      .lines({ kinds: ['noted'], limit: 1000 })
-      .filter((l) => Array.isArray(l.data.memories) && mine(l))
-    const changes = world
-      .lines({ kinds: ['memory_changed'], limit: 500 })
+    const noted = linesOf({ kinds: ['noted'], limit: 1000 }).filter(
+      (l) => Array.isArray(l.data.memories) && mine(l),
+    )
+    const changes = linesOf({ kinds: ['memory_changed'], limit: 500 })
       .filter((l) => Array.isArray(l.data.memories) && mine(l))
       .map((l) => ({
         ...lineOut(l, 'memory', byWords(`${l.actor.kind}:${l.actor.id ?? ''}`), null),
@@ -182,14 +186,13 @@ export function activityView(
       }))
     // what a person said, changed, removed or brought back on a row's discussion (A8), with Revert;
     // an agent's or a workflow's lines go with its turn or its run
-    const talk = world
-      .lines({ kinds: [...TALK], limit: 500 })
+    const talk = linesOf({ kinds: [...TALK], limit: 500 })
       .filter((l) => !l.run && !l.turn && Array.isArray(l.data.says))
       .map((l) => ({
         ...lineOut(l, 'discussion', byWords(`${l.actor.kind}:${l.actor.id ?? ''}`), l.module),
         undo: undoOf({ line: l.id }, 'Revert', 'the line in the discussion'),
       }))
-    const tookBack = world.lines({ kinds: ['took_back'], limit: 200 })
+    const tookBack = linesOf({ kinds: ['took_back'], limit: 200 })
     // removals and reverts made outside a run or a turn: the person's, mostly
     const own = rowLines
       .filter((l) => !l.run && !l.turn && (l.kind === 'reverted' || l.kind === 'removed'))
@@ -224,7 +227,7 @@ export function activityView(
         ...rowLines,
         ...actionsOut(),
         ...noted,
-        ...world.lines({ kinds: [...TALK], limit: 500 }).filter((l) => l.turn),
+        ...linesOf({ kinds: [...TALK], limit: 500 }).filter((l) => l.turn),
       ]),
       ...own,
       ...changes,

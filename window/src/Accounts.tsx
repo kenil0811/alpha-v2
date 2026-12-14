@@ -4,6 +4,7 @@
 import { Copy, UserRound } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { api, wordsOf } from './api.ts'
+import { Spaces } from './Spaces.tsx'
 import { dayWords } from './time.ts'
 import { Button } from './ui/button.tsx'
 import { Confirm } from './ui/dialog.tsx'
@@ -15,6 +16,24 @@ import { More } from './ui/more.tsx'
 import { Pill } from './ui/pill.tsx'
 import { DeleteItem } from './ui/popover.tsx'
 import { Section } from './ui/section.tsx'
+
+// A one-time link to pass on, shown once.
+export function SendLink({ who, url }: { who: string; url: string }) {
+  return (
+    <Frame className="flex flex-col gap-1.5">
+      <p data-step className="text-ink-2 text-md">
+        Send this to {who}. It works once, for seven days, and you will not see it again.
+      </p>
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate text-sm text-ink">{url}</code>
+        <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard?.writeText(url)}>
+          <Copy className="size-3.5" />
+          Copy
+        </Button>
+      </div>
+    </Frame>
+  )
+}
 
 interface Person {
   id: string
@@ -97,11 +116,12 @@ function YourPassword() {
 }
 
 // People: your password for everyone; who may sign in, for the owner.
-export function AccountsSection({ owner }: { owner: boolean }) {
+export function AccountsSection({ owner, space }: { owner: boolean; space: boolean }) {
   return (
     <div className="flex flex-col gap-8">
       <YourPassword />
-      {owner && <People />}
+      {/* in a space of a hosted Alpha: whoever runs it sees the people, each in their own (rules A9) */}
+      {space ? <Spaces /> : owner && <People />}
     </div>
   )
 }
@@ -212,24 +232,7 @@ function People() {
           Add
         </Button>
       </form>
-      {link && (
-        <Frame className="flex flex-col gap-1.5">
-          <p data-step className="text-ink-2 text-md">
-            Send this to {link.who}. It works once, for seven days, and you will not see it again.
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate text-sm text-ink">{link.url}</code>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void navigator.clipboard?.writeText(link.url)}
-            >
-              <Copy className="size-3.5" />
-              Copy
-            </Button>
-          </div>
-        </Frame>
-      )}
+      {link && <SendLink {...link} />}
       {problem && <p className="text-bad text-md">{problem}</p>}
       <Confirm
         open={!!leaving}

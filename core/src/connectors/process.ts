@@ -3,7 +3,8 @@
 // host for that call. A process that ends is started again on the next call; one the core leaves
 // ends with its pipe. It runs in the sandbox: it reaches only the hosts its rules give, through the
 // proxy; it reads its own code, Alpha's and the folders its rules give, and writes only the
-// temporary folder. The browser it asks for opens only those hosts, and Alpha's Mac helper is run
+// temporary folder. One nobody has called for a while is let go, and started by its next call, so what
+// is connected and idle takes no memory (each took about 150 MB). The browser it asks for opens only those hosts, and Alpha's Mac helper is run
 // here, for it.
 import { type ChildProcess, spawn } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
@@ -24,6 +25,7 @@ import {
 } from '@alpha/connector-sdk'
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime'
 import { z } from 'zod'
+import { config } from '../config.ts'
 import { allow, CODE, forget, newId, sandbox } from '../sandbox.ts'
 
 const CHILD = join(import.meta.dirname, 'child.ts')
@@ -148,6 +150,7 @@ export class ConnectorProcess {
   private id = ''
   private reading = '[]' // the folders it was started with
   private last = '' // the connector whose call came last, for a refusal's line
+  private rest: ReturnType<typeof setTimeout> | null = null // till it is let go
   stderr = ''
 
   constructor(entry: string) {
@@ -242,6 +245,14 @@ export class ConnectorProcess {
     const c = this.child
     if (!c) return
     const on = this.pending.size > 0
+    if (this.rest) clearTimeout(this.rest)
+    this.rest = null
+    if (this.here && !on) {
+      this.rest = setTimeout(() => {
+        if (!this.pending.size) this.close()
+      }, config.limits().connector_rests_minutes * 60_000)
+      this.rest.unref()
+    }
     for (const h of [c, c.stdin, c.stdout, c.stderr] as unknown as {
       ref?: () => void
       unref?: () => void
@@ -376,7 +387,14 @@ export class ConnectorProcess {
     this.child?.stdin?.write(line)
   }
 
+  // Whether its process is up now.
+  get up(): boolean {
+    return !!this.child
+  }
+
   close(): void {
+    if (this.rest) clearTimeout(this.rest)
+    this.rest = null
     this.child?.stdin?.end()
     this.child?.kill()
     this.child = null

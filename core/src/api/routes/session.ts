@@ -2,10 +2,12 @@
 // and Settings › Members for the owner. A session is an HttpOnly cookie; a link to set a password
 // is shown to the owner once, to pass on. Only an Alpha told to (sign_in in alpha.yaml) asks.
 import { z } from 'zod'
+import { ownPart, saidFor } from '../../door/names.ts'
 import { Refused } from '../../world/kinds.ts'
 import { markChapter } from '../../world/story.ts'
 import { workspaceName, workspacePictureData } from '../../world/workspace.ts'
 import type { Ctx } from '../ctx.ts'
+import type { ServerOptions } from '../server.ts'
 import { PROMISES } from '../story-screens.ts'
 
 // The session cookie's name. Browsers keep cookies by host, not port, so a second Alpha on the
@@ -18,6 +20,7 @@ export const SESSION_PATHS = new Set([
   '/api/session',
   '/api/session/link',
   '/api/session/microsoft',
+  '/api/session/visit', // proved by its one-time code (routes/visits.ts)
 ])
 
 // a cookie's value from the request's header, by its name
@@ -29,6 +32,17 @@ export function cookieIn(header: string | undefined, name: string): string | und
   return undefined
 }
 
+// The cookie a session is kept in, as every way in writes it.
+export const sessionCookie = (
+  options: ServerOptions,
+  req: { protocol: string },
+  value: string,
+  maxAge: number,
+) =>
+  `${cookieOf(options.ports)}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${
+    req.protocol === 'https' || options.publicAddress ? '; Secure' : ''
+  }`
+
 export function registerSession(ctx: Ctx): void {
   const { app, world, engine, user, options, asPerson } = ctx
   const days = options.signIn?.days ?? 30
@@ -36,9 +50,7 @@ export function registerSession(ctx: Ctx): void {
   const microsoft = () => !!signsIn?.app('microsoft')
 
   const cookie = (req: { protocol: string }, value: string, maxAge: number) =>
-    `${cookieOf(options.ports)}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${
-      req.protocol === 'https' || options.publicAddress ? '; Secure' : ''
-    }`
+    sessionCookie(options, req, value, maxAge)
   const keep = (req: { protocol: string }, token: string) => cookie(req, token, days * 86_400)
   const owner = () => {
     if (user.role !== 'owner') throw new Refused('Only the owner can do that.')
@@ -47,12 +59,13 @@ export function registerSession(ctx: Ctx): void {
     req: { protocol: string; headers: { host?: string | undefined } },
     token: string,
   ) =>
-    `${options.publicAddress ?? `${req.protocol}://${req.headers.host}`}/?link=${encodeURIComponent(token)}`
+    `${options.publicAddress ?? `${req.protocol}://${req.headers.host}`}/?link=${encodeURIComponent(saidFor(options.space, token))}`
 
   // what the window needs before it shows anything
   app.get('/api/session', async (req) => {
     if (!options.signIn) return { signIn: false, signedIn: true, microsoft: false }
-    const me = world.accounts.userOf(cookieIn(req.headers.cookie, cookieOf(options.ports)))
+    const given = cookieIn(req.headers.cookie, cookieOf(options.ports))
+    const me = world.accounts.userOf(given) ?? world.visits.of(given)
     return { signIn: true, signedIn: !!me, microsoft: microsoft() }
   })
 
@@ -67,13 +80,15 @@ export function registerSession(ctx: Ctx): void {
   })
 
   app.post('/api/session/out', async (req, reply) => {
-    world.accounts.signOut(cookieIn(req.headers.cookie, cookieOf(options.ports)))
+    const given = cookieIn(req.headers.cookie, cookieOf(options.ports))
+    if (!world.visits.leave(given)) world.accounts.signOut(given)
     reply.header('set-cookie', cookie(req, '', 0))
     return { ok: true }
   })
 
   app.get('/api/session/link', async (req) => {
-    const { token } = z.object({ token: z.string().max(200) }).parse(req.query)
+    const { token: given } = z.object({ token: z.string().max(200) }).parse(req.query)
+    const token = ownPart(options.space, given)
     const link = world.accounts.linkFor(token)
     // a member's link opens on Set up Alpha's Welcome to the workspace: its name and picture, who
     // added them, the three promises; choosing a password is its Start (the redesign, member story)
@@ -100,8 +115,9 @@ export function registerSession(ctx: Ctx): void {
         email: z.string().max(320).optional(),
       })
       .parse(req.body)
-    const member = !!world.accounts.linkFor(b.token)?.member
-    const token = await world.accounts.setPassword(b.token, b.password, b.email ?? null, days)
+    const given = ownPart(options.space, b.token)
+    const member = !!world.accounts.linkFor(given)?.member
+    const token = await world.accounts.setPassword(given, b.password, b.email ?? null, days)
     // a member's Welcome is gone through as they choose their password
     const who = world.accounts.userOf(token)
     if (member && who) markChapter(world.db, who.id, 'welcome', 'done')
@@ -136,6 +152,8 @@ export function registerSession(ctx: Ctx): void {
   })
   app.post('/api/accounts', async (req) => {
     owner()
+    if (options.space)
+      throw new Refused('This is your own space: each person here has one of their own.')
     const b = z.object({ name: z.string().max(200), email: z.string().max(320) }).parse(req.body)
     const made = world.accounts.add(b.name, b.email, asPerson)
     return { id: made.id, link: linkFor(req, made.link) }

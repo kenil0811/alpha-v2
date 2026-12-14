@@ -1,7 +1,6 @@
 // The automation runner: an automation's script run in its sandbox, serving its module. A run is
 // a row; its steps are journal lines carrying its id; it reaches the person's stream only as a
-// card. The runner's pieces are the files beside this one: the walls, what a script may reach,
-// the `alpha` it is handed, what is due.
+// card. Its pieces are beside it: the walls, what a script may reach and is handed, what is due.
 
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -439,6 +438,7 @@ export class AutomationRunner {
     const alone = rowsOf.aloneIn(this, automation)
     const row = alone ? rowsOf.rowGiven(this.world, automation, given, options) : null
     const module = this.refuseRun(automation, options, !!alone)
+    who = this.world.visits.ranFor(who)
     if (alone && !row && !options.only)
       return rowsOf.startRows(this, automation, module, alone, who)
     if (row) options = { ...options, alone: row }

@@ -3,6 +3,7 @@ import { revertAll } from '../../connectors/takeback.ts'
 import { one } from '../../world/db.ts'
 import { Refused } from '../../world/kinds.ts'
 import { syncTabNeeds } from '../../world/tabs/needs.ts'
+import { NOT_HOSTS } from '../../world/visits.ts'
 import type { Ctx } from '../ctx.ts'
 import type { RunView, UndoTarget, UndoView } from '../types.ts'
 
@@ -27,7 +28,7 @@ export function registerActivity(ctx: Ctx): void {
     if (!mark) return { count: 0, marked: false }
     const n = one<{ n: number }>(
       world.db,
-      `SELECT (SELECT count(*) FROM runs WHERE started_at > ?) + (SELECT count(DISTINCT coalesce('t' || turn_id, 'l' || id)) FROM journal WHERE id > ? AND run_id IS NULL AND kind IN (${NEW_KINDS.map(() => '?').join(', ')})) AS n`,
+      `SELECT (SELECT count(*) FROM runs WHERE started_at > ?) + (SELECT count(DISTINCT coalesce('t' || turn_id, 'l' || id)) FROM journal WHERE id > ? AND ${ctx.visiting() ? 'true' : NOT_HOSTS} AND run_id IS NULL AND kind IN (${NEW_KINDS.map(() => '?').join(', ')})) AS n`,
       mark.at,
       mark.line,
       ...NEW_KINDS,

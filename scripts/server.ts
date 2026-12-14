@@ -13,6 +13,12 @@
 //                                                      windows) where the Alpha hands them out and updates from
 //   room <address>                                     the memory each Alpha on the machine may take, so one
 //                                                      that runs out stops nothing but its own work
+//   spaces <address> init <https address> | add [host] <email> <name> | link <space> [forgot]
+//          | open <space>   their link, opened in this computer's browser and never shown
+//          | remove <space> | list
+//          | template <pack> … | update           an Alpha for several people who share nothing, each with
+//                                                      a space of their own behind one front door
+//                                                      (docs/rules.md, A9; release/server/spaces.mjs)
 //   plugins <address> [<plugin> …]                     the plugins that Alpha loads (alpha.yaml's plugins
 //                                                      line, rules P1); none named switches them all off
 // Each takes as <name> for a named Alpha beside the first one (as avilo): its own system user,
@@ -103,7 +109,7 @@ function packageIt(): void {
   writeFileSync(list, [...files, 'window/dist'].join('\n'))
   mkdirSync(OUT, { recursive: true })
   const file = join(OUT, `${name}.tar.gz`)
-  run('tar', ['-czf', file, '-T', list])
+  run('tar', ['--no-xattrs', '-czf', file, '-T', list])
   const signature = sign(null, readFileSync(file), createPrivateKey(signingKey()))
   writeFileSync(`${file}.sig`, signature.toString('base64'))
   writeFileSync(join(OUT, 'alpha-server-latest'), name)
@@ -194,6 +200,42 @@ else if (what === 'pc') {
   const file = join(OUT, `${name}.tar.gz`)
   put(host, [file, `${file}.sig`], '/tmp/')
   remote(host, `sudo alpha${as} update /tmp/${name}.tar.gz /tmp/${name}.tar.gz.sig`)
+} else if (what === 'spaces' && host && rest[0]) {
+  const q = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`
+  const there = (...args: string[]) =>
+    remote(
+      host,
+      `sudo /opt/alpha/node/bin/node /opt/alpha/current-door/release/server/spaces.mjs ${args.map(q).join(' ')}`,
+    )
+  const [act = '', ...said] = rest
+  const name = act === 'init' || act === 'update' ? latest() : ''
+  const file = join(OUT, `${name}.tar.gz`)
+  if (act === 'init') {
+    // the door starts on the release named here; its spaces then follow the door's
+    put(host, [file, `${file}.sig`, join(SERVER_FILES, 'door-release.sh')], '/tmp/')
+    remote(host, `sudo sh /tmp/door-release.sh /tmp/${name}.tar.gz /tmp/${name}.tar.gz.sig`)
+    there('setup')
+    there('init', said[0] ?? '')
+  } else if (act === 'update') {
+    put(host, [file, `${file}.sig`], '/tmp/')
+    there('update', `/tmp/${name}.tar.gz`, `/tmp/${name}.tar.gz.sig`)
+  } else if (act === 'template') {
+    put(host, said, '/tmp/')
+    there('template', ...said.map((f) => `/tmp/${f.split('/').at(-1)}`))
+    remote(host, `rm -f ${said.map((f) => q(`/tmp/${f.split('/').at(-1)}`)).join(' ')}`)
+  } else if (act === 'open') {
+    const link = execFileSync(
+      'ssh',
+      [
+        ...SSH,
+        host,
+        `sudo /opt/alpha/node/bin/node /opt/alpha/current-door/release/server/spaces.mjs link ${q(said[0] ?? '')}`,
+      ],
+      { encoding: 'utf8' },
+    ).trim()
+    run('open', [link])
+    console.log('Opened their link in your browser.')
+  } else there(act, ...said)
 } else if (what === 'bridge' && host) {
   // the newest signed zip for each computer, into the Alpha's own bridge folder
   const dir = join(ROOT, '.data', 'bridge')
@@ -274,7 +316,7 @@ else if (what === 'pc') {
   remote(host, `sudo alpha address https://${status.Self.DNSName.replace(/\.$/, '')}`)
 } else {
   console.error(
-    'Say: pnpm server setup|package|update|room|bridge|plugins|link|address. The top of scripts/server.ts says how.',
+    'Say: pnpm server setup|package|update|room|bridge|spaces|plugins|link|address. The top of scripts/server.ts says how.',
   )
   process.exit(1)
 }

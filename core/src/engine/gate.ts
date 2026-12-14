@@ -7,7 +7,7 @@ import { computerFor } from '../connectors/computers.ts'
 import type { CallSays } from '../connectors/process.ts'
 import type { ConnectorService } from '../connectors/service.ts'
 import { undoOf } from '../connectors/takeback.ts'
-import { decide, gateOf } from '../gates/gates.ts'
+import { decide, gateOf, theirsAlone } from '../gates/gates.ts'
 import { buildOf } from '../modules/builds.ts'
 import { turnChecks } from '../modules/checks.ts'
 import { lookWords, owedLook } from '../modules/first-look.ts'
@@ -19,6 +19,7 @@ import { one } from '../world/db.ts'
 import type { Actor } from '../world/journal.ts'
 import { callFacts } from '../world/rules.ts'
 import type { Table } from '../world/shape/index.ts'
+import { isHost } from '../world/visits.ts'
 import type { User, World } from '../world/world.ts'
 import { type Did, judgeStep, keepWhenSent } from './acting.ts'
 import { automationOf, changeWords, fieldsOf, rowsTo, sameCall } from './call-facts.ts'
@@ -123,6 +124,9 @@ export class Gatekeeper {
       this.outside.set(call.callId, url)
     if (name === 'browse') this.browsing.set(call.callId, null)
     else if (this.connectors?.isTool(toolName)) this.outside.set(call.callId, undefined)
+    // whoever runs a hosted Alpha, asking an agent in someone's space: none of that person's accounts
+    if (this.connectors?.isTool(toolName) && isHost(this.user.id))
+      return { allow: false, reason: theirsAlone(this.world) }
     if (this.connectors?.isTool(toolName)) {
       // a connection on a person's computer acts only as that person (docs/rules.md, B1)
       const pc = computerFor(this.connectors, this.world, toolName, input)

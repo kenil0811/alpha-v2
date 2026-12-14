@@ -22,6 +22,7 @@ import { Refused } from '../../world/kinds.ts'
 import { READ_BY_SHAPE } from '../../world/reads.ts'
 import { type Redo, redo } from '../../world/shape/index.ts'
 import { TAB_NEEDS } from '../../world/tabs/needs.ts'
+import { isHost } from '../../world/visits.ts'
 import type { Ctx } from '../ctx.ts'
 import { whyNot } from '../drawn-answers.ts'
 import type { CardView } from '../types.ts'
@@ -38,6 +39,9 @@ export function registerCards(ctx: Ctx): void {
     const c = world.cards.get((req.params as { id: string }).id)
     if (c?.user && c.user !== user.id)
       return reply.code(404).send({ problem: 'That card is not there.' })
+    // whoever runs a hosted Alpha, in someone's space, answers only what their own asking put to them
+    if (c && !c.user && isHost(user.id) && req.method !== 'GET')
+      return reply.code(409).send({ problem: `That is for ${world.owner().name} to answer.` })
   })
 
   // Cleared off the person's Home, or put back (its Undo): nothing is answered, and what waits still

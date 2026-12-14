@@ -74,7 +74,7 @@ export function registerDiscussion(ctx: Ctx): void {
     const { row } = z.object({ row: z.string() }).parse(req.params)
     if (!world.records.get(row)) throw new Refused('That row is not there any more.', 'gone')
     // the row opened: what reached this member about it is seen (A8)
-    if (world.forYou.seen(user.id, { record: row })) live()
+    if (!ctx.visiting() && world.forYou.seen(user.id, { record: row })) live()
     return world.discussion.list(row).map((s) => sayView(world, s))
   })
   app.post('/api/rows/:row/discussion', async (req) => {

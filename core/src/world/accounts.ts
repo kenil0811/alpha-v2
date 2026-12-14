@@ -111,8 +111,9 @@ export class Accounts {
     return token
   }
 
-  // The owner's own way in on a new Alpha: until they have a password, a link at each start.
-  ownerLink(owner: User): string | null {
+  // The owner's own way in on a new Alpha: until they have a password, a link at each start. Where
+  // whoever set it up knows the address they sign in with, it is theirs already.
+  ownerLink(owner: User, email: string | null = null): string | null {
     return tx(this.db, () => {
       const r = one<{ password: string | null }>(
         this.db,
@@ -121,6 +122,13 @@ export class Accounts {
       )
       if (r?.password) return null
       if (!r) run(this.db, 'INSERT INTO accounts (user_id) VALUES (?)', owner.id)
+      if (email)
+        run(
+          this.db,
+          'UPDATE accounts SET email = ? WHERE user_id = ?',
+          email.toLowerCase(),
+          owner.id,
+        )
       return this.link(owner.id)
     })
   }

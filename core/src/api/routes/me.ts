@@ -31,7 +31,7 @@ import type { FoundRow, Layout, Me, ViewOf } from '../types.ts'
 import { listed } from '../views.ts'
 
 export function registerMe(ctx: Ctx): void {
-  const { app, world, user, options } = ctx
+  const { app, world, user, options, visiting } = ctx
 
   const layoutOf = (): Layout => {
     const folded = world.preference(user.id, 'rail_folded_modules')
@@ -74,10 +74,13 @@ export function registerMe(ctx: Ctx): void {
   app.get('/api/me', async (): Promise<Me> => {
     const theme = world.preference(user.id, 'theme')
     const size = world.preference(user.id, 'text_size')
+    const visit = visiting()
     return {
       user: { id: user.id, name: user.name, role: user.role },
       person: personOfMember(world, user.id),
       signIn: !!options.signIn,
+      ...(options.space ? { space: true as const } : {}),
+      ...(visit ? { visit: { person: visit.owner.name, fixing: visit.fixing } } : {}),
       developer: options.data?.install().developer ?? false,
       tenant: world.tenant,
       theme: theme === 'light' || theme === 'dark' ? theme : 'mac',

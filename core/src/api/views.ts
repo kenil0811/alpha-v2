@@ -24,6 +24,7 @@ import { peoplesContacts, placeOf } from '../world/shape/parts.ts'
 import type { Task } from '../world/tasks/index.ts'
 import { taskOfTurn } from '../world/tasks/index.ts'
 import type { View } from '../world/views.ts'
+import { isHost } from '../world/visits.ts'
 import { activityView } from './activity-view.ts'
 import { askSteps } from './ask-steps.ts'
 import { homeOf } from './card-home.ts'
@@ -388,7 +389,13 @@ export function makeViews(ctx: BaseCtx) {
           }
         // set by hand: the change's own line (rules A1), or the window's own line before it
         if (line && ['set', 'changed', 'wrote'].includes(line.kind))
-          return { kind: 'stated', words: 'You set it in your window', at, ...beside }
+          return {
+            kind: 'stated',
+            // never said to be theirs when whoever runs this Alpha set it (rules A10)
+            words: isHost(line.actor.id) ? 'Set by hand' : 'You set it in your window',
+            at,
+            ...beside,
+          }
         const words = line?.words
         return {
           kind: 'stated',

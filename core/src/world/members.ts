@@ -5,6 +5,7 @@
 // member_people, beside People, so a merge or a rename never loses it.
 import { all, one, run } from './db.ts'
 import { peoplesContacts } from './shape/parts.ts'
+import { isHost } from './visits.ts'
 import type { User, World } from './world.ts'
 
 // The people who sign in here: the owner, and every member whose sign-in is not removed.
@@ -27,7 +28,8 @@ export function personOfMember(world: World, user: string): string | null {
   )
   if (tie && world.people.row(tie.person_id)) return world.people.root(tie.person_id)
   const u = world.user(user)
-  if (!u) return null
+  // whoever runs a hosted Alpha, in someone's space: no member of it (rules A10)
+  if (!u || isHost(user)) return null
   const named = all<{ id: string }>(
     world.db,
     "SELECT id FROM people WHERE kind = 'person' AND merged_into IS NULL AND lower(name) = lower(?)",

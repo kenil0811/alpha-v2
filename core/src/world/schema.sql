@@ -78,6 +78,17 @@ CREATE TABLE sessions (
 );
 CREATE INDEX sessions_user ON sessions (user_id);
 
+-- Whoever runs a hosted Alpha, in this space (world/visits.ts): by the hash of the code they come in
+-- with, then of what their browser holds. No came_at: the code is not used yet.
+CREATE TABLE visits (
+  hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  until TEXT NOT NULL,
+  came_at TEXT,
+  fixing INTEGER NOT NULL DEFAULT 0,
+  left_at TEXT
+) STRICT;
+
 -- A person's own settings in the window.
 CREATE TABLE preferences (
   user_id TEXT NOT NULL REFERENCES users (id),

@@ -13,6 +13,7 @@ import { CHIEF } from '../world/agents/index.ts'
 import type { Call, Card } from '../world/cards.ts'
 import type { Actor } from '../world/journal.ts'
 import { type CallFacts, callFacts, doesOf, type Rule } from '../world/rules.ts'
+import { isHost } from '../world/visits.ts'
 import type { World } from '../world/world.ts'
 
 // `noticed`: a write to the person's own rows that what Alpha noticed says they may not want;
@@ -126,7 +127,18 @@ function agentOf(actor: Actor, agent: string | null | undefined): string | null 
 export const refusedBy = (r: Rule) =>
   `Refused by the person's boundary: “${r.words}” Do not try it another way. Tell them which boundary stopped it, and that they can switch it off in Settings › Boundaries.`
 
+// The words the model reads when whoever runs a hosted Alpha asks, in someone's space, for what goes out
+// as that person (rules A10).
+export const theirsAlone = (world: World) =>
+  `Not done: the one asking runs this Alpha and is in ${world.owner().name}'s space to help. Only ${world.owner().name} uses their accounts, signs in, or lets anything go out from here. Say so in a line.`
+
 export function decide(world: World, input: GateInput): Verdict {
+  // no yes of theirs, and no boundary, lets it through
+  if (isHost(input.user) && input.call.tool !== 'network') {
+    const gate = gateOf(input)
+    if (gate === 'leaves_world' || gate === 'sign_in')
+      return { pass: false, card: null, reason: theirsAlone(world) }
+  }
   const facts = factsOf(input)
   const rules = world.rules.judge(facts)
   const ctx = {

@@ -47,6 +47,7 @@ import { Tasks } from './tasks/index.ts'
 import { type TenantPaths, tenantPaths } from './tenant.ts'
 import { TextLines } from './text.ts'
 import { Views } from './views.ts'
+import { MEMBERS, Visits } from './visits.ts'
 
 export { type TenantPaths, tenantDir, tenantPaths } from './tenant.ts'
 
@@ -101,6 +102,7 @@ export class World {
   readonly people: People
   readonly tasks: Tasks
   readonly accounts: Accounts
+  readonly visits: Visits
   readonly db: Db
   // The plugins this Alpha has switched on (alpha.yaml's plugins line, rules P1); none said: every
   // plugin counts as on. What a plugin switched off brought stays, but its agents and automations
@@ -157,6 +159,7 @@ export class World {
     this.tasks = new Tasks(db, this.shape, (id) => this.user(id)?.name ?? null)
     this.forYou.wire()
     this.accounts = new Accounts(db)
+    this.visits = new Visits(db, () => this.owner())
     this.shape.onGone = (ids) => this.people.gone(ids)
     // a change of shape asks first, by any door: a maintained kit's maintainer (M4), and the modules
     // that read what it would break (reads.ts)
@@ -245,8 +248,12 @@ export class World {
     return lastId(this.db)
   }
 
+  // The people of this Alpha; whoever runs a hosted one and comes in to help is none of them (rules A10).
   users(): User[] {
-    return all<User>(this.db, 'SELECT id, name, role FROM users ORDER BY created_at')
+    return all<User>(
+      this.db,
+      `SELECT id, name, role FROM users WHERE ${MEMBERS} ORDER BY created_at`,
+    )
   }
 
   user(id: string): User | undefined {

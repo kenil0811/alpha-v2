@@ -154,3 +154,8 @@ tasks_at_once: 4
 rows_at_once: 3
 # when a repeating task given to an agent starts, if its due day has no time
 repeat_starts_at: "08:00"
+
+# How long a connector's process stays up with nothing asked of it: long enough that a conversation
+# using one never waits for it twice, short enough that what is only connected takes no memory. Its
+# next call starts it, in about a second.
+connector_rests_minutes: 3

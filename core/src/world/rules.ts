@@ -39,6 +39,7 @@ import { Refused } from './kinds.ts'
 import { refuseKitSwitch } from './kit-lines.ts'
 import { replaced } from './rule-edits.ts'
 import type { Shape, WriteCtx } from './shape/index.ts'
+import { isHost } from './visits.ts'
 import { Wording } from './wording.ts'
 
 export * from './boundary.ts'
@@ -95,6 +96,12 @@ const coveredOf = (r: Rule): Covered | null =>
         place: r.covers.always.place,
       }
     : null
+
+// Whoever runs a hosted Alpha, in someone's space: its boundaries are that person's (rules A10).
+function notByHost(ctx: WriteCtx): void {
+  if (isHost(ctx.actor.id))
+    throw new Refused('Boundaries are for the person whose space this is to change.')
+}
 
 export class Rules {
   private db: Db
@@ -311,6 +318,7 @@ export class Rules {
   // One rewritten on its line (replaces) takes the old one's place: its id, switch and uses stay.
   save(spec: RuleSpec, ctx: WriteCtx & { card?: string | null }): Rule {
     if (ctx.actor.kind !== 'person') throw new Refused('Only the person makes a boundary.')
+    notByHost(ctx)
     return tx(this.db, () => {
       const s = this.check(spec)
       const was = spec.replaces ? this.get(spec.replaces) : undefined
@@ -352,6 +360,7 @@ export class Rules {
   // What Alpha noticed, made the person's own boundary on their word.
   approve(id: string, ctx: WriteCtx): Rule {
     if (ctx.actor.kind !== 'person') throw new Refused('Only the person makes a boundary.')
+    notByHost(ctx)
     return tx(this.db, () => {
       const r = this.get(id)
       if (!r || r.offAt) throw new Refused('That boundary is not there.')
@@ -373,6 +382,7 @@ export class Rules {
   // and holds nothing; a standing permission switched off ends its run of yeses.
   switch(id: string, on: boolean, ctx: WriteCtx): Rule {
     if (ctx.actor.kind !== 'person') throw new Refused('Only the person switches a boundary.')
+    notByHost(ctx)
     return tx(this.db, () => {
       const r = this.get(id)
       if (!r) throw new Refused('That boundary is not there.')
@@ -497,6 +507,7 @@ export class Rules {
   grant(c: Covered, sentence: string, ctx: WriteCtx & { card?: string | null }): Rule {
     if (ctx.actor.kind !== 'person')
       throw new Refused('Only the person gives a standing permission.')
+    notByHost(ctx)
     return tx(this.db, () => {
       const had = this.covering(c)
       if (had) return had

@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
+import { isSpaceName } from './door/names.ts'
 
 export const FILE = 'alpha.yaml'
 
@@ -26,6 +27,8 @@ export interface Install {
   publicAddress: string | null // a server's own address, https and no path; none: this computer only
   backupsCopy: string | null // a folder of the person's where a copy of the newest backup goes each day
   plugins: string[] // the plugins this Alpha loads (rules P1): set per Alpha shipped, never in the window
+  ownerEmail: string | null // the address its owner signs in with, where whoever set it up knows it
+  space: string | null // its name among a hosted Alpha's spaces, behind its front door (rules A9)
 }
 
 const Shape = z
@@ -45,6 +48,8 @@ const Shape = z
     session_days: z.number().int().positive(),
     public_address: z.string().url().nullable(),
     plugins: z.array(z.string()),
+    owner_email: z.string().email().nullable(),
+    space: z.string().refine(isSpaceName).nullable(),
   })
   .partial()
 
@@ -64,6 +69,8 @@ const DEFAULTS: Install = {
   sessionDays: 30,
   publicAddress: null,
   plugins: [],
+  ownerEmail: null,
+  space: null,
 }
 
 function fromFile(home: string): Partial<Install> {
@@ -88,6 +95,8 @@ function fromFile(home: string): Partial<Install> {
     ...(f.session_days !== undefined ? { sessionDays: f.session_days } : {}),
     ...(f.public_address !== undefined ? { publicAddress: f.public_address } : {}),
     ...(f.plugins !== undefined ? { plugins: f.plugins } : {}),
+    ...(f.owner_email !== undefined ? { ownerEmail: f.owner_email } : {}),
+    ...(f.space !== undefined ? { space: f.space } : {}),
   }
 }
 

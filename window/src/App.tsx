@@ -56,6 +56,7 @@ import { applyTextSize, applyTheme } from './theme.ts'
 import { inside } from './tree.ts'
 import { SlideIn } from './ui/slide.tsx'
 import { Waiting } from './ui/waiting.tsx'
+import { VisitStrip } from './Visit.tsx'
 import { useWorkspaceHere, WorkspaceContext } from './Workspace.tsx'
 
 export function App() {
@@ -259,7 +260,7 @@ export function App() {
       (me) => {
         switchedOn(me.plugins) // a plugin's screens show only where the core says it is on
         lookingIs(me.person) // a list's "is me" (Mine)
-        setName(me.user.name)
+        setName(me.visit?.person ?? me.user.name) // in someone's space, it is still theirs
         setMe(me)
         // the look Alpha keeps for this person wins over this browser's copy
         applyTheme(me.theme)
@@ -385,6 +386,7 @@ export function App() {
             tasksDue={(stream?.tasks.today ?? 0) + (stream?.tasks.overdue ?? 0)}
           />
           <main className="relative flex min-w-0 flex-1 flex-col">
+            {me?.visit && <VisitStrip visit={me.visit} />}
             <Bar
               name={screen}
               middle={setMiddle}

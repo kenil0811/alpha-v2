@@ -47,6 +47,7 @@ rule('A6', 'every request carries a session, and a person’s own stays theirs',
       const open = new Set([
         '/api/session',
         '/api/session/link',
+        '/api/session/visit', // proved by the machine's one-time code (rules A10)
         '/api/sign-in/back',
         '/api/bridge/pair',
       ])

@@ -66,7 +66,7 @@ it('takes the column out with its values kept, and Bring back puts it back as it
 
   // Logs lists it with Bring back
   const { activity } = activityView(
-    { world, engine: {} as Engine, user: world.owner('Kenil') },
+    { world, engine: {} as Engine, user: world.owner('Kenil'), visiting: () => null },
     () => 'You',
   )
   const entry = activity().find((e) => e.id === `removal-${line?.id}`)

@@ -9,6 +9,7 @@ import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { bridges } from '../../bridge/hub.ts'
 import { unlend } from '../../connectors/computers.ts'
+import { ownPart, saidFor } from '../../door/names.ts'
 import { PlainPlatform } from '../../platform/index.ts'
 import { trustedKey, verifyManifest } from '../../signing.ts'
 import type { Connection } from '../../world/connections.ts'
@@ -266,7 +267,7 @@ export function registerComputers(ctx: Ctx): void {
   // everyone signed in can read it, until every row has an owner.
   app.post('/api/computers/link', async (req) => {
     const { code, until } = world.computers.link(user.id)
-    const link = `${address(req)}/?pair=${encodeURIComponent(code)}`
+    const link = `${address(req)}/?pair=${encodeURIComponent(saidFor(options.space, code))}`
     // the same link for the app: the browser asks once whether to open Alpha Bridge
     const open = `alpha-bridge://pair?link=${encodeURIComponent(link)}`
     return { link, open, until, downloads: downloads() }
@@ -367,7 +368,7 @@ export function registerComputers(ctx: Ctx): void {
         replaces: z.string().max(40).optional(), // this computer's own pairing before, if any
       })
       .parse(req.body)
-    const pc = world.computers.pair(b.code, {
+    const pc = world.computers.pair(ownPart(options.space, b.code), {
       publicKey: b.publicKey,
       name: b.name,
       platform: b.platform,

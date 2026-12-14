@@ -421,6 +421,10 @@ export const NOT_DOORS: Record<string, string> = {
   'POST /api/session/out': 'a person signing out',
   'POST /api/session/link': 'a person setting their password from a link',
   'POST /api/session/password': 'a person changing their own password',
+  'POST /api/session/visit':
+    'whoever runs a hosted Alpha coming into a space with the machine’s one-time code (rules A10)',
+  'POST /api/visit': 'their visit from looking to making changes, and back (rules A10)',
+  'POST /api/visits': 'the machine asking a space for that code (rules A10)',
   'POST /api/accounts': 'the owner adding a person who may sign in',
   'POST /api/story/:chapter/skip': 'how far a person has gone through Set up Alpha, kept with them',
   'POST /api/story/decline': 'Set up Alpha put off by a person, kept with them',

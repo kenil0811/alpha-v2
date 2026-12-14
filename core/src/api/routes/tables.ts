@@ -454,8 +454,8 @@ export function registerTables(ctx: Ctx): void {
     const { rows: none } = z.object({ rows: z.literal('none').optional() }).parse(req.query ?? {})
     const t = world.shape.table(id)
     if (!t) return reply.code(404).send({ problem: 'That table is not there.' })
-    // its card on the person's Home counts from now (ui-rules O4)
-    if (!none) seenHomeApp(world, user.id, t.id)
+    // its card on the person's Home counts from now (ui-rules O4), not from a visit (rules A10)
+    if (!none && !ctx.visiting()) seenHomeApp(world, user.id, t.id)
     if (none)
       return {
         id: t.id,

@@ -125,7 +125,7 @@ export function Settings({
     return problem ? <Failed className="p-6" words={problem} onRetry={load} /> : <Waiting />
   const body: Record<string, ReactNode> = {
     appearance: <Appearance view={view} onChange={load} />,
-    people: <AccountsSection owner={!member} />,
+    people: <AccountsSection owner={!member} space={!!me?.space} />,
     setup: <SetUpPart />,
     alpha: <AlphaPart me={me} owner={!member} />,
     usage: <UsageSection />,

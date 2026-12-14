@@ -22,7 +22,13 @@ export function Gate({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     api.get<Session>('/api/session').then(setSession, (e) => setProblem(wordsOf(e)))
-    const out = () => setSession((s) => (s ? { ...s, signedIn: false } : s))
+    // signed out here; but where it was a visit to someone's space that ended (rules A10), this
+    // browser is still signed in to its own, so the window starts again there
+    const out = () =>
+      api.get<Session>('/api/session').then(
+        (s) => (s.signedIn ? window.location.reload() : setSession(s)),
+        () => setSession((s) => (s ? { ...s, signedIn: false } : s)),
+      )
     window.addEventListener('alpha:signed-out', out)
     return () => window.removeEventListener('alpha:signed-out', out)
   }, [])
@@ -125,9 +131,10 @@ function SetPassword({ token }: { token: string }) {
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     api
-      .get<{ link: { name: string; email: string | null } | null; welcome?: Welcome | null }>(
-        `/api/session/link?token=${encodeURIComponent(token)}`,
-      )
+      .get<{
+        link: { name: string; email: string | null } | null
+        welcome?: Welcome | null
+      }>(`/api/session/link?token=${encodeURIComponent(token)}`)
       .then(
         (r) => {
           setKnown(r.link)

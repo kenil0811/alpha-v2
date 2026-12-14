@@ -78,7 +78,12 @@ describe('Activity', () => {
     ).toBe(true)
     await gate.after({ callId: 'c3', ok: true })
 
-    const views = makeViews({ world, engine: { hands: null }, user } as unknown as BaseCtx)
+    const views = makeViews({
+      world,
+      engine: { hands: null },
+      user,
+      visiting: () => null,
+    } as unknown as BaseCtx)
     const turns = views.activity().filter((r) => r.kind === 'turn')
     expect(turns.map((t) => [t.words, t.steps.map((s) => s.words)])).toEqual([
       ['You asked: “now send it”', ['Send an email to priya@harbor.example, on your yes']],

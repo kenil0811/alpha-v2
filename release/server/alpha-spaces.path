@@ -1,0 +1,9 @@
+# The front door left an ask (someone to add): the machine does it.
+[Unit]
+Description=What Alpha's front door asks for
+
+[Path]
+DirectoryNotEmpty=/var/lib/alpha-door/own/asks
+
+[Install]
+WantedBy=multi-user.target

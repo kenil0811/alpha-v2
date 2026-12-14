@@ -5,6 +5,8 @@
 #   setup.sh <the owner's name> <the https address people reach it at, or none yet> [<name>]
 # A named Alpha (avilo) is its own system user (alpha-avilo), data, sealed secrets, service and
 # port, and shares nothing with the others but the machine, Node and the releases' code.
+# A space of a hosted Alpha (spaces.mjs) is one too, made on a machine that is set up already:
+# ALPHA_SPACE, its name, and ALPHA_EMAIL, its person's; it is started by what made it.
 set -eu
 OWNER=$1
 ADDRESS=${2:-}
@@ -14,6 +16,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 NODE=$(cat "$HERE/.nvmrc")
 case $(uname -m) in aarch64) ARCH=arm64 ;; x86_64) ARCH=x64 ;; *) echo "Not a machine Alpha runs on."; exit 1 ;; esac
 
+if [ -z "${ALPHA_SPACE:-}" ]; then
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 # libatomic1: Node needs it, and a minimal Ubuntu (WSL's) comes without it
@@ -65,6 +68,7 @@ if [ ! -x /usr/local/bin/uv ] || [ "$(/usr/local/bin/uv --version | cut -d' ' -f
 fi
 export PATH=/opt/alpha/node/bin:$PATH
 npm install -g --silent "pnpm@$(sed -n 's/.*"packageManager": "pnpm@\([^"]*\)".*/\1/p' "$HERE/package.json")"
+fi
 
 if [ -n "$ALPHA" ]; then
   USER_=alpha-$ALPHA
@@ -102,6 +106,7 @@ fi
 if [ ! -f "$HOME_BASE/data/alpha.yaml" ]; then
   {
     printf 'owner: "%s"\nsign_in: true\nprepare_readers: true\n' "$OWNER"
+    [ -n "${ALPHA_SPACE:-}" ] && printf 'space: "%s"\nowner_email: "%s"\n' "$ALPHA_SPACE" "$ALPHA_EMAIL"
     [ -n "$ADDRESS" ] && printf 'public_address: "%s"\n' "$ADDRESS"
     true
   } >"$HOME_BASE/data/alpha.yaml"
@@ -126,6 +131,7 @@ systemctl enable -q "$UNIT"
 # a limit on the memory each Alpha here may take, the ones already here too; a PC's, alone in its own
 # small Linux, is set up without it (release/windows/image.sh)
 [ ! -f "$HERE/room.sh" ] || sh "$HERE/room.sh"
+if [ -n "${ALPHA_SPACE:-}" ]; then exit 0; fi
 # a named Alpha starts on the release the first one runs, until it is sent its own
 if [ -n "$ALPHA" ] && [ ! -L "$CURRENT" ] && [ -L /opt/alpha/current ]; then
   ln -sfn "$(readlink /opt/alpha/current)" "$CURRENT"

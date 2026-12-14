@@ -15,6 +15,7 @@ import { loadSet, offeredHere, STANDARD_DIR } from './connectors/discover.ts'
 import { ConnectorService } from './connectors/service.ts'
 import { SignIn } from './connectors/signin.ts'
 import { takeRestartNote } from './data.ts'
+import { saidFor } from './door/names.ts'
 import { answersWith } from './engine/ask.ts'
 import { ClaudeCodeProvider } from './engine/claudecode.ts'
 import { Engine } from './engine/engine.ts'
@@ -387,6 +388,10 @@ const app = buildServer({
   token,
   ...(install.signIn ? { signIn: { days: install.sessionDays } } : {}),
   publicAddress: install.publicAddress,
+  space: install.space,
+  doorKey: existsSync(join(home, 'door.key'))
+    ? readFileSync(join(home, 'door.key'), 'utf8').trim()
+    : null,
   setup,
   ports: [port, windowPort],
   browsers: join(home, 'browsers'),
@@ -462,8 +467,11 @@ console.log(`Alpha's core is listening on 127.0.0.1:${port}, data in ${home}`)
 const opensAt = `${install.publicAddress ?? `http://127.0.0.1:${served ? port : windowPort}`}/`
 if (install.signIn) {
   // until the owner has a password, each start prints a new one-time link to set it
-  const link = world.accounts.ownerLink(user)
-  if (link) console.log(`Set the owner's password: ${opensAt}?link=${encodeURIComponent(link)}`)
+  const link = world.accounts.ownerLink(user, install.ownerEmail)
+  if (link)
+    console.log(
+      `Set the owner's password: ${opensAt}?link=${encodeURIComponent(saidFor(install.space, link))}`,
+    )
   else console.log(`Open Alpha: ${opensAt}`)
 } else console.log(`Open Alpha: ${opensAt}?t=${token}`)
 

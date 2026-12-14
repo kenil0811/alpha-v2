@@ -1,0 +1,7 @@
+[Unit]
+Description=A space made for someone, as Alpha's front door asked
+
+[Service]
+Type=oneshot
+ExecStart=/opt/alpha/node/bin/node /opt/alpha/setup/spaces.mjs work
+TimeoutStartSec=600

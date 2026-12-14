@@ -15,13 +15,14 @@ import {
   whatAt,
 } from '@alpha/connector-sdk'
 import { config } from '../config.ts'
-import { refusedBy, WAITS } from '../gates/gates.ts'
+import { refusedBy, theirsAlone, WAITS } from '../gates/gates.ts'
 import { actAlways, actAnswered, SCRIPT_ACT } from '../modules/runs/acts.ts'
 import { CHIEF, CHIEF_CARD } from '../world/agents/index.ts'
 import type { Card } from '../world/cards.ts'
 import type { Actor } from '../world/journal.ts'
 import { type CallFacts, type Covered, callFacts } from '../world/rules.ts'
 import { taskOfTurn } from '../world/tasks/types.ts'
+import { isHost } from '../world/visits.ts'
 import type { User, World } from '../world/world.ts'
 import { approvalOf, covers, giving, keepSent, notGiven } from './approved.ts'
 import { fillingOf, formAt, refusesFilling, sends, went } from './filling.ts'
@@ -233,6 +234,7 @@ export async function judgeStep(
         }
       : first
   if (step.kind === 'free') return { allow: true }
+  if (isHost(user.id)) return { allow: false, reason: theirsAlone(world) }
   const agent = cur.agent ?? CHIEF
   const name = agentName(world, agent)
   const work = workOf(cur)

@@ -3,6 +3,7 @@
 // menu). A chapter is acted on only once the ones before it are gone through or skipped, and
 // Claude cannot be skipped while no model is set (call 5).
 import { z } from 'zod'
+import { saidFor } from '../../door/names.ts'
 import { Refused } from '../../world/kinds.ts'
 import {
   declineStory,
@@ -55,14 +56,15 @@ export function registerStory(ctx: Ctx): void {
     onPc: options.platform?.name === 'pc',
     plugins: (options.chapters ?? []).some((c) => c.who === 'everyone' || user.role === 'owner'),
     linkFor: (link: string) =>
-      `${options.publicAddress ?? `${req.protocol}://${req.headers.host}`}/?link=${encodeURIComponent(link)}`,
+      `${options.publicAddress ?? `${req.protocol}://${req.headers.host}`}/?link=${encodeURIComponent(saidFor(options.space, link))}`,
   })
 
   const chapters = async (): Promise<Chapter[]> =>
     chaptersOf({
       owner: user.role === 'owner',
       modelSet: await modelSet(),
-      people: !!options.signIn,
+      // in a space of a hosted Alpha there is nobody else to invite
+      people: !!options.signIn && !options.space,
       plugins: options.chapters ?? [],
       progress: progressOf(world.db, user.id),
     })
@@ -100,7 +102,11 @@ export function registerStory(ctx: Ctx): void {
     ctx.live()
   }
 
-  app.get('/api/story', async (): Promise<StoryView> => view())
+  // it never opens by itself over a visit: it is that person's to go through (rules A10)
+  app.get('/api/story', async (): Promise<StoryView> => {
+    const v = await view()
+    return ctx.visiting() ? { ...v, fresh: false } : v
+  })
 
   app.post('/api/story/decline', async (): Promise<StoryView> => {
     declineStory(world.db, user.id)

@@ -1,11 +1,14 @@
 // Who is at the window and how they left it: the person's own, kept by Alpha per person (design
 //), never in the browser. Re-exported by types.ts, the window's one import.
+import type { VisitView } from './space-types.ts'
 import type { ViewKind } from './types.ts'
 
 export interface Me {
   user: { id: string; name: string; role: 'owner' | 'member' }
   person: string | null // their entry in People, which a person field names them by (A8): Mine
   signIn: boolean // each person signs in here
+  space?: true // this Alpha is one person's space of a hosted one (rules A9)
+  visit?: VisitView // whoever runs that hosted Alpha, in someone's space (rules A10)
   developer: boolean // alpha.yaml says so: modules and connectors come from folders too
   tenant: string
   theme: 'mac' | 'light' | 'dark' // Appearance: Match Mac, or one look

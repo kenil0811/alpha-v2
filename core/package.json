@@ -31,11 +31,13 @@
     "isomorphic-git": "catalog:",
     "libphonenumber-js": "catalog:",
     "marked": "catalog:",
+    "ws": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/ws": "catalog:",
     "@alpha/connector-computer": "workspace:*",
     "@alpha/connector-gmail": "workspace:*",
     "@alpha/connector-mac": "workspace:*"

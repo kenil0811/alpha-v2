@@ -1,0 +1,26 @@
+# The front door of a hosted Alpha for several people (docs/rules.md, A9): its own user, which reads no
+# space's data and changes nothing on the machine but its own small folder.
+[Unit]
+Description=Alpha's front door
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=alpha-door
+Group=alpha-door
+Environment=DOOR_HOME=/var/lib/alpha-door
+Environment=DOOR_PORT=4600
+WorkingDirectory=/opt/alpha/current-door/core
+ExecStart=/opt/alpha/node/bin/node src/door/main.ts
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/alpha-door/own
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

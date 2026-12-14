@@ -26,7 +26,6 @@ export function registerUsage(ctx: Ctx): void {
     const months = world.spend.months()
     const m = month ?? months[0] ?? monthOf()
     const rows = world.spend.month(m)
-    const people = world.users()
     const tabTitle = (id: string) =>
       (
         world.db.prepare('SELECT title FROM tabs WHERE id = ?').get(id) as
@@ -48,7 +47,7 @@ export function registerUsage(ctx: Ctx): void {
       // who spent it is the owner's to see; a member sees their own line, the rest together
       person:
         user.role === 'owner' || r.user_id === user.id
-          ? (people.find((u) => u.id === r.user_id)?.name ?? 'No one: automations and asks')
+          ? (world.user(r.user_id ?? '')?.name ?? 'No one: automations and asks')
           : 'Everyone else',
     })
     return {

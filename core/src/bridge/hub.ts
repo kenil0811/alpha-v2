@@ -208,10 +208,11 @@ export class Hub {
   }
 
   // A computer's connection, from its first word to its last. It proves who it is by signing the
-  // challenge it was sent; until it has, nothing else it says is heard.
-  open(socket: Socket): { heard(text: string): void; closed(): void } {
-    const challenge = randomBytes(32).toString('base64url')
-    socket.send(JSON.stringify({ t: 'challenge', challenge }))
+  // challenge it was sent; until it has, nothing else it says is heard. Behind a hosted Alpha's front
+  // door the challenge was the door's, made for this connection alone and sent already (door/door.ts).
+  open(socket: Socket, sent: string | null = null): { heard(text: string): void; closed(): void } {
+    const challenge = sent ?? randomBytes(32).toString('base64url')
+    if (!sent) socket.send(JSON.stringify({ t: 'challenge', challenge }))
     let me: Connected | null = null
     return {
       heard: (text: string) => {
